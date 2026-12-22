@@ -10,6 +10,22 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 102 — 2026-12-22 — web video: a frame drawn from the card is the frame that arrived, and a page keeps its screencast when it opens the next document
+
+`round-102` · PLAN §120 · REVIEW round 102 · 3,808 tests · module 3.25.0 (unchanged) · evidence: the maintainer's verbal report ("YouTube playback is still poor", 2026-12-22), the field's log of round 78 read again (PLAN §96.8), Chromium's own source, and two measurements on this bench (a software GPU context; Chromium 159) — neither on the show laptop · Walk: `unwalked` (WebView2 and every video picture)
+
+- **A frame drawn from the card is the frame that arrived (102.1).** Every live source (clips, NDI, web pages) draws from a small pool of
+  buffers. Each buffer kept one image for its life, and Skia keeps an image's texture on the card by the image's identity: a buffer
+  written again was drawn from its old texture. On this bench's GPU context 54 of 58 shown frames of a 1080p source drew an older
+  picture (four distinct pictures in the run); with an image of its own for each shown frame, 0 of 58. The price is one small wrapper
+  a frame; no pixels are copied.
+- **A page keeps its screencast when it opens the next document (102.2, closes the cause in OPEN L10).** The browser runs one screencast a
+  page, keeps it through navigations and refuses a second ask while it runs. The desk asked again at each document without stopping the
+  first, believed the refusal and put the 20 fps screenshot poll beside a screencast that was still sending, two feeds into one buffer.
+  Every ask now stops what runs first, and one ask runs at a time (`ScreencastStarter`). `--verify-runtime` asks the same way on the
+  real WebView2, before a page and after it, and says the frames a second it got and the runtime's version.
+- **Not reached, said:** the show laptop. What it draws and at what rate is the walk's.
+
 ## Round 101 — 2026-11-16 — a repair round: CI's run 336 and two bench sightings of round 100, each read against the code; a still desk's window pins the Desk tick light, a speaker call that never reached a connection is not-sent, a context answer's words are written before the key's standing they go with
 
 `round-101` · PLAN §119 · REVIEW round 101 · 3,801 tests · module 3.25.0 (unchanged) · evidence: CI's file (run 336 on `a794633`, round 100's papers: one App test of 1,089 red; runs 332 to 335 green) and two sightings on this bench that round 100's papers recorded and did not make rows, each case read by one reader and one adversarial check against the code at `a794633`, nothing run; the maintainer's answer of 2026-11-16 for the inserted 101.5; 101.3's own open list, read against the code, for the inserted 101.6; CI's runs 337 to 341 green; no field files and no rig report; no measurement · Walk: none asked

@@ -107,13 +107,12 @@ public static class ScreencastFrame
     public const string BareParameters = "{\"format\":\"jpeg\"}";
 
     /// <summary>
-    /// Round 77: what a start tries, in order, when the browser refuses. The field saw
-    /// Page.startScreencast answered with E_INVALIDARG two to five seconds after a YouTube page
-    /// opened, every time, and never asked again — the screenshot poll carried a 20 fps ceiling for
-    /// the rest of the page's life. A refusal of the full ask (size, quality, every nth frame) is
-    /// followed by the ask without the size, then the format alone; a browser that refuses all
-    /// three is asked again later (<see cref="ScreencastRetry"/>). Distinct: a ladder whose rungs
-    /// are the same text is one rung.
+    /// What a start tries, in order, when the browser refuses it: the full ask (size, quality,
+    /// every nth frame), the ask without the size, then the format alone; a browser that refuses all
+    /// three is asked again later (<see cref="ScreencastRetry"/>). A ladder answers a parameter the
+    /// browser will not take, never a screencast already running, which refuses every rung alike
+    /// (<see cref="ScreencastStarter"/> stops that one first). Distinct: a ladder whose rungs are the
+    /// same text is one rung.
     /// </summary>
     public static IReadOnlyList<string> StartLadder(int width, int height, int quality = Quality, int everyNthFrame = 1)
     {
@@ -227,6 +226,112 @@ public sealed class FrameRateMeter
                 return _count == 0 ? 0 : _ticks[(_next - 1 + Capacity) % Capacity];
             }
         }
+    }
+}
+
+/// <summary>
+/// The one way a page's screencast is asked for. A browser runs one screencast per page and refuses a second ask while
+/// the first runs ("Screencast is already active", which WebView2 passes on as a bare E_INVALIDARG), and a running one
+/// lives on through the page's navigations. A desk that asks again on each document and believes the refusal puts the
+/// screenshot poll beside a screencast that never stopped. So every ask stops whatever runs and then starts, and one
+/// ask runs at a time: an ask made during another is made once that one is done, the latest ladder winning, for two
+/// asks interleaved would each find the other's session running.
+/// </summary>
+public sealed class ScreencastStarter
+{
+    public const string StopMethod = "Page.stopScreencast";
+    public const string StartMethod = "Page.startScreencast";
+
+    private readonly object _gate = new();
+    private bool _asking;
+    private bool _again;
+
+    /// <summary>Whether an ask is running.</summary>
+    public bool Asking
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _asking;
+            }
+        }
+    }
+
+    /// <summary>What an ask came to. <see cref="Rung"/> is the ladder's rung that took, -1 with none; <see cref="Folded"/>: another ask was running and makes this one when it is done.</summary>
+    public readonly record struct Answer(bool Started, int Rung, bool Folded, Exception? Refusal);
+
+    /// <summary>
+    /// Stops what runs, then climbs down the ladder until a rung takes. <paramref name="call"/> is the browser's DevTools
+    /// call, <paramref name="ladder"/> is read at each ask, and nothing more is called once <paramref name="gone"/>.
+    /// </summary>
+    public async Task<Answer> AskAsync(Func<string, string, Task> call, Func<IReadOnlyList<string>> ladder, Func<bool> gone)
+    {
+        lock (_gate)
+        {
+            if (_asking)
+            {
+                _again = true;
+                return new Answer(false, -1, true, null);
+            }
+            _asking = true;
+        }
+        while (true)
+        {
+            Answer answer;
+            try
+            {
+                answer = await OnceAsync(call, ladder(), gone);
+            }
+            catch (Exception)
+            {
+                lock (_gate)
+                {
+                    _asking = false;
+                    _again = false;
+                }
+                throw;
+            }
+            lock (_gate)
+            {
+                if (_again && !gone())
+                {
+                    _again = false;
+                    continue;
+                }
+                _asking = false;
+                _again = false;
+                return answer;
+            }
+        }
+    }
+
+    private static async Task<Answer> OnceAsync(Func<string, string, Task> call, IReadOnlyList<string> ladder, Func<bool> gone)
+    {
+        Exception? refusal = null;
+        if (gone()) return new Answer(false, -1, false, null);
+        try
+        {
+            await call(StopMethod, "{}");
+        }
+        catch (Exception ex)
+        {
+            refusal = ex;   // a session that is gone has nothing to stop: the start answers for it
+        }
+        for (var rung = 0; rung < ladder.Count; rung++)
+        {
+            if (gone()) break;
+            try
+            {
+                await call(StartMethod, ladder[rung]);
+                return new Answer(true, rung, false, null);
+            }
+            catch (Exception ex)
+            {
+                refusal = ex;
+            }
+        }
+        return new Answer(false, -1, false, refusal);
     }
 }
 

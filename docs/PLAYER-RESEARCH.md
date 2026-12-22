@@ -161,3 +161,27 @@ tests' own through the real pipeline; the profile's options are proven as string
 documented ones; the direct-output words are proven pure. The stage estimates in §1 are from the
 platform's documentation and the round-10 measurements, not from a card on this desk. Phase 1
 onwards is Windows work with hardware on the bench.
+
+## 9. Can it carry IMAG? (asked by the maintainer, 2026-12-22, round 102)
+
+Read from §1 and the code; nothing measured. At 60 Hz, a camera into a capture card and out to a projector or an LED wall:
+
+| | Camera | Card and driver | Patterns and Windows | Display | Whole chain |
+|---|---|---|---|---|---|
+| As it opens today | 17 ms | 25–50 ms | about 117 ms | 17–33 ms | about 175–215 ms |
+| Low latency (IMAG) and Direct output ticked | 17 ms | 25–50 ms | about 16 ms | 17–33 ms | about 75–115 ms |
+
+- **Left out of both rows:** pictures Windows may queue at the present, 0 to 2 more frames (up to 33 ms). Only a camera pointed at both ends
+  shows it; the *live* figure stops at the frame drawn.
+- **A webcam** replaces the first two columns with its exposure, compression and USB, commonly 50 to 100 ms: a picture for a call or a corner
+  of the screen, not IMAG. **NDI** adds a frame or more at the sender and the network's own.
+- **What the room notices.** With the sound ahead of the picture, broadcast guidance (ITU-R BT.1359) puts notice at about 45 ms and the limit of
+  acceptance at about 90 ms. Sound takes about 3 ms a metre, so a seat 20 m back gains some 58 ms. The front rows, who also see the speaker,
+  are the hard case.
+- **The verdict.** Possible for a corporate stage with both ticks, a PCIe or other low-delay card, a 50 or 60 Hz mode that matches the
+  outputs, and a display in its low-delay mode. Not for music, dance or a screen right beside a speaker near the front: a hardware switcher
+  straight to the display is the tool, with Patterns' titles keyed over it.
+- **Read before round 102:** a card's picture was drawn through the pool whose reused buffers could show an older picture (PLAN §120.2), and
+  *live* counted from the frame that should have been drawn. Judge IMAG on round 102 or later.
+- **What would come next.** §6's phase 1 takes Patterns' own share from about 16 ms to about 10: worth it only once
+  `docs/QUALIFICATION.md` §2 has been read on a real card and the card and display are known not to be the most of it.

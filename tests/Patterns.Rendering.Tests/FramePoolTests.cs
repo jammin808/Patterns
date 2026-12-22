@@ -35,6 +35,68 @@ public class FramePoolTests : IDisposable
         RenderFence.ResetForTests();
     }
 
+    /// <summary>
+    /// Skia keeps an image's texture on the card under the image's own identity and never looks at its pixels again: a
+    /// buffer decoded into a second time and shown under the image it had before draws its first picture on every GPU
+    /// sink. So every frame shown has an identity no frame before it had, through every source's way of showing one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryShownFrameHasAnIdentityOfItsOwnThoughItsBufferIsUsedAgain(bool queued)
+    {
+        using var pool = new FramePool(new SKImageInfo(8, 4, SKColorType.Bgra8888, SKAlphaType.Opaque), 32, 4);
+        var identities = new HashSet<uint>();
+        var slots = new HashSet<int>();
+        for (var frame = 0; frame < 40; frame++)
+        {
+            var slot = pool.Acquire();
+            Assert.True(slot >= 0);
+            Marshal.Copy(Enumerable.Repeat(unchecked((int)(0xFF000000u | (uint)frame)), 32).ToArray(), 0, pool.Pointer(slot), 32);
+            if (queued) pool.Queue(slot);
+            else pool.Decoded(slot);
+            Assert.NotNull(pool.Publish(slot, frame));
+            Assert.True(pool.TryLease(out var lease));
+            Assert.Same(pool.Latest, lease.Image);
+            Assert.True(pool.Owns(lease.Image));
+            Assert.True(identities.Add(lease.Image.UniqueId), $"frame {frame} is shown under an identity an earlier frame had");
+            using var read = lease.Image.PeekPixels();
+            Assert.Equal(new SKColor(0xFF000000u | (uint)frame), read.GetPixelColor(3, 2));                // the image reads the buffer itself: no copy
+            slots.Add(slot);
+        }
+        Assert.True(slots.Count < 40);                                                                  // the buffers did come round again
+    }
+
+    /// <summary>A frame a sink is drawing keeps its image while newer ones are shown; the frame on show, published again, is the same picture under the same image.</summary>
+    [Fact]
+    public void ADrawnFrameKeepsItsImageUntilItsSinkIsDoneWithIt()
+    {
+        using var pool = new FramePool(new SKImageInfo(8, 4, SKColorType.Bgra8888, SKAlphaType.Opaque), 32, 4);
+        var sink = RenderFence.Register("a");
+        var first = pool.Acquire();
+        pool.Publish(first, 0);
+        RenderFence.BeginFrame(sink);
+        Assert.True(pool.TryLease(out var held));
+        Assert.Same(held.Image, pool.Publish(first, 0));
+        var shown = 0;
+        for (var slot = pool.Acquire(); slot >= 0; slot = pool.Acquire(), shown++)
+        {
+            Assert.NotEqual(first, slot);                                                               // its buffer is not the writer's while the frame is open
+            pool.Publish(slot, shown + 1);
+            Assert.NotEqual(IntPtr.Zero, held.Image.Handle);
+        }
+        Assert.Equal(3, shown);                                                                         // every other buffer shown once; the open frame holds them all
+        RenderFence.EndFrame(sink);
+        var again = -1;
+        for (var frame = 12; frame < 20 && again != first; frame++)
+        {
+            again = pool.Acquire();
+            pool.Publish(again, frame);
+        }
+        Assert.Equal(first, again);
+        Assert.Equal(IntPtr.Zero, held.Image.Handle);                                                   // its frame closed and its buffer shown again: the old wrapper is gone, not left to a finaliser
+    }
+
     [Fact]
     public void TheFenceClearsWhenTheFramesThatDrewCloseAndNeverOnTimeAlone()
     {

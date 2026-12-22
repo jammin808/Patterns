@@ -78,6 +78,22 @@ CI (`.github/workflows/build.yml`): `test` and `lifecycle` on Ubuntu, `companion
 the exe launched), `rollback-script`, and `release` on a tag once the smoke lane is green. The
 Windows runner has no GPU, no audio endpoint and one display; what it cannot see is the rig's.
 
+## Checks that fit the change
+
+The maintainer's rule (2026-12-22). A small fix does not wait for every suite; `main` and a round's close always do.
+
+| The change | Before its commit | Before `main`, a round's close or a tag |
+|---|---|---|
+| Papers and words | the tests that read that paper | nothing more |
+| A tool or a CI script | that tool's build and its self-check | nothing more |
+| A small fix inside one project | the build, the touched classes' tests, that project's suite | every suite |
+| Shared code: the core, the wire, rendering, threads, settings on disk | the build and every suite that can reach it | every suite |
+
+- CI runs every suite on every push, whatever changed, and is read before anything goes onto `main`. A red run is mended before
+  the next unit. Small commits are pushed together.
+- In doubt, the change is shared. A fault CI alone finds earns a local test that would have found it.
+- No test is skipped, disabled or weakened by this: it says when each is run, never whether.
+
 ## Where things live
 
 | What | Where |
@@ -110,7 +126,7 @@ Windows runner has no GPU, no audio endpoint and one display; what it cannot see
 ## How a round closes
 
 - **One commit per unit**, subject `Round NN.k: <what landed>` with the reasoning in the body; the
-  maintainer's authorship; every unit validated (build, the suites it touches) before its commit.
+  maintainer's authorship; every unit validated before its commit ("Checks that fit the change").
 - **The papers commit**: `docs/PLAN.md` §NN (the design, the proof, what the round did not do),
   `docs/REVIEW.md` round NN (found, fixed, the items answered, "Walk: …" — a walk row or
   `unwalked`), a `CHANGELOG.md` entry naming the evidence class, `README.md` where the product

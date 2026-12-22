@@ -8,8 +8,8 @@ namespace Patterns.Rendering.Media;
 /// A live source's frames in a fixed set of buffers. Every decoded frame used to be its own
 /// native allocation — a bitmap made, filled, wrapped as an image, and freed a fade later:
 /// at 1080p60 that is half a gigabyte of allocator traffic a second per source, and a source's
-/// memory a function of its rate. Here a source owns four to eight buffers sized once, each
-/// wrapped once as a raster image over its own memory (no copy: the image reads the buffer);
+/// memory a function of its rate. Here a source owns four to eight buffers sized once, and each
+/// shown frame is a raster image over its buffer's memory (no copy: the image reads the buffer);
 /// a decoder takes a free buffer, writes the frame into it (libVLC decodes straight into it,
 /// an NDI frame is copied once), and publishes it; the buffer it replaced is retired with a
 /// <see cref="RenderFence"/> mark and is free again once every frame that drew it has closed. A sink draws through a lease (<see cref="TryLease"/>): under the pool's own
@@ -19,7 +19,10 @@ namespace Patterns.Rendering.Media;
 /// its timestamp and its ownership are one thing. When every buffer is spoken for,
 /// <see cref="Acquire"/> says so rather than waits — the caller keeps a scratch buffer and the old
 /// path for that frame, and the count says how often. A source's memory is then a fixed number
-/// of frames, whatever it plays, and a steady second of video allocates nothing.
+/// of frames, whatever it plays, and a steady second of video allocates no pixels: a shown frame
+/// costs one small wrapper. The wrapper is new at every publish because Skia keeps an image's
+/// texture on the card by the image's identity and takes its pixels to be fixed: a buffer rewritten
+/// under the same image draws the old picture on every GPU sink until the texture is evicted.
 /// </summary>
 public sealed class FramePool : IDisposable
 {
@@ -72,10 +75,13 @@ public sealed class FramePool : IDisposable
                 NativeMemory.Clear(p, bytes);
                 _memory[i] = (IntPtr)p;
             }
-            _images[i] = SKImage.FromPixels(info, _memory[i], rowBytes) ?? throw new InvalidOperationException("Skia would not wrap the buffer");
+            _images[i] = Wrap(i) ?? throw new InvalidOperationException("Skia would not wrap the buffer");
         }
         FramePools.Register(this);
     }
+
+    /// <summary>An image over a buffer's memory as it stands: no copy, an identity of its own.</summary>
+    private SKImage? Wrap(int slot) => SKImage.FromPixels(Info, _memory[slot], RowBytes);
 
     /// <summary>How many buffers a source gets for a budget: at least four (one being written, one on show, two under a fence), at most eight.</summary>
     public static int BuffersFor(long frameBytes, long budgetBytes) => (int)Math.Clamp(budgetBytes / Math.Max(1, frameBytes), MinBuffers, MaxBuffers);
@@ -229,7 +235,8 @@ public sealed class FramePool : IDisposable
     /// now when the caller does not say): the previous frame retires behind a fence mark, the
     /// slot's generation moves on, and a frame decoded but never shown is dropped — a decoder
     /// shows in order, so an older one it skipped will not be shown later. A queued frame is not
-    /// dropped: it waits for its own time.
+    /// dropped: it waits for its own time. The frame gets an image of its own; the slot's last one is
+    /// freed here, where no frame can hold it: the fence cleared the slot before the writer had it.
     /// </summary>
     public SKImage? Publish(int slot, double arrivalClock = -1)
     {
@@ -237,6 +244,12 @@ public sealed class FramePool : IDisposable
         {
             if (_disposed) return null;
             if (_slot[slot] is Slot.Free or Slot.Retired) return null;                              // a slot the buffer let go, or the pool's own fence holds: nothing to show
+            if (slot != _latest)                                                                    // the frame on show, published again, is the same picture under the same image
+            {
+                if (Wrap(slot) is not { } image) return null;
+                _images[slot].Dispose();
+                _images[slot] = image;
+            }
             for (var i = 0; i < Count; i++)
             {
                 if (i != slot && _slot[i] == Slot.Decoded) _slot[i] = Slot.Free;

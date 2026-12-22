@@ -54,6 +54,10 @@ red; no blank frame in the room on the staged reopen.
 |------|---------|-----------------------|------|--------------------|---------------------|--------|-------|
 |      |         |                       |      |                    |                     |        |       |
 
+Round 102 note: use round 102 or later (a reused buffer could draw an older picture before it), with Direct output ticked for the screen.
+For the whole chain, film the stage and the screen in one shot on a phone at 240 frames a second and count the frames between a clap and its
+picture, five times: a frame is 4.2 ms. PLAYER-RESEARCH §9 expects about 75 to 115 ms with both ticks and 175 to 215 without.
+
 ## 3. The thirty-minute soak
 
 **Set up.** A capture card on air, a clip in the preview, three looks; the CSV on (Machine →
@@ -468,6 +472,10 @@ shows the video, not black. A page whose screencast is never accepted is a row w
 Round 78 note: the field's log of 2026-09-18 answered the first question — every rung refused (1× … 20× over
 seven minutes, always E_INVALIDARG) — so the next row should also record the WebView2 runtime version and
 whether the control had a surface (shown, non-zero size) at the first ask (PLAN §96.8).
+Round 102 note: the desk asked for a second screencast beside the first, which the browser refuses at every rung; since 102.2 each ask
+stops the running one first. So the row now expects **no refusal at all**: the status line reads the plain rate from the page's opening and
+through a click to another video. Run `Patterns.exe --verify-runtime` first and copy its `WebView2:` line (the runtime version, the frames a
+second, how a second start was answered). A refusal in the log after round 102 is a new fault, not this one.
 
 | date | machine | build / manifest hash | refusals | rung that took | fps before / after | screenshot shows video | result |
 |------|---------|-----------------------|----------|----------------|--------------------|------------------------|--------|

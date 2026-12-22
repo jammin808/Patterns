@@ -18112,3 +18112,67 @@ The round's verb an output can show is the speaker's message through a Stagewatc
 the Run strip's speaker word, "SPEAKER MESSAGE △ NOT SENT TO STAGEWATCH", when a link drops with a message queued. Not read on a rig: no
 Stagewatch was lost mid-message on a rig this round; the reading is the App fences' on the bench. For 101.3 and 101.6 the reading is the
 Nodes card's line beside Stagewatch's refusal of this desk's context — not read on a rig either. 101.1 and 101.5 have no verb.
+
+## 120. Round 102 — web video: a frame drawn from the card is the frame that arrived, and a page keeps its screencast when it opens the next document
+
+### 120.1 What opened the round, and what the files said
+
+The maintainer, 2026-12-22: "YouTube playback is still poor. Maybe time to fully upgrade the way it works?" A verbal report; no new files in
+`docs/field/`, no machine or symptom named. Before a new way was weighed, the present one was read and measured, since a new way inherits
+every fault outside it. Two faults were found, each enough to look poor alone; both are in what a page, a clip and an NDI source share or in
+how a page is asked. The larger question (another way to take a page's picture) is answered in WEB-VIDEO §7 and is not built.
+
+The field's log of round 78 (§95.1, §96.8), read again: the screencast refused two to five seconds after each page opened, then at every
+retry for seven minutes, always `E_INVALIDARG`. That is the time a page's first navigation completes, which is when the desk asked again.
+
+| Unit | What | Where |
+|---|---|---|
+| 102.1 | An image of its own for every shown frame | `FramePool.Publish` |
+| 102.2 | One screencast ask at a time, each from a stop; the probe asks the real WebView2 the same way | `ScreencastStarter`, `WebFrameSource`, `WebView2Probe` |
+| 102.3 | These papers | — |
+
+### 120.2 A frame drawn from the card is the frame that arrived (102.1)
+
+- **The fault.** `FramePool` made one `SKImage` for each buffer and published it again each time the buffer was filled. Skia takes a raster
+  image's pixels to be fixed and keeps its texture by the image's identity, so a GPU sink drew the texture of an earlier fill until the
+  texture was evicted. A software sink reads the pixels each time and was right, which is why no test saw it.
+- **Measured** (Skia's GL backend on Mesa's software renderer, 1080p, six buffers, 58 shown frames): before, 54 drew an older picture and the
+  run showed four distinct pictures, at a 256 MB and at a 48 MB texture cache; after, none did, 58 distinct, and the cache did not grow. The
+  same Skia code runs over ANGLE on Windows; it was not run there.
+- **The mend.** `Publish` makes a new wrapper over the buffer's memory and frees the old one, which no sink holds (the slot came through the
+  render fence). A wrapper Skia refuses leaves the pool as it was and the frame is dropped. No pixels are copied. The upload is the honest
+  cost: each shown frame goes to the card once for each GPU context that draws it, which the old way skipped by drawing the wrong picture.
+- **Fences:** `FramePoolTests` — a shown frame's identity is new though its buffer is used again, published or queued; a drawn frame keeps
+  its image until its sink is done with it.
+
+### 120.3 One ask at a time, each from a stop (102.2)
+
+- **The fault.** A browser runs one screencast a page, refuses a second start while it runs, and keeps it through navigations, cross-site
+  ones too. The desk asked at the page's making, again at each `NavigationCompleted` and again on the refusal's backoff, with no stop. Every
+  rung of the ladder was refused alike, `_screencastOn` went false and the 20 fps screenshot poll started, while the first screencast went on
+  sending into the same buffer.
+- **Measured** (Chromium 159 on this bench, the same DevTools calls): the second start refused on all three rungs; the screencast at 59 to
+  60 fps through a first and a cross-site navigation with no new ask; with the poll beside it, 41 fps of screencast and 20 screenshots a second;
+  a stop then a start, 60 fps; a stop with none running, accepted; two asks interleaved (stop, stop, start, start), the second refused.
+- **The mend.** `ScreencastStarter` (Core, no browser): every ask stops, then climbs the ladder; an ask made while one runs is made once after
+  it with the latest plan. The restart on a stall, the restart on a new plan, the new document and the backoff all go through it.
+- **Fences:** `ScreencastStarterTests` against a browser that keeps the rule: four documents with no refusal, asks folded into one with the
+  latest ladder, the ladder on a real refusal, a page that goes between two calls.
+- **On the real WebView2:** `--verify-runtime` (CI's `windows-smoke`) asks before its page and after it as the desk does, fails if either is
+  refused, and says the frames a second, how a start beside the running one was answered, and the runtime's version.
+
+### 120.4 The proof, every reader, and what the round did not do
+
+- **Suites:** Core 1,878, Rendering 731, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,101: 3,808. The module 3.25.0, 52 tests.
+- **Readers:** the status line, STATE's `web` row, the Eye, `web_path` and the assistant's facts read the same fields as before; what moves is
+  their values. No verb, field or menu changed.
+- **With AI offline:** nothing here needs a key; pages need the internet as before.
+- **Asked during the round** (the maintainer: "Estimate latency within Patterns. Especially from video capture and camera capture. Could iMag be
+  possible?"): answered by reading in `docs/PLAYER-RESEARCH.md` §9, the measurement in `docs/QUALIFICATION.md` §2. No code.
+- **Not done:** the show laptop (`docs/QUALIFICATION.md` §19 and §22 step 4: unwalked). No new capture path, no change to the yt-dlp route
+  (WEB-VIDEO §7 says what each asks). No sound change.
+
+### 120.5 The rig's reading
+
+The round's row is the Media page's line for a YouTube item on an output: the plain rate, with no "screenshot poll" and no "refused", read
+beside the picture on the TV; and the `WebView2:` line of `--verify-runtime` on that machine.
