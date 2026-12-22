@@ -19,7 +19,7 @@ public sealed class TextLine(SKTextBlob blob, float width, bool shaped = false, 
     /// <summary>The glyphs were placed by a shaper and may overlap; false is a line drawn letter after letter.</summary>
     public bool Shaped { get; } = shaped;
 
-    /// <summary>The letters no font here draws, in the order they come; empty when every letter has a glyph.</summary>
+    /// <summary>The letters no font on this machine draws, each once, in reading order; empty when every one draws.</summary>
     public string Missing { get; } = missing;
 
     /// <summary>The line could not be laid out and is drawn letter after letter instead.</summary>

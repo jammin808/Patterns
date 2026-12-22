@@ -301,7 +301,11 @@
               ToolTip.Tip="Machine, GPUs, screens, current numbers and advice — paste into an email or ticket" />
       <Button Classes="chip" Content="Open app folder" Command="{Binding OpenAppFolderCommand}" Margin="0,0,8,6"
               ToolTip.Tip="Settings, logs, presets and the metrics record live beside Patterns.exe" />
+      <Button Classes="chip" Content="Third-party notices" Command="{Binding ShowNoticesCommand}" Margin="0,0,8,6"
+              ToolTip.Tip="The parts and the fonts Patterns carries that others made, with their licences in full; press again to close" />
     </WrapPanel>
+    <TextBox Name="NoticesBox" Text="{Binding NoticesText, Mode=OneWay}" IsVisible="{Binding NoticesOpen}" IsReadOnly="True" AcceptsReturn="True"
+             TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" MaxHeight="360" Margin="0,0,0,6" />
     <TextBlock Classes="hint tip"
                Text="Everything Windows will say about this machine's graphics, audio and processing, read every half minute on a worker (never on the desk's thread): the Windows edition and build, the CPU and the memory, every graphics adapter with the driver that runs it (NVIDIA's own number derived), every display with its mode, its connector, its encoding and the EDID it presents, every audio endpoint with its shared-mode format, the power plan, hardware GPU scheduling, Game DVR and the overlay planes. The same words are in the support bundle, in STATE (machine.inventory), in RIG STATUS on the wire and in the assistant's facts." />
 

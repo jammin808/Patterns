@@ -936,6 +936,26 @@ public sealed partial class MainViewModel
         }
     }
 
+    private RelayCommand? _showNotices;
+    private bool _noticesOpen;
+
+    /// <summary>The Machine page's <i>Third-party notices</i>: opens the licences' box under the button, and closes it.</summary>
+    public RelayCommand ShowNoticesCommand => _showNotices ??= new RelayCommand(() =>
+    {
+        if (!_noticesOpen && NoticesText.Length == 0)
+        {
+            NoticesText = ThirdPartyNotices.Read();
+            Raise(nameof(NoticesText));
+        }
+        NoticesOpen = !NoticesOpen;
+    });
+
+    /// <summary>Whether the licences' box is open.</summary>
+    public bool NoticesOpen { get => _noticesOpen; private set => Set(ref _noticesOpen, value); }
+
+    /// <summary>What the box shows: read from the exe at the first press, empty before it.</summary>
+    public string NoticesText { get; private set; } = "";
+
     private string BuildMachineOverview(MetricSample s)
     {
         try

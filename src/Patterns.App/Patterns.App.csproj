@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\patterns-256.png" />
+    <!-- The licences the app's parts ask to travel with it: the Machine page shows them. -->
+    <EmbeddedResource Include="..\..\THIRDPARTY-NOTICES.md" LogicalName="THIRDPARTY-NOTICES.md" />
   </ItemGroup>
 
   <ItemGroup>

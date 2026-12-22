@@ -13,7 +13,8 @@ public static class Typefaces
     public static readonly SKTypeface Regular = LoadEmbedded("Inter-Regular.ttf") ?? SKTypeface.Default;
     public static readonly SKTypeface SemiBold = LoadEmbedded("Inter-SemiBold.ttf") ?? SKTypeface.Default;
 
-    private static SKTypeface? LoadEmbedded(string fileName)
+    /// <summary>A typeface from this assembly's own files by its file name; null, and a line in the log, when it does not load.</summary>
+    internal static SKTypeface? LoadEmbedded(string fileName)
     {
         try
         {

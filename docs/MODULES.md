@@ -34,7 +34,7 @@ Patterns.Core        the show: the model, the snapshot bus, the clock, the cues,
 Patterns.Rendering   everything that paints: the engine, the sinks, the generators, the effects,
                      the particles, the frame pools, the picture cache, the render fence, the
                      retired frames, the video seam, the lower-third renderer, the rig-day games,
-                     the fonts                                     → Core, SkiaSharp
+                     the fonts, the line laid out in any script    → Core, SkiaSharp, HarfBuzzSharp
 Patterns.Ndi         the NDI runtime's interop, the receiver, the senders   → Core, Rendering
 Patterns.Arcade      the arcade engine, the games, the audience's board    → Core, Rendering
 Patterns.Devices     the device service and its serial, TCP, UDP and HTTP links with the
