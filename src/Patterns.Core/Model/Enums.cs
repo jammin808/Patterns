@@ -98,6 +98,8 @@ public enum MultiviewSource
     Capture,
     /// <summary>The sandboxed preview — what the desk is building, before a CUT or TAKE (a slate while EDIT SAFE is off).</summary>
     Preview,
+    /// <summary>This machine's own arcade — the game its loop draws, straight from the loop's buffers.</summary>
+    Arcade,
 }
 
 /// <summary>How a pattern canvas maps onto a differently sized sink.</summary>
@@ -184,6 +186,8 @@ public enum MediaSource
     Web,
     /// <summary>A PDF deck — a presentation — shown a page at a time, full frame at its own shape; the click-through turns its pages.</summary>
     Deck,
+    /// <summary>This machine's own arcade — the game its loop draws — straight from the loop's buffers, with no NDI between the game and the wall.</summary>
+    Arcade,
 }
 
 /// <summary>What a picture-in-picture inset shows.</summary>
@@ -191,6 +195,8 @@ public enum PipSource
 {
     NdiFeed,
     Capture,
+    /// <summary>This machine's own arcade, as an inset over the show.</summary>
+    Arcade,
 }
 
 /// <summary>
@@ -222,10 +228,11 @@ public enum VideoDecodingKind
 }
 
 /// <summary>
-/// The effects' quality ladder: Auto steps particles and fractal iterations down when the output
-/// frames run past the hitch line and back up when they are clean; the rest lock a level (Full
-/// never steps, Balanced is level 1, Economy level 2 — for a small laptop from the first minute).
-/// First member is the fallback.
+/// The effects' quality ladder: Auto steps particles and fractal iterations down when an output's
+/// seconds press past its own rate's budget (85 % of the frame slot on the second's p95, three
+/// slots missed, or a stutter) and back up when they are clean, and starts a session where the
+/// last one on this machine settled; the rest lock a level (Full never steps, Balanced is level 1,
+/// Economy level 2 — for a small laptop from the first minute). First member is the fallback.
 /// </summary>
 public enum QualityMode
 {
@@ -381,6 +388,33 @@ public enum ShowMode
     Show,
 }
 
+/// <summary>What this Patterns is to a twin — a second Patterns, on this machine or another, kept in step.</summary>
+/// <summary>
+/// What a process of this build is: the desk, or a node — a separate process of the same exe
+/// (<c>Patterns.exe --node caller</c>) with its own folder, window and crash domain, booting a
+/// fraction of the desk's services, announcing itself on the beacon, driven by the wire.
+/// </summary>
+public enum NodeKind
+{
+    /// <summary>The desk: outputs, engines, the whole rail.</summary>
+    Desk,
+    /// <summary>The show caller's own desk: the Show pages alone, no outputs, cues planned at home and kept in step at the venue.</summary>
+    Caller,
+    /// <summary>The arcade: games and audience play, its picture a source on the wall.</summary>
+    Arcade,
+    /// <summary>A stage display: the timer and the messages, on a machine with nothing else on it.</summary>
+    Timer,
+}
+
+public enum TwinRole
+{
+    Off,
+    /// <summary>This desk runs the show and lets a standby join it and follow.</summary>
+    Main,
+    /// <summary>This desk follows a main with its outputs held closed, ready to take the show.</summary>
+    Standby,
+}
+
 /// <summary>Which graphics card the app should render (and decode video) on.</summary>
 public enum GpuPreferenceKind
 {
@@ -433,6 +467,14 @@ public enum AudioMonitor
 
     /// <summary>Nothing: every clip on the desk silent, whatever it is doing on the screens.</summary>
     Silent,
+}
+
+/// <summary>How an overlay or a layer arrives and leaves (round 63): a fade by default, a cut, or a slide in from the edge it sits at.</summary>
+public enum AppearKind
+{
+    Fade,
+    Cut,
+    Slide,
 }
 
 /// <summary>How one picture becomes the next.</summary>

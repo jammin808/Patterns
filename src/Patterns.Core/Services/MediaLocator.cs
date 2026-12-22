@@ -69,7 +69,12 @@ public static class MediaLocator
         Web,
         /// <summary>A PDF deck rendered a page at a time by the app's PDF renderer.</summary>
         Deck,
+        /// <summary>This machine's own arcade — the game its loop draws — copied from the loop's buffers while a picture wants it.</summary>
+        Arcade,
     }
+
+    /// <summary>The arcade's target word: there is one arcade on a machine, so its mount has one name.</summary>
+    public const string ArcadeTarget = "local";
 
     /// <summary>
     /// One input the show wants mounted right now, in priority order. <paramref name="Format"/> is a
@@ -86,9 +91,50 @@ public static class MediaLocator
         /// </summary>
         public IReadOnlyList<MediaBus> Buses { get; init; } = Array.Empty<MediaBus>();
 
+        /// <summary>A capture device in the low-latency profile: no input buffer, no clock smoothing (<see cref="Model.CaptureFormatConfig.LowLatency"/>).</summary>
+        public bool LowLatency { get; init; }
+
         /// <summary>Which output this mount's sound belongs on; see <see cref="AudioMonitorRule"/>.</summary>
         public AudioDestination Destination { get; init; } = AudioDestination.Program;
+
+        /// <summary>
+        /// Round 77: <see cref="Mute"/> was set by the monitor rule — the picture is on no live
+        /// output, or it is not what the desk listens to — not by the operator. The decoder fades
+        /// such a mount out rather than cutting it, and lifts the mute itself when the picture is
+        /// shown again.
+        /// </summary>
+        public bool RuleMuted { get; init; }
+
+        /// <summary>A web page's armed VT, carried by the look: play from <see cref="StartSeconds"/> when it goes to air.</summary>
+        public bool AutoPlay { get; init; }
+
+        /// <summary>Where the page's video starts from when it goes to air (seconds from the top).</summary>
+        public double StartSeconds { get; init; }
+
+        /// <summary>What the page is treated as — the look's choice, or the address read.</summary>
+        public PageService Service { get; init; } = PageService.Page;
+
+        /// <summary>How the page's frames reach the glass (round 68): buffered smooth, newest-at-once, or judged from the page's rate.</summary>
+        public Media.WebSmoothing Smoothing { get; init; }
+
+        /// <summary>How the page's video is played (round 68.6): the browser, or its stream through the native player where the look asks and the desk can.</summary>
+        public Media.WebPlayVia PlayVia { get; init; }
+
+        /// <summary>A second stream the player plays with the first — a video's sound served apart (the native-player path); "" for none.</summary>
+        public string Slave { get; init; } = "";
+
+        /// <summary>The page's own address when a stream stands in for it (the native-player path): the desk's words name the page, not the stream; "" otherwise.</summary>
+        public string Origin { get; init; } = "";
     }
+
+    /// <summary>
+    /// Round 68.6: the desk's native-player resolution for a page, applied to every web input the
+    /// locator finds whose look asks for it. A page whose stream the desk has found comes back as the
+    /// clip input for that stream — its key kept, so every engine and renderer sees one input and the
+    /// browser is not opened for it; a page still resolving, or one that cannot be, comes back as it
+    /// was. Null (the default, and the tests') leaves every page to the browser.
+    /// </summary>
+    public static Func<WantedInput, WantedInput>? WebResolver { get; set; }
 
     /// <summary>
     /// Every input the snapshot references — the program pattern, each enabled custom-pattern
@@ -105,16 +151,19 @@ public static class MediaLocator
         var state = snap.State;
         var bus = MediaBus.Program;
 
-        void Add(WantedKind kind, string target, bool loop, bool mute, double volumePct, string format = "", double zoom = 100, string clean = "")
+        void Add(WantedKind kind, string target, bool loop, bool mute, double volumePct, string format = "", double zoom = 100, string clean = "",
+            bool autoPlay = false, double start = 0, PageServicePick pick = PageServicePick.Auto, Media.WebSmoothing smoothing = Media.WebSmoothing.Auto,
+            Media.WebPlayVia playVia = Media.WebPlayVia.Browser)
         {
             if (string.IsNullOrWhiteSpace(target)) return;
-            if (kind == WantedKind.Web) target = WebAddress.Normalize(target);
+            if (kind == WantedKind.Web) target = WindowAddresses.Held(WebAddress.Normalize(target));   // round 89: the mount's target is what its key says — never a pass
             var key = kind switch
             {
                 WantedKind.VideoFile => Media.InputKeys.Video(target),
                 WantedKind.Capture => Media.InputKeys.Capture(target),
                 WantedKind.Web => Media.InputKeys.Web(target),
                 WantedKind.Deck => Media.InputKeys.Deck(target),
+                WantedKind.Arcade => Media.InputKeys.Arcade(),
                 _ => Media.InputKeys.Ndi(target),
             };
             if (at.TryGetValue(key, out var already))
@@ -124,10 +173,17 @@ public static class MediaLocator
                 if (!buses[already].Contains(bus)) buses[already].Add(bus);
                 return;
             }
-            if (kind == WantedKind.Capture) format = state.CaptureFormatFor(target);
+            var lowLatency = false;
+            if (kind == WantedKind.Capture)
+            {
+                format = state.CaptureFormatFor(target);
+                lowLatency = state.CaptureLowLatencyFor(target);
+            }
             at[key] = list.Count;
             buses.Add(new List<MediaBus> { bus });
-            list.Add(new WantedInput(key, kind, target, loop, mute, volumePct, format, zoom, clean));
+            list.Add(kind == WantedKind.Web
+                ? new WantedInput(key, kind, target, loop, mute, volumePct, format, zoom, clean) { AutoPlay = autoPlay, StartSeconds = start, Service = WebPresets.Resolve(target, pick), Smoothing = smoothing, PlayVia = playVia }
+                : new WantedInput(key, kind, target, loop, mute, volumePct, format, zoom, clean) { LowLatency = lowLatency });
         }
 
         void FromPattern(PatternConfig p)
@@ -151,7 +207,10 @@ public static class MediaLocator
                         break;
                     case LayerSource.Web:
                         Add(WantedKind.Web, l.WebUrl, false, l.Mute, 0, $"{l.WebWidth}x{l.WebHeight}", l.WebZoomPct,
-                            WebPresets.CleanCss(l.WebUrl, l.WebService, l.WebClean));
+                            WebPresets.CleanCss(l.WebUrl, l.WebService, l.WebClean), l.WebAutoPlay, l.WebStartSeconds, l.WebService, l.WebSmoothing, l.WebPlayVia);
+                        break;
+                    case LayerSource.Arcade:
+                        Add(WantedKind.Arcade, ArcadeTarget, false, true, 0);
                         break;
                 }
             }
@@ -176,10 +235,13 @@ public static class MediaLocator
                         break;
                     case MediaSource.Web:
                         Add(WantedKind.Web, m.WebUrl, false, m.Mute, 0, $"{m.WebWidth}x{m.WebHeight}", m.WebZoomPct,
-                            WebPresets.CleanCss(m.WebUrl, m.WebService, m.WebClean));
+                            WebPresets.CleanCss(m.WebUrl, m.WebService, m.WebClean), m.WebAutoPlay, m.WebStartSeconds, m.WebService, m.WebSmoothing, m.WebPlayVia);
                         break;
                     case MediaSource.Deck:
                         Add(WantedKind.Deck, m.DeckPath, false, true, 0, m.DeckStartPage.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        break;
+                    case MediaSource.Arcade:
+                        Add(WantedKind.Arcade, ArcadeTarget, false, true, 0);
                         break;
                     case MediaSource.Playlist:
                         // Only the active playlist has a "now playing" item; videos never
@@ -206,6 +268,9 @@ public static class MediaLocator
                         case MultiviewSource.Capture:
                             Add(WantedKind.Capture, tile.Input, false, true, 0);
                             break;
+                        case MultiviewSource.Arcade:
+                            Add(WantedKind.Arcade, ArcadeTarget, false, true, 0);
+                            break;
                     }
                 }
             }
@@ -226,8 +291,12 @@ public static class MediaLocator
         var pip = state.Overlays.Pip;
         if (pip.Enabled)
         {
-            if (pip.Source == PipSource.NdiFeed) Add(WantedKind.Ndi, pip.NdiSourceName, false, true, 0);
-            else Add(WantedKind.Capture, pip.CaptureDevice, false, true, 0);
+            switch (pip.Source)
+            {
+                case PipSource.NdiFeed: Add(WantedKind.Ndi, pip.NdiSourceName, false, true, 0); break;
+                case PipSource.Arcade: Add(WantedKind.Arcade, ArcadeTarget, false, true, 0); break;
+                default: Add(WantedKind.Capture, pip.CaptureDevice, false, true, 0); break;
+            }
         }
 
         // The lower third on air: a media element's clip mounts too (silent b-roll unless told otherwise).
@@ -245,7 +314,17 @@ public static class MediaLocator
             }
         }
 
-        for (var i = 0; i < list.Count; i++) list[i] = list[i] with { Buses = buses[i] };
+        var resolve = WebResolver;
+        for (var i = 0; i < list.Count; i++)
+        {
+            var w = list[i] with { Buses = buses[i] };
+            if (resolve is not null && w.Kind == WantedKind.Web && w.PlayVia == Media.WebPlayVia.NativePlayer)
+            {
+                var r = resolve(w);
+                if (r.Key == w.Key) w = r;                                                      // the stream stands in for the page under the page's own key, or the page stays
+            }
+            list[i] = w;
+        }
         return list;
     }
 }

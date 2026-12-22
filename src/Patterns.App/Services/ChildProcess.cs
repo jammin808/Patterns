@@ -9,6 +9,9 @@ public interface IChildHandle : IDisposable
 
     bool HasExited { get; }
 
+    /// <summary>Waits up to <paramref name="milliseconds"/> for the host to leave: true when it has.</summary>
+    bool WaitForExit(int milliseconds);
+
     int ExitCode { get; }
 
     /// <summary>A line to the host's stdin, flushed; false when the host is gone.</summary>
@@ -52,6 +55,7 @@ public sealed class ChildProcess : IDisposable
     private readonly Action<string> _log;
     private readonly Func<DateTime> _clock;
     private SupervisorPolicy _policy = new(maxCrashesInWindow: 5, crashWindowMinutes: 10, stableRunMinutes: 2);
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Stop hands the handle to End, which quits the child and lets the handle go off the caller's thread.")]
     private IChildHandle? _handle;
     private string _payload = "";
     private DateTime _startedUtc;
@@ -346,9 +350,7 @@ public sealed class ChildProcess : IDisposable
         {
             try
             {
-                var deadline = Environment.TickCount64 + 3000;
-                while (!handle.HasExited && Environment.TickCount64 < deadline) Thread.Sleep(25);
-                if (!handle.HasExited) handle.Kill();
+                if (!handle.WaitForExit(3000)) handle.Kill();
             }
             catch
             {

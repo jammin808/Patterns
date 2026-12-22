@@ -1,3 +1,4 @@
+using Patterns.Devices;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -191,6 +192,8 @@ public sealed class ActionRow : Observable
             Raise(nameof(HasPersonValue));
             Raise(nameof(HasLookValue));
             Raise(nameof(HasTextValue));
+            Raise(nameof(HasAddressValue));
+            Raise(nameof(AddressValue));
             Raise(nameof(PickHint));
             Raise(nameof(TargetHint));
             Raise(nameof(ValueHint));
@@ -219,7 +222,33 @@ public sealed class ActionRow : Observable
     /// <summary>The value is a look: the picker lists the looks and has no "as designed" row.</summary>
     public bool HasLookValue => ActionSpec.For(Action.Kind).Value == ValueKind.Look;
 
-    public bool HasTextValue => HasValue && !HasPersonValue;
+    public bool HasTextValue => HasValue && !HasPersonValue && !HasAddressValue;
+
+    /// <summary>Round 89: the value is a page's address (Web page — open an address): its own box, secured when it is left.</summary>
+    public bool HasAddressValue => ActionSpec.For(Action.Kind).Value == ValueKind.Address;
+
+    /// <summary>
+    /// Round 89: the address a step opens, as the show holds it. Set once the box is left (never a keystroke at a time):
+    /// a private address — a Stagewatch window's, one with a pass — is kept on this machine and the step holds
+    /// kept://…, never the pass. The box then shows the held address.
+    /// </summary>
+    public string AddressValue
+    {
+        get => Action.Value;
+        set
+        {
+            var held = _editor.SecureAddress(value ?? "");
+            if (Action.Value == held)
+            {
+                Raise(nameof(AddressValue));      // the box shows what the step holds, not what was typed
+                return;
+            }
+            Action.Value = held;
+            Raise(nameof(AddressValue));
+            Raise(nameof(Value));
+            _editor.OnCueEdited();
+        }
+    }
 
     /// <summary>The picker's placeholder — what a blank value means depends on what is being picked.</summary>
     public string PickHint => HasLookValue ? "Which look…" : "Who… (blank = as designed)";
@@ -252,6 +281,7 @@ public sealed class ActionRow : Observable
         TargetKind.Stinger => "Which VOG or stinger…",
         TargetKind.Part => "Which playlist part…",
         TargetKind.Screen => "Which screen…",
+        TargetKind.Stage => "Where on the preview… (PGM, a screen or a canvas)",
         TargetKind.Canvas => "Which canvas…",
         TargetKind.Stack => "Which list…",
         TargetKind.Music => "Which break music… (blank = resume)",
@@ -261,6 +291,11 @@ public sealed class ActionRow : Observable
         TargetKind.Slot => Action.Kind == ShowActionKind.Announce ? "Which announcement… (blank = the words below)" : "Which advert…",
         TargetKind.Track => "Which track… (blank = play or resume the list)",
         TargetKind.Place => "Where… (blank = every screen)",
+        TargetKind.AudioSource => "Which sound…",
+        TargetKind.AudioDestination => "Which destination…",
+        TargetKind.DeskPage => "Which page or rail… (Cues, Looks, Screens, SHOW, PLAN…)",
+        TargetKind.Preset => "Which lower-thirds preset… (blank = plain)",
+        TargetKind.Clip => "Which clip… (blank = the clip on air)",
         _ => "",
     };
 
@@ -271,7 +306,7 @@ public sealed class ActionRow : Observable
         ValueKind.Text => Action.Kind switch
         {
             ShowActionKind.WebType => "the text typed into the field that has the page's focus",
-            ShowActionKind.DeviceSend => "the line the device expects, e.g. RELAY 1 or SHOW 3",
+            ShowActionKind.DeviceSend => "the device's words — a board: RELAY 1 · a projector: POWER ON, INPUT HDMI 1, SHUTTER ON · Disguise: PLAY, CUE 1.2, TRACK name · Pixera: TIMELINE Main PLAY · OSC: /cue/1/start · HTTP: GET /api/play",
             ShowActionKind.Announce => "the words on screen (when no announcement is chosen above)",
             _ => "the message text",
         },
@@ -280,13 +315,20 @@ public sealed class ActionRow : Observable
         ValueKind.Person => "who: a library entry (blank = as designed)",
         ValueKind.Look => "which look's picture lands on that screen alone",
         ValueKind.WebKey => "an action — next · prev · first · last · present · exit · play · pause · mute · restart · black · white — or a key: ArrowRight · Space · k · Ctrl+Shift+F5",
+        ValueKind.VideoTime => "a point in the video — 1:23 · 83 · 1m23s · 0 for the top — empty for the mark set (or where the player is now); off disarms",
+        ValueKind.ClipPoint => "a point in the clip — 1:23 · 83 from the top, END or END 5 from its end",
+        ValueKind.AudioRouteTo => "the destination — an output's name or its label, NDI <send>, computer — with AT <dB> for a level: Info HDMI AT -6",
+        ValueKind.VogMode => "duck · replace · leave",
         ValueKind.Point => "x y in percent of the page, e.g. 50 50",
         ValueKind.Seconds => Action.Kind is ShowActionKind.FadeToBlack or ShowActionKind.FadeUp
             ? "seconds for the fade, e.g. 2 or 1.5 (blank = the show's transition time)"
-            : "seconds before the end, e.g. 10 (blank = 10)",
+            : Action.Kind is ShowActionKind.LowerThirdShowFor or ShowActionKind.LowerThirdHold
+                ? "seconds on screen, e.g. 8 or 7.5 — or STAY (until hidden)"
+                : "seconds before the end, e.g. 10 (blank = 10)",
         ValueKind.WeatherView => "now · day (the rest of today) · tomorrow",
         ValueKind.Switch => "on · off · toggle",
         ValueKind.Hours => "12 or 24",
+        ValueKind.Role => "main · confidence · info · repeater",
         ValueKind.ClockTime => "a time of day, HH:mm (24-hour), e.g. 14:00",
         ValueKind.PatternKind => "Grid · ColorBars · Media · Particles · Fractal … (the Pattern page's kinds)",
         ValueKind.Address => "https://… or a local HTML file",
@@ -298,7 +340,7 @@ public sealed class ActionRow : Observable
         get
         {
             // A fade with no place is every screen — the picker's first row, not an empty picker.
-            if (Action.Target.Length == 0) return ActionSpec.For(Action.Kind).Target == TargetKind.Place ? TargetChoices.FirstOrDefault(t => t.Id.Length == 0) : null;
+            if (Action.Target.Length == 0) return ActionSpec.For(Action.Kind).Target is TargetKind.Place or TargetKind.Clip ? TargetChoices.FirstOrDefault(t => t.Id.Length == 0) : null;
             // A reference by name (an older show, a hand-typed target) resolves like the validator resolves it.
             return TargetChoices.FirstOrDefault(t => t.Id == Action.Target)
                    ?? TargetChoices.FirstOrDefault(t => string.Equals(t.Label, Action.Target, StringComparison.OrdinalIgnoreCase))
@@ -371,7 +413,7 @@ public sealed class CueEditor : Observable
     public static readonly IReadOnlyList<PickItem> KindChoices =
         ActionSpec.CueKinds.Select(k => new PickItem(k.ToString(), ActionSpec.Label(k))).ToList();
 
-    private readonly AppServices _s;
+    private readonly IRunHost _s;
     private readonly Action<string> _status;
     private readonly DispatcherTimer _revalidate;
     private CueStackConfig? _selectedStack;
@@ -381,11 +423,14 @@ public sealed class CueEditor : Observable
     private string _stackNotesText = "";
     private ObservableCollection<CueActionConfig>? _watchedActions;
 
-    public CueEditor(AppServices services, Action<string> status)
+    /// <summary>Round 89: a step's address as the show holds it — a private one kept on this machine (kept://…), never its pass.</summary>
+    internal string SecureAddress(string address) => _s.WebPasses.Secure(address);
+
+    public CueEditor(IRunHost services, Action<string> status)
     {
         _s = services;
         _status = status;
-        _revalidate = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _revalidate = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromMilliseconds(300));
         _revalidate.Tick += (_, _) =>
         {
             _revalidate.Stop();
@@ -436,7 +481,7 @@ public sealed class CueEditor : Observable
             if (SelectedCue is null || name is null || !Enum.TryParse<ShowActionKind>(name, out var kind)) return;
             SelectedCue.Actions.Add(new CueActionConfig { Kind = kind });
             OnCueEdited();
-            var needsTarget = ActionSpec.For(kind).Target is not (TargetKind.None or TargetKind.Page or TargetKind.Device or TargetKind.Place) && kind != ShowActionKind.Announce;
+            var needsTarget = ActionSpec.For(kind).Target is not (TargetKind.None or TargetKind.Page or TargetKind.Device or TargetKind.Place or TargetKind.Clip) && kind != ShowActionKind.Announce;
             _status($"{SelectedCue.Number}: {ActionSpec.Label(kind)} added{(needsTarget ? " — pick its target below" : "")}.");
         });
 
@@ -675,6 +720,7 @@ public sealed class CueEditor : Observable
         {
             if (!append) stack.Cues.Clear();
             foreach (var cue in result.Cues) stack.Cues.Add(cue);
+            _s.WebPasses.SecureShow(_s.State);   // round 89: a sheet's page addresses land as the show holds them — a pass kept on this machine
         });
         if (!append)
         {
@@ -825,13 +871,21 @@ public sealed class CueEditor : Observable
             }
             case TargetKind.Screen:
             {
-                var known = _s.Screens.All;
+                var known = _s.Screens;
                 return Rig.OrderedLivePlacements(state, known)
                     .Select((x, i) => new PickItem(x.Placement.ScreenId, $"{i + 1} · {Rig.LabelFor(x.Placement, x.Info)}"));
             }
+            case TargetKind.Stage:
+            {
+                // The programme first — the tile most often staged on — then every screen and canvas.
+                var items = new List<PickItem> { new("PGM", "PGM · the programme") };
+                items.AddRange(ChoicesFor(TargetKind.Screen));
+                items.AddRange(ChoicesFor(TargetKind.Canvas));
+                return items;
+            }
             case TargetKind.Canvas:
             {
-                var groups = Rig.CanvasGroups(state, _s.Screens.All);
+                var groups = Rig.CanvasGroups(state, _s.Screens);
                 var items = new List<PickItem>();
                 for (var i = 0; i < groups.Count; i++)
                 {
@@ -866,16 +920,20 @@ public sealed class CueEditor : Observable
                     new("", "Every screen (the blackout, faded)"),
                     new(FadeScope.Focused.Words, "The focused wall tile"),
                     new(FadeScope.Ticked.Words, "The ticked wall tiles"),
-                    new(FadeScope.Groups.Words, "The ticked groups"),
+                    new(FadeScope.Groups.Words, "The ticked tiles' groups (main, confidence, info)"),
+                    new(FadeScope.GroupOf(ScreenRole.Main).Words, "The main screens"),
+                    new(FadeScope.GroupOf(ScreenRole.Confidence).Words, "The confidence screens"),
+                    new(FadeScope.GroupOf(ScreenRole.Info).Words, "The info screens"),
+                    new(FadeScope.Canvases.Words, "The ticked joined canvases"),
                 };
-                var known = _s.Screens.All;
+                var known = _s.Screens;
                 var groups = Rig.CanvasGroups(state, known);
                 for (var i = 0; i < groups.Count; i++)
                 {
                     var key = CanvasNameConfig.KeyFor(groups[i].Select(m => m.ScreenId));
                     var letter = ((char)('A' + i)).ToString();
                     var name = state.Output.CanvasNames.FirstOrDefault(c => c.MemberKey == key)?.Name;
-                    items.Add(new PickItem($"GROUP {letter}", $"Group {letter} · {(string.IsNullOrWhiteSpace(name) ? $"Canvas {letter}" : name)}"));
+                    items.Add(new PickItem($"CANVAS {letter}", $"Canvas {letter} · {(string.IsNullOrWhiteSpace(name) ? $"Canvas {letter}" : name)}"));   // round 81: a joined canvas is a canvas, never a group
                 }
                 var n = 0;
                 foreach (var (placement, info) in Rig.OrderedLivePlacements(state, known))
@@ -883,6 +941,20 @@ public sealed class CueEditor : Observable
                     n++;
                     items.Add(new PickItem($"SCREEN {n}", $"Screen {n} · {Rig.LabelFor(placement, info)}"));
                 }
+                return items;
+            }
+            case TargetKind.AudioSource:
+                return AudioRouting.Sources(state).Select(src => new PickItem(src.Id, src.Label));
+            case TargetKind.AudioDestination:
+                // The show's own rows first, then what this machine has: a cue names a destination by its key, its label reads the same on the wire.
+                return AudioRouting.Destinations(state, _s.OutputDeviceNames)
+                    .Select(d => new PickItem(d.Key, d.Configured ? d.Label : $"{d.Label} (not routed yet)"));
+            case TargetKind.Clip:
+            {
+                // The clip on air first — what a clip verb means with no key — then the Library's clips by the key STATE videos[] gives each once it is mounted.
+                var items = new List<PickItem> { new("", "The clip on air") };
+                items.AddRange(state.MediaLibrary.Where(m => m.IsVideo && m.Path.Length > 0)
+                    .Select(m => new PickItem(Patterns.Core.Media.InputKeys.Video(m.Path), m.Name.Length > 0 ? $"{m.Name} · {VideoClock.NameOfKey(m.Path)}" : VideoClock.NameOfKey(m.Path))));
                 return items;
             }
             case TargetKind.Page:
@@ -906,11 +978,55 @@ public sealed class CueEditor : Observable
         }
     }
 
-    /// <summary>An action or field changed: re-read the summary and the checks soon (debounced).</summary>
+    /// <summary>
+    /// An action or field changed: the rows re-read what depends on it and the checks run soon
+    /// (debounced). In place, never a rebuild: the rows are the cue's own steps, one each, and
+    /// rebuilding them tore the TextBox the operator was typing a value into out from under the
+    /// hand on every keystroke — one character per click. The row that changed has already raised
+    /// its own properties; what the others share is their timing and their choices.
+    /// </summary>
     public void OnCueEdited()
     {
-        RebuildActionRows();
+        SyncActionRows();
+        foreach (var row in ActionRows)
+        {
+            row.RefreshChoices();
+            row.RefreshTiming();
+        }
         ScheduleRevalidate();
+    }
+
+    /// <summary>
+    /// The rows brought level with the cue's steps: a step added gets a row at its place, a step
+    /// removed loses its row, a step moved takes its row with it — and every row whose step is still
+    /// there is the same object, so the box the operator is typing into stays under the hand.
+    /// </summary>
+    private void SyncActionRows()
+    {
+        if (SelectedCue is null)
+        {
+            ActionRows.Clear();
+            return;
+        }
+        var actions = SelectedCue.Actions;
+        for (var i = ActionRows.Count - 1; i >= 0; i--)
+        {
+            if (!actions.Contains(ActionRows[i].Action)) ActionRows.RemoveAt(i);
+        }
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var at = -1;
+            for (var j = 0; j < ActionRows.Count; j++)
+            {
+                if (ReferenceEquals(ActionRows[j].Action, actions[i]))
+                {
+                    at = j;
+                    break;
+                }
+            }
+            if (at < 0) ActionRows.Insert(i, new ActionRow(this, actions[i]));
+            else if (at != i) ActionRows.Move(at, i);
+        }
     }
 
     /// <summary>A wait changed: every row below it now runs at a different second.</summary>
@@ -949,8 +1065,18 @@ public sealed class CueEditor : Observable
 
     private void ScheduleRevalidate()
     {
+        if (_closed) return;                                                // a change after the close arms nothing: a running timer would root the desk
         _revalidate.Stop();
         _revalidate.Start();
+    }
+
+    private bool _closed;
+
+    /// <summary>The window closed: a revalidation still pending is dropped, and none is scheduled again (round 64).</summary>
+    public void StopTimers()
+    {
+        _closed = true;
+        _revalidate.Stop();
     }
 
     /// <summary>Brings the rows level with the list and runs the validator now.</summary>

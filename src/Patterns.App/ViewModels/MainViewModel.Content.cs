@@ -3,15 +3,17 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
-using Patterns.Core.Ndi;
-using Patterns.Core.Particles;
+using Patterns.Ndi;
+using Patterns.Rendering.Particles;
 using Patterns.Core.Media;
-using Patterns.Core.Rendering;
+using Patterns.Rendering.Media;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
 
@@ -24,13 +26,19 @@ public sealed partial class MainViewModel
     public RelayCommand<LayerConfig> BrowseLayerImageCommand { get; }
     public RelayCommand<LayerConfig> BrowseLayerVideoCommand { get; }
 
-    /// <summary>The pattern the PREVIEW pane shows, in the live model: the target's own, its source's when it repeats one, else the program.</summary>
+    /// <summary>
+    /// The pattern the PREVIEW pane shows, in the live model: the target's own, its source's when it repeats
+    /// one, else the program. While the sandbox is open, the sandbox's PVW rule (round 81): its own picture
+    /// while the target is OWN, else the programme's preview — the picture the tile's miniature draws and a
+    /// TAKE puts up.
+    /// </summary>
     public PatternConfig PreviewPattern
     {
         get
         {
             var id = _services.PreviewScreenId;
             if (id is null) return State.Pattern;
+            if (_services.Sandbox.Active) return _services.Sandbox.PvwPicture(id);
             id = ScreenRoles.ResolveMirror(State, id);
             if (!ContentTargets.UsesOwnPattern(State, id)) return State.Pattern;
             return State.Independent.FirstOrDefault(a => a.ScreenId == id)?.Pattern ?? State.Pattern;
@@ -73,7 +81,7 @@ public sealed partial class MainViewModel
     public Func<HitKind, PlaceEditor.PlacedBox?>? PreviewBox { get; set; }
 
     private PlaceEditor PlaceFor(HitKind kind)
-        => new(() => AnchoredOf(kind), () => PreviewBox?.Invoke(kind));
+        => new(() => AnchoredOf(kind), () => PreviewBox?.Invoke(kind), _services.BulkEdit);
 
     /// <summary>The place editors the overlay pages' pixel rows bind to — one per overlay, built once.</summary>
     public PlaceEditor ClockPlace => _clockPlace ??= PlaceFor(HitKind.Clock);
@@ -154,207 +162,39 @@ public sealed partial class MainViewModel
         _ => null,
     };
 
-    /// <summary>Puts a draggable thing at a place (the same units <see cref="DragPlaceOf"/> reads); the model publishes, the panes follow.</summary>
+    /// <summary>
+    /// Puts a draggable thing at a place (the same units <see cref="DragPlaceOf"/> reads); the
+    /// model publishes, the panes follow. The pair lands as one edit: this runs on every pointer
+    /// move, and two writes were two publishes — two copies of the section and two rounds of
+    /// side effects — for one movement of the hand.
+    /// </summary>
     public void DragPlace(HitKind kind, double x, double y)
     {
         if (AnchoredOf(kind) is { } placed)
         {
-            placed.OffsetXPct = x;
-            placed.OffsetYPct = y;
+            BulkEdit(() =>
+            {
+                placed.OffsetXPct = x;
+                placed.OffsetYPct = y;
+            });
             return;
         }
         var p = PreviewPattern;
         switch (kind)
         {
-            case HitKind.Layer1: p.Layer1.XPct = x; p.Layer1.YPct = y; break;
-            case HitKind.Layer2: p.Layer2.XPct = x; p.Layer2.YPct = y; break;
+            case HitKind.Layer1:
+                BulkEdit(() => { p.Layer1.XPct = x; p.Layer1.YPct = y; });
+                break;
+            case HitKind.Layer2:
+                BulkEdit(() => { p.Layer2.XPct = x; p.Layer2.YPct = y; });
+                break;
         }
     }
 
-    // ---- the area of interest: a crop picked on the PREVIEW pane ----------------------------
-
-    private bool _cropPickActive;
-    private string _cropSummary = "The whole picture.";
-
-    /// <summary>PICK ON PREVIEW: the next drag on the PREVIEW pane draws a box around the part of the input to keep.</summary>
-    public bool CropPickActive
-    {
-        get => _cropPickActive;
-        set
-        {
-            if (!Set(ref _cropPickActive, value)) return;
-            if (value) StatusMessage = "Drag a box on the PREVIEW pane around the part of the picture to keep — a second pick refines it.";
-        }
-    }
-
-    /// <summary>What the area of interest keeps, in words, for the Media page.</summary>
-    public string CropSummary { get => _cropSummary; private set => Set(ref _cropSummary, value); }
-
-    /// <summary>
-    /// A box drawn on the picture as the PREVIEW pane showed it — its sides as shares (0–1) of the
-    /// visible part — becomes the area of interest of the pattern the pane shows; the sides compose
-    /// with any crop already there, so a second pick refines the first.
-    /// </summary>
-    public void ApplyCropBand(double left01, double top01, double right01, double bottom01)
-    {
-        var m = PreviewPattern.Media;
-        var next = m.Crop.Within(left01, top01, right01, bottom01);
-        BulkEdit(() =>
-        {
-            m.CropLeftPct = next.LeftPct;
-            m.CropTopPct = next.TopPct;
-            m.CropRightPct = next.RightPct;
-            m.CropBottomPct = next.BottomPct;
-        });
-        CropPickActive = false;
-        RefreshCropSummary();
-        StatusMessage = $"Area of interest set — {CropSummary} {(IsSandboxActive ? "In the preview; CUT or TAKE puts it on air." : "On air.")}";
-    }
-
-    /// <summary>The whole picture again.</summary>
-    public void ClearCrop()
-    {
-        var m = ActivePattern.Media;
-        BulkEdit(() =>
-        {
-            m.CropLeftPct = 0;
-            m.CropTopPct = 0;
-            m.CropRightPct = 0;
-            m.CropBottomPct = 0;
-        });
-        RefreshCropSummary();
-        StatusMessage = "The whole picture again.";
-    }
-
-    /// <summary>A starting point to refine with a pick: "top:8", "right:25", "bottom:12", "left:20" cut one side; "centre:80" keeps the middle share.</summary>
-    public void ApplyCropPreset(string preset)
-    {
-        var parts = preset.Split(':');
-        if (parts.Length != 2 || !double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pct)) return;
-        var m = ActivePattern.Media;
-        BulkEdit(() =>
-        {
-            switch (parts[0].Trim().ToLowerInvariant())
-            {
-                case "top": m.CropTopPct = pct; break;
-                case "bottom": m.CropBottomPct = pct; break;
-                case "left": m.CropLeftPct = pct; break;
-                case "right": m.CropRightPct = pct; break;
-                case "centre":
-                case "center":
-                {
-                    var cut = Math.Max(0, (100 - pct) / 2);
-                    m.CropLeftPct = cut;
-                    m.CropRightPct = cut;
-                    m.CropTopPct = cut;
-                    m.CropBottomPct = cut;
-                    break;
-                }
-            }
-        });
-        RefreshCropSummary();
-    }
-
-    private void RefreshCropSummary()
-    {
-        var m = ActivePattern.Media;
-        var words = m.Crop.Summary();
-        var quarter = m.RotateQuarters % 4;
-        var turn = quarter != 0 ? $" Turned {quarter * 90}°." : "";
-        var flip = m.FlipHorizontal && m.FlipVertical ? " Mirrored and upside down."
-            : m.FlipHorizontal ? " Mirrored."
-            : m.FlipVertical ? " Upside down." : "";
-        CropSummary = words + turn + flip;
-    }
+    /// <summary>The Media page: sources, crop, playlist, live inputs, web pages and decks.</summary>
+    public MediaPage Media { get; }
 
     private void BulkEdit(Action edit) => _services.BulkEdit(edit);
-
-    // ---- web pages inside the engine -----------------------------------------------
-
-    private string _webTypedText = "";
-    public string WebTypedText { get => _webTypedText; set => Set(ref _webTypedText, value ?? ""); }
-
-    private string _webControlsTarget = "";
-    /// <summary>Which page the PAGE CONTROLS drive, in words.</summary>
-    public string WebControlsTarget { get => _webControlsTarget; private set => Set(ref _webControlsTarget, value); }
-
-    private string _webPageStatus = "";
-    public string WebPageStatus { get => _webPageStatus; private set => Set(ref _webPageStatus, value); }
-
-    private string _lastWebKey = "";
-
-    /// <summary>The desk pointed at a page on the PREVIEW pane: the controls follow it.</summary>
-    public void NoteWebPage(string key)
-    {
-        if (key.Length == 0 || key == _lastWebKey) return;
-        _lastWebKey = key;
-        RefreshWebControls();
-    }
-
-    /// <summary>The page the controls drive: the one last pointed at while it is mounted, else the pattern's page, else its first web layer.</summary>
-    public string CurrentWebKey()
-    {
-        if (_lastWebKey.Length > 0 && InputBus.For(_lastWebKey) is IWebSource) return _lastWebKey;
-        var p = ActivePattern;
-        if (p.Kind == PatternKind.Media && p.Media.Source == MediaSource.Web && p.Media.WebUrl.Length > 0) return InputKeys.Web(p.Media.WebUrl);
-        foreach (var l in new[] { p.Layer1, p.Layer2 })
-        {
-            if (l.Enabled && l.Source == LayerSource.Web && l.WebUrl.Length > 0) return InputKeys.Web(l.WebUrl);
-        }
-        return "";
-    }
-
-    public IWebSource? CurrentWebSource() => InputBus.For(CurrentWebKey()) as IWebSource;
-
-    /// <summary>The Media page shows the page controls while a page is in play somewhere the desk can reach.</summary>
-    public bool HasWebPage => CurrentWebKey().Length > 0;
-
-    private bool _keysToPage;
-
-    /// <summary>
-    /// KEYS → PAGE: the keyboard belongs to the page the controls drive — F5 starts a PowerPoint,
-    /// the arrows move a deck, k plays a YouTube video, a search box or a sign-in takes typing —
-    /// until the chip or Ctrl+Alt+K ends it. The desk's own shortcuts (F-keys, Space, D, Enter) wait meanwhile.
-    /// </summary>
-    public bool KeysToPage
-    {
-        get => _keysToPage;
-        set
-        {
-            if (value && CurrentWebSource() is null)
-            {
-                Raise(nameof(KeysToPage));   // the chip springs back
-                StatusMessage = HasWebPage
-                    ? "The page is still opening — try KEYS → PAGE again in a moment."
-                    : "No web page to type at — put one on the pattern or a layer first.";
-                return;
-            }
-            if (_keysToPage == value) return;
-            _keysToPage = value;
-            Raise(nameof(KeysToPage));
-            StatusMessage = value
-                ? $"KEYS → PAGE: every key goes to {WebAddress.ShortName(CurrentWebKey()[4..])} — F-keys, Space and Enter too. Press the chip or Ctrl+Alt+K to get the desk's keys back."
-                : "KEYS → PAGE off — the desk has its keys again.";
-        }
-    }
-
-    /// <summary>A chord from the desk's keyboard to the page the controls drive (KEYS → PAGE).</summary>
-    public void SendKeyToPage(string chord)
-    {
-        if (CurrentWebSource() is { } page) page.PressKey(chord);
-        else KeysToPage = false;
-    }
-
-    private string _webPresetNote = "";
-    /// <summary>The pattern's page service — YouTube, Google Slides… — and what FULL FRAME does to its address; "" for a plain page.</summary>
-    public string WebPresetNote { get => _webPresetNote; private set => Set(ref _webPresetNote, value); }
-
-    private bool _webCanFullFrame;
-    public bool WebCanFullFrame { get => _webCanFullFrame; private set => Set(ref _webCanFullFrame, value); }
-
-    private string _webCleanNote = "";
-    /// <summary>What CLEAN takes off this page, in a line — read before ticking it.</summary>
-    public string WebCleanNote { get => _webCleanNote; private set => Set(ref _webCleanNote, value); }
 
     /// <summary>Auto, or the service the operator named — for both page pickers.</summary>
     public EnumItem[] PageServices => Lists.PageServices;
@@ -424,82 +264,6 @@ public sealed partial class MainViewModel
         Raise(nameof(TransitionNote));
     }
 
-    /// <summary>The actions the page the controls drive answers to — NEXT, PLAY, PRESENT… — from its service.</summary>
-    public ObservableCollection<WebActionChip> WebPageActions { get; } = new();
-
-    private string _webActionsFor = "";
-
-    /// <summary>An action chip on the page the controls drive: "next", "play", "present"… or a key chord.</summary>
-    public void RunWebAction(string idOrKey)
-    {
-        if (CurrentWebSource() is not { } page)
-        {
-            StatusMessage = "No web page to drive — put one on the pattern or a layer first.";
-            return;
-        }
-        var name = State.InputLabel(CurrentWebKey(), WebAddress.ShortName(page.CurrentUrl));
-        Report(WebActions.Press(page, name, idOrKey));
-    }
-
-    private void SyncWebActions(string url)
-    {
-        var preset = url.Length == 0 ? null : WebPresets.For(url);
-        var stamp = preset?.Service.ToString() ?? "";
-        if (stamp == _webActionsFor) return;
-        _webActionsFor = stamp;
-        WebPageActions.Clear();
-        if (preset is null) return;
-        foreach (var a in preset.Actions)
-        {
-            var hint = a.Hint.Length > 0 ? a.Hint : a.IsScript ? $"Through {preset.Name}'s own player" : "Key " + a.Chord;
-            WebPageActions.Add(new WebActionChip(a.Id, a.Label.ToUpperInvariant(), hint));
-        }
-    }
-
-    private string _savedWebPick = "";
-
-    /// <summary>The saved pages combo on the Media page: picking one puts it in the pattern's page box.</summary>
-    public string? SavedWebPick
-    {
-        get => _savedWebPick;
-        set
-        {
-            var pick = value ?? "";
-            if (pick == _savedWebPick) return;
-            _savedWebPick = pick;
-            if (pick.Length > 0) ActivePattern.Media.WebUrl = pick;
-            Raise(nameof(SavedWebPick));
-        }
-    }
-
-    /// <summary>Keeps the PAGE CONTROLS block honest: which page, whether it is up, what it shows. Cheap; runs on the 1 s poll.</summary>
-    private void RefreshWebControls()
-    {
-        var key = CurrentWebKey();
-        // The service line and the FULL FRAME offer follow the pattern's address, not the page pointed at.
-        var address = ActivePattern.Kind == PatternKind.Media && ActivePattern.Media.Source == MediaSource.Web ? ActivePattern.Media.WebUrl : "";
-        var pick = ActivePattern.Media.WebService;
-        WebPresetNote = address.Length > 0 ? WebPresets.Note(address, pick) : "";
-        WebCanFullFrame = address.Length > 0 && WebPresets.CanFullFrame(address, pick);
-        WebCleanNote = address.Length > 0 ? WebPresets.CleanNote(address, pick) : "";
-        Raise(nameof(HasWebPage));
-        if (key.Length == 0)
-        {
-            WebControlsTarget = "";
-            WebPageStatus = "";
-            if (KeysToPage) KeysToPage = false;
-            SyncWebActions("");
-            return;
-        }
-        var page = InputBus.For(key) as IWebSource;
-        var name = State.InputLabel(key, WebAddress.ShortName(key[4..]));
-        WebControlsTarget = $"Controls drive: {name}" + (_lastWebKey == key ? " (the page you pointed at)" : "");
-        WebPageStatus = page is null
-            ? WebInput.AvailabilityNote.Length > 0 ? WebInput.AvailabilityNote : "Opening…"
-            : $"{page.StatusText}{(page.Title.Length > 0 ? " — " + page.Title : "")} · {page.CurrentUrl}";
-        SyncWebActions(page?.CurrentUrl is { Length: > 0 } current ? current : key[4..]);
-    }
-
     // ---- pattern editing target ---------------------------------------------
 
     public ObservableCollection<EditTarget> EditTargets { get; } = new() { new EditTarget("Program", null) };
@@ -509,18 +273,27 @@ public sealed partial class MainViewModel
         get => _editTarget;
         set
         {
+            var previous = _editTarget;
             if (value is not null && Set(ref _editTarget, value))
             {
+                // Round 67: the target's picture the editors write into. A target that follows the
+                // programme gets an inert copy of it (nothing jumps, nothing publishes a change) and a
+                // watch on that copy: the first edit makes the target its own. Leaving a target whose
+                // copy was never edited takes the copy away again, so the show file never gathers them.
+                if (previous?.ScreenId is { } left && left != value.ScreenId) DropUnusedStaging(left);
+                if (value.ScreenId is { } id) EnsureStaged(id);
+                _services.EditingTargetId = value.ScreenId;                                    // round 78: the tiles' PVWs follow the editors
                 Raise(nameof(ActivePattern));
                 Raise(nameof(EditTargetBanner));
                 Raise(nameof(CanvasInfo));
                 Raise(nameof(ShowCanvasPanel));
+                RaiseLibrarySelection();                                                        // round 73: the strip's "where" follows the target
                 // The panes follow the editors: a target with its own pattern is selected with
                 // it; "Program" keeps the selected tile unless that tile shows its own picture.
                 if (value.ScreenId is not null) SelectTarget(value.ScreenId);
                 else if (_selectedTargetId is { } selected && ContentTargets.UsesOwnPattern(State, selected)) SelectTarget(null);
                 RefreshSwitcherTiles();
-                RaisePlaylistSection();
+                Media.RaisePlaylistSection();
             }
         }
     }
@@ -541,6 +314,63 @@ public sealed partial class MainViewModel
 
     public bool ShowEditTargets => EditTargets.Count > 1;
 
+    // ---- own on the first edit (round 67.5) ----------------------------------------
+
+    private readonly Dictionary<string, (PatternConfig Pattern, ChangeTracker Watch)> _editWatches = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The target's own assignment, or an inert copy of the programme when it still follows it — and
+    /// a watch on that pattern, so the first edit flips the target to its own picture at once.
+    /// </summary>
+    private void EnsureStaged(string id)
+    {
+        if (!ContentTargets.IsInRig(State, id)) return;
+        if (State.Independent.All(x => x.ScreenId != id)) _services.BulkEdit(() => ContentTargets.EnsureAssignment(State, id));
+        ArmEditWatch(id);
+    }
+
+    private void ArmEditWatch(string id)
+    {
+        var assignment = State.Independent.FirstOrDefault(x => x.ScreenId == id);
+        if (assignment is null) return;
+        if (_editWatches.TryGetValue(id, out var have) && ReferenceEquals(have.Pattern, assignment.Pattern)) return;
+        var pattern = assignment.Pattern;
+        // Wired once per pattern object, zero per-frame cost; runtime-only chrome on the pattern never counts as an edit.
+        _editWatches[id] = (pattern, new ChangeTracker(pattern, () => OnStagedEdited(id, pattern), onRuntimeOnlyChanged: static () => { }));
+    }
+
+    /// <summary>An edit landed on the target's staged copy: it is the target's own picture from this moment.</summary>
+    private void OnStagedEdited(string id, PatternConfig pattern)
+    {
+        if (_editTarget?.ScreenId != id) return;                                        // a stale watch: not the target being edited
+        if (ContentTargets.UsesOwnPattern(State, id)) return;
+        var assignment = State.Independent.FirstOrDefault(x => x.ScreenId == id);
+        if (assignment is null || !ReferenceEquals(assignment.Pattern, pattern)) return;
+        _services.BulkEdit(() =>
+        {
+            assignment.PinnedByTake = false;                                              // the operator chose this picture — it stays
+            ContentTargets.SetOwnPattern(State, id, true);
+        });
+        RefreshSwitcherTiles();                                                           // OWN lights on the tile at once
+        Raise(nameof(EditTargetBanner));
+        Raise(nameof(CanvasInfo));
+        _services.Eye.Refresh();                                                          // the Eye's screen word follows on the same press
+        StatusMessage = $"{TargetTitle(id)} is its own picture now — the programme and every other screen are untouched.";
+    }
+
+    /// <summary>A target left without an edit: its inert copy goes; a pin or an own picture stays.</summary>
+    private void DropUnusedStaging(string id)
+    {
+        if (ContentTargets.UsesOwnPattern(State, id)) return;
+        var assignment = State.Independent.FirstOrDefault(x => x.ScreenId == id);
+        if (assignment is null || assignment.PinnedByTake) return;
+        _services.BulkEdit(() => State.Independent.Remove(assignment));
+        _editWatches.Remove(id);
+    }
+
+    /// <summary>"2 · Comfort", "A · Main wall" — the wall's name for a target.</summary>
+    private string TargetTitle(string id) => Rig.Geometry(State, _services.Screens.All).LabelFor(State, id);
+
     private void EnsureAssignmentsForCustomScreens()
     {
         foreach (var p in State.Output.Placements.Where(p => p.UseCustomPattern))
@@ -553,26 +383,29 @@ public sealed partial class MainViewModel
         }
     }
 
-    private void EnsureAssignment(string targetId) => ContentTargets.EnsureAssignment(State, targetId);
+    internal void EnsureAssignment(string targetId) => ContentTargets.EnsureAssignment(State, targetId);
 
-    private void RebuildEditTargets()
+    internal void RebuildEditTargets()
     {
-        RefreshAdoptTargets();
+        Screens.RefreshAdoptTargets();
         var current = _editTarget?.ScreenId;
         EditTargets.Clear();
         EditTargets.Add(new EditTarget("Program", null));
-        // A joined canvas with its own pattern is an edit target like a screen. A member screen
-        // keeps its own entry too (its pattern is what the screen shows when split off again).
+        // Round 67: every target of the wall is an editing target — a joined canvas and every screen
+        // that stands alone — whether it shows its own picture yet or follows the programme (its first
+        // edit makes it its own). A repeater draws its source's picture and is never one.
         var groups = CanvasGroups();
+        var grouped = groups.SelectMany(g => g).Select(m => m.ScreenId).ToHashSet(StringComparer.Ordinal);
         for (var i = 0; i < groups.Count; i++)
         {
             var key = CanvasNameConfig.KeyFor(groups[i].Select(m => m.ScreenId));
-            if (!ContentTargets.UsesOwnPattern(State, key)) continue;
             var letter = ((char)('A' + i)).ToString();
             EditTargets.Add(new EditTarget($"Canvas {letter} — {CanvasNameFor(groups[i], letter)}", key));
         }
-        foreach (var p in State.Output.Placements.Where(p => p.UseCustomPattern))
+        foreach (var p in State.Output.Placements)
         {
+            if (grouped.Contains(p.ScreenId) && !p.UseCustomPattern) continue;          // a member's own entry stays while it has a picture of its own
+            if (p.MirrorOf.Length > 0 && ContentTargets.IsInRig(State, p.MirrorOf)) continue;
             var info = LiveInfo(p);
             if (info is not null)
             {
@@ -589,6 +422,7 @@ public sealed partial class MainViewModel
         if (wanted.ScreenId == _editTarget?.ScreenId)
         {
             _editTarget = wanted;
+            if (wanted.ScreenId is { } kept) EnsureStaged(kept);                        // its copy may have gone with the rig change
             Raise(nameof(EditTarget));
             Raise(nameof(EditTargetBanner));
         }
@@ -602,7 +436,7 @@ public sealed partial class MainViewModel
 
     // ---- media library ------------------------------------------------------
 
-    private void AddToMediaLibrary(string path, bool isVideo)
+    internal void AddToMediaLibrary(string path, bool isVideo)
     {
         if (State.MediaLibrary.Any(m => string.Equals(m.Path, path, StringComparison.OrdinalIgnoreCase)))
         {
@@ -617,268 +451,6 @@ public sealed partial class MainViewModel
         });
         BuildLibrary();
     }
-
-    // ---- playlist -----------------------------------------------------------
-
-    private string _playlistStatus = "";
-    public string PlaylistStatus { get => _playlistStatus; private set => Set(ref _playlistStatus, value); }
-
-    private async Task AddPlaylistFilesAsync()
-    {
-        var window = _services.MainWindow;
-        if (window is null) return;
-        try
-        {
-            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Add media to playlist",
-                AllowMultiple = true,
-                FileTypeFilter = new[] { MediaTypes, FilePickerFileTypes.All },
-            });
-            foreach (var file in files)
-            {
-                var path = file.TryGetLocalPath();
-                if (path is null) continue;
-                ActivePlaylistSection.Items.Add(new PlaylistItemConfig { Path = path });
-                AddToMediaLibrary(path, PlaylistSequencer.IsDecodedPath(path));
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Playlist file picker failed.", ex);
-        }
-    }
-
-    private async Task AddStingerFilesAsync()
-    {
-        var window = _services.MainWindow;
-        if (window is null) return;
-        try
-        {
-            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Add VOGs / stingers (sounds or video clips)",
-                AllowMultiple = true,
-                FileTypeFilter = new[] { MediaTypes, FilePickerFileTypes.All },
-            });
-            var skipped = 0;
-            foreach (var file in files)
-            {
-                var path = file.TryGetLocalPath();
-                if (path is null) continue;
-                if (!PlaylistSequencer.IsDecodedPath(path))
-                {
-                    skipped++; // images have no natural end — nothing to revert on
-                    continue;
-                }
-                State.Stingers.Items.Add(new StingerItemConfig { Path = path });
-                AddToMediaLibrary(path, PlaylistSequencer.IsVideoPath(path));
-            }
-            if (skipped > 0) StatusMessage = $"VOGs and stingers are sounds or video clips — {skipped} other file{(skipped == 1 ? "" : "s")} skipped.";
-            RefreshStingerGroups();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Stinger file picker failed.", ex);
-        }
-    }
-
-    private async Task AddPlaylistFolderAsync()
-    {
-        var window = _services.MainWindow;
-        if (window is null) return;
-        try
-        {
-            var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = "Add media folder",
-                AllowMultiple = true,
-            });
-            foreach (var folder in folders)
-            {
-                var path = folder.TryGetLocalPath();
-                if (path is not null && !ActivePlaylistSection.Folders.Contains(path))
-                {
-                    ActivePlaylistSection.Folders.Add(path);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Playlist folder picker failed.", ex);
-        }
-    }
-
-    /// <summary>Tracks for the audio playlist: every audio file picked becomes a row (and a library entry); a file already in the list is left where it is.</summary>
-    private async Task AddAudioFilesAsync()
-    {
-        var window = _services.MainWindow;
-        if (window is null) return;
-        try
-        {
-            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Add audio tracks",
-                AllowMultiple = true,
-                FileTypeFilter = new[] { AudioTypes, FilePickerFileTypes.All },
-            });
-            var added = 0;
-            foreach (var file in files)
-            {
-                var path = file.TryGetLocalPath();
-                if (path is null || !PlaylistSequencer.IsAudioPath(path)) continue;
-                if (State.AudioPlayer.Items.Any(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase))) continue;
-                State.AudioPlayer.Items.Add(new AudioTrackConfig { Path = path });
-                AddToMediaLibrary(path, isVideo: true);
-                added++;
-            }
-            if (added > 0) StatusMessage = $"{added} track{(added == 1 ? "" : "s")} added to the audio playlist.";
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Audio track picker failed.", ex);
-        }
-    }
-
-    /// <summary>A folder for the audio playlist: its audio files play after the rows, in name order, and files dropped in later are seen.</summary>
-    private async Task AddAudioFolderAsync()
-    {
-        var window = _services.MainWindow;
-        if (window is null) return;
-        try
-        {
-            var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = "Add a folder of audio tracks",
-                AllowMultiple = true,
-            });
-            foreach (var folder in folders)
-            {
-                var path = folder.TryGetLocalPath();
-                if (path is not null && !State.AudioPlayer.Folders.Contains(path)) State.AudioPlayer.Folders.Add(path);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Audio folder picker failed.", ex);
-        }
-    }
-
-    private void MoveAudioItem(AudioTrackConfig? item, int delta)
-    {
-        if (item is null) return;
-        var items = State.AudioPlayer.Items;
-        var index = items.IndexOf(item);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= items.Count) return;
-        items.Move(index, target);
-    }
-
-    private void MovePlaylistItem(PlaylistItemConfig? item, int delta)
-    {
-        if (item is null) return;
-        var items = ActivePlaylistSection.Items;
-        var index = items.IndexOf(item);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= items.Count) return;
-        items.Move(index, target);
-    }
-
-    /// <summary>The playlist part the editor shows and files land in (normalizes legacy lists).</summary>
-    public PlaylistSectionConfig ActivePlaylistSection => PlaylistSequencer.ActiveSectionOf(ActivePattern.Media.Playlist);
-
-    private PlaylistSectionConfig? _lastRaisedSection;
-
-    /// <summary>Re-binds the section editor when the on-air part actually changes; keeps chips lit.</summary>
-    private void RaisePlaylistSection(bool onlyOnChange = false)
-    {
-        var current = ActivePlaylistSection;
-        foreach (var section in ActivePattern.Media.Playlist.Sections)
-        {
-            section.IsOnAir = ReferenceEquals(section, current);
-        }
-        if (onlyOnChange && ReferenceEquals(current, _lastRaisedSection)) return;
-        _lastRaisedSection = current;
-        Raise(nameof(ActivePlaylistSection));
-    }
-
-    private PlaylistItemConfig? _selectedPlaylistItem;
-    public PlaylistItemConfig? SelectedPlaylistItem
-    {
-        get => _selectedPlaylistItem;
-        set
-        {
-            if (Set(ref _selectedPlaylistItem, value)) Raise(nameof(HasPlaylistItemSelection));
-        }
-    }
-
-    public bool HasPlaylistItemSelection => _selectedPlaylistItem is not null;
-
-    /// <summary>Drag-reorder target from the playlist list (index clamped; no-ops in place).</summary>
-    public void MovePlaylistItemTo(PlaylistItemConfig item, int targetIndex)
-    {
-        var items = ActivePlaylistSection.Items;
-        var index = items.IndexOf(item);
-        if (index < 0) return;
-        targetIndex = Math.Clamp(targetIndex, 0, items.Count - 1);
-        if (targetIndex == index) return;
-        items.Move(index, targetIndex);
-    }
-
-    // ---- NDI feed & capture inputs -----------------------------------------
-
-    public ObservableCollection<string> NdiSourceOptions { get; } = new();
-    public ObservableCollection<string> CaptureDeviceOptions { get; } = new();
-    private bool _captureListLoaded;
-    private int _ndiPollTick;
-
-    private void RefreshNdiSources(bool quiet = false)
-    {
-        // Clearing the list nulls the combo selection, which would write "" into the
-        // model — capture and restore the operator's choice around the rebuild.
-        var current = ActivePattern.Media.NdiSourceName;
-        var found = _services.NdiIn.DiscoverSources();
-        NdiSourceOptions.Clear();
-        foreach (var s in found)
-        {
-            NdiSourceOptions.Add(s);
-        }
-        if (!string.IsNullOrWhiteSpace(current) && !NdiSourceOptions.Contains(current))
-        {
-            NdiSourceOptions.Insert(0, current);
-        }
-        ActivePattern.Media.NdiSourceName = current;
-        if (!quiet)
-        {
-            StatusMessage = found.Count == 0
-                ? "No NDI sources visible yet — senders appear within a few seconds of starting."
-                : $"{found.Count} NDI source{(found.Count == 1 ? "" : "s")} on the network.";
-        }
-    }
-
-    private void RefreshCaptureDevices(bool quiet = false)
-    {
-        _captureListLoaded = true;
-        var current = ActivePattern.Media.CaptureDevice;
-        var found = CaptureDevices.List();
-        CaptureDeviceOptions.Clear();
-        foreach (var d in found)
-        {
-            CaptureDeviceOptions.Add(d);
-        }
-        if (!string.IsNullOrWhiteSpace(current) && !CaptureDeviceOptions.Contains(current))
-        {
-            CaptureDeviceOptions.Insert(0, current);
-        }
-        ActivePattern.Media.CaptureDevice = current;
-        if (!quiet)
-        {
-            StatusMessage = found.Count == 0
-                ? "No capture devices found (device lists need Windows)."
-                : $"{found.Count} capture device{(found.Count == 1 ? "" : "s")} found.";
-        }
-    }
-
 
     // ---- multiview ----------------------------------------------------------
 
@@ -905,118 +477,11 @@ public sealed partial class MainViewModel
     /// moved: clearing a ComboBox's items drops its selection, and the binding would write that
     /// empty selection back into the show. Same entries, same order = nothing happens.
     /// </summary>
-    private static void ReplaceIfChanged(ObservableCollection<EditTarget> current, List<EditTarget> wanted)
+    internal static void ReplaceIfChanged(ObservableCollection<EditTarget> current, List<EditTarget> wanted)
     {
         if (current.Count == wanted.Count && current.SequenceEqual(wanted)) return;
         current.Clear();
         foreach (var t in wanted) current.Add(t);
-    }
-
-    // ---- decks: a PDF presentation, a page at a time ------------------------------
-
-    private bool _deckOnAir;
-
-    /// <summary>A deck is on air: the clicker's keys turn its pages whether or not a list is armed (kept fresh with the tallies).</summary>
-    public bool DeckOnAir { get => _deckOnAir; private set => Set(ref _deckOnAir, value); }
-
-    private string _deckPageText = "";
-
-    /// <summary>The Media page's readout for the deck the pattern shows: "Page 3 / 12", or why there is none.</summary>
-    public string DeckPageText { get => _deckPageText; private set => Set(ref _deckPageText, value); }
-
-    private string _deckToolText = "";
-
-    /// <summary>For a PowerPoint, Keynote or Impress deck: where LibreOffice was found, or what to do — "" for a PDF.</summary>
-    public string DeckToolText { get => _deckToolText; private set => Set(ref _deckToolText, value); }
-
-    private bool _deckToolMissing;
-
-    /// <summary>The deck needs LibreOffice and none was found: the path box shows.</summary>
-    public bool DeckToolMissing { get => _deckToolMissing; private set => Set(ref _deckToolMissing, value); }
-
-    /// <summary>Admin → the operator's own path to LibreOffice (soffice.exe or its folder); a change searches again at once.</summary>
-    public string LibreOfficePath
-    {
-        get => State.Admin.LibreOfficePath;
-        set
-        {
-            if (State.Admin.LibreOfficePath == (value ?? "")) return;
-            State.Admin.LibreOfficePath = value ?? "";
-            _services.DeckIn.Converter.ForgetProbe();
-            Raise(nameof(LibreOfficePath));
-            RefreshDeck();
-        }
-    }
-
-    /// <summary>The deck the pattern on the desk shows — the one the page buttons turn — or null.</summary>
-    private IDeckSource? DeskDeck()
-    {
-        var m = ActivePattern.Media;
-        if (ActivePattern.Kind != PatternKind.Media || m.Source != MediaSource.Deck || m.DeckPath.Length == 0) return null;
-        return InputBus.For(InputKeys.Deck(m.DeckPath)) as IDeckSource;
-    }
-
-    private void TurnDeskDeck(string page)
-    {
-        if (DeskDeck() is not { } deck)
-        {
-            StatusMessage = ActivePattern.Media.DeckPath.Length == 0 ? "Choose a deck first." : "The deck is still opening.";
-            return;
-        }
-        if (deck.PageCount == 0)
-        {
-            StatusMessage = deck.StatusText;
-            return;
-        }
-        var target = Decks.Resolve(page, deck.Page, deck.PageCount);
-        if (target > 0) deck.GoTo(target);
-        RefreshDeck();
-        StatusMessage = DeckPageText;
-    }
-
-    /// <summary>Keeps the deck readout and the click-through flag honest; cheap, runs with the tallies.</summary>
-    private void RefreshDeck()
-    {
-        DeckOnAir = _services.DeckOnAir() is { PageCount: > 0 };
-        var m = ActivePattern.Media;
-        var isDeck = ActivePattern.Kind == PatternKind.Media && m.Source == MediaSource.Deck;
-        if (isDeck && DeckConversion.NeedsConversion(m.DeckPath))
-        {
-            // The converter's word for a PowerPoint: found where, or what to do (the search itself repeats at most every 20 s).
-            var tool = _services.DeckIn.Converter.LibreOffice;
-            DeckToolText = DeckConversion.Describe(tool);
-            DeckToolMissing = tool is null;
-        }
-        else
-        {
-            DeckToolText = "";
-            DeckToolMissing = false;
-        }
-        if (!isDeck)
-        {
-            DeckPageText = "";
-        }
-        else if (m.DeckPath.Length == 0)
-        {
-            DeckPageText = "Choose a deck — a PDF, or a PowerPoint that LibreOffice converts — the click-through turns its pages once it is on air.";
-        }
-        else if (DeskDeck() is not { } deck)
-        {
-            DeckPageText = DeckInput.AvailabilityNote.Length > 0 ? DeckInput.AvailabilityNote : "Opening the deck…";
-        }
-        else if (deck.PageCount == 0)
-        {
-            DeckPageText = deck.StatusText;
-        }
-        else
-        {
-            var tail = deck.AtEnd
-                ? m.DeckEndsWithGo ? " — the last page: the next click GOes the standby cue" : " — the last page"
-                : "";
-            DeckPageText = $"Page {deck.Page} / {deck.PageCount} · {deck.PageShape.Width:0}×{deck.PageShape.Height:0} pt{tail}";
-        }
-        Raise(nameof(PresenterStepText));
-            Raise(nameof(ProgressionText));
     }
 
     public bool ClickerArmed
@@ -1037,6 +502,74 @@ public sealed partial class MainViewModel
     /// <summary>The Run surface's state and commands.</summary>
     public RunViewModel Run { get; }
 
+    /// <summary>The desk has the wall beside the caller's list.</summary>
+    public bool HasRunWall => true;
+
+    // ---- the RUN monitor (round 62): one screen large between the wall and the history ----
+
+    private DeskLayoutConfig? _monitorDesk;
+    private Patterns.App.Rendering.PipelineViewport? _runMonitorViewport;
+    private string _runMonitorTitle = "";
+    private double _runMonitorRatio = 16.0 / 9.0;
+
+    /// <summary>The monitor is drawn: not hidden, and there is a screen (or the programme) to draw.</summary>
+    public bool HasRunMonitor => _runMonitorViewport is not null;
+
+    /// <summary>The picture the monitor draws — a target's PGM side at its true size, or the programme.</summary>
+    public Patterns.App.Rendering.PipelineViewport? RunMonitorViewport
+    {
+        get => _runMonitorViewport;
+        private set { if (Set(ref _runMonitorViewport, value)) Raise(nameof(HasRunMonitor)); }
+    }
+
+    public string RunMonitorTitle { get => _runMonitorTitle; private set => Set(ref _runMonitorTitle, value); }
+
+    public double RunMonitorRatio { get => _runMonitorRatio; private set => Set(ref _runMonitorRatio, value); }
+
+    /// <summary>
+    /// The monitor follows the desk layout's choice (RUN MONITOR, the right-click) and the rig: called
+    /// when the wall is rebuilt, and by itself when the choice changes from any origin.
+    /// </summary>
+    public void RefreshRunMonitor()
+    {
+        var desk = State.Desk;
+        if (!ReferenceEquals(_monitorDesk, desk))
+        {
+            _monitorDesk = desk;
+            desk.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(DeskLayoutConfig.RunMonitor)) RefreshRunMonitor();
+            };
+        }
+        var facts = DeskMenuFacts.Monitor(_services);
+        var target = facts.IsProgram ? null : facts.ShownTargetId;
+        if (facts.IsOff || (!facts.IsProgram && string.IsNullOrEmpty(target)))
+        {
+            RunMonitorTitle = facts.IsOff ? "hidden" : "no screen in the rig";
+            RunMonitorViewport = null;
+            return;
+        }
+        var size = Rig.TargetSize(State, _services.Screens.All, target);
+        var title = facts.IsProgram ? "PGM — the programme" : facts.ShowingWords;
+        RunMonitorRatio = size.Height > 0 ? (double)size.Width / size.Height : 16.0 / 9.0;
+        RunMonitorTitle = title;
+        RunMonitorViewport = Patterns.App.Rendering.PipelineViewport.Monitor(target, size, title, previewSide: false, State.Desk.MonitorFps);   // round 79: paced like the tiles
+    }
+
+    // ---- the caller's lower thirds on the Run surface (round 62) ----
+
+    public Patterns.Core.LowerThirds.LowerThirdsConfig LowerThirds => State.LowerThirds;
+
+    /// <summary>The show has a design to call up; the strip shows.</summary>
+    public bool HasLowerThirds => State.LowerThirds.Designs.Count > 0;
+
+    /// <summary>A row's OPEN IN EDITOR: the cue selected on the Cues page, and the page shown.</summary>
+    public void OpenCueInEditor(RunCueConfig cue)
+    {
+        Cues.SelectedCue = cue;
+        SelectPage(Shell.IndexOf("Cues"));
+    }
+
     private bool _isRunLayout;
 
     /// <summary>
@@ -1047,11 +580,13 @@ public sealed partial class MainViewModel
     public bool IsRunLayout
     {
         get => _isRunLayout;
+#pragma warning disable S4275 // the layout follows the page: selecting the page sets the field (SetRunLayout)
         set
         {
             if (value == _isRunLayout) return;
             SelectPage(value ? Shell.RunPage : _lastBuildPage);
         }
+#pragma warning restore S4275
     }
 
     private void SetRunLayout(bool value)
@@ -1077,15 +612,10 @@ public sealed partial class MainViewModel
 
     // ---- audio / fonts / feed / LED map ------------------------------------
 
-    public EnumItem[] ToneModes => Lists.ToneModes;
-    public EnumItem[] ToneChannelsList => Lists.ToneChannelsList;
     public EnumItem[] FeedKinds => Lists.FeedKinds;
     public EnumItem[] MessageBackgrounds => Lists.MessageBackgrounds;
     public EnumItem[] Rotations => Lists.Rotations;
     public EnumItem[] PipSources => Lists.PipSources;
-
-    private string _toneStatus = "Off";
-    public string ToneStatus { get => _toneStatus; private set => Set(ref _toneStatus, value); }
 
     private string _feedStatus = "";
     public string FeedStatus { get => _feedStatus; private set => Set(ref _feedStatus, value); }
@@ -1182,6 +712,7 @@ public sealed partial class MainViewModel
     public EnumItem[] PatternKinds => Lists.PatternKinds;
     public EnumItem[] MultiviewSourceKinds => Lists.MultiviewSources;
     public EnumItem[] Anchors => Lists.Anchors;
+    public EnumItem[] AppearKinds => Lists.AppearKinds;
     public EnumItem[] FitModes => Lists.FitModes;
     public EnumItem[] BarsVariants => Lists.BarsVariants;
     public EnumItem[] TestCardVariants => Lists.TestCardVariants;
@@ -1198,11 +729,8 @@ public sealed partial class MainViewModel
     public EnumItem[] ScaleModes => Lists.ScaleModes;
     public ResolutionPreset[] Resolutions => Lists.Resolutions;
     public string[] CountdownLabels => Lists.CountdownLabels;
-    public string[] ParticlePresetNames => ParticlePresets.Names;
 
     // ---- fractal ------------------------------------------------------------
-
-    public string[] FractalPresetNames => FractalPresets.Names;
 
     /// <summary>The Fractals page's chips: every family in order, then "Custom" — the operator's saved fractal presets.</summary>
     public ObservableCollection<FractalSceneGroup> FractalSceneGroups { get; } = new();
@@ -1256,9 +784,7 @@ public sealed partial class MainViewModel
     // ---- library ------------------------------------------------------------
 
     /// <summary>The section chips, in the order they are shown; "All" first.</summary>
-    public static readonly string[] SectionNames = { "All", "Patterns", "Images", "Videos", "Audio", "Particles", "Fractals", "Presets", "Brand kits" };
-
-    public string[] LibrarySections => SectionNames;
+    public string[] LibrarySections => LibraryCatalogue.SectionNames;
 
     /// <summary>Every tile, whatever the chips and the search say.</summary>
     public List<PresetItem> LibraryAll { get; } = new();
@@ -1306,11 +832,7 @@ public sealed partial class MainViewModel
         RefreshLibrary();
     });
 
-    private RelayCommand? _refreshLibrary;
-
-    public RelayCommand RefreshLibraryCommand => _refreshLibrary ??= new RelayCommand(RefreshLibrary);
-
-    /// <summary>Rebuilds every tile — the factory table, the show's media, the saved presets, the brand kits — and re-renders the thumbnails.</summary>
+    /// <summary>Brings every tile up to date — the factory table, the show's media, the saved presets, the brand kits — and draws the thumbnails that changed.</summary>
     public void RefreshLibrary() => BuildLibrary();
 
     // ---- particle scenes, by pack ----------------------------------------------
@@ -1353,167 +875,138 @@ public sealed partial class MainViewModel
         foreach (var g in groups) ParticlePackGroups.Add(g);
     }
 
+    /// <summary>
+    /// The tiles, brought up to date in place — a tile that is still the same tile keeps its
+    /// instance, its thumbnail and its place in the ItemsControl — and the thumbnails handed to
+    /// the one queue, the visible tiles first. One file picked used to rebuild every tile and
+    /// start a thumbnail pass over all of them beside the passes already running.
+    /// </summary>
     private void BuildLibrary()
     {
         RefreshParticlePackGroups();
         RefreshFractalSceneGroups();
-        LibraryAll.Clear();
-        foreach (var b in BuiltInPresets.All)
-        {
-            var preset = b;
-            LibraryAll.Add(new PresetItem
-            {
-                Id = $"builtin:{preset.Category}:{preset.Name}",
-                Section = preset.Section,
-                Category = preset.Category,
-                Name = preset.Name,
-                Apply = () => _services.BulkEdit(() => preset.Apply(ActivePattern)),
-                ThumbConfig = baseState =>
-                {
-                    var config = JsonUtil.ClonePattern(baseState.Pattern);
-                    preset.Apply(config);
-                    return config;
-                },
-            });
-        }
-
-        foreach (var media in State.MediaLibrary.ToList())
-        {
-            var entry = media;
-            var kind = entry.Kind == LibraryMediaKind.Unknown ? MediaLibraryEntry.KindOf(entry.Path, entry.IsVideo) : entry.Kind;
-            var (section, category) = kind switch
-            {
-                LibraryMediaKind.Video => ("Videos", "My videos"),
-                LibraryMediaKind.Audio => ("Audio", "My audio"),
-                LibraryMediaKind.Deck => ("Decks", "My decks"),
-                _ => ("Images", "My images"),
-            };
-            LibraryAll.Add(new PresetItem
-            {
-                Id = "media:" + entry.Id,
-                Section = section,
-                Category = category,
-                Name = entry.DisplayName,
-                Apply = () => _services.BulkEdit(() => ApplyMedia(ActivePattern, entry, kind)),
-                ThumbConfig = baseState =>
-                {
-                    var config = JsonUtil.ClonePattern(baseState.Pattern);
-                    ApplyMedia(config, entry, kind);
-                    return config;
-                },
-                Remove = () => State.MediaLibrary.Remove(entry),
-            });
-        }
-
-        foreach (var (name, path) in _services.Store.ListPresets())
-        {
-            var p = path;
-            LibraryAll.Add(new PresetItem
-            {
-                Id = "preset:" + p,
-                Section = "Presets",
-                Category = "My presets",
-                Name = name,
-                Apply = () =>
-                {
-                    var cfg = _services.Store.LoadPreset(p);
-                    if (cfg is not null) _services.BulkEdit(() => ModelCopier.Copy(cfg, ActivePattern));
-                },
-                ThumbConfig = _ => _services.Store.LoadPreset(p),
-            });
-        }
-
-        foreach (var (name, path) in _services.Store.ListBrandKits())
-        {
-            var p = path;
-            var kit = _services.Store.LoadBrandKit(p);
-            if (kit is null) continue;
-            var kitName = name;
-            LibraryAll.Add(new PresetItem
-            {
-                Id = "brand:" + p,
-                Section = "Brand kits",
-                Category = "Brand kit",
-                Name = kitName,
-                Apply = () =>
-                {
-                    var fresh = _services.Store.LoadBrandKit(p);
-                    if (fresh is null) return;
-                    _services.BulkEdit(() => ModelCopier.Copy(fresh, State.Brand));
-                    StatusMessage = $"Brand kit '{kitName}' applied.";
-                },
-                Swatch = new[] { kit.PrimaryColor, kit.SecondaryColor, kit.AccentColor, kit.BackgroundColor, kit.TextColor },
-            });
-        }
-
+        var desk = new LibraryCatalogue.Desk(() => ActivePattern, _services.BulkEdit, words => StatusMessage = words);
+        LibraryCatalogue.Reconcile(LibraryAll, LibraryCatalogue.Build(State, _services.Store, desk, _services.WebPasses));
         ApplyLibraryFilter();
-        LibraryThumbnails = RenderThumbnailsAsync(LibraryAll.ToList());
+        // The published picture of the show is what the thumbnails draw over: immutable, so the
+        // worker reads it while the desk goes on editing.
+        var over = _services.Bus.Sandbox?.State ?? _services.Bus.Current.State;
+        var brand = JsonUtil.SerializeCompact(over.Brand);
+        var jobs = Library.Concat(LibraryAll.Except(Library)).Select(tile => LibraryCatalogue.JobFor(tile, over, brand)).ToList();
+        LibraryThumbnails = _services.Thumbnails.Submit(jobs);
     }
 
-    /// <summary>A media tile on a pattern: an image shows; a deck opens at its first page; a video or an audio file plays through the decoder.</summary>
-    private static void ApplyMedia(PatternConfig target, MediaLibraryEntry entry, LibraryMediaKind kind)
+    private PresetItem? _selectedLibraryItem;
+
+    /// <summary>The library tile last put in the preview — lit on the page until another is chosen.</summary>
+    public PresetItem? SelectedLibraryItem
     {
-        target.Kind = PatternKind.Media;
-        if (kind == LibraryMediaKind.Image)
+        get => _selectedLibraryItem;
+        private set
         {
-            target.Media.Source = MediaSource.Image;
-            target.Media.ImagePath = entry.Path;
+            if (ReferenceEquals(_selectedLibraryItem, value)) return;
+            if (_selectedLibraryItem is not null) _selectedLibraryItem.IsSelected = false;
+            _selectedLibraryItem = value;
+            if (value is not null) value.IsSelected = true;
+            Raise(nameof(SelectedLibraryItem));
         }
-        else if (kind == LibraryMediaKind.Deck)
+    }
+
+    /// <summary>
+    /// A library tile clicked (round 67.4): its picture lands in the editing target's preview at once —
+    /// EDIT SAFE opens first when it was off, so the air never moves — and the target tile's PVW shows
+    /// it on the same publish; a target that followed the programme is its own picture from this press.
+    /// Round 73: the press is the staged LIBRARY verb through the action layer — journaled like a key,
+    /// the same thing a deck's key does — named by the tile's id, so two files of one name stay two.
+    /// </summary>
+    private void ApplyLibraryItem(PresetItem? item)
+    {
+        if (item is null) return;
+        var brandKit = item.Section == "Brand kits";
+        if (!brandKit) EnsureEditSafe();
+        var result = _services.Actions.Execute(new ShowAction(ShowActionKind.ScreenStageLibrary, _editTarget.ScreenId ?? "", item.Id), ActionOrigin.Desk);
+        if (!result.Ok)
         {
-            target.Media.Source = MediaSource.Deck;
-            target.Media.DeckPath = entry.Path;
+            StatusMessage = result.Message;
+            return;
         }
-        else
+        SelectedLibraryItem = item;
+        RaiseLibrarySelection();
+        if (brandKit)
         {
-            target.Media.Source = MediaSource.Video;
-            target.Media.VideoPath = entry.Path;
+            StatusMessage = result.Message;
+            return;
         }
+        Raise(nameof(IsSandboxActive));
+        RefreshSwitcherTiles();
+        RefreshTallies();
+        Raise(nameof(ActivePattern));
+        Raise(nameof(EditTargetBanner));
+        _services.Eye.Refresh();                                                              // the Eye's desk node says what the editors are on, on the same press
+        StatusMessage = $"{item.Name} → {LibraryWhere()} — CUT or TAKE puts it up; {LibraryOpenEditorText} edits it.";
+    }
+
+    // ---- the strip above the tiles (round 73) --------------------------------------------
+
+    private RelayCommand? _openLibraryEditor;
+
+    /// <summary>A tile has been put on the editing target: the strip shows.</summary>
+    public bool HasLibrarySelection => _selectedLibraryItem is not null;
+
+    /// <summary>"Mandelbrot · Fractal scenes" — the tile and the group the page files it under.</summary>
+    public string LibrarySelectionTitle => _selectedLibraryItem is { } item ? $"{item.Name} · {item.Category}" : "";
+
+    /// <summary>"→ Right's preview (its own picture) · Fractal — CUT or TAKE puts it up" — where the press landed and what it made.</summary>
+    public string LibrarySelectionWhere
+    {
+        get
+        {
+            if (_selectedLibraryItem is not { } item) return "";
+            if (item.Section == "Brand kits") return "→ the show's brand — every screen and overlay reads its colours";
+            return $"→ {LibraryWhere()} · {ActivePattern.Kind} — CUT or TAKE puts it up";
+        }
+    }
+
+    /// <summary>The page that edits what the tile made: Fractals, Particles, Reactive, Media, Branding, or Pattern.</summary>
+    public string LibraryEditorPage => _selectedLibraryItem is { } item ? PictureEditors.PageForTile(item.Section, ActivePattern.Kind) : "Pattern";
+
+    /// <summary>The key's face: "OPEN FRACTALS".</summary>
+    public string LibraryOpenEditorText => $"OPEN {LibraryEditorPage.ToUpperInvariant()}";
+
+    /// <summary>OPEN &lt;editor&gt; on the strip: the page that edits the tile's kind of picture, with the same target under its editors.</summary>
+    public RelayCommand OpenLibraryEditorCommand => _openLibraryEditor ??= new RelayCommand(() => OpenPageCommand.Execute(LibraryEditorPage));
+
+    private string LibraryWhere() => _editTarget.ScreenId is { } id
+        ? $"{TargetTitle(id)}'s preview{(ContentTargets.UsesOwnPattern(State, id) ? " (its own picture)" : "")}"
+        : "the programme's preview";
+
+    private void RaiseLibrarySelection()
+    {
+        Raise(nameof(HasLibrarySelection));
+        Raise(nameof(LibrarySelectionTitle));
+        Raise(nameof(LibrarySelectionWhere));
+        Raise(nameof(LibraryEditorPage));
+        Raise(nameof(LibraryOpenEditorText));
+    }
+
+    /// <summary>Round 73: what the desk is editing, for STATE's editing row, the Eye's desk node and the brief.</summary>
+    internal EditingFacts EditingFactsNow()
+    {
+        var id = _editTarget.ScreenId ?? "";
+        var label = id.Length == 0 ? "the programme" : TargetTitle(id);
+        var own = id.Length > 0 && ContentTargets.UsesOwnPattern(State, id);
+        var kind = ActivePattern.Kind;
+        var item = _selectedLibraryItem;
+        var editor = item is { } tile ? PictureEditors.PageForTile(tile.Section, kind) : PictureEditors.PageFor(kind);
+        return new EditingFacts(id, label, own, kind.ToString(), editor, item?.Name ?? "", item?.Section ?? "");
     }
 
     /// <summary>The chip and the search box together: every search word must appear in the tile's name, category or section.</summary>
     private void ApplyLibraryFilter()
     {
-        var words = LibrarySearch.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var section = SelectedLibrarySection;
-        var shown = LibraryAll
-            .Where(i => section == "All" || i.Section == section)
-            .Where(i => words.All(w => i.SearchKey.Contains(w, StringComparison.Ordinal)))
-            .ToList();
-        Library.Clear();
-        foreach (var i in shown) Library.Add(i);
-        var where = section == "All" ? "" : $" · {section}";
-        var searched = words.Length == 0 ? "" : $" · '{LibrarySearch.Trim()}'";
-        LibrarySummary = shown.Count == LibraryAll.Count
-            ? $"{LibraryAll.Count} tiles"
-            : $"{shown.Count} of {LibraryAll.Count}{where}{searched}";
-    }
-
-    /// <summary>One thumbnail per tile, keyed by the tile itself — two files of one name in two folders each get their own.</summary>
-    private async Task RenderThumbnailsAsync(IReadOnlyList<PresetItem> items)
-    {
-        var baseState = JsonUtil.Clone(State);
-        foreach (var item in items)
-        {
-            try
-            {
-                Bitmap? bmp = null;
-                if (item.Swatch is { } swatch)
-                {
-                    var caption = item.Name;
-                    bmp = await Task.Run(() => ThumbnailRenderer.Swatch(swatch, caption));
-                }
-                else if (item.ThumbConfig?.Invoke(baseState) is { } cfg)
-                {
-                    bmp = await Task.Run(() => ThumbnailRenderer.Render(baseState, cfg));
-                }
-                if (bmp is not null) item.Thumbnail = bmp;
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"Thumbnail for '{item.Name}' failed.", ex);
-            }
-        }
+        var shown = LibraryCatalogue.Filter(LibraryAll, SelectedLibrarySection, LibrarySearch);
+        LibraryCatalogue.Sync(Library, shown);
+        LibrarySummary = LibraryCatalogue.Summary(shown.Count, LibraryAll.Count, SelectedLibrarySection, LibrarySearch);
     }
 
     /// <summary>A saved pattern, as the Pattern page's own chip: press to recall, ✕ to forget.</summary>

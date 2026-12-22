@@ -1,3 +1,5 @@
+using Patterns.Rendering;
+using Patterns.Core.Geometry;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Patterns.App.Rendering;
@@ -147,10 +149,10 @@ public class WallTests
 
             // One list of targets, one set of shapes, one set of words — the feature's contract.
             Assert.Equal(Patterns.App.Services.Rig.Targets(b.Vm.State, b.Services.Screens.All), snap.Rig.Targets);
-            Assert.Equal(new SKSizeI(3840, 1080), snap.Rig.SizeOf(null));
+            Assert.Equal(new RasterSize(3840, 1080), snap.Rig.SizeOf(null));
             foreach (var tile in b.Vm.SwitcherTiles)
             {
-                Assert.Equal(tile.Size, snap.Rig.SizeOf(tile.TargetId));
+                Assert.Equal(tile.Size, snap.Rig.SizeOf(tile.TargetId).ToSk());
                 if (tile.TargetId is null) continue;
                 Assert.Equal(tile.Title, snap.Rig.LabelFor(b.Vm.State, tile.TargetId));
             }
@@ -181,7 +183,7 @@ public class WallTests
             Dispatcher.UIThread.RunJobs();
 
             var snap = b.Services.Bus.Current;
-            Assert.Equal(new SKSizeI(3840, 2160), snap.Rig.SizeOf("c"));
+            Assert.Equal(new RasterSize(3840, 2160), snap.Rig.SizeOf("c"));
             Assert.Equal("3 · Foyer", snap.Rig.LabelFor(b.Vm.State, "c"));
         }
         finally
@@ -373,7 +375,9 @@ public class WallTests
             Assert.Equal(3840.0 / 1080.0, b.Vm.SelectedTargetRatio, 3);
             Assert.Equal("3840×1080", b.Vm.SelectedTargetSizeText);
             Assert.Equal(CanvasKey, b.Services.PreviewScreenId); // the preview resolves it to the program
-            Assert.Null(b.Vm.EditTarget.ScreenId);                // no own pattern: the editors stay on the program
+            Assert.Equal(CanvasKey, b.Vm.EditTarget.ScreenId);    // round 67: the tile clicked is the editing target — its first edit makes it its own
+            Assert.Contains("follows the programme", b.Vm.EditTargetBanner);
+            Assert.False(ContentTargets.UsesOwnPattern(b.Vm.State, CanvasKey));
             Assert.True(b.Vm.SwitcherTiles[1].IsSelected);
             Assert.False(b.Vm.SwitcherTiles[0].IsSelected);
             Assert.StartsWith("A ·", b.Vm.SelectedTargetLabel);

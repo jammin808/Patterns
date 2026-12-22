@@ -14,9 +14,9 @@ namespace Patterns.App.Tests;
 /// <summary>Sandbox look programming: outputs hold program while the preview follows the edits.</summary>
 public class SandboxTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
     }
 
@@ -280,13 +280,13 @@ public class SandboxTests
     public void CuesAndClipsFireToAirWhileTheSandboxKeepsBuilding()
     {
         var (services, vm, window) = Boot();
-        var clip = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mp4");
+        var clip = TempRun.FilePath("clip.mp4");
         File.WriteAllBytes(clip, new byte[] { 1 });
         try
         {
             vm.ActivePattern.Kind = PatternKind.Grid;
-            vm.NewLookName = "Cue look";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Cue look";
+            vm.Show.SaveLookCommand.Execute(null);
             vm.State.LooksAndCues.Cues.Add(new CueConfig
             {
                 Time = $"{DateTime.Now:HH\\:mm}",
@@ -311,7 +311,7 @@ public class SandboxTests
         }
         finally
         {
-            File.Delete(clip);
+            TempRun.Remove(clip);
             window.Close();
             services.Shutdown();
         }
@@ -323,9 +323,9 @@ public class SandboxTests
         var (services, vm, window) = Boot();
         try
         {
-            vm.RefreshAudioDevicesCommand.Execute(null);
-            Assert.True(vm.AudioDevices.Count >= 1);
-            var pinned = vm.AudioDevices[0];
+            vm.Audio.RefreshDevicesCommand.Execute(null);
+            Assert.True(vm.Audio.Devices.Count >= 1);
+            var pinned = vm.Audio.Devices[0];
             Assert.Equal(AudioPlayerService.DefaultDeviceKey, pinned.Name);
             Assert.Contains("Computer audio output", pinned.Label);
 
@@ -442,8 +442,8 @@ public class SandboxTests
         try
         {
             vm.ActivePattern.Kind = PatternKind.Focus;
-            vm.NewLookName = "Focus look";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Focus look";
+            vm.Show.SaveLookCommand.Execute(null);
             var look = vm.State.LooksAndCues.Looks.First(l => l.Name == "Focus look");
 
             vm.State.Pattern.Kind = PatternKind.Grid;
@@ -451,14 +451,14 @@ public class SandboxTests
             Dispatcher.UIThread.RunJobs();
 
             // → PVW loads it into the editors; air keeps the program.
-            vm.ApplyLookToPreviewCommand.Execute(look);
+            vm.Show.ApplyLookToPreviewCommand.Execute(look);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(PatternKind.Focus, vm.State.Pattern.Kind);
             Assert.Equal(PatternKind.Grid, services.Bus.Current.State.Pattern.Kind);
 
             // ON AIR fires it to the program without disturbing the preview.
             vm.State.Pattern.Kind = PatternKind.ColorBars;
-            vm.ApplyLookCommand.Execute(look);
+            vm.Show.ApplyLookCommand.Execute(look);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(PatternKind.Focus, services.Bus.Current.State.Pattern.Kind);
             Assert.Equal(PatternKind.ColorBars, vm.State.Pattern.Kind);
@@ -563,7 +563,7 @@ public class SandboxTests
     public void AStingerClipLiftsBlackoutEvenWhileSandboxed()
     {
         var (services, vm, window) = Boot();
-        var clip = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mp4");
+        var clip = TempRun.FilePath("clip.mp4");
         File.WriteAllBytes(clip, new byte[] { 1 });
         try
         {
@@ -582,7 +582,7 @@ public class SandboxTests
         }
         finally
         {
-            File.Delete(clip);
+            TempRun.Remove(clip);
             window.Close();
             services.Shutdown();
         }
@@ -596,8 +596,8 @@ public class SandboxTests
         try
         {
             vm.ActivePattern.Kind = PatternKind.LedWall;
-            vm.NewLookName = "Cue look";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Cue look";
+            vm.Show.SaveLookCommand.Execute(null);
             var cueLook = vm.State.LooksAndCues.Looks.First(l => l.Name == "Cue look");
 
             vm.State.Pattern.Kind = PatternKind.Grid; // what is on air when programming starts
@@ -606,7 +606,7 @@ public class SandboxTests
             Dispatcher.UIThread.RunJobs();
 
             // Air moves on underneath: a scheduled cue fires its look.
-            vm.ApplyLookCommand.Execute(cueLook);
+            vm.Show.ApplyLookCommand.Execute(cueLook);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(PatternKind.LedWall, services.Bus.Current.State.Pattern.Kind);
 
@@ -626,8 +626,7 @@ public class SandboxTests
     [AvaloniaFact]
     public void AirContentIsRecordedForRecoveryWhileProgramming()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "patterns-airrec-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        using var dir = TempRun.Folder("patterns-airrec-");
         var services = new AppServices(new SettingsStore(dir));
         AppServices.Instance = services;
         var vm = new MainViewModel(services);
@@ -638,8 +637,8 @@ public class SandboxTests
         try
         {
             vm.ActivePattern.Kind = PatternKind.LedWall;
-            vm.NewLookName = "On air";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "On air";
+            vm.Show.SaveLookCommand.Execute(null);
             var onAir = vm.State.LooksAndCues.Looks.First(l => l.Name == "On air");
 
             vm.State.Pattern.Kind = PatternKind.Grid;
@@ -648,9 +647,10 @@ public class SandboxTests
             Assert.True(services.Outputs.IsLive);
 
             vm.IsSandboxActive = true;
-            vm.ApplyLookCommand.Execute(onAir);          // air = LedWall
+            vm.Show.ApplyLookCommand.Execute(onAir);          // air = LedWall
             vm.State.Pattern.Kind = PatternKind.ColorBars; // preview = the untaken edit
             Dispatcher.UIThread.RunJobs();
+            TestApp.FlushFiles(services);                  // the record is made and written on the file lane
 
             var saved = new RecoveryStore(dir).Read();
             Assert.NotNull(saved);
@@ -673,8 +673,7 @@ public class SandboxTests
     [AvaloniaFact]
     public void RecoveryPutsTheAirLookOnTheOutputsNotIntoTheSandboxedPreview()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "patterns-airrec2-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        using var dir = TempRun.Folder("patterns-airrec2-");
 
         // What the audience was watching when the app died: a LED wall look.
         var onAir = new ShowState();

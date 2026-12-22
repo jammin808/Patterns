@@ -1,8 +1,9 @@
+using Patterns.Audio;
 using System.Runtime.Versioning;
 using Avalonia.Threading;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
@@ -40,7 +41,7 @@ public sealed class AudioAnalyserService : IDisposable
     public AudioAnalyserService(AppServices services)
     {
         _services = services;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromSeconds(1));
         _timer.Tick += (_, _) => Poll();
         _timer.Start();
     }
@@ -322,36 +323,6 @@ public sealed class AudioAnalyserService : IDisposable
         // A half-window hop: the newest half stays for the next analysis.
         Array.Copy(_ring, Spectrum.Window / 2, _ring, 0, Spectrum.Window / 2);
         _fill = Spectrum.Window / 2;
-    }
-
-    /// <summary>Active input device names (WASAPI). Empty off Windows.</summary>
-    public static IReadOnlyList<string> CaptureDevices()
-    {
-        if (!OperatingSystem.IsWindows()) return Array.Empty<string>();
-        try
-        {
-            return ListCaptureDevices();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("Audio input enumeration failed.", ex);
-            return Array.Empty<string>();
-        }
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static List<string> ListCaptureDevices()
-    {
-        using var enumerator = new MMDeviceEnumerator();
-        var list = new List<string>();
-        foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
-        {
-            using (device)
-            {
-                if (!string.IsNullOrWhiteSpace(device.FriendlyName)) list.Add(device.FriendlyName);
-            }
-        }
-        return list;
     }
 
     public void Dispose()

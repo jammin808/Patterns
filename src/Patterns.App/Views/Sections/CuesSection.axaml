@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Patterns.App.Views.Controls"
              xmlns:vm="using:Patterns.App.ViewModels"
              xmlns:m="using:Patterns.Core.Model"
              x:Class="Patterns.App.Views.Sections.CuesSection"
              Classes="hue-cues"
-             x:DataType="vm:MainViewModel">
+             x:DataType="vm:ICuesPage">
 
   <StackPanel Classes="form" Margin="4,8,12,16">
     <TextBlock Classes="h1 neon-looks" Text="Cues" />
@@ -41,14 +42,14 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:CueRow">
           <Border Classes="cueRow" Classes.cueSelected="{Binding IsSelected}" Classes.cueBroken="{Binding IsBroken}"
-                  Classes.cueOff="{Binding !Enabled}">
+                  Classes.cueOff="{Binding !Enabled}" ctl:Menus.Kind="cue">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <Ellipse Grid.Column="0" Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center"
                        Classes="cueDot" Classes.current="{Binding IsCurrent}" Classes.broken="{Binding IsBroken}" Classes.ready="{Binding Ready}"
                        ToolTip.Tip="Green = last run from this list · red = broken · blue = marked ready" />
               <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0,2" Cursor="Hand"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Cues.SelectCueCommand}"
+                      Command="{Binding $parent[UserControl].((vm:ICuesPage)DataContext).Cues.SelectCueCommand}"
                       CommandParameter="{Binding}">
                 <StackPanel Spacing="1">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -67,7 +68,7 @@
                 <ToggleSwitch IsChecked="{Binding Enabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" Margin="0,-4"
                               ToolTip.Tip="Enabled — a disabled cue is skipped" />
                 <Button Classes="mini" Content="FIRE" FontWeight="Bold" Focusable="False"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Cues.FireCueCommand}"
+                        Command="{Binding $parent[UserControl].((vm:ICuesPage)DataContext).Cues.FireCueCommand}"
                         CommandParameter="{Binding}" ToolTip.Tip="Run this cue's actions now (goes to air)" />
               </StackPanel>
             </Grid>

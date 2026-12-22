@@ -40,7 +40,10 @@
   <Style Selector="TextBlock.h1.neon-library"><Setter Property="Foreground" Value="#C0CBDB" /></Style>
   <Style Selector="TextBlock.h1.neon-assistant"><Setter Property="Foreground" Value="#7CF5C8" /></Style>
   <Style Selector="TextBlock.h1.neon-interactive"><Setter Property="Foreground" Value="#7CF5C8" /></Style>
+  <Style Selector="TextBlock.h1.neon-nodes"><Setter Property="Foreground" Value="#5FD0FF" /></Style>
+  <Style Selector="TextBlock.h1.neon-arcade"><Setter Property="Foreground" Value="#E0FF5F" /></Style>
   <Style Selector="TextBlock.h1.neon-help"><Setter Property="Foreground" Value="#C0CBDB" /></Style>
+  <Style Selector="TextBlock.h1.neon-eye"><Setter Property="Foreground" Value="#F2D26B" /></Style>
 
   <!-- The navigation rail: seventeen pages fit a 720 px window without wrapping -->
   <Style Selector="TabControl[TabStripPlacement=Left] > TabItem">
@@ -81,6 +84,23 @@
     </Setter>
   </Style>
   <Style Selector="Thumb.paneHandle:pointerover /template/ Border#Bar">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <!-- Round 73: the pop-out settings column's handle, on its left edge — the column's width, remembered in the show. -->
+  <Style Selector="Thumb.popOutHandle">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Cursor" Value="SizeWestEast" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border Name="Bar" Width="2" Height="48" CornerRadius="1" Background="{StaticResource HairlineBrush}"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Thumb.popOutHandle:pointerover /template/ Border#Bar">
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
   </Style>
 
@@ -398,6 +418,15 @@
     <Setter Property="Background" Value="{StaticResource TallyHoldBrush}" />
     <Setter Property="Foreground" Value="#0E0F13" />
   </Style>
+  <!-- CUT / TAKE on a wall tile (round 63): TAKE reads in the preview's green, CUT in the hold's amber — the big keys' colours, small -->
+  <Style Selector="Button.wall.take">
+    <Setter Property="Foreground" Value="{StaticResource TallyPvwBrush}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.wall.cut">
+    <Setter Property="Foreground" Value="{StaticResource TallyHoldBrush}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
   <!-- OUT on a wall tile: green while the screen's output is on, the wall's grey when it is off -->
   <Style Selector="ToggleButton.wall.output:checked /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource TallyPvwBrush}" />
@@ -440,6 +469,15 @@
   </Style>
   <Style Selector="Border.roleBadge.blackBadge > TextBlock">
     <Setter Property="Foreground" Value="#E0342E" />
+  </Style>
+
+  <!-- Round 78: a picture waits on this tile's PVW that the audience has not seen — the badge reads in the PVW miniature's green -->
+  <Style Selector="Border.roleBadge.pvwBadge">
+    <Setter Property="Background" Value="#0F2A1C" />
+    <Setter Property="BorderBrush" Value="#802EE68A" />
+  </Style>
+  <Style Selector="Border.roleBadge.pvwBadge > TextBlock">
+    <Setter Property="Foreground" Value="#2EE68A" />
   </Style>
 
   <!-- A section heading is a band: bold caps on a subdued ground, the page's own neon for both
@@ -621,6 +659,21 @@
   <Style Selector="Border.lookRow.air, Border.stingerRow.air">
     <Setter Property="Background" Value="#2A1316" />
     <Setter Property="BorderBrush" Value="{StaticResource TallyPgmBrush}" />
+  </Style>
+  <!-- The routing matrix's cells: a source on a destination lights when it is on. -->
+  <Style Selector="Border.routeCell">
+    <Setter Property="Background" Value="{StaticResource PanelBg2Brush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.routeCell.on">
+    <Setter Property="Background" Value="#12281E" />
+    <Setter Property="BorderBrush" Value="{StaticResource TallyPvwBrush}" />
+  </Style>
+  <!-- Round 69: a cell the picture makes — a screen's named output carrying what the screen shows now; no row, so no tick. -->
+  <Style Selector="Border.routeCell.followed">
+    <Setter Property="Background" Value="#121E2A" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
   <Style Selector="Border.tallyChip">
     <Setter Property="Padding" Value="7,2" />
@@ -884,6 +937,21 @@
     <Setter Property="Background" Value="#1A7CF5C8" />
   </Style>
   <Style Selector=":is(UserControl).hue-interactive Border.panel"><Setter Property="BorderBrush" Value="#407CF5C8" /></Style>
+  <Style Selector=":is(UserControl).hue-nodes TextBlock.h2">
+    <Setter Property="Foreground" Value="#5FD0FF" />
+    <Setter Property="Background" Value="#1A5FD0FF" />
+  </Style>
+  <Style Selector=":is(UserControl).hue-nodes Border.panel"><Setter Property="BorderBrush" Value="#405FD0FF" /></Style>
+  <Style Selector=":is(UserControl).hue-eye TextBlock.h2">
+    <Setter Property="Foreground" Value="#F2D26B" />
+    <Setter Property="Background" Value="#1AF2D26B" />
+  </Style>
+  <Style Selector=":is(UserControl).hue-eye Border.panel"><Setter Property="BorderBrush" Value="#40F2D26B" /></Style>
+  <Style Selector=":is(UserControl).hue-arcade TextBlock.h2">
+    <Setter Property="Foreground" Value="#E0FF5F" />
+    <Setter Property="Background" Value="#1AE0FF5F" />
+  </Style>
+  <Style Selector=":is(UserControl).hue-arcade Border.panel"><Setter Property="BorderBrush" Value="#40E0FF5F" /></Style>
   <Style Selector=":is(UserControl).hue-machine TextBlock.h2">
     <Setter Property="Foreground" Value="#B8E356" />
     <Setter Property="Background" Value="#1AB8E356" />
@@ -894,4 +962,107 @@
     <Setter Property="Background" Value="#1AC0CBDB" />
   </Style>
   <Style Selector=":is(UserControl).hue-help Border.panel"><Setter Property="BorderBrush" Value="#40C0CBDB" /></Style>
+
+  <!-- Round 60: the right-click menus — a flyout of the desk's own. Amber is the preview, red the air,
+       violet a tile's own switches, blue the cue stack, mint the assistant; a line that cannot be chosen
+       says why in orange in place of what it would do; the wire line sits dimmed at the right. -->
+  <Style Selector="FlyoutPresenter.deskMenu">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MaxWidth" Value="900" />
+    <Setter Property="MaxHeight" Value="700" />
+  </Style>
+  <Style Selector="Border.deskMenu">
+    <Setter Property="Background" Value="#F6101319" />
+    <Setter Property="BorderBrush" Value="#2E3442" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="0,0,0,4" />
+    <Setter Property="BoxShadow" Value="0 10 28 0 #B0000000" />
+  </Style>
+  <Style Selector="Border.deskMenuHead">
+    <Setter Property="Padding" Value="12,10,14,9" />
+    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuTitle">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="LetterSpacing" Value="0.5" />
+    <Setter Property="Foreground" Value="#E6EAF2" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuSub">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="360" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuHeading">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="1.6" />
+    <Setter Property="Margin" Value="12,6,12,1" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuHeading.drawer">
+    <Setter Property="Foreground" Value="#C0CBDB" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuNote">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+    <Setter Property="Margin" Value="12,0,12,3" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Button.deskMenuEntry">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.deskMenuEntry:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1A1F2B" />
+  </Style>
+  <Style Selector="Button.deskMenuEntry.open /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1F2634" />
+  </Style>
+  <Style Selector="Button.deskMenuEntry:disabled">
+    <Setter Property="Opacity" Value="0.62" />
+  </Style>
+  <Style Selector="Button.deskMenuEntry:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuText">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="#E6EAF2" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuLine2">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuLine2.because">
+    <Setter Property="Foreground" Value="#FF8A00" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuWire">
+    <Setter Property="FontFamily" Value="Consolas,Menlo,monospace" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Foreground" Value="#566072" />
+    <Setter Property="Margin" Value="10,0,0,0" />
+  </Style>
+  <Style Selector="TextBlock.deskMenuChevron">
+    <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+  </Style>
+  <Style Selector="Border.deskMenuDrawer">
+    <Setter Property="Background" Value="#0C0E14" />
+    <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="CornerRadius" Value="0,10,10,0" />
+  </Style>
+
 </Styles>

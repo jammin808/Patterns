@@ -1,8 +1,10 @@
+using Patterns.Audio;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using NAudio.Wave;
 using Patterns.App.Services;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using SkiaSharp;
@@ -81,7 +83,8 @@ public class StingerSoundTests
 
     // ---- the voice, through the live service ------------------------------------------
 
-    private static string TempSound(string name) => AudioFakes.TempFile(name);
+    private static string TempSound(string name, [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
+        => AudioFakes.TempFile(name, file, member);
 
     [AvaloniaFact]
     public void StopReleasesTheSoundAndTheNextPressIsAFreshVoice()
@@ -143,7 +146,7 @@ public class StingerSoundTests
         }
         finally
         {
-            File.Delete(wav);
+            TempRun.Remove(wav);
             b.Dispose();
         }
     }
@@ -182,8 +185,8 @@ public class StingerSoundTests
         }
         finally
         {
-            File.Delete(wav);
-            File.Delete(wav2);
+            TempRun.Remove(wav);
+            TempRun.Remove(wav2);
             b.Dispose();
         }
     }

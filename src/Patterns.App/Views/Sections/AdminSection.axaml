@@ -41,6 +41,15 @@
     <TextBlock Classes="hint tip"
                Text="The machine room, read at a glance: one headline over twelve lit tiles (outputs, render, CPU, memory, GPU, NDI, stream, audio, remote, watchdog, power, disk), the warnings and what to do about them, the last three minutes and the day so far as lines, then the one-button super-check, the graphics card choice, and the tools for keeping a show machine healthy." />
 
+    <!-- Round 73: the machine's settings — show lock, rig day games, the watchdog, the beacon, the twin, the earlier versions —
+         live in the pop-out column beside this page, so the page is the health and performance lines. -->
+    <Grid ColumnDefinitions="*,8,Auto" Margin="0,4,0,0">
+      <TextBlock Classes="hint" TextWrapping="Wrap" VerticalAlignment="Center"
+                 Text="Show lock, rig day games, the watchdog, the beacon, the twin and the earlier versions are in the column beside this page. ◀ CLOSE hides the column; SETTINGS ▸ brings it back." />
+      <Button Grid.Column="2" Classes="mini" Content="SETTINGS ▸" Command="{Binding OpenPopOutCommand}" IsVisible="{Binding !PopOut.IsOpen}"
+              ToolTip.Tip="Open the machine's settings in the column beside this page" />
+    </Grid>
+
     <TextBlock Classes="h2" Text="HEALTH AT A GLANCE" />
     <Border Classes="runRow">
       <Grid ColumnDefinitions="Auto,12,*,12,Auto">
@@ -274,16 +283,16 @@
                 ItemsSource="{x:Static vm:Lists.QualityModes}"
                 SelectedValue="{Binding State.Admin.Quality, Mode=TwoWay}"
                 SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
-                ToolTip.Tip="How the particles and fractals answer slow frames. Auto steps them down when an output's frames run past 25 ms for three seconds and back up after thirty clean seconds; Full never steps; Balanced and Economy lock a level" />
+                ToolTip.Tip="How the particles and fractals answer slow frames. Auto steps them down when an output's seconds press past its own rate's budget for three seconds — 85 % of the frame slot on a second's p95 (14 ms at 60 fps, 28 at 30), three slots missed, or a stutter — and back up after thirty clean seconds, and starts where the last session on this machine settled; Full never steps; Balanced and Economy lock a level" />
     </Grid>
     <TextBlock Classes="label" Text="{Binding QualityText}" TextWrapping="Wrap" />
     <TextBlock Classes="hint tip"
-               Text="Auto is a game engine's dynamic quality, for the effects: when an output's frames run past 25 ms for three seconds, particles and fractal iterations step down a level (70 %, then 50 %, then 35 %) on every sink at once — the outputs, the NDI feed and the preview keep the same picture — and step back up after thirty clean seconds. Full never steps down (a slow frame stays slow and the frame budget says so); Balanced and Economy lock a level for a small laptop from the first minute." />
+               Text="Auto is a game engine's dynamic quality, for the effects: when an output's seconds press past its own rate's budget for three seconds — 85 % of the frame slot on the second's p95 (14 ms at 60 fps, 28 at 30), three presentation slots missed, or a frame past 50 ms — particles and fractal iterations step down a level (70 %, then 50 %, then 35 %) on every sink at once — the outputs, the NDI feed and the preview keep the same picture — and step back up after thirty clean seconds. Auto starts where the last session on this machine settled (a machine under 8 GB starts a level down until thirty clean seconds prove it); a test card, text and a lower third's words are never scaled. Full never steps down (a slow frame stays slow and the frame budget says so); Balanced and Economy lock a level for a small laptop from the first minute." />
 
     <TextBlock Classes="h2" Text="MEMORY CEILINGS" />
     <TextBlock Classes="label" Text="{Binding MemoryBudgetText}" TextWrapping="Wrap" />
     <TextBlock Classes="hint tip"
-               Text="The app's memory is bounded by design — ten pictures cached, four decoders, decoded frames held 400 ms for a fade — and this line puts those numbers beside what the app holds now. Its own ceiling is a quarter of the machine (never under 512 MB, never over 3 GB): past it the super-check's Memory ceiling row goes amber, and the memory line above says whether the working set climbed steadily (a leak — restart between sessions) or jumped (a very large picture or deck)." />
+               Text="The app's memory is bounded by design, and this line says where it is. The ceiling is a quarter of the machine (never under 512 MB, never over 3 GB): past it the super-check's Memory ceiling row goes amber, and the memory line above says whether the working set climbed steadily (a leak) or jumped (a very large picture or deck). The pictures cached are bounded in bytes by the machine's class (128 MB under 8 GB, 256 to 32 GB, 512 past it) and least recently drawn go first; every live source decodes into a pool of four to eight frames sized once (48, 64 or 96 MB a source), so a steady second of video allocates nothing and a source's memory is fixed whatever it plays; the frames a fade still needs are held 400 ms and no more; Skia's GPU cache is sized to the machine too. After the ceiling words, placed: the owners in megabytes — pictures, frame pools, frames held, deck pages, the managed heap — so a climb the ledger cannot place is a leak in what it does not see" />
 
     <TextBlock Classes="h2" Text="THIS COMPUTER" />
     <TextBlock Classes="label" Text="{Binding MachineOverview}" TextWrapping="Wrap" LineHeight="20" />
@@ -293,71 +302,48 @@
       <Button Classes="chip" Content="Open app folder" Command="{Binding OpenAppFolderCommand}" Margin="0,0,8,6"
               ToolTip.Tip="Settings, logs, presets and the metrics record live beside Patterns.exe" />
     </WrapPanel>
+    <TextBlock Classes="hint tip"
+               Text="Everything Windows will say about this machine's graphics, audio and processing, read every half minute on a worker (never on the desk's thread): the Windows edition and build, the CPU and the memory, every graphics adapter with the driver that runs it (NVIDIA's own number derived), every display with its mode, its connector, its encoding and the EDID it presents, every audio endpoint with its shared-mode format, the power plan, hardware GPU scheduling, Game DVR and the overlay planes. The same words are in the support bundle, in STATE (machine.inventory), in RIG STATUS on the wire and in the assistant's facts." />
+
+    <TextBlock Classes="h2" Text="COMMISSIONING" />
+    <TextBlock Classes="label" Text="{Binding CommissioningText}" TextWrapping="Wrap" LineHeight="20" FontFamily="Consolas,monospace" FontSize="12" />
+    <TextBlock Classes="hint tip"
+               Text="The rig commissioned in seven stages, each judged from the desk's own evidence and each saying what to do next: DISCOVER (Windows shows every display, none lost), ASSIGN (every planned screen adopted), CONTRACT (every screen says what its link carries — a screen on TEST ROUTE is not contracted yet), CAPABILITY (every display's EDID offers the contract), OUTPUT TEST (the outputs have opened — IDENTIFY and a test card on the wall), VERIFY (Windows reports MATCH on every contracted screen) and KNOWN GOOD (the rig saved and unchanged). The same lines are in STATE (commissioning), in COMMISSION STATUS on the wire, in the assistant's facts and as the Technician's 'Commission the rig' walkthrough, ticked by the same evidence." />
+
+    <TextBlock Classes="h2" Text="KNOWN GOOD RIG" />
+    <TextBlock Classes="label" Text="{Binding RigText}" TextWrapping="Wrap" LineHeight="20" />
+    <WrapPanel Margin="0,6,0,0">
+      <Button Classes="chip" Content="SAVE KNOWN GOOD" Command="{Binding SaveKnownGoodCommand}" Margin="0,0,8,6"
+              ToolTip.Tip="The rig as it stands — this machine's Windows build, its GPUs and their drivers, every display with its mode and EDID, each screen's signal contract, the audio devices, the NDI senders, the control bindings and the render clock — saved beside the settings as the commissioned rig (RIG SAVE on the wire). Every boot compares the machine against it and says what moved" />
+      <Button Classes="chip" Content="FORGET" Command="{Binding ForgetKnownGoodCommand}" Margin="0,0,8,6"
+              ToolTip.Tip="Drops the saved rig; the comparison stops until the next SAVE KNOWN GOOD" />
+    </WrapPanel>
+    <TextBlock Classes="hint tip"
+               Text="&quot;It worked yesterday&quot; answered before the outputs open. The commissioned rig is a file beside the settings (patterns.knowngood.json, in the support bundle); the super-check's RIG rows read the comparison — green unchanged, amber for a driver, a mode, a contract or a plan that moved, red for a display or an audio device that is gone — and every change of the comparison is one line in the journal. Nothing here decides anything: it is evidence for the engineer, the assistant and support." />
 
     <TextBlock Classes="h2" Text="STABILITY (WATCHDOG)" />
-    <CheckBox Content="Watchdog: auto-restart after a crash or hang"
-              IsChecked="{Binding State.Watchdog.Enabled}"
-              ToolTip.Tip="Takes effect on the next start of Patterns" />
-    <CheckBox Content="After a restart, put the show back (open outputs, resume the audio track)"
-              IsChecked="{Binding State.Watchdog.AutoRestore}"
-              IsEnabled="{Binding State.Watchdog.Enabled}" />
-    <CheckBox Content="Take the screens back from a run that is still playing"
-              IsChecked="{Binding State.Watchdog.TakeOverOutputs}"
-              ToolTip.Tip="A crash or a hang leaves the render windows up so the room keeps its picture — but they answer to nobody. On, a start asks that process for the screens and ends it if it has stopped answering, then puts the show back on them. Off, it leaves them playing and says so on the health line" />
     <TextBlock Classes="label" Text="{Binding ScreensOwnedText}" TextWrapping="Wrap"
                ToolTip.Tip="Which process has this show folder's screens: this desk while its outputs are live, or the previous run when its windows are still playing" />
     <TextBlock Classes="label" Text="{Binding HealthText}" TextWrapping="Wrap" />
     <TextBlock Classes="label" Text="{Binding LastCrashText}" TextWrapping="Wrap" IsVisible="{Binding LastCrashVisible}"
                ToolTip.Tip="The note the watchdog left when it brought this run up: the exit code in words, when, after how long, and the mini-dump if one was written — also in patterns.log and the support bundle" />
     <TextBlock Classes="label" Text="{Binding DeskTickText}" TextWrapping="Wrap"
-               ToolTip.Tip="The desk's once-a-second poll runs on the same thread as every click: what it costs, its worst minute and the area that took the time. Past 16 ms the desk skipped a frame; past 50 ms it stutters — the super-check's Desk tick row says the same" />
+               ToolTip.Tip="The desk's once-a-second poll runs on the same thread as every click: what it costs, its worst minute and the area that took the time. Past 16 ms the desk skipped a frame; past 50 ms it stutters — the super-check's Desk tick row says the same. The poll runs in lanes — the critical areas first every tick, the steady ones after, and the housekeeping (the metrics, the remote's words, the Install page, the pickers, the web controls, the pages line) under a 4 ms budget in turn, what did not fit running first next tick — and the line reads that lane's p95 and the areas carried" />
+    <TextBlock Classes="label" Text="{Binding SwitchText}" TextWrapping="Wrap"
+               ToolTip.Tip="Every page switch is timed from the press to the first frame drawn: the worst of the last sixty says where its time went — building the page (only in the first seconds after a start, before the idle warm-up reached it), the handler, or the frame. Past 16 ms the desk skipped a frame; past 100 ms the operator felt it — the super-check's Page switch row says the same" />
+    <TextBlock Classes="label" Text="{Binding SideEffectsText}" TextWrapping="Wrap"
+               ToolTip.Tip="What the side effects after an edit cost: how many passes, the worst and the sections it followed, what the change mask let skip, and the systems that took the time" />
+    <TextBlock Classes="label" Text="{Binding FilesText}" TextWrapping="Wrap"
+               ToolTip.Tip="What the show's files cost: the autosave serialised and written on a worker from the frozen show (saves a newer one overtook are coalesced), the recovery record the same way, a show loaded and a cue sheet imported parsed on a worker — and whether any phase held the desk past a frame" />
+    <TextBlock Classes="label" Text="{Binding PagesText}" TextWrapping="Wrap"
+               ToolTip.Tip="The rail's pages are built one at a time in idle time after the start, the pages a show reaches for first — and only while the desk has the headroom: never while the stack is armed with the outputs live, never with a page switch in flight, not on a stressed tick. A small machine builds the likely pages alone and leaves the rest to the click that wants them" />
     <TextBlock Classes="label" Text="{Binding RenderBudgetText}" TextWrapping="Wrap"
                ToolTip.Tip="The engine's frame budget: every frame the preview, the monitors and the outputs draw is timed with the slowest stage inside it (the pattern, the layers, the overlays, the lower third, a crossfade). The worst frame of the last minute names the stage and the sink, so a slow frame says what to lower. Past 25 ms is a hitch the room can see; past 50 ms a stutter — the super-check's Render frame row and the RENDER tile say the same" />
+    <TextBlock Classes="label" Text="{Binding GoText}" TextWrapping="Wrap"
+               ToolTip.Tip="Every GO is timed from the press, through the publish the cue's steps made, to the first frame every output drew with it (the preview's when no output is open): the worst of the last sixty says whether the publish or the frame took the time. Past 50 ms a caller feels it; past 100 ms the room saw the cue land late — the super-check's GO to frame row says the same, and the glance line under the LIVE strip reads the last one" />
     <TextBlock Classes="label" Text="{Binding StartupText}" TextWrapping="Wrap"
                ToolTip.Tip="How long this start took to become a desk, phase by phase: the runtime and graphics set-up, the settings read, the services built, the window opened, the first frame drawn. A start past 8 s is one the operator notices; past 20 s it waited on a device, a disk or a network share, and the longest phase says which" />
     <TextBlock Classes="label" Text="{Binding RuntimeText}" TextWrapping="Wrap"
                ToolTip.Tip="The .NET runtime this build runs on, and the garbage collector's mode: while the outputs are live it runs in sustained low latency — collections happen in the background and a full stop-the-world collection is avoided for the length of the show; off air the interactive default comes back and memory is given back between shows" />
-    <Button Classes="stop" Content="RESTART APP (SHOW COMES BACK)" Padding="14,8" Margin="0,6,0,0"
-            Command="{Binding RestartAppCommand}"
-            ToolTip.Tip="Exits and relaunches through the watchdog — outputs and the audio track are restored in seconds. Use it to apply a GPU change or clear a suspected leak at a break." />
-    <TextBlock Classes="hint tip"
-               Text="A tiny supervisor runs the app as its child (two Patterns.exe in Task Manager — that's this). If the app crashes, or its interface stops responding for 30 seconds, it is restarted within seconds with the same settings and the outputs re-opened. Restarts back off and stop if something crashes over and over (see patterns.watchdog.log) — and when they stop, the next start says so on the health line above. What the heartbeat cannot see — outputs open but drawing nothing while the desk still answers, a stream that switched itself off — the advice list above now says." />
-
-    <TextBlock Classes="h2" Text="BEACON (A SECOND MACHINE)" />
-    <CheckBox Content="Send a heartbeat beacon every second — this is the main machine"
-              IsChecked="{Binding State.Watchdog.BeaconEnabled}"
-              ToolTip.Tip="One small UDP datagram a second: who this machine is, what is on air, the cue on standby, the health line. A backup machine listening for it knows within five seconds when this one goes silent — and the watchdog sends one last beacon when it gives up" />
-    <Grid ColumnDefinitions="110,*,8,90,16,Auto,8,*" IsEnabled="{Binding State.Watchdog.BeaconEnabled}">
-      <TextBlock Classes="label" Text="Send to" VerticalAlignment="Center" />
-      <TextBox Grid.Column="1" Text="{Binding State.Watchdog.BeaconHost, Mode=TwoWay}" Watermark="255.255.255.255 = everyone on this network"
-               ToolTip.Tip="The backup machine's address or name, or the broadcast address" />
-      <NumericUpDown Grid.Column="3" Minimum="1" Maximum="65535" Increment="1" FormatString="0" ShowButtonSpinner="False"
-                     Value="{Binding State.Watchdog.BeaconPort, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The port the backup listens on" />
-      <TextBlock Grid.Column="5" Classes="label" Text="As" VerticalAlignment="Center" />
-      <TextBox Grid.Column="7" Text="{Binding State.Watchdog.BeaconName, Mode=TwoWay}" Watermark="this computer's name" ToolTip.Tip="How this machine names itself in its beacon" />
-    </Grid>
-    <CheckBox Content="Listen for the main machine's beacon — this is the backup"
-              IsChecked="{Binding State.Watchdog.BeaconListen}"
-              ToolTip.Tip="The health line and the super-check then say whether the main machine is alive, silent, or its watchdog stood down" />
-    <Grid ColumnDefinitions="110,90" IsEnabled="{Binding State.Watchdog.BeaconListen}">
-      <TextBlock Classes="label" Text="Listen on port" VerticalAlignment="Center" />
-      <NumericUpDown Grid.Column="1" Minimum="1024" Maximum="65535" Increment="1" FormatString="0" ShowButtonSpinner="False"
-                     Value="{Binding State.Watchdog.BeaconListenPort, Mode=TwoWay, Converter={StaticResource Num}}" />
-    </Grid>
-    <TextBlock Classes="label" Text="{Binding BeaconStatus}" TextWrapping="Wrap" />
-    <TextBlock Classes="hint tip"
-               Text="The backup-machine path: two machines on the same network, the same show file on both (a USB stick, or Export the show), the same displays cabled to a switcher or the same NDI names, the main one sending its beacon and the backup listening. The backup's health line reads 'Main machine seen 1 s ago: live · Walk-in · standby 01.020' while all is well, 'MAIN MACHINE SILENT for 6 s — take over?' when the main goes quiet, and 'its watchdog gave up' when the main's supervisor stood down; the super-check shows the same as a red row. Taking over is still your call — OUTPUTS ON here, the switcher to this machine — and that is deliberate: two machines both deciding to be the main is the one failure worse than one being down. Nothing but this datagram leaves the machine; the beacon carries no control." />
-
-    <TextBlock Classes="h2" Text="EARLIER VERSIONS OF THE SHOW" />
-    <TextBlock Classes="label" Text="{Binding BackupsSummary}" TextWrapping="Wrap" />
-    <Grid ColumnDefinitions="*,8,Auto,8,Auto" Margin="0,4,0,0">
-      <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding BackupChoices}" SelectedItem="{Binding SelectedBackup, Mode=TwoWay}"
-                PlaceholderText="No earlier version yet" ToolTip.Tip="The previous save, then the kept versions, newest first" />
-      <Button Grid.Column="2" Classes="chip" Content="RESTORE" Command="{Binding RestoreBackupCommand}"
-              ToolTip.Tip="The chosen version becomes the show — every list starts over, exactly as Load show does; the show as it is now goes to the versions first" />
-      <Button Grid.Column="4" Classes="chip" Content="OPEN FOLDER" Command="{Binding OpenBackupsFolderCommand}" />
-    </Grid>
-    <TextBlock Classes="hint tip"
-               Text="Every save keeps the previous file as .bak, and the first save that changes something after five quiet minutes keeps the file as it was in backups/ under its time — twenty of them, the oldest going as new ones come. So the show as it was before the last change, and as it was an hour or a day ago, is one RESTORE away, on this machine, without a network. The GitHub history is the other ladder: every push is a version of the software with its build attached (README → Versions and rolling back)." />
   </StackPanel>
 </UserControl>

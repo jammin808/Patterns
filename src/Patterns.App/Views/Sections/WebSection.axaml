@@ -12,6 +12,12 @@
     <CheckBox Content="Remote control on (web remote + Companion)" IsChecked="{Binding State.Control.Enabled}" />
     <CheckBox Content="Remotes may ARM the cue stack (CUE ARM ON / OFF, the Companion ARM key)" IsChecked="{Binding State.Control.RemotesMayArm}"
               ToolTip.Tip="Off by default: arming is a deliberate act at the desk. GO, standby and HOLD from a remote need the stack armed either way." />
+    <!-- Round 89: read by OSC and the twin's port whether or not remote control is on, so never greyed with it. -->
+    <Grid ColumnDefinitions="130,*" Margin="0,2,0,0">
+      <TextBlock Classes="label" Text="Bind to" VerticalAlignment="Center" />
+      <TextBox Grid.Column="1" Text="{Binding State.Control.Bind}" Watermark="every interface, or the control network's address on a desk with two"
+               ToolTip.Tip="The address the web remote, the Companion wire, OSC and the twin's port listen on — the twin's and OSC's whether or not remote control is on. Empty: every interface. An address: that network alone — the audience network never sees the control ports; the twin also listens on 127.0.0.1 for a standby on this machine" />
+    </Grid>
     <StackPanel IsEnabled="{Binding State.Control.Enabled}">
       <Grid ColumnDefinitions="130,*,16,Auto,8,90">
         <TextBlock Classes="label" Text="Web remote port" VerticalAlignment="Center" />
@@ -25,9 +31,64 @@
       <TextBox Text="{Binding RemoteUrlsText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
                FontFamily="Consolas,monospace" />
       <TextBlock Classes="hint tip"
-                 Text="The web remote drives presenter next/back, looks, transport, blackout, screens, the audio track, lower thirds and the web page on air — big buttons, made for a phone at the tech table or in a pocket. Bitfocus Companion: add a 'Patterns' connection with the companion module (integrations folder in the repo), or use Generic TCP with the commands in docs/REMOTE.md — looks, screens, canvas groups and page actions map straight onto Stream Deck keys with live feedback. No password: anyone on this network can control the show while enabled." />
+                 Text="The web remote drives presenter next/back, looks, transport, blackout, screens, the audio track, lower thirds and the web page on air — big buttons, made for a phone at the tech table or in a pocket. Bitfocus Companion: add a 'Patterns' connection with the companion module (integrations folder in the repo), or use Generic TCP with the commands in docs/REMOTE.md — looks, screens, canvas groups and page actions map straight onto Stream Deck keys with live feedback. Without a pairing token (TRUST, below) anyone on this network can control the show while enabled." />
 
-      <TextBlock Classes="h2" Text="OSC" />
+      <TextBlock Classes="h2" Text="TRUST" />
+      <Grid ColumnDefinitions="130,*,8,Auto" Margin="0,2,0,0">
+        <TextBlock Classes="label" Text="Pairing token" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding PairingTokenEntry, UpdateSourceTrigger=LostFocus}" Watermark="empty: open — any device on the network runs the show" FontFamily="Consolas,monospace"
+                 ToolTip.Tip="A remote proves this before the desk runs a verb — and, on the Companion port, before it shows the show: AUTH-PROOF against the desk's NONCE on the wire (plain AUTH from this machine only), X-Patterns-Token on the web — over https:// from another machine, or it crosses the network in clear and the desk says so here. Letters and digits, dashes and spaces between them (Show Bus 1.3 §13.5.1): a token of any other character is not taken. Taken when you leave the box, so a token half typed is never the one in use. Saved with the show" />
+        <Button Grid.Column="3" Content="NEW TOKEN" Command="{Binding NewPairingTokenCommand}"
+                ToolTip.Tip="A fresh token: every paired remote is cut off until the new one is typed into it — a Companion connection, a Stagewatch or a PlayMap link is told why and closed, and hears NONCE when it comes back" />
+      </Grid>
+      <!-- A token typed here that this desk does not take (Show Bus 1.3 §13.5.1, §13.6.8), said when the box is left: the one in use stays. -->
+      <TextBlock Text="{Binding TokenEntryWords, StringFormat='△ {0}'}" Foreground="#FFB020" TextWrapping="Wrap" Margin="0,4,0,0"
+                 IsVisible="{Binding TokenEntryWords, Converter={StaticResource NotEmpty}}" />
+      <!-- A token the show already holds that this desk would not take now (saved by an older build): kept, and said. -->
+      <TextBlock Classes="hint" Text="{Binding PairingTokenShapeWords, StringFormat='i {0} (kept: the legacy proof and the web header still take it; NEW TOKEN makes one PeerLink pairs)'}" TextWrapping="Wrap" Margin="0,4,0,0"
+                 IsVisible="{Binding PairingTokenShapeWords, Converter={StaticResource NotEmpty}}" />
+      <!-- Round 89: the token crossed the network unencrypted from another machine — said beside the button that rotates it. -->
+      <TextBlock Text="{Binding TokenClearWords, StringFormat='△ {0}'}" Foreground="#FFB020" TextWrapping="Wrap" Margin="0,4,0,0"
+                 IsVisible="{Binding TokenClearWords, Converter={StaticResource NotEmpty}}"
+                 ToolTip.Tip="A remote on that machine sent the pairing token unencrypted (plain http://, or plain AUTH on the wire). NEW TOKEN rotates it; pair those remotes again over https:// or by proof (Companion module 3.18.1)" />
+      <TextBlock Classes="hint tip"
+                 Text="With a token set, a remote presents it before the desk runs its verbs: Companion's connection has a Pairing token field (the module proves it against the desk's NONCE — the token itself never crosses the network); the phone, run, stage and pad pages ask for it once and keep it. On the Companion port the show's state waits for it too: a connection that has not paired hears NONCE and no STATE, and STATUS, EYE, CONTEXT and the other reads answer 'not paired' — only the handshake (Show Bus 1.3's LINK and LINK PROOF among it), NAV, MENU, CUE LIST, the arcade's and the room's status and ASSISTANT answer before it (ADR-016); OSC answers STATUS only to this machine and OSC ALLOW. The pages themselves never need it, and this machine's own browsers never do, opened by the desk's own name (localhost, its address or its machine name; a page under any other name is answered as another machine's). NEW TOKEN cuts every paired remote off until it is typed again; a Companion connection is told why and closed. Bind to the control network's address on a desk with two networks, and the audience network never sees these ports. Super Check's Remote row reads amber while the desk is open on every interface." />
+
+      <CheckBox Content="Require HTTPS from other machines (https:// on the same port; this machine may stay plain)" IsChecked="{Binding State.Control.RequireHttps}"
+                ToolTip.Tip="Round 88: plain http:// and plain WebSockets from another machine are refused. Every tablet must trust this desk's certificate first — open /tls on it. The audience port is exempt (phones cannot be asked to trust a certificate)" />
+      <TextBlock Classes="label" Text="{Binding TlsText}" TextWrapping="Wrap" />
+
+      <TextBlock Classes="h2" Text="COMPANION" />
+      <CheckBox Content="Announce this desk on the network (mDNS) — Companion lists it under 'Desk on the network', no address to type" IsChecked="{Binding State.Control.Announce}"
+                ToolTip.Tip="On by default. Off, a Companion connection needs this machine's IP typed in; nothing else changes" />
+      <TextBox Text="{Binding CompanionText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas,monospace"
+               ToolTip.Tip="This desk as the network sees it, every deck connected with the module it runs, and the Companions heard announcing themselves — a Companion the desk can drive through a Companion device on the Interactive page" />
+
+      <TextBlock Classes="h2" Text="AUDIENCE (A PORT OF ITS OWN)" />
+    <TextBlock Classes="hint tip"
+               Text="The room of phones reaches one socket, and that socket answers the play pages and nothing else — never a command, the state or a picture. Off by default. Put this port on the audience Wi-Fi (a VLAN apart from the show LAN, the venue's captive portal off) and never the control port; on a hub with two networks, bind it to the audience network's address." />
+    <CheckBox Content="Audience listener on (the play pages for phones, on the port below)" IsChecked="{Binding State.Control.AudienceEnabled}" IsEnabled="{Binding State.Control.Enabled}" />
+    <Grid ColumnDefinitions="130,*,16,Auto,8,*,16,Auto,8,90" IsEnabled="{Binding State.Control.AudienceEnabled}">
+      <TextBlock Classes="label" Text="Audience port" VerticalAlignment="Center" />
+      <NumericUpDown Grid.Column="1" Minimum="1024" Maximum="65535" Increment="1" FormatString="0"
+                     Value="{Binding State.Control.AudiencePort, Mode=TwoWay, Converter={StaticResource Num}}" />
+      <TextBlock Grid.Column="3" Classes="label" Text="Bind to" VerticalAlignment="Center" />
+      <TextBox Grid.Column="5" Text="{Binding State.Control.AudienceBind}" Watermark="every interface, or the audience network's address" />
+      <TextBlock Grid.Column="7" Classes="label" Text="Seats" VerticalAlignment="Center" />
+      <NumericUpDown Grid.Column="9" Minimum="1" Maximum="5000" Increment="50" FormatString="0"
+                     Value="{Binding State.Control.AudienceMaxPlayers, Mode=TwoWay, Converter={StaticResource Num}}" />
+    </Grid>
+    <Grid ColumnDefinitions="130,*" IsEnabled="{Binding State.Control.AudienceEnabled}">
+      <TextBlock Classes="label" Text="Network" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding AudienceNetworks}"
+                SelectedValue="{Binding State.Control.AudienceNetwork, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
+                ToolTip.Tip="Flat: each phone arrives on its own address, so the per-address budgets (twenty joins a minute, sixty-four connections) tell one runaway phone from the room. Venue NAT: the venue's Wi-Fi puts every phone behind one address — a NAT gateway, a captive portal's proxy — so those budgets would turn a whole section away by the twentieth join; this profile opens them to the room and leaves the per-phone budgets standing. The room's line says when joins were refused from one address, which is the sign" />
+    </Grid>
+    <TextBox Text="{Binding AudienceUrlsText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas,monospace" IsVisible="{Binding State.Control.AudienceEnabled}" />
+    <CheckBox Content="Nodes may ask the assistant over the wire (a hub's moderation queue; the key stays here)" IsChecked="{Binding State.Control.AssistantOnWire}"
+              ToolTip.Tip="Off, ASSISTANT ASK on the wire is refused and a hub's queue waits for the host; on, a node on the show LAN may spend this desk's key one question at a time" />
+
+    <TextBlock Classes="h2" Text="OSC" />
       <CheckBox Content="OSC in (UDP) — QLab, TouchOSC, a lighting desk, Companion's OSC" IsChecked="{Binding State.Control.OscEnabled}"
                 ToolTip.Tip="Off by default: another open port is a deliberate act. Every address starts /patterns/ and means exactly the TCP line it maps to" />
       <Grid ColumnDefinitions="130,90,16,Auto,8,*,8,90" IsEnabled="{Binding State.Control.OscEnabled}">
@@ -40,6 +101,11 @@
         <NumericUpDown Grid.Column="7" Minimum="1" Maximum="65535" Increment="1" FormatString="0" ShowButtonSpinner="False"
                        Value="{Binding State.Control.OscFeedbackPort, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The port the feedback host listens on" />
       </Grid>
+      <Grid ColumnDefinitions="130,*" IsEnabled="{Binding State.Control.OscEnabled}" Margin="0,4,0,0">
+        <TextBlock Classes="label" Text="OSC ALLOW" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding State.Control.OscAllow, Mode=TwoWay}" Watermark="addresses OSC may move the show from on a paired desk — 10.0.0.9, 10.0.0.12"
+                 ToolTip.Tip="OSC cannot pair. With a pairing token set, its verbs come only from this machine or from an address listed here — a machine that paired on the wire or the web is not trusted for OSC by its address, so list the controller here, by its whole address (10.0.0.9); an entry that is not one is left out and named on the line below; its STATUS (the show's state) answers this machine and the addresses here alone, as the wire shows it only to a paired connection, and its PING and CUE LIST stay open. Empty: this machine only" />
+      </Grid>
       <TextBlock Classes="label" Text="{Binding OscStatus}" TextWrapping="Wrap" />
       <TextBlock Classes="hint tip"
                  Text="Addresses: /patterns/outputs 1|0 · /patterns/blackout [1|0] · /patterns/identify · /patterns/look n|name · /patterns/next, /prev · /patterns/screen/n [1|0] · /patterns/lock/n [1|0] · /patterns/group/A 1|0 · /patterns/audio/play, /stop · /patterns/music/play [n|name], /pause, /next, /volume level · /patterns/tone 1|0 · /patterns/duck [1|0] · /patterns/stinger n|name, /stinger/stop, /vog, /sting · /patterns/lowerthird n|name [person], /lowerthird/off · /patterns/person n|name · /patterns/web/key key|action [page], /web/next, /prev, /present, /play…, /web/click x y, /web/type text, /web/reload, /web/open address · /patterns/section n|name · /patterns/stream 1|0 · /patterns/cue/go [id], /cue/standby/next, /prev, /cue/standby number|name, /cue/hold 1|0, /cue/arm 1|0 · /patterns/stopall · /patterns/ping. A number or a name rides as the next address segment or as the first argument; a switch is 1/0, a float above 0.5, a bool, or on/off/toggle; a fader's 0.0–1.0 float is a music level. A refused command answers /patterns/error to the sender, ping answers /patterns/pong. The feedback bundle carries /patterns/state/live, /blackout, /program, /duck, /tone, /audio, /music, /music/now, /music/level, /stinger, /stinger/hold, /lowerthird, /lowerthird/person, /stream, /playlist, /health, /rev, /screen/n, /lock/n, /cue/armed, /cue/hold, /cue/confirm, /cue/standby (number, name), /cue/previous, /cue/next, /cue/last (number, outcome), /cue/offset, /cue/follow. The full list with the meanings is in docs/REMOTE.md." />
@@ -51,7 +117,9 @@
     <TextBlock Classes="h2" Text="A WEB PAGE ON THE PATTERN" />
     <TextBlock Classes="hint tip"
                Text="Session schedules, dashboards, wayfinding, a YouTube video, a Google Slides deck, a PowerPoint on Office 365: paste the address and put it on the pattern. It renders inside the engine — it joins spans and trims, reaches NDI and the stream, rides with looks and cues, takes clicks, keys and typing from the desk — and nothing opens outside Patterns. A YouTube, Vimeo or Slides link goes on as the player or the deck alone, and CLEAN takes off the furniture an address cannot: YouTube's media bar, its watermark, the pause panel and the end-screen cards. It is one picture, so what the room sees the operator sees — the page is driven from the desk instead, and a player answers whether or not its own buttons are drawn." />
-    <TextBox Watermark="https://example.com/schedule — a YouTube, Vimeo, Google Slides or PowerPoint link — or a local HTML file" Text="{Binding State.Web.Url}" />
+    <TextBox Watermark="https://example.com/schedule — a YouTube, Vimeo, Google Slides or PowerPoint link — or a local HTML file"
+             Text="{Binding State.Web.Url, Converter={StaticResource KeptAddress}, UpdateSourceTrigger=LostFocus}"
+             ToolTip.Tip="A private address — a Stagewatch window's, or one with a PIN, a key or a viewing code in it — is kept on this machine when you leave the box; the show holds kept://… and the pass never leaves this machine" />
     <Grid ColumnDefinitions="130,*" Margin="0,4,0,0">
       <TextBlock Classes="label" Text="Treat it as" VerticalAlignment="Center" />
       <ComboBox Grid.Column="1" ItemsSource="{Binding PageServices}" HorizontalAlignment="Stretch"
@@ -63,7 +131,7 @@
               IsChecked="{Binding State.Web.Clean}"
               ToolTip.Tip="YouTube's media bar, watermark, pause panel, end-screen cards and big play button; a plain page's margin, scrollbar and pointer. Drive the page from PAGE CONTROLS, a cue, the phone or a Stream Deck — a player answers whether or not its own buttons are drawn" />
     <WrapPanel Margin="0,4,0,0">
-      <Button Classes="go" Content="SHOW THIS PAGE ON THE PATTERN" Command="{Binding PutWebPageOnPatternCommand}" Margin="0,0,8,6"
+      <Button Classes="go" Content="SHOW THIS PAGE ON THE PATTERN" Command="{Binding Media.PutWebPageOnPatternCommand}" Margin="0,0,8,6"
               ToolTip.Tip="The selected target's pattern becomes a Media pattern showing this page inside the engine — spans, NDI, the stream, looks and cues all carry it; drive it on the PREVIEW pane and with the PAGE CONTROLS on the Media page" />
     </WrapPanel>
     <TextBlock Classes="hint tip"
@@ -78,10 +146,10 @@
                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
             <Button Grid.Column="2" Classes="mini" Content="Use"
                     ToolTip.Tip="Put this address in the page box"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).LoadWebUrlCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.LoadWebUrlCommand}"
                     CommandParameter="{Binding}" />
             <Button Grid.Column="3" Classes="mini" Content="✕"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemoveWebUrlCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RemoveWebUrlCommand}"
                     CommandParameter="{Binding}" />
           </Grid>
         </DataTemplate>

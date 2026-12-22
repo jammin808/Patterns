@@ -14,11 +14,15 @@ public sealed class RunRow : Observable
     private bool _isNext;
     private string _problem = "";
     private string _plan = "";
+    private string _summary = "";
 
-    public RunRow(RunCueConfig cue, string summary)
+    private bool _isEditingNotes;
+
+    public RunRow(RunCueConfig cue, string summary, RunViewModel? owner = null)
     {
+        Owner = owner;
         Cue = cue;
-        Summary = summary;
+        _summary = summary;
     }
 
     /// <summary>"10:35 → 10:42 · 12:00": planned start, expected start, planned length — whichever the cue has.</summary>
@@ -43,12 +47,24 @@ public sealed class RunRow : Observable
     public RunCueConfig Cue { get; }
     public string Number => Cue.Number;
     public string Name => Cue.Name;
-    public string Summary { get; }
+    public string Summary { get => _summary; set => Set(ref _summary, value); }
     public string Notes => Cue.Notes;
     public bool HasNotes => Cue.Notes.Length > 0;
+
+    /// <summary>The Run surface this row belongs to — the right-click menu's commands are reached through it, since a popup has no parent control to climb.</summary>
+    public RunViewModel? Owner { get; }
+
+    /// <summary>The caller's in-show note: shown on the row, edited in place.</summary>
+    public string LiveNotes => Cue.LiveNotes;
+    public bool HasLiveNotes => Cue.LiveNotes.Length > 0;
+
+    /// <summary>The row's note is open for typing.</summary>
+    public bool IsEditingNotes { get => _isEditingNotes; set => Set(ref _isEditingNotes, value); }
+
+    /// <summary>The menu's word for the enabled flip: a cue that is on can be skipped, one that is off put back.</summary>
+    public string SkipLabel => Cue.Enabled ? "SKIP THIS CUE" : "UNSKIP — BACK IN THE RUN";
     public bool Enabled => Cue.Enabled;
     public bool RequireConfirm => Cue.RequireConfirm;
-    public bool NotReady => !Cue.Ready;
 
     public bool IsStandby { get => _isStandby; set { if (Set(ref _isStandby, value)) Raise(nameof(Tag)); } }
     public bool IsLast { get => _isLast; set { if (Set(ref _isLast, value)) Raise(nameof(Tag)); } }
@@ -57,27 +73,47 @@ public sealed class RunRow : Observable
     public bool IsBroken => _problem.Length > 0;
 
     public string Tag => IsStandby ? "STANDBY" : IsLast ? "LAST" : IsNext ? "NEXT" : "";
+
+    /// <summary>The cue was edited in place: everything that reads through to it is raised.</summary>
+    public void RaiseCue()
+    {
+        Raise(nameof(Number));
+        Raise(nameof(Name));
+        Raise(nameof(Notes));
+        Raise(nameof(HasNotes));
+        Raise(nameof(LiveNotes));
+        Raise(nameof(HasLiveNotes));
+        Raise(nameof(SkipLabel));
+        Raise(nameof(Enabled));
+        Raise(nameof(RequireConfirm));
+        Raise(nameof(HasFollow));
+        Raise(nameof(FollowTag));
+        Raise(nameof(MarkTag));
+        Raise(nameof(HasMark));
+    }
 }
 
 /// <summary>
 /// The Run surface: what a caller reads from a metre — the LIVE strip, the list with standby /
 /// last / next, the transport row — over the cue stack service. Everything a key or a button
-/// does here goes through that service and the action layer.
+/// does here goes through that service and the action layer. Built on <see cref="IRunHost"/>:
+/// the desk's, with the wall, the clips and the music behind the chips; a caller node's, with the
+/// stack alone and every verb going to the desk it follows.
 /// </summary>
 public sealed class RunViewModel : Observable
 {
-    private readonly AppServices _s;
-    private readonly MainViewModel _vm;
+    private readonly IRunHost _s;
+    private readonly IRunPageOwner _vm;
     private readonly DispatcherTimer _refresh;
     private CueValidationReport? _report;
     private DateTime? _lastEscUtc;
     private string _banner = "";
 
-    public RunViewModel(AppServices services, MainViewModel vm)
+    public RunViewModel(IRunHost services, IRunPageOwner vm)
     {
         _s = services;
         _vm = vm;
-        _refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _refresh = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromMilliseconds(300));
         _refresh.Tick += (_, _) =>
         {
             _refresh.Stop();
@@ -109,6 +145,37 @@ public sealed class RunViewModel : Observable
             RefreshTiming();
         });
 
+        // The row's own menu — right-click, or the ✎ chip for a touch screen: the same verbs either way.
+        EditNotesCommand = new RelayCommand<RunRow>(row =>
+        {
+            if (row is null) return;
+            foreach (var r in Rows) r.IsEditingNotes = ReferenceEquals(r, row) && !r.IsEditingNotes;
+        });
+        CloseNotesCommand = new RelayCommand<RunRow>(row =>
+        {
+            if (row is not null) row.IsEditingNotes = false;
+            RaiseNotes();
+        });
+        FireRowCommand = new RelayCommand<RunRow>(row =>
+        {
+            if (row is null) return;
+            var result = _s.Actions.FireCue(row.Cue, ActionOrigin.Desk);
+            if (result.Message.Length > 0) _vm.StatusMessage = result.Message;
+        });
+        ToggleSkipCommand = new RelayCommand<RunRow>(row =>
+        {
+            if (row is null) return;
+            row.Cue.Enabled = !row.Cue.Enabled;
+            _vm.StatusMessage = row.Cue.Enabled ? $"{row.Number} {row.Name} is back in the run." : $"{row.Number} {row.Name} is skipped — GO passes over it.";
+            row.RaiseCue();
+        });
+        OpenInEditorCommand = new RelayCommand<RunRow>(row =>
+        {
+            if (row is null) return;
+            _vm.OpenCueInEditor(row.Cue);
+        });
+        TogglePadCommand = new RelayCommand(() => IsPadOpen = !IsPadOpen);
+
         _s.CueStack.Changed += OnRuntimeChanged;
         _s.AirLabelChanged += () => Raise(nameof(LiveLabel));
         _s.SnapshotPublished += ScheduleRefresh; // stack edits, blackout, a show load
@@ -128,9 +195,9 @@ public sealed class RunViewModel : Observable
     public bool IsBlackout => _s.State.Blackout;
 
     /// <summary>A stinger landed and is holding the screens for the caller's take.</summary>
-    public bool IsStingHolding => _s.Stingers.Holding;
+    public bool IsStingHolding => _s.StingHold.Holding;
 
-    public string StingHoldText => _s.Stingers.Holding ? $"STING HOLD: {_s.Stingers.HoldName}" : "";
+    public string StingHoldText => _s.StingHold.Holding ? $"STING HOLD: {_s.StingHold.Name}" : "";
 
     /// <summary>The chip: break music is on and asked to play. Sound, so never the label — the label is the picture.</summary>
     public bool IsMusicPlaying => _s.State.Spotify.Enabled && _s.State.Spotify.Playing;
@@ -140,10 +207,10 @@ public sealed class RunViewModel : Observable
 
     public string DuckTip => $"Live duck: music, stinger sounds and clip audio held at {_s.State.Stingers.DuckToPct:0}% for an announcement — press D or DUCK again to lift it; STOP ALL leaves it";
 
-    public string MusicTip => _s.Spotify.NowPlaying.Length > 0
-        ? $"Break music: {_s.Spotify.NowPlaying}{(_s.Spotify.DeviceLabel.Length > 0 ? " — " + _s.Spotify.DeviceLabel : "")} — STOP ALL pauses it"
+    public string MusicTip => _s.BreakMusicWords.Length > 0
+        ? $"Break music: {_s.BreakMusicWords} — STOP ALL pauses it"
         : "Break music playing — STOP ALL pauses it";
-    public string NextAutoText => _s.CueStack.NextAutoText(DateTime.Now);
+    public string NextAutoText => _s.CueStack.NextAutoText(_s.Clock.Now);
 
     /// <summary>"Restored after restart — last GO 03.020 at 19:41:58 — press ARM to continue".</summary>
     public string Banner
@@ -184,7 +251,7 @@ public sealed class RunViewModel : Observable
     private (string Good, string Wait) PreRollWords()
     {
         var wants = PreRoll.WantedFor(_s.State, _s.CueStack.StandbyCue);
-        return PreRoll.Words(_s.Video.PreRollStates(wants));
+        return PreRoll.Words(_s.PreRollStates(wants));
     }
 
     public string RunningText
@@ -193,7 +260,7 @@ public sealed class RunViewModel : Observable
         {
             var cue = _s.CueStack.LastCue;
             if (cue is null) return "";
-            var since = _s.CueStack.Runtime.LastGoUtc is { } at ? DateTime.UtcNow - at : TimeSpan.Zero;
+            var since = _s.CueStack.Runtime.LastGoUtc is { } at ? _s.Clock.UtcNow - at : TimeSpan.Zero;
             var elapsed = $"{(int)since.TotalMinutes}:{since.Seconds:00}";
             var planned = cue.PlannedSeconds is { } p ? $" / {p / 60}:{p % 60:00}" : "";
             return $"{cue.Number}  {cue.Name}  ·  {elapsed}{planned}";
@@ -201,7 +268,7 @@ public sealed class RunViewModel : Observable
     }
 
     public bool RunningOverPlanned
-        => _s.CueStack.LastCue is { PlannedSeconds: { } p } && _s.CueStack.Runtime.LastGoUtc is { } at && (DateTime.UtcNow - at).TotalSeconds > p;
+        => _s.CueStack.LastCue is { PlannedSeconds: { } p } && _s.CueStack.Runtime.LastGoUtc is { } at && (_s.Clock.UtcNow - at).TotalSeconds > p;
 
     // ---- the day's clock -------------------------------------------------------------
 
@@ -216,6 +283,15 @@ public sealed class RunViewModel : Observable
     public bool IsLate => _timing.IsLate;
 
     public bool IsOnPlan => _timing.OffsetText.Length > 0 && !_timing.IsLate;
+
+    /// <summary>
+    /// The one line a caller and an operator both trust, under the LIVE strip: each output's frame
+    /// rate, p95 and drops, the twin, the screens the room is short, the last box that said no, where
+    /// the day stands, the lock. A node's line is the link and the plan alone.
+    /// </summary>
+    public string GlanceText => Glance.Line(FrameBudgets.Readings(ShowClock.Seconds), _s.GlanceWords, "", "", Glance.PlanWords(_timing.OffsetText, _timing.IsLate), "", _s.CueStack.GoClock.GlanceWords);
+
+    public bool HasGlance => GlanceText.Length > 0;
 
     /// <summary>"Next break ≈ 10:42 (planned 10:35, +7 min) · Lunch … · End …".</summary>
     public string ScheduleSummary => _timing.Summary;
@@ -264,12 +340,60 @@ public sealed class RunViewModel : Observable
 
     public string VideoTip => _videoTip;
 
+    private string _windowChip = "";
+    private string _windowTip = "";
+    private bool _windowAmber;
+
+    /// <summary>
+    /// Round 96 (Show Bus 1.3 §12): the LIVE strip's chip for the windows Stagewatch grants this desk — "▣ SW lobby · ON AIR 2" when one is
+    /// on the air with the outputs live, "△ SW lobby · PVW ONLY" or "△ SW lobby · OUTPUTS CLOSED" otherwise; "" when none is placed.
+    /// Read from the air alone: a window staged in the preview is never said shown.
+    /// </summary>
+    public string WindowChip => _windowChip;
+
+    public bool HasWindowChip => _windowChip.Length > 0;
+
+    /// <summary>A placed window is not on the air with the outputs live: the chip is amber, its shape △.</summary>
+    public bool WindowAmber => _windowAmber;
+
+    public string WindowTip => _windowTip;
+
+    private void RefreshWindows()
+    {
+        var rows = _s.StagewatchWindowRows().Where(r => r.Shown.Length > 0).ToList();
+        var lead = rows.FirstOrDefault(r => r.Shown == Patterns.Core.Services.StagewatchGrants.OnAir) ?? rows.FirstOrDefault();
+        var chip = lead is null ? "" : lead.Shown switch
+        {
+            Patterns.Core.Services.StagewatchGrants.OnAir => $"▣ SW {lead.Name} · ON AIR {string.Join(" ", lead.Screens)}",
+            Patterns.Core.Services.StagewatchGrants.OutputsClosed => $"△ SW {lead.Name} · OUTPUTS CLOSED",
+            _ => $"△ SW {lead.Name} · PVW ONLY",
+        } + (rows.Count > 1 ? $" +{rows.Count - 1}" : "");
+        var amber = lead is not null && lead.Shown != Patterns.Core.Services.StagewatchGrants.OnAir;
+        var tip = rows.Count == 0 ? "" : string.Join("\n", rows.Select(StagewatchWindows.RowWords)) + "\nShown is read from the air: the preview is never on air until TAKE.";
+        Track(ref _windowChip, chip, nameof(WindowChip), nameof(HasWindowChip));
+        Track(ref _windowTip, tip, nameof(WindowTip), null);
+        if (amber != _windowAmber)
+        {
+            _windowAmber = amber;
+            Raise(nameof(WindowAmber));
+        }
+    }
+
+    private void Track(ref string field, string value, string name, string? has)
+    {
+        if (value == field) return;
+        var had = field.Length > 0;
+        field = value;
+        Raise(name);
+        if (has is not null && had != (value.Length > 0)) Raise(has);
+    }
+
     private void RefreshVideo()
     {
         var r = _s.VideoOnAir();
         var chip = r is null ? "" : VideoClock.Chip(r);
         var outNow = r is not null && r.InLast(VideoClock.OutWarningSeconds);
-        var tip = r is null ? "" : $"{VideoClock.Describe(r)} — the panel's ⏭ LAST 10 s and ⟲ RESTART move it; VIDEO END / VIDEO RESTART on the wire";
+        var tip = r is null ? "" : $"{VideoClock.Words(r)} — the panel's ⏭ LAST 10 s and ⟲ RESTART move it; VIDEO END / VIDEO RESTART on the wire";
         if (chip != _videoChip)
         {
             var had = HasVideo;
@@ -360,6 +484,52 @@ public sealed class RunViewModel : Observable
     public RelayCommand ResumeNowCommand { get; }
     public RelayCommand CatchUpCommand { get; }
     public RelayCommand CancelFollowCommand { get; }
+    public RelayCommand<RunRow> EditNotesCommand { get; }
+    public RelayCommand<RunRow> CloseNotesCommand { get; }
+    public RelayCommand<RunRow> FireRowCommand { get; }
+    public RelayCommand<RunRow> ToggleSkipCommand { get; }
+    public RelayCommand<RunRow> OpenInEditorCommand { get; }
+    public RelayCommand TogglePadCommand { get; }
+
+    // ---- the caller's pad and the in-show notes ---------------------------------------------
+
+    /// <summary>The show caller's pad: free words for the day beside the stack, saved with the show.</summary>
+    public string Scratchpad
+    {
+        get => CueStacks.Caller(_s.State).Scratchpad;
+        set
+        {
+            var stack = CueStacks.Caller(_s.State);
+            if (stack.Scratchpad == value) return;
+            stack.Scratchpad = value;
+            Raise(nameof(Scratchpad));
+        }
+    }
+
+    /// <summary>Whether the pad is open — the show remembers it; a pad with words on it opens by itself.</summary>
+    public bool IsPadOpen
+    {
+        get => _s.State.Desk.RunPadOpen;
+        set
+        {
+            if (_s.State.Desk.RunPadOpen == value) return;
+            _s.State.Desk.RunPadOpen = value;
+            Raise(nameof(IsPadOpen));
+            Raise(nameof(PadToggleText));
+        }
+    }
+
+    public string PadToggleText => IsPadOpen ? "▾ PAD" : "▸ PAD";
+
+    /// <summary>The standby cue's in-show note, under its name on the standby card.</summary>
+    public string StandbyLiveNotes => _s.CueStack.StandbyCue?.LiveNotes ?? "";
+
+    /// <summary>A note changed on a row: the standby card and the row's own words follow.</summary>
+    public void RaiseNotes()
+    {
+        Raise(nameof(StandbyLiveNotes));
+        foreach (var r in Rows) r.RaiseCue();
+    }
 
     /// <summary>GO from the desk or the Enter key: the standby the sender sees is the one right now.</summary>
     public ActionResult Go(ActionOrigin origin)
@@ -373,7 +543,7 @@ public sealed class RunViewModel : Observable
     /// <summary>Esc on the Run surface: cancels a pending confirm; a second Esc within a second is STOP ALL.</summary>
     public void EscapePressed()
     {
-        var now = DateTime.UtcNow;
+        var now = _s.Clock.UtcNow;
         if (_s.CueStack.Runtime.ConfirmPendingCueId is not null)
         {
             _s.CueStack.CancelConfirm();
@@ -400,11 +570,14 @@ public sealed class RunViewModel : Observable
         _s.CueStack.Poll();
         RefreshTiming();
         RefreshVideo();
+        RefreshWindows();
         RaiseIfChanged(nameof(RunningText), RunningText);
         RaiseIfChanged(nameof(StandbyPreRollGood), StandbyPreRollGood);
         RaiseIfChanged(nameof(StandbyPreRollWait), StandbyPreRollWait);
         RaiseIfChanged(nameof(RunningOverPlanned), RunningOverPlanned);
         RaiseIfChanged(nameof(NextAutoText), NextAutoText);
+        RaiseIfChanged(nameof(GlanceText), GlanceText);
+        RaiseIfChanged(nameof(HasGlance), HasGlance);
         RaiseIfChanged(nameof(IsMusicPlaying), IsMusicPlaying);
         RaiseIfChanged(nameof(MusicTip), MusicTip);     // follows the track
         RaiseIfChanged(nameof(IsStingHolding), IsStingHolding);
@@ -443,6 +616,10 @@ public sealed class RunViewModel : Observable
         Raise(nameof(HasStandbyPlan));
         Raise(nameof(HasValidationSummary));
         Raise(nameof(StandbyNotes));
+        Raise(nameof(StandbyLiveNotes));
+        Raise(nameof(Scratchpad));
+        Raise(nameof(IsPadOpen));
+        Raise(nameof(PadToggleText));
         Raise(nameof(StandbyProblem));
         Raise(nameof(StandbyIsBroken));
         Raise(nameof(StandbyReadyText));
@@ -455,21 +632,51 @@ public sealed class RunViewModel : Observable
 
     private void ScheduleRefresh()
     {
+        if (_closed) return;                                                // a publish after the close arms nothing: a running timer would root the desk
         _refresh.Stop();
         _refresh.Start();
     }
 
-    /// <summary>Rebuilds the rows from the caller's stack and re-validates it.</summary>
+    private bool _closed;
+
+    /// <summary>The window closed: a refresh still pending is dropped, and none is scheduled again (round 64).</summary>
+    public void StopTimers()
+    {
+        _closed = true;
+        _refresh.Stop();
+    }
+
+    /// <summary>
+    /// Brings the rows to the caller's stack and re-validates it. The rows follow the cues in
+    /// place: a cue still in the list keeps its row — its container, its selection, the caller's
+    /// place in the list — takes its words afresh and raises what reads through; a cue gone goes;
+    /// a new one comes in where it sits. Every publish used to clear the list and remake every row.
+    /// </summary>
     public void Refresh()
     {
         _refresh.Stop();
         var stack = _s.CueStack.Stack;
         _report = CueValidator.Validate(_s.State, stack, _s.ValidationContext);
-        Rows.Clear();
+        var byCue = new Dictionary<RunCueConfig, RunRow>(ReferenceEqualityComparer.Instance);
+        foreach (var row in Rows) byCue[row.Cue] = row;
+        var wanted = new List<RunRow>(stack.Cues.Count);
         foreach (var cue in stack.Cues)
         {
-            Rows.Add(new RunRow(cue, CueSummary.Describe(_s.State, cue)) { Problem = _report.ReasonFor(cue.Id) ?? "" });
+            var summary = CueSummary.Describe(_s.State, cue);
+            var problem = _report.ReasonFor(cue.Id) ?? "";
+            if (byCue.TryGetValue(cue, out var row))
+            {
+                row.Summary = summary;
+                row.Problem = problem;
+                row.RaiseCue();
+            }
+            else
+            {
+                row = new RunRow(cue, summary, this) { Problem = problem };
+            }
+            wanted.Add(row);
         }
+        ObservableSync.Sync(Rows, wanted);
         RefreshFlags();
         RefreshTiming();
         RaiseLive();

@@ -31,6 +31,20 @@ public sealed class CueSheetImport
 /// </summary>
 public static class CueSheet
 {
+    /// <summary>
+    /// The key a clip step names: a key as STATE videos[] writes it (vid: and the file) is kept as written; a Library
+    /// clip's name or file becomes its key; anything else is null. One rule for a cue sheet and for the assistant.
+    /// </summary>
+    public static string? ClipKey(ShowState state, string target)
+    {
+        var t = (target ?? "").Trim();
+        if (t.Length == 0) return null;
+        if (t.StartsWith("vid:", StringComparison.Ordinal)) return t;
+        var clip = state.MediaLibrary.FirstOrDefault(m => m.IsVideo && m.Path.Length > 0
+            && (string.Equals(m.Name.Trim(), t, StringComparison.OrdinalIgnoreCase) || string.Equals(VideoClock.NameOfKey(m.Path), t, StringComparison.OrdinalIgnoreCase)));
+        return clip is null ? null : Media.InputKeys.Video(clip.Path);
+    }
+
     public static readonly string[] Headers =
     {
         "Number", "Name", "Track", "Start", "Duration", "Follow", "Mark", "Confirm", "Look", "Action", "Target", "Value", "After", "Notes",
@@ -51,9 +65,9 @@ public static class CueSheet
     private static readonly string[] ValueHeaders = { "Value", "Action value", "Parameter" };
     private static readonly string[] AfterHeaders = { "After", "Delay", "Wait", "Offset", "After (s)", "Delay (s)" };
 
-    private static readonly Regex BreakWord = new(@"\b(break|coffee|tea|interval|recess)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex LunchWord = new(@"\b(lunch|dinner|supper)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex EndWord = new(@"\b(end of (the )?(day|show|event)|close|closing|wrap|goodbye|finish)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex BreakWord = new(@"\b(break|coffee|tea|interval|recess)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, SafeRegex.Timeout);
+    private static readonly Regex LunchWord = new(@"\b(lunch|dinner|supper)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, SafeRegex.Timeout);
+    private static readonly Regex EndWord = new(@"\b(end of (the )?(day|show|event)|close|closing|wrap|goodbye|finish)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, SafeRegex.Timeout);
 
     /// <summary>
     /// Every row becomes a cue. A Look column becomes an Apply look action (by name or id; an
@@ -107,9 +121,11 @@ public static class CueSheet
             var follow = table.Get(r, FollowHeaders);
             if (follow.Length > 0)
             {
-                if (IsYes(follow) || follow == "0") cue.FollowSeconds = 0;
+                // A number is a delay before a word is a yes: the export writes the seconds bare, and
+                // "1" used to read back as "yes" — a one-second follow became a follow at once.
+                if (CueTiming.ParseDuration(follow) is { } seconds) cue.FollowSeconds = seconds;
+                else if (IsYes(follow)) cue.FollowSeconds = 0;
                 else if (IsNo(follow)) cue.FollowSeconds = null;
-                else if (CueTiming.ParseDuration(follow) is { } seconds) cue.FollowSeconds = seconds;
                 else result.Notes.Add($"Row {rowNo}: follow '{follow}' is not yes, no, or a delay (use 0, 5 s or 1:30).");
             }
             if (hasMarkColumn)
@@ -252,6 +268,8 @@ public static class CueSheet
             "weatheroff" or "forecastoff" or "noweather" => ShowActionKind.WeatherOff,
             "weatherview" or "weathernow" or "weatherday" or "weathertomorrow" or "forecastview" => ShowActionKind.WeatherView,
             "lowerthird" or "lt" or "name" or "person" or "speaker" => ShowActionKind.LowerThirdShow,
+            "lowerthirdfor" or "ltfor" or "lowerthirdtimed" or "lttimed" => ShowActionKind.LowerThirdShowFor,
+            "lowerthirdhold" or "lthold" => ShowActionKind.LowerThirdHold,
             "ltpreview" or "previewlt" or "lowerthirdpreview" or "namepreview" or "previewname" => ShowActionKind.LowerThirdPreview,
             "lttake" or "takelt" or "lowerthirdtake" or "nametake" or "takename" => ShowActionKind.LowerThirdTake,
             "stream" or "golive" => ShowActionKind.StreamStart,
@@ -273,8 +291,21 @@ public static class CueSheet
             "preset" or "patternpreset" or "recallpreset" or "presetrecall" => ShowActionKind.PatternPreset,
             "screenpreset" or "presetonscreen" or "preseton" or "sendpreset" => ShowActionKind.ScreenPreset,
             "screenprogram" or "screenpgm" or "backtoprogram" or "toprogram" or "program" or "pgm" or "follow" => ShowActionKind.ScreenProgram,
+            "screenpattern" or "patternonscreen" or "kindonscreen" or "screenkind" => ShowActionKind.ScreenPattern,
+            "stagelook" or "pvwlook" or "lookonpvw" or "looktopvw" or "screenpvwlook" or "screenpreviewlook" => ShowActionKind.ScreenStageLook,
+            "stagepreset" or "pvwpreset" or "previewpreset" or "presetonpvw" or "presettopvw" => ShowActionKind.ScreenStagePreset,
+            "stagepattern" or "pvwpattern" or "previewpattern" or "patternonpvw" or "patterntopvw" => ShowActionKind.ScreenStagePattern,
+            "stagelibrary" or "pvwlibrary" or "previewlibrary" or "libraryonpvw" or "librarytopvw" or "library" => ShowActionKind.ScreenStageLibrary,
+            "stagewindow" or "pvwwindow" or "previewwindow" or "windowonpvw" => ShowActionKind.ScreenStageWindow,
+            "screenwindow" or "windowonscreen" or "stagewatchwindow" => ShowActionKind.ScreenWindow,
+            "stageprogram" or "pvwprogram" or "previewprogram" or "pvwpgm" or "programonpvw" => ShowActionKind.ScreenStageProgram,
+            "stagereset" or "pvwreset" or "previewreset" or "resettolook" or "backtolook" or "resetlook" or "reset" => ShowActionKind.ScreenStageReset,
             "videoend" or "videotoend" or "vtend" or "clipend" or "lastseconds" or "skiptoend" or "videolast" or "vtlast" => ShowActionKind.VideoToEnd,
             "videorestart" or "vtrestart" or "cliprestart" or "restartvideo" or "restartclip" or "videostart" or "vtstart" or "rewind" => ShowActionKind.VideoRestart,
+            "videoplay" or "vtplay" or "clipplay" or "playvideo" or "playclip" or "videoresume" or "resumevideo" or "playon" => ShowActionKind.VideoPlay,
+            "videopause" or "vtpause" or "clippause" or "pausevideo" or "pauseclip" => ShowActionKind.VideoPause,
+            "videoseek" or "vtseek" or "clipseek" or "seekvideo" or "seek" or "videogoto" or "movetopoint" or "videomovetoapoint" => ShowActionKind.VideoSeek,
+            "videostop" or "vtstop" or "clipstop" or "stopvideo" or "stopclip" or "videostopbacktothetopheld" => ShowActionKind.VideoStop,
             "logo" or "logoon" or "brand" or "brandlogo" => ShowActionKind.LogoOn,
             "logooff" or "nologo" => ShowActionKind.LogoOff,
             "pip" or "pipon" or "pictureinpicture" or "inset" => ShowActionKind.PipOn,
@@ -312,8 +343,8 @@ public static class CueSheet
         if (targetKind == TargetKind.None) return ("", null);
         if (target.Length == 0)
         {
-            // Break music resumes with no entry; the audio playlist plays with no track; a web action with no page reaches the page on air; an announcement with no slot says its value; a fade with no place is every screen.
-            return targetKind is TargetKind.Music or TargetKind.Page or TargetKind.Track or TargetKind.Place || kind == ShowActionKind.Announce ? ("", null) : ("", $"{ActionSpec.Label(kind)} needs a Target.");
+            // Break music resumes with no entry; the audio playlist plays with no track; a web action with no page reaches the page on air; an announcement with no slot says its value; a fade with no place is every screen; a clip verb with no key is the clip on air.
+            return targetKind is TargetKind.Music or TargetKind.Page or TargetKind.Track or TargetKind.Place or TargetKind.Clip || kind == ShowActionKind.Announce ? ("", null) : ("", $"{ActionSpec.Label(kind)} needs a Target.");
         }
         switch (targetKind)
         {
@@ -322,7 +353,7 @@ public static class CueSheet
                 // The scope's own words, or a screen by its label — "Stage left" reads as ID <its id>.
                 if (FadeScope.Parse(target) is { } scope) return (scope.Words, null);
                 var labelled = state.Output.Placements.FirstOrDefault(p => string.Equals(p.CustomLabel, target, StringComparison.OrdinalIgnoreCase));
-                return labelled is not null ? ($"ID {labelled.ScreenId}", null) : (target, $"'{target}' is not a place to fade — every screen (blank), SCREEN 2, GROUP A, FOCUSED, TICKED, GROUPS, or a screen's label.");
+                return labelled is not null ? ($"ID {labelled.ScreenId}", null) : (target, $"'{target}' is not a place to fade — every screen (blank), SCREEN 2, CANVAS A, GROUP MAIN / CONFIDENCE / INFO, FOCUSED, TICKED, GROUPS, or a screen's label.");
             }
             case TargetKind.Track:
                 // A row by its name or file becomes its id (a rename or a re-order never breaks the cue); a number or a folder's file is used as written.
@@ -337,12 +368,23 @@ public static class CueSheet
                                 ?? state.Output.Placements.FirstOrDefault(p => string.Equals(p.CustomLabel, target, StringComparison.OrdinalIgnoreCase));
                 return placement is not null ? (placement.ScreenId, null) : (target, $"screen '{target}' is not in the rig.");
             }
+            case TargetKind.Stage:
+            {
+                // Blank or PGM is the programme; a canvas key is used as written; a screen by id or label.
+                if (ContentTargets.IsProgramTarget(target)) return ("", null);
+                if (ContentTargets.IsCanvasKey(target)) return (target, null);
+                var placement = state.Output.Placements.FirstOrDefault(p => p.ScreenId == target)
+                                ?? state.Output.Placements.FirstOrDefault(p => string.Equals(p.CustomLabel, target, StringComparison.OrdinalIgnoreCase));
+                return placement is not null ? (placement.ScreenId, null) : (target, $"screen '{target}' is not in the rig.");
+            }
             case TargetKind.Stack:
                 return CueStacks.Find(state, target) is { } stack ? (stack.Id, null) : (target, $"list '{target}' not found.");
             case TargetKind.Music:
                 return SpotifyLibrary.Find(state, target) is { } music ? (music.Id, null) : (target, $"break music '{target}' not found.");
             case TargetKind.LowerThird:
                 return state.LowerThirds.Find(target) is { } design ? (design.Id, null) : (target, $"lower third '{target}' not found.");
+            case TargetKind.Clip:
+                return ClipKey(state, target) is { } clipKey ? (clipKey, null) : (target, $"'{target}' is not a clip of the Library — a Library clip's name, or a clip's key from STATE videos[] (vid:…).");
             case TargetKind.Slot:
                 // A slot is named by its name, so a sheet reads "Advert: Lunch offer" and survives a re-add.
                 return Schedule.Find(state.Install, target) is { } slot ? (slot.Name, null) : (target, $"'{target}' is not on the Install page.");
@@ -359,6 +401,8 @@ public static class CueSheet
             TargetKind.Look => LookService.Find(state, a.Target)?.Name ?? a.Target,
             TargetKind.Stinger => StingerLibrary.Find(state, a.Target)?.DisplayName ?? a.Target,
             TargetKind.Screen => state.Output.Placements.FirstOrDefault(p => p.ScreenId == a.Target) is { CustomLabel.Length: > 0 } p ? p.CustomLabel : a.Target,
+            TargetKind.Stage => ContentTargets.IsProgramTarget(a.Target) ? "PGM"
+                : state.Output.Placements.FirstOrDefault(p => p.ScreenId == a.Target) is { CustomLabel.Length: > 0 } sp ? sp.CustomLabel : a.Target,
             TargetKind.Stack => CueStacks.Find(state, a.Target)?.Name ?? a.Target,
             TargetKind.Music => SpotifyLibrary.Find(state, a.Target)?.DisplayName ?? a.Target,
             TargetKind.LowerThird => state.LowerThirds.Find(a.Target)?.Name ?? a.Target,

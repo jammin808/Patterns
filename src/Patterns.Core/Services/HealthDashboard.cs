@@ -1,3 +1,4 @@
+using Patterns.Core.Model;
 namespace Patterns.Core.Services;
 
 /// <summary>
@@ -124,7 +125,7 @@ public static class HealthDashboard
         // the per-second sample below is the reading when no sink has reported yet.
         if (f.RenderWorstMs >= 0)
         {
-            var stage = f.RenderWorstStage.Length > 0 ? Rendering.FrameStage.Words(f.RenderWorstStage) : "";
+            var stage = f.RenderWorstStage.Length > 0 ? FrameStage.Words(f.RenderWorstStage) : "";
             var where = string.Join(", ", new[] { stage, f.RenderWorstSink }.Where(x => x.Length > 0));
             var budgetLight = f.RenderWorstMs > FrameBudget.StutterMs ? CheckLight.Red
                 : f.RenderWorstMs > FrameBudget.SlowMs || faults > 0 || deskStutters ? CheckLight.Amber
@@ -137,7 +138,7 @@ public static class HealthDashboard
         if (!f.OutputsLive)
         {
             return faults > 0
-                ? new DashboardTile("render", "RENDER", CheckLight.Amber, $"{faults} fault{(faults == 1 ? "" : "s")}", "contained per frame — the log says which pattern" + desk)
+                ? new DashboardTile("render", "RENDER", CheckLight.Amber, $"{faults} fault{(faults == 1 ? "" : "s")}", "every error the log recorded, not frames alone — patterns.log names each" + desk)
                 : new DashboardTile("render", "RENDER", deskStutters ? CheckLight.Amber : CheckLight.Grey, "idle", "outputs closed · no faults" + desk);
         }
         var worst = Pick(now?.WorstFrameMs, f.WorstFrameMs);
@@ -219,26 +220,60 @@ public static class HealthDashboard
         return new DashboardTile("audio", "AUDIO", light, value, lag >= 0 ? $"master clock · worst lag {lag:0.#} ms" : "master clock locked");
     }
 
+    /// <summary>
+    /// Round 89: the pairing token seen in clear from another machine turns the tile amber, as the Super Check's REMOTE row
+    /// does, until the token changes. Round 91 (ADR-016): so does a read the wire refused to a connection that had not
+    /// paired, as the row "Wire reads" does — a deck or a link of the operator's without the token reads nothing. Show Bus 1.3
+    /// §13.8.5: a wire that can serve no TLS (no certificate) is amber too, as the row "Wire TLS" is; a green tile names the wire's
+    /// TLS beside the address. A start of the control listeners that threw outranks them all: red, closed, with the words that
+    /// name the listener, its port and the address it asked for, as the row "Remote control" says.
+    /// </summary>
     private static DashboardTile Remote(CheckFacts f)
-        => f.RemoteEnabled
-            ? new DashboardTile("remote", "REMOTE", CheckLight.Green, "on", f.RemoteUrl.Length > 0 ? f.RemoteUrl : "the phone, Companion, OSC")
-            : new DashboardTile("remote", "REMOTE", CheckLight.Grey, "off", "the phone, Companion and OSC need it on");
+        => !f.RemoteEnabled
+            ? new DashboardTile("remote", "REMOTE", CheckLight.Grey, "off", "the phone, Companion and OSC need it on")
+            : f.RemoteStartProblem.Length > 0
+            ? new DashboardTile("remote", "REMOTE", CheckLight.Red, "closed", f.RemoteStartProblem)
+            : f.RemoteToken && f.TokenSeenInClear.Count > 0
+                ? new DashboardTile("remote", "REMOTE", CheckLight.Amber, "token in clear", TokenClearSightings.Words(f.TokenSeenInClear))
+                : f.RemoteToken && f.WireReadsRefused > 0
+                    ? new DashboardTile("remote", "REMOTE", CheckLight.Amber, "reads refused",
+                        $"{f.WireReadsRefused} unpaired read{(f.WireReadsRefused == 1 ? "" : "s")} refused — the last: {f.WireReadRefusedLast}; a deck or a link of yours needs the pairing token (Remote page, TRUST)")
+                    : AcceptorWords.Worst(f.AppLinks) == CheckLight.Amber
+                        ? new DashboardTile("remote", "REMOTE", CheckLight.Amber, "app link amber", AcceptorWords.Line(f.AppLinks) + " (Nodes page, APP LINKS)")
+                    : f.WirePort > 0 && f.RemoteBindProblem.Length == 0 && !TlsFingerprint.IsValid(f.WireTlsFingerprint)
+                        ? new DashboardTile("remote", "REMOTE", CheckLight.Amber, "wire plain only",
+                            $"no certificate, so the wire's port {f.WirePort.ToString(System.Globalization.CultureInfo.InvariantCulture)} serves no TLS — {(f.WireTlsProblem.Length > 0 ? f.WireTlsProblem : "none made yet")} (the Super Check's Wire TLS row)")
+                        : new DashboardTile("remote", "REMOTE", CheckLight.Green, "on", (f.RemoteUrl.Length > 0 ? f.RemoteUrl : "the phone, Companion, OSC")
+                            + (f.WirePort > 0 && TlsFingerprint.IsValid(f.WireTlsFingerprint) ? $" · wire {f.WirePort.ToString(System.Globalization.CultureInfo.InvariantCulture)} TLS or plain by the first byte" : ""));
 
     private static DashboardTile Watchdog(CheckFacts f)
     {
+        // A twin in trouble outranks everything else on the tile: a main gone silent under a
+        // standby, a refused link, a desk that took the show and has not stood by again — and
+        // (round 89) a main whose port is closed, or a standby without the show's secrets.
+        if (f.TwinRole != TwinRole.Off && (f.TwinPhase is not (TwinPhase.InStep or TwinPhase.Listening) || f.TwinWithout.Length > 0 || f.TwinPortClosed))
+        {
+            return new DashboardTile("watchdog", "WATCHDOG", SuperCheck.TwinLight(f.TwinPhase, f.TwinWithout, f.TwinPortClosed), SuperCheck.TwinValue(f.TwinRole, f.TwinPhase, f.TwinWithout, f.TwinPortClosed), f.TwinWords);
+        }
         if (f.BeaconListening && f.BeaconWatch.StartsWith("MAIN MACHINE", StringComparison.Ordinal))
         {
             return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Red, "MAIN SILENT", f.BeaconWatch);
+        }
+        // A granted window on air a takeover would show black is amber, never above a red: a silent main machine outranks it.
+        if (f.TwinRole != TwinRole.Off && f.TwinWindowsCheck.Lacking)
+        {
+            return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Amber, f.TwinWindowsCheck.Value, "FIX: " + f.TwinWindowsCheck.Words);
         }
         if (!f.WatchdogEnabled) return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Amber, "off", "a crash would end the show — STABILITY below");
         if (f.WatchdogRestarts > 0)
         {
             return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Amber, $"{f.WatchdogRestarts} restart{(f.WatchdogRestarts == 1 ? "" : "s")}", "it restarted the app — patterns.watchdog.log says when");
         }
-        var detail = f.BeaconSending ? "on · beacon sending"
+        var detail = f.TwinRole != TwinRole.Off ? "on · " + f.TwinWords
+            : f.BeaconSending ? "on · beacon sending"
             : f.BeaconListening ? "on · " + (f.BeaconWatch.Length > 0 ? f.BeaconWatch : "listening for the main machine")
             : "on · no restarts";
-        return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Green, "on", detail);
+        return new DashboardTile("watchdog", "WATCHDOG", CheckLight.Green, f.TwinRole != TwinRole.Off ? SuperCheck.TwinValue(f.TwinRole, f.TwinPhase) : "on", detail);
     }
 
     private static DashboardTile Power(CheckFacts f, MetricSample? now)
@@ -264,5 +299,5 @@ public static class HealthDashboard
     /// <summary>The live reading when there is one (-1 is "unknown"), else the fact.</summary>
     private static double Pick(double? live, double fallback) => live is >= 0 ? live.Value : fallback;
 
-    private static string Mb(double v) => v >= 1024 ? $"{v / 1024.0:0.0} GB" : $"{v:0} MB";
+    private static string Mb(double v) => MemoryBudget.Mb(v);
 }

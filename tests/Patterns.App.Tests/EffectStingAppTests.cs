@@ -4,8 +4,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Patterns.App.Services;
+using Patterns.App.Views.Panels;
 using Patterns.App.Views.Sections;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Xunit;
@@ -75,9 +76,9 @@ public class EffectStingAppTests
             Assert.Contains("\"kind\":\"sting\"", router.StateJson());
 
             // A cue with a pulse and a look validates clean and fires both.
-            vm.NewLookName = "Bars";
+            vm.Show.NewLookName = "Bars";
             vm.ActivePattern.Kind = PatternKind.ColorBars;
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.SaveLookCommand.Execute(null);
             var look = LookService.Find(vm.State, "Bars")!;
             vm.ActivePattern.Kind = PatternKind.Grid;
             var stack = CueStacks.Caller(vm.State);
@@ -97,9 +98,9 @@ public class EffectStingAppTests
             Assert.Equal(PulsePreset.Rush, EffectImpulses.Current.Preset);
 
             // Deleting it is refused while the cue names it; the Audio page's chip adds one and the row renders.
-            vm.RemoveStingerCommand.Execute(item);
+            vm.Audio.RemoveStingerCommand.Execute(item);
             Assert.Contains(item, vm.State.Stingers.Items);
-            vm.AddEffectPulseCommand.Execute(null);
+            vm.Audio.AddEffectPulseCommand.Execute(null);
             var added = vm.State.Stingers.Items.Last();
             Assert.True(added.IsPulse);
             Assert.Equal("Explosion pulse", added.DisplayName);
@@ -140,7 +141,8 @@ public class EffectStingAppTests
             var vm = b.Vm;
             var item = new StingerItemConfig { Source = StingerSource.EffectPulse, PulsePreset = PulsePreset.Vortex, PulseMs = 900, Kind = StingerKind.Sting };
             vm.State.Stingers.Items.Add(item);
-            var host = new Window { DataContext = vm, Width = 900, Height = 1600, Content = new ScrollViewer { Content = new AudioSection() } };
+            // The page and its settings column (round 73: the video sound delay lives in the column).
+            var host = new Window { DataContext = vm, Width = 900, Height = 1600, Content = new ScrollViewer { Content = new StackPanel { Children = { new AudioSection(), new AudioSettingsPanel() } } } };
             host.Show();
             Dispatcher.UIThread.RunJobs();
             var sliders = host.GetVisualDescendants().OfType<Slider>().ToList();
@@ -170,7 +172,7 @@ public class EffectStingAppTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(3100, One(5000).Value);
             EffectImpulses.Clear();
-            vm.FireStingerCommand.Execute(item);
+            vm.Audio.FireStingerCommand.Execute(item);
             Assert.Equal(3.1, EffectImpulses.Current.LengthSeconds, 3);
             Assert.Equal(PulsePreset.Vortex, EffectImpulses.Current.Preset);
             host.Close();

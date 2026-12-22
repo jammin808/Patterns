@@ -1,18 +1,22 @@
+using System.Globalization;
+using Patterns.Devices;
 using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
-using Patterns.Core.Ndi;
-using Patterns.Core.Particles;
+using Patterns.Ndi;
+using Patterns.Rendering.Particles;
 using Patterns.Core.Media;
-using Patterns.Core.Rendering;
+using Patterns.Rendering.Media;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
 
@@ -22,40 +26,7 @@ public sealed record EditTarget(string Label, string? ScreenId)
     public override string ToString() => Label;
 }
 
-/// <summary>
-/// One tile in the Library: a factory pattern, a media file, a saved preset or a brand kit.
-/// Identified by <see cref="Id"/> (never by name — two files of one name in two folders are
-/// two tiles), filed under a <see cref="Section"/>, found by <see cref="SearchKey"/>, drawn from
-/// <see cref="ThumbConfig"/> or a <see cref="Swatch"/>.
-/// </summary>
-public sealed class PresetItem : Observable
-{
-    private Bitmap? _thumbnail;
-
-    public required string Id { get; init; }
-    public required string Section { get; init; }
-    public required string Category { get; init; }
-    public required string Name { get; init; }
-    public required Action Apply { get; init; }
-
-    /// <summary>The pattern the thumbnail shows, built over the show's state; null for a swatch tile.</summary>
-    public Func<ShowState, PatternConfig?>? ThumbConfig { get; init; }
-
-    /// <summary>A brand kit's colours: the thumbnail is bands of them.</summary>
-    public IReadOnlyList<string>? Swatch { get; init; }
-
-    /// <summary>Takes the tile out of the library (a media entry); null for what cannot be removed here.</summary>
-    public Action? Remove { get; init; }
-
-    public bool CanRemove => Remove is not null;
-
-    /// <summary>Lower-case words the search box matches against: the name, the category, the section.</summary>
-    public string SearchKey => $"{Name} {Category} {Section}".ToLowerInvariant();
-
-    public Bitmap? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
-}
-
-public sealed partial class MainViewModel : Observable
+public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage, IRunPage, ICuesPage, IStagePage, IRunPageOwner
 {
     private readonly AppServices _services;
     private EditTarget _editTarget = new("Program", null);
@@ -65,89 +36,78 @@ public sealed partial class MainViewModel : Observable
     private ResolutionPreset? _selectedResolution;
     private int _selectedTileSize;
     private string _statusMessage = "";
-    private ScreenPlacement? _selectedPlacement;
+
+    /// <summary>The two statics this desk's view model points at itself through — the UI fault listener and the drag-reorder drop — kept so <see cref="ReleaseStaticHooks"/> can let go of exactly its own (round 64: a closed desk stayed alive through them).</summary>
+    private readonly Action<string> _faultListener;
+    private readonly Action<Avalonia.Controls.ItemsControl, int, int> _moved;
+
+    /// <summary>The desk's one-second status poll: stopped with the window — a running dispatcher timer roots its owner, and this one kept every closed desk alive (round 64's census).</summary>
+    private readonly Avalonia.Threading.DispatcherTimer _statusTimer;
+
+    /// <summary>
+    /// The window closed: the statics that pointed at this view model let go of it, and every
+    /// timer the desk's editors run stops, so the closed desk is reclaimed whole. Another desk's
+    /// hooks are left alone.
+    /// </summary>
+    public void OnWindowClosed()
+    {
+        if (ReferenceEquals(Patterns.App.Services.UiFaults.Listener, _faultListener)) Patterns.App.Services.UiFaults.Listener = null;
+        if (ReferenceEquals(Views.Controls.DragReorder.Moved, _moved)) Views.Controls.DragReorder.Moved = null;
+        _statusTimer.Stop();
+        _previewTimer?.Stop();
+        _tallyTimer?.Stop();
+        Run.StopTimers();
+        Cues.StopTimers();
+        Screens.StopTimers();
+    }
 
     public MainViewModel(AppServices services)
     {
         _services = services;
+        _services.RegisterViewModel(this);                                      // the desk stops this view model's timers when it shuts down, window or no window
+        Screens = new ScreensPage(this, _services);
+        Media = new MediaPage(this, _services);
+        Show = new ShowPage(this, _services);
 
         // A contained UI fault reaches the operator at once on the status line; the health line
         // and the Machine page keep the count and the log has the stack.
-        Patterns.App.Services.UiFaults.Listener = words =>
+        _faultListener = words =>
             StatusMessage = $"A fault was contained and the desk carried on — {words}. patterns.log has the stack; the Machine page counts it.";
+        Patterns.App.Services.UiFaults.Listener = _faultListener;
 
         // Every verb goes through the action layer: one code path for the desk, the keyboard,
         // the remotes and the schedule, one journal, one place to resync the editors from.
         _services.Actions.Performed += OnActionPerformed;
+        HookArcadeWindow();
         GoCommand = new RelayCommand(GoLive);
         StopCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.OutputsOff, ActionOrigin.Desk));
         IdentifyCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.Identify, ActionOrigin.Desk));
         BlackoutCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.BlackoutToggle, ActionOrigin.Desk));
-        ArmCountdownCommand = new RelayCommand(() =>
+        ArmCountdownCommand = new RelayCommand(() => BulkEdit(() =>
         {
             State.Countdown.ArmedAtUtc = DateTime.UtcNow;
             State.Countdown.Enabled = true;
-        });
+        }));
         SaveShowCommand = new RelayCommand(() => _ = SaveShowAsync());
         LoadShowCommand = new RelayCommand(() => _ = LoadShowAsync());
         SavePresetCommand = new RelayCommand(SaveUserPreset);
-        BrowseImageCommand = new RelayCommand(() => _ = PickFileAsync("Choose image", FilePickerFileTypes.ImageAll, p =>
-        {
-            ActivePattern.Media.ImagePath = p;
-            ActivePattern.Media.Source = MediaSource.Image;
-            AddToMediaLibrary(p, isVideo: false);
-        }));
-        BrowseVideoCommand = new RelayCommand(() => _ = PickFileAsync("Choose video", VideoTypes, p =>
-        {
-            ActivePattern.Media.VideoPath = p;
-            ActivePattern.Media.Source = MediaSource.Video;
-            AddToMediaLibrary(p, isVideo: true);
-        }));
-        // A deck: a PDF — or a PowerPoint through LibreOffice — a page at a time; the desk's buttons turn the deck the pattern shows.
-        BrowseDeckCommand = new RelayCommand(() => _ = PickFileAsync("Choose a deck — a PDF or a PowerPoint", DeckTypes, p =>
-        {
-            BulkEdit(() =>
-            {
-                ActivePattern.Kind = PatternKind.Media;
-                ActivePattern.Media.Source = MediaSource.Deck;
-                ActivePattern.Media.DeckPath = p;
-            });
-            AddToMediaLibrary(p, isVideo: false);
-            StatusMessage = DeckConversion.NeedsConversion(p)
-                ? $"{System.IO.Path.GetFileName(p)} is the pattern — LibreOffice converts it to PDF once, then the click-through turns its pages on air."
-                : $"{System.IO.Path.GetFileName(p)} is the pattern — the click-through turns its pages once it is on air.";
-        }));
-        ReloadDeckCommand = new RelayCommand(() =>
-        {
-            var path = ActivePattern.Media.DeckPath;
-            if (path.Length == 0)
-            {
-                StatusMessage = "Choose a deck first.";
-                return;
-            }
-            _services.DeckIn.Reload(path);
-            _services.ReconcileInputs();
-            _services.PublishRuntime();
-            RefreshDeck();
-            StatusMessage = DeckConversion.NeedsConversion(path)
-                ? $"{System.IO.Path.GetFileName(path)} is being read and converted again."
-                : $"{System.IO.Path.GetFileName(path)} is being read again.";
-        });
-        DeckNextCommand = new RelayCommand(() => TurnDeskDeck("next"));
-        DeckPrevCommand = new RelayCommand(() => TurnDeskDeck("prev"));
         VideoToEndCommand = new RelayCommand(() => Report(_services.Actions.Execute(ShowActionKind.VideoToEnd, ActionOrigin.Desk)));
         VideoRestartCommand = new RelayCommand(() => Report(_services.Actions.Execute(ShowActionKind.VideoRestart, ActionOrigin.Desk)));
-        DeckFirstCommand = new RelayCommand(() => TurnDeskDeck("first"));
-        DeckLastCommand = new RelayCommand(() => TurnDeskDeck("last"));
+        // Round 86: one key for the clip's pause — PLAY when it is paused, PAUSE when it plays; STOP puts it back to its top, held.
+        VideoPlayPauseCommand = new RelayCommand(() => Report(_services.Actions.Execute(_services.VideoOnAir() is { Paused: true } ? ShowActionKind.VideoPlay : ShowActionKind.VideoPause, ActionOrigin.Desk)));
+        VideoStopCommand = new RelayCommand(() => Report(_services.Actions.Execute(ShowActionKind.VideoStop, ActionOrigin.Desk)));
         BrowseLogoCommand = new RelayCommand(() => _ = PickFileAsync("Choose logo (PNG with alpha)", FilePickerFileTypes.ImageAll, p => State.Brand.LogoPath = p));
         BrowseLayerImageCommand = new RelayCommand<LayerConfig>(layer =>
         {
             if (layer is null) return;
             _ = PickFileAsync("Choose the layer's image", FilePickerFileTypes.ImageAll, p =>
             {
-                layer.ImagePath = p;
-                layer.Source = LayerSource.Image;
-                layer.Enabled = true;
+                BulkEdit(() =>
+                {
+                    layer.ImagePath = p;
+                    layer.Source = LayerSource.Image;
+                    layer.Enabled = true;
+                });
                 AddToMediaLibrary(p, isVideo: false);
             });
         });
@@ -156,9 +116,12 @@ public sealed partial class MainViewModel : Observable
             if (layer is null) return;
             _ = PickFileAsync("Choose the layer's clip", VideoTypes, p =>
             {
-                layer.VideoPath = p;
-                layer.Source = LayerSource.Video;
-                layer.Enabled = true;
+                BulkEdit(() =>
+                {
+                    layer.VideoPath = p;
+                    layer.Source = LayerSource.Video;
+                    layer.Enabled = true;
+                });
                 AddToMediaLibrary(p, isVideo: true);
             });
         });
@@ -171,7 +134,7 @@ public sealed partial class MainViewModel : Observable
         {
             if (label is not null) State.Countdown.Label = label;
         });
-        ApplyPresetCommand = new RelayCommand<PresetItem>(item => item?.Apply());
+        ApplyPresetCommand = new RelayCommand<PresetItem>(ApplyLibraryItem);
         SaveBrandKitCommand = new RelayCommand(SaveBrandKit);
         LoadBrandKitCommand = new RelayCommand(() => _ = LoadBrandKitAsync());
         ResetLayoutCommand = new RelayCommand(ResetLayout);
@@ -183,136 +146,6 @@ public sealed partial class MainViewModel : Observable
             SyncVirtualScreens(); // its screen, and that screen's own content, go with it
         });
 
-        // Playlist
-        AddPlaylistFilesCommand = new RelayCommand(() => _ = AddPlaylistFilesAsync());
-        AddPlaylistFolderCommand = new RelayCommand(() => _ = AddPlaylistFolderAsync());
-        RemovePlaylistItemCommand = new RelayCommand<PlaylistItemConfig>(item =>
-        {
-            if (item is not null) ActivePlaylistSection.Items.Remove(item);
-        });
-        MovePlaylistItemUpCommand = new RelayCommand<PlaylistItemConfig>(item => MovePlaylistItem(item, -1));
-        MovePlaylistItemDownCommand = new RelayCommand<PlaylistItemConfig>(item => MovePlaylistItem(item, +1));
-        RemovePlaylistFolderCommand = new RelayCommand<string>(folder =>
-        {
-            if (folder is not null) ActivePlaylistSection.Folders.Remove(folder);
-        });
-        AddPlaylistSectionCommand = new RelayCommand(() =>
-        {
-            var playlist = ActivePattern.Media.Playlist;
-            PlaylistSequencer.Normalize(playlist);
-            playlist.Sections.Add(new PlaylistSectionConfig { Name = $"Part {playlist.Sections.Count + 1}" });
-            playlist.ActiveSection = playlist.Sections.Count - 1;
-            RaisePlaylistSection();
-        });
-        RemovePlaylistSectionCommand = new RelayCommand<PlaylistSectionConfig>(section =>
-        {
-            var playlist = ActivePattern.Media.Playlist;
-            if (section is null || !playlist.Sections.Contains(section)) return;
-            if (playlist.Sections.Count <= 1)
-            {
-                StatusMessage = "The playlist needs at least one part — clear its files instead.";
-                return;
-            }
-            var index = playlist.Sections.IndexOf(section);
-            playlist.Sections.Remove(section);
-            if (playlist.ActiveSection >= index && playlist.ActiveSection > 0) playlist.ActiveSection--;
-            RaisePlaylistSection();
-        });
-        SetPlaylistSectionCommand = new RelayCommand<PlaylistSectionConfig>(section =>
-        {
-            var playlist = ActivePattern.Media.Playlist;
-            var index = section is null ? -1 : playlist.Sections.IndexOf(section);
-            if (index < 0) return;
-            playlist.ActiveSection = index;
-            RaisePlaylistSection();
-            StatusMessage = $"Playlist part '{section!.Name}' is on air.";
-        });
-
-        // Live inputs & web pages
-        RefreshNdiSourcesCommand = new RelayCommand(() => RefreshNdiSources());
-        RefreshCaptureDevicesCommand = new RelayCommand(() => RefreshCaptureDevices());
-        LoadWebUrlCommand = new RelayCommand<string>(url =>
-        {
-            if (url is not null) State.Web.Url = url;
-        });
-        RemoveWebUrlCommand = new RelayCommand<string>(url =>
-        {
-            if (url is not null) State.Web.SavedUrls.Remove(url);
-        });
-
-        // Web pages inside the engine: the page the desk last pointed at (else the pattern's) takes typed text and keys
-        SendWebTextCommand = new RelayCommand(() =>
-        {
-            if (CurrentWebSource() is not { } page)
-            {
-                StatusMessage = "No web page to type into — put one on the pattern or a layer first, then click into it on the PREVIEW pane.";
-                return;
-            }
-            var text = WebTypedText;
-            if (text.Length == 0) return;
-            page.TypeText(text);
-            WebTypedText = "";
-            StatusMessage = $"Typed into {WebAddress.ShortName(page.CurrentUrl)} — Enter sends it, if the page wants that.";
-        });
-        WebKeyCommand = new RelayCommand<string>(key =>
-        {
-            if (key is not null && CurrentWebSource() is { } page) page.PressKey(key);
-        });
-        WebBackCommand = new RelayCommand(() => CurrentWebSource()?.GoBack());
-        WebForwardCommand = new RelayCommand(() => CurrentWebSource()?.GoForward());
-        WebReloadCommand = new RelayCommand(() => CurrentWebSource()?.Reload());
-        RememberWebUrlCommand = new RelayCommand(() =>
-        {
-            var url = WebAddress.Normalize(ActivePattern.Media.WebUrl);
-            if (url.Length == 0) return;
-            if (!State.Web.SavedUrls.Contains(url)) State.Web.SavedUrls.Add(url);
-            StatusMessage = $"Remembered {WebAddress.ShortName(url)} — it is in the saved pages here and on the Remote & web page.";
-        });
-        PutWebPageOnPatternCommand = new RelayCommand(() =>
-        {
-            var typed = WebAddress.Normalize(State.Web.Url);
-            if (typed.Length == 0)
-            {
-                StatusMessage = "Enter a page address first.";
-                return;
-            }
-            // A YouTube, Vimeo or Slides link goes on as the player or the deck alone — the streamlined path;
-            // the Media page shows the address and can put the typed one back. The service named
-            // here and the CLEAN tick travel with it, so the page lands the way it was set up.
-            var pick = State.Web.Service;
-            var url = WebPresets.FullFrame(typed, pick);
-            var preset = WebPresets.For(url, pick);
-            var clean = State.Web.Clean;
-            _services.BulkEdit(() =>
-            {
-                ActivePattern.Kind = PatternKind.Media;
-                ActivePattern.Media.Source = MediaSource.Web;
-                ActivePattern.Media.WebUrl = url;
-                ActivePattern.Media.WebService = pick;
-                ActivePattern.Media.WebClean = clean;
-            });
-            if (!State.Web.SavedUrls.Contains(typed)) State.Web.SavedUrls.Add(typed);
-            RefreshWebControls();
-            StatusMessage = preset.Service == PageService.Page
-                ? $"{WebAddress.ShortName(url)} is the pattern now — drive it on the PREVIEW pane; its settings are on the Media page."
-                : $"{preset.Name} is the pattern now{(url == typed ? "" : ", full frame — the player or the deck alone")}. Drive it on the PREVIEW pane, with PAGE CONTROLS, the phone, cues or KEYS → PAGE.";
-        });
-        WebFullFrameCommand = new RelayCommand(() =>
-        {
-            var pick = ActivePattern.Media.WebService;
-            var url = WebAddress.Normalize(ActivePattern.Media.WebUrl);
-            var full = WebPresets.FullFrame(url, pick);
-            if (url.Length == 0 || full == url)
-            {
-                StatusMessage = url.Length == 0 ? "Enter a page address first." : "That address is already the page alone.";
-                return;
-            }
-            BulkEdit(() => ActivePattern.Media.WebUrl = full);
-            RefreshWebControls();
-            StatusMessage = $"{WebPresets.For(full, pick).Name} full frame: {full}";
-        });
-        WebActionCommand = new RelayCommand<string>(id => RunWebAction(id ?? ""));
-
         // Presenter click-through: the clicker list on the Cues page, stepped from here
         PresenterNextCommand = new RelayCommand(() => _services.Actions.PresenterAdvance(+1, ActionOrigin.Desk));
         PresenterPrevCommand = new RelayCommand(() => _services.Actions.PresenterAdvance(-1, ActionOrigin.Desk));
@@ -323,40 +156,6 @@ public sealed partial class MainViewModel : Observable
             Raise(nameof(ProgressionText));
         });
 
-        // The audio playlist
-        AddAudioFilesCommand = new RelayCommand(() => _ = AddAudioFilesAsync());
-        AddAudioFolderCommand = new RelayCommand(() => _ = AddAudioFolderAsync());
-        RemoveAudioItemCommand = new RelayCommand<AudioTrackConfig>(item =>
-        {
-            if (item is not null) State.AudioPlayer.Items.Remove(item);
-        });
-        RemoveAudioFolderCommand = new RelayCommand<string>(folder =>
-        {
-            if (folder is not null) State.AudioPlayer.Folders.Remove(folder);
-        });
-        PlayAudioItemCommand = new RelayCommand<AudioTrackConfig>(item =>
-        {
-            if (item is null) return;
-            if (AudioDevices.Count == 0) RefreshAudioDevices();
-            Report(_services.Actions.Execute(ShowActionKind.AudioPlay, ActionOrigin.Desk, item.Id));
-        });
-        MoveAudioItemUpCommand = new RelayCommand<AudioTrackConfig>(item => MoveAudioItem(item, -1));
-        MoveAudioItemDownCommand = new RelayCommand<AudioTrackConfig>(item => MoveAudioItem(item, +1));
-        AudioNextCommand = new RelayCommand(() => Report(_services.Actions.Execute(ShowActionKind.AudioNext, ActionOrigin.Desk)));
-        AudioPrevCommand = new RelayCommand(() => Report(_services.Actions.Execute(ShowActionKind.AudioPrev, ActionOrigin.Desk)));
-        ReshuffleAudioCommand = new RelayCommand(() =>
-        {
-            State.AudioPlayer.ShuffleSeed = Random.Shared.Next(1, int.MaxValue);
-            State.AudioPlayer.Shuffle = true;
-            StatusMessage = "The audio playlist dealt a new order.";
-        });
-        PlayAudioCommand = new RelayCommand(() =>
-        {
-            if (AudioDevices.Count == 0) RefreshAudioDevices();
-            _services.Actions.Execute(ShowActionKind.AudioPlay, ActionOrigin.Desk);
-        });
-        StopAudioCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.AudioStop, ActionOrigin.Desk));
-        RefreshAudioDevicesCommand = new RelayCommand(RefreshAudioDevices);
         NewLowerThirdCommand = new RelayCommand(() => NewLowerThird(NewLowerThirdPreset));
         DuplicateLowerThirdCommand = new RelayCommand<LowerThirdDesign>(DuplicateLowerThird);
         DeleteLowerThirdCommand = new RelayCommand<LowerThirdDesign>(DeleteLowerThird);
@@ -416,24 +215,13 @@ public sealed partial class MainViewModel : Observable
         ExportPeopleCommand = new RelayCommand(() => _ = SaveTextAsync("Export the people library", "people.csv", ExportPeopleCsv(), "People exported"));
         SavePeopleTemplateCommand = new RelayCommand(() => _ = SaveTextAsync("Save the people template", "people-template.csv", LowerThirdLibrary.Template(), "Template saved"));
         PreviewRestartCommand = new RelayCommand(() => PreviewTimeMs = 0);
-        ClearCropCommand = new RelayCommand(ClearCrop);
-        CropPresetCommand = new RelayCommand<string>(p => ApplyCropPreset(p ?? ""));
-        ResetWarpCommand = new RelayCommand(() =>
-        {
-            if (_selectedPlacement is null) return;
-            _selectedPlacement.WarpTlx = 0; _selectedPlacement.WarpTly = 0;
-            _selectedPlacement.WarpTrx = 0; _selectedPlacement.WarpTry = 0;
-            _selectedPlacement.WarpBlx = 0; _selectedPlacement.WarpBly = 0;
-            _selectedPlacement.WarpBrx = 0; _selectedPlacement.WarpBry = 0;
-            RaiseSelection();
-        });
-        ResetBlendCommand = new RelayCommand(ResetBlend);
-
         // The Interactive area: Arduinos over serial, Raspberry Pis and controllers over IP.
         AddSerialDeviceCommand = new RelayCommand(() => AddDevice(DeviceLink.Serial));
         AddIpDeviceCommand = new RelayCommand(() => AddDevice(DeviceLink.Tcp));
         AddMidiDeviceCommand = new RelayCommand(() => AddDevice(DeviceLink.Midi));
         LearnMidiCommand = new RelayCommand<DeviceConfig>(LearnMidi);
+        CancelMidiLearnCommand = new RelayCommand(CancelMidiLearn);
+        ForgetMidiBindingCommand = new RelayCommand<MidiBinding>(ForgetMidiBinding);
         SeedMidiCommand = new RelayCommand<DeviceConfig>(SeedMidi);
         RemoveDeviceCommand = new RelayCommand<DeviceConfig>(RemoveDevice);
         TestDeviceCommand = new RelayCommand<DeviceConfig>(TestDevice);
@@ -460,10 +248,6 @@ public sealed partial class MainViewModel : Observable
             StatusMessage = State.Install.ManagementUrl.Length == 0 ? "Type the management server's check-in URL first." : "Checking in…";
         });
         ApplyUpdateCommand = new RelayCommand(ApplyUpdate);
-        AddGapCommand = new RelayCommand(AddGap);
-        RemoveGapCommand = new RelayCommand<WallGap>(RemoveGap);
-        SetGapsFromGridCommand = new RelayCommand(SetGapsFromGrid);
-        ClearGapsCommand = new RelayCommand(ClearGaps);
 
         // Walkthroughs on the Help page: the roles, the first role's scenarios, the first scenario open.
         WalkNextCommand = new RelayCommand(WalkNext);
@@ -478,11 +262,24 @@ public sealed partial class MainViewModel : Observable
         FadeUpCommand = new RelayCommand(() => StatusMessage = _services.Actions.Execute(ShowActionKind.FadeUp, ActionOrigin.Desk, SelectedFadeScope.Words, FadeSecondsText()).Message);
         // A scoped FADE reads the wall's focus and ticks through the services, never the other way round.
         _services.FocusedTarget = () => _selectedTargetId;
+        _services.TakeScopeWords = () => SelectedTakeScope.Words;
+        _services.EditingFacts = EditingFactsNow;                                              // round 73: STATE's editing row and the Eye read the desk's editors
+        _services.Navigator = this;                                                             // round 74: a deck turns the desk's pages through the action layer
+        _services.NextTake.Changed += () =>
+        {
+            Raise(nameof(TakeButtonText));
+            Raise(nameof(NextTakeWords));
+            _services.Eye.Refresh();
+        };
+        // Round 73: MIDI learn armed, bound, cancelled or forgotten — the page's banner and map, the status line, the Eye.
+        _services.MidiLearn.Changed += () =>
+        {
+            RefreshMidi();
+            if (_services.MidiLearn.LastLearned.Length > 0 && !_services.MidiLearn.Armed) StatusMessage = _services.MidiLearn.LastLearned;
+            _services.Eye.Refresh();
+        };
         _services.TickedTargets = () => SwitcherTiles.Where(t => t.IsSendTarget && t.TargetId is not null).Select(t => t.TargetId!).ToList();
         LookBackCommand = new RelayCommand(() => StatusMessage = _services.Actions.Execute(ShowActionKind.LookBack, ActionOrigin.Desk).Message);
-        RestoreBackupCommand = new RelayCommand(RestoreBackup);
-        OpenBackupsFolderCommand = new RelayCommand(OpenBackupsFolder);
-        RefreshBackups();
         WalkRoles = Enum.GetValues<DeskRole>().Select(r => new WalkRoleChip(this, r)).ToList();
         RebuildWalkList();
         if (Walkthroughs.For(_walkRole).FirstOrDefault() is { } firstWalk) StartWalkthrough(firstWalk.Id);
@@ -494,132 +291,6 @@ public sealed partial class MainViewModel : Observable
         ClearHelpCommand = new RelayCommand(() => HelpQuery = "");
         RefreshHelpRows();
 
-        // Stingers
-        AddStingerFilesCommand = new RelayCommand(() => _ = AddStingerFilesAsync());
-        RemoveStingerCommand = new RelayCommand<StingerItemConfig>(item =>
-        {
-            if (item is null) return;
-            // A cue that fires a deleted stinger fails at show time; refuse and say what points here.
-            var refs = StingerLibrary.References(State, item);
-            if (refs.Count > 0)
-            {
-                StatusMessage = $"'{item.DisplayName}' is still used by {string.Join(", ", refs)} — remove those first.";
-                return;
-            }
-            State.Stingers.Items.Remove(item);
-            RefreshStingerGroups();
-        });
-        FireStingerCommand = new RelayCommand<StingerItemConfig>(item =>
-        {
-            if (item is null) return;
-            _services.Actions.Execute(ShowActionKind.StingerFire, ActionOrigin.Desk, item.Id);
-        });
-        StopStingerCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.StingerStop, ActionOrigin.Desk));
-
-        // Break music (Spotify): the desk's buttons go through the same verbs a cue and the remote use.
-        SpotifyConnectCommand = new RelayCommand(() => _ = ConnectSpotifyAsync());
-        SpotifyDisconnectCommand = new RelayCommand(() =>
-        {
-            _services.Spotify.Disconnect();
-            RefreshSpotifyDevices();
-            RefreshSpotifyPlaylists();
-        });
-        RefreshSpotifyDevicesCommand = new RelayCommand(() => _ = RefreshSpotifyDevicesAsync());
-        RefreshSpotifyPlaylistsCommand = new RelayCommand(() => _ = RefreshSpotifyPlaylistsAsync());
-        AddMusicItemCommand = new RelayCommand(() =>
-        {
-            if (!SpotifyUri.TryParse(MusicLinkDraft, out var r))
-            {
-                StatusMessage = "That is not a Spotify link — copy one from Spotify with Share → Copy link.";
-                return;
-            }
-            State.Spotify.Items.Add(new SpotifyItemConfig { Uri = r.Uri });
-            MusicLinkDraft = "";
-        });
-        AddSpotifyPlaylistCommand = new RelayCommand(() =>
-        {
-            if (SelectedSpotifyPlaylist is not { } list)
-            {
-                StatusMessage = "Choose one of your playlists first — press Refresh my playlists after CONNECT.";
-                return;
-            }
-            if (!SpotifyUri.TryParse(list.Uri, out var r)) return;
-            State.Spotify.Items.Add(new SpotifyItemConfig { Uri = r.Uri, Name = list.Name });
-        });
-        RemoveMusicItemCommand = new RelayCommand<SpotifyItemConfig>(item =>
-        {
-            if (item is null) return;
-            // A cue that plays a deleted entry fails at show time; refuse and say what points here.
-            var refs = SpotifyLibrary.References(State, item);
-            if (refs.Count > 0)
-            {
-                StatusMessage = $"'{item.DisplayName}' is still used by {string.Join(", ", refs)} — remove those first.";
-                return;
-            }
-            State.Spotify.Items.Remove(item);
-        });
-        PlayMusicItemCommand = new RelayCommand<SpotifyItemConfig>(item =>
-        {
-            if (item is null) return;
-            _services.Actions.Execute(ShowActionKind.SpotifyPlay, ActionOrigin.Desk, item.Id);
-        });
-        ResumeMusicCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.SpotifyPlay, ActionOrigin.Desk));
-        PauseMusicCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.SpotifyPause, ActionOrigin.Desk));
-        SkipMusicCommand = new RelayCommand(() => _services.Actions.Execute(ShowActionKind.SpotifyNext, ActionOrigin.Desk));
-        BrowseSpotifyPlaylistCommand = new RelayCommand(() =>
-        {
-            if (SelectedSpotifyPlaylist is not { } list)
-            {
-                StatusMessage = "Choose one of your playlists first — press Refresh my playlists after CONNECT.";
-                return;
-            }
-            _ = BrowseSpotifyAsync(list.Uri);
-        });
-        BrowseSpotifyLinkCommand = new RelayCommand(() =>
-        {
-            if (!SpotifyUri.TryParse(MusicLinkDraft, out var r))
-            {
-                StatusMessage = "Paste a Spotify playlist, album or artist link to browse its songs.";
-                return;
-            }
-            _ = BrowseSpotifyAsync(r.Uri);
-        });
-        AddSpotifyTrackCommand = new RelayCommand(() =>
-        {
-            if (SelectedSpotifyTrack is not { } track)
-            {
-                StatusMessage = "Pick a song in the list first.";
-                return;
-            }
-            AddMusicEntry(track.Uri, track.Line);
-        });
-        SearchSpotifyCommand = new RelayCommand(() => _ = SearchSpotifyAsync());
-        AddSpotifySearchHitCommand = new RelayCommand(() =>
-        {
-            if (SelectedSpotifySearchHit is not { } hit)
-            {
-                StatusMessage = "Pick a result first.";
-                return;
-            }
-            AddMusicEntry(hit.Uri, hit.EntryName);
-        });
-        RefreshSpotifyDevices();
-        RefreshLookMusicChoices();
-
-        // VOG / stinger: the desk's own chips assert the kind, so a panel that is stale after a
-        // re-kind on the Audio page refuses rather than surprises.
-        FireVogCommand = new RelayCommand<StingerItemConfig>(item =>
-        {
-            if (item is null) return;
-            _services.Actions.Execute(ShowActionKind.StingerFire, ActionOrigin.Desk, item.Id, "vog");
-        });
-        FireStingCommand = new RelayCommand<StingerItemConfig>(item =>
-        {
-            if (item is null) return;
-            _services.Actions.Execute(ShowActionKind.StingerFire, ActionOrigin.Desk, item.Id, "sting");
-        });
-        RefreshStingerGroups();
-        RefreshAfterChoices();
         _services.Stingers.Changed += RefreshTallies; // a session ending on the service's own timer lights the rows off
 
         // Streaming
@@ -634,22 +305,6 @@ public sealed partial class MainViewModel : Observable
         // outputs are ticked for it.
         BuildMultiviewCommands();
 
-        // Prep mode: planned screens and adoption
-        AddPlannedScreenCommand = new RelayCommand(() => AddPlannedScreen());
-        RemovePlannedScreenCommand = new RelayCommand<ScreenPlacement>(p =>
-        {
-            if (p is not null) RemovePlannedScreen(p);
-        });
-        AdoptPlannedScreenCommand = new RelayCommand<ScreenPlacement>(p =>
-        {
-            if (p is null) return;
-            if (!AdoptPlannedScreen(p, p.AdoptTargetId))
-            {
-                StatusMessage = "Choose which detected display this planned screen becomes.";
-            }
-        });
-        RefreshAdoptTargetsCommand = new RelayCommand(RefreshAdoptTargets);
-
         // Admin: graphics choice + restart + folder
         RestartAppCommand = new RelayCommand(RestartApp);
         OpenAppFolderCommand = new RelayCommand(OpenAppFolder);
@@ -663,6 +318,10 @@ public sealed partial class MainViewModel : Observable
         State.Admin.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AdminConfig.VideoDecoding)) Raise(nameof(VideoDecodingText));
+        };
+        State.Control.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ControlConfig.Token)) PairingTokenChanged();
         };
         HookTransition();
         HookMonitor();
@@ -695,9 +354,11 @@ public sealed partial class MainViewModel : Observable
         SelectTileCommand = new RelayCommand<SwitcherTile>(tile =>
         {
             if (tile is null) return;
-            // The editors work on the tile's own pattern when it has one, else on the program;
-            // the big panes show the tile either way.
-            EditTarget = (tile.IsOwn ? EditTargets.FirstOrDefault(t => t.ScreenId == tile.TargetId) : null) ?? EditTargets[0];
+            // Round 67: the tile clicked is the editing target — its own picture when it has one, an inert
+            // copy of the programme until its first edit makes it its own; the big panes, the editors, the
+            // menus and CUT / TAKE with FOCUSED all mean this tile. The PGM tile is the programme.
+            if (tile.TargetId is { } wanted && EditTargets.All(t => t.ScreenId != wanted)) RebuildEditTargets();
+            EditTarget = EditTargets.FirstOrDefault(t => t.ScreenId == tile.TargetId) ?? EditTargets[0];
             SelectTarget(tile.TargetId);
             StatusMessage = EditTargetBanner;
         });
@@ -707,35 +368,6 @@ public sealed partial class MainViewModel : Observable
             StatusMessage = "Every target armed — the next CUT / TAKE goes everywhere.";
         });
 
-        // Looks & cues
-        SaveLookCommand = new RelayCommand(SaveLook);
-        ApplyLookToPreviewCommand = new RelayCommand<LookConfig>(look =>
-        {
-            if (look is not null) ApplyLookToPreview(look);
-        });
-        ApplyLookCommand = new RelayCommand<LookConfig>(look =>
-        {
-            if (look is not null) ApplyLook(look);
-        });
-        UpdateLookCommand = new RelayCommand<LookConfig>(look =>
-        {
-            if (look is null) return;
-            look.Json = LookService.Capture(State);
-            StatusMessage = $"Look '{look.Name}' updated with the current state.";
-        });
-        DeleteLookCommand = new RelayCommand<LookConfig>(look =>
-        {
-            if (look is null) return;
-            // Orphaned references fail silently at show time; refuse and say what points here.
-            var refs = LookService.References(State, look);
-            if (refs.Count > 0)
-            {
-                StatusMessage = $"'{look.Name}' is still used by {string.Join(", ", refs)} — remove those first.";
-                return;
-            }
-            State.LooksAndCues.Looks.Remove(look);
-            Raise(nameof(LookNames));
-        });
         AddCueCommand = new RelayCommand(() =>
         {
             State.LooksAndCues.Cues.Add(new CueConfig
@@ -748,23 +380,8 @@ public sealed partial class MainViewModel : Observable
             if (cue is not null) State.LooksAndCues.Cues.Remove(cue);
         });
 
-        // Audio, feed, trims
-        ToneFrequencyCommand = new RelayCommand<string>(f =>
-        {
-            if (double.TryParse(f, out var hz)) State.Tone.FrequencyHz = hz;
-        });
+        // Feed, trims
         RefreshFeedCommand = new RelayCommand(() => _services.Feeds.RefreshNow());
-        ResetTrimsCommand = new RelayCommand(() =>
-        {
-            if (_selectedPlacement is null) return;
-            _selectedPlacement.BrightnessPct = 100;
-            _selectedPlacement.Gamma = 1.0;
-            _selectedPlacement.TrimRPct = 100;
-            _selectedPlacement.TrimGPct = 100;
-            _selectedPlacement.TrimBPct = 100;
-            RaiseSelection();
-        });
-
         // LED map
         AddLedTileCommand = new RelayCommand(AddLedTile);
         RemoveLedTileCommand = new RelayCommand(() =>
@@ -791,6 +408,10 @@ public sealed partial class MainViewModel : Observable
             if (e.PropertyName == nameof(CueEditor.SelectedCue)) RefreshPopOut();   // the settings column follows the selected cue
         };
         Run = new RunViewModel(_services, this);
+        Assistant = new AssistantPage(this, _services);
+        Music = new MusicPage(this, _services);
+        Audio = new AudioPage(this, _services);
+        _services.ShowMirrored += RefreshAfterMirror;
 
         // The caller's home: a running order in and out of the Cues page
         var cues = Cues;
@@ -807,15 +428,12 @@ public sealed partial class MainViewModel : Observable
         ShowControls = new ShowControls(_services, m => StatusMessage = m);
         CaptureFormat = new CaptureFormatPicker(() => State, () => ActivePattern.Media.CaptureDevice, () => _services.RepublishNow());
         PipCaptureFormat = new CaptureFormatPicker(() => State, () => State.Overlays.Pip.CaptureDevice, () => _services.RepublishNow());
-        ApplyDisplayModeCommand = new RelayCommand(ApplyDisplayMode);
-        KeepDisplayModeCommand = new RelayCommand(KeepDisplayMode);
-        RevertDisplayModeCommand = new RelayCommand(RevertDisplayMode);
         SelectGroupCommand = new RelayCommand<ShellGroup>(SelectGroup);
         SelectPageCommand = new RelayCommand<int>(SelectPage);
         // A row dragged in a reorderable list, named by the list it came from: a cue's step, which
         // moves without taking its wait with it; a multiview tile, whose place in the list is what
         // makes it one of the wall's large ones.
-        Views.Controls.DragReorder.Moved = (host, from, to) =>
+        _moved = (host, from, to) =>
         {
             if (from < 0) return;
             switch (host.Name)
@@ -828,6 +446,7 @@ public sealed partial class MainViewModel : Observable
                     break;
             }
         };
+        Views.Controls.DragReorder.Moved = _moved;
         // The rail's foot and anything else that knows where it wants to go by name rather than
         // by the page's number, which moves whenever a page is added.
         SelectPageByNameCommand = new RelayCommand<string>(name =>
@@ -863,10 +482,11 @@ public sealed partial class MainViewModel : Observable
         });
         ToggleRunLayoutCommand = new RelayCommand(() => IsRunLayout = !IsRunLayout); // refused while armed, in SelectPage
         _services.Screens.Changed += OnScreensChanged;
+        _services.HotPlug.Offers.CollectionChanged += (_, _) => Raise(nameof(HasHotPlug));
 
-        var statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        statusTimer.Tick += (_, _) => PollStatus();
-        statusTimer.Start();
+        _statusTimer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromSeconds(1));
+        _statusTimer.Tick += (_, _) => PollStatus();
+        _statusTimer.Start();
 
         ReconcilePlacements();
         BuildLibrary();
@@ -887,16 +507,10 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand SaveShowCommand { get; }
     public RelayCommand LoadShowCommand { get; }
     public RelayCommand SavePresetCommand { get; }
-    public RelayCommand BrowseImageCommand { get; }
-    public RelayCommand BrowseVideoCommand { get; }
-    public RelayCommand BrowseDeckCommand { get; }
-    public RelayCommand ReloadDeckCommand { get; }
-    public RelayCommand DeckNextCommand { get; }
-    public RelayCommand DeckPrevCommand { get; }
     public RelayCommand VideoToEndCommand { get; }
     public RelayCommand VideoRestartCommand { get; }
-    public RelayCommand DeckFirstCommand { get; }
-    public RelayCommand DeckLastCommand { get; }
+    public RelayCommand VideoPlayPauseCommand { get; }
+    public RelayCommand VideoStopCommand { get; }
     public RelayCommand BrowseLogoCommand { get; }
     public RelayCommand<string> ApplyParticlePresetCommand { get; }
     public RelayCommand<string> ApplyCountdownLabelCommand { get; }
@@ -906,41 +520,12 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand ResetLayoutCommand { get; }
     public RelayCommand AddNdiSenderCommand { get; }
     public RelayCommand<NdiSenderConfig> RemoveNdiSenderCommand { get; }
-    public RelayCommand AddPlaylistFilesCommand { get; }
-    public RelayCommand AddPlaylistFolderCommand { get; }
-    public RelayCommand<PlaylistItemConfig> RemovePlaylistItemCommand { get; }
-    public RelayCommand<PlaylistItemConfig> MovePlaylistItemUpCommand { get; }
-    public RelayCommand<PlaylistItemConfig> MovePlaylistItemDownCommand { get; }
-    public RelayCommand<string> RemovePlaylistFolderCommand { get; }
-    public RelayCommand AddPlaylistSectionCommand { get; }
-    public RelayCommand<PlaylistSectionConfig> RemovePlaylistSectionCommand { get; }
-    public RelayCommand<PlaylistSectionConfig> SetPlaylistSectionCommand { get; }
-    public RelayCommand SaveLookCommand { get; }
-    public RelayCommand<LookConfig> ApplyLookCommand { get; }
-    public RelayCommand<LookConfig> ApplyLookToPreviewCommand { get; }
-    public RelayCommand<LookConfig> UpdateLookCommand { get; }
-    public RelayCommand<LookConfig> DeleteLookCommand { get; }
     public RelayCommand AddCueCommand { get; }
     public RelayCommand<CueConfig> RemoveCueCommand { get; }
-    public RelayCommand<string> ToneFrequencyCommand { get; }
     public RelayCommand RefreshFeedCommand { get; }
-    public RelayCommand ResetTrimsCommand { get; }
     public RelayCommand AddLedTileCommand { get; }
     public RelayCommand RemoveLedTileCommand { get; }
     public RelayCommand ImportGridToMapCommand { get; }
-    public RelayCommand RefreshNdiSourcesCommand { get; }
-    public RelayCommand RefreshCaptureDevicesCommand { get; }
-    public RelayCommand<string> LoadWebUrlCommand { get; }
-    public RelayCommand<string> RemoveWebUrlCommand { get; }
-    public RelayCommand SendWebTextCommand { get; }
-    public RelayCommand<string> WebKeyCommand { get; }
-    public RelayCommand WebBackCommand { get; }
-    public RelayCommand WebForwardCommand { get; }
-    public RelayCommand WebReloadCommand { get; }
-    public RelayCommand RememberWebUrlCommand { get; }
-    public RelayCommand PutWebPageOnPatternCommand { get; }
-    public RelayCommand WebFullFrameCommand { get; }
-    public RelayCommand<string> WebActionCommand { get; }
     public RelayCommand ImportCueSheetCommand { get; }
     public RelayCommand ImportCueSheetAppendCommand { get; }
     public RelayCommand ExportCueSheetCommand { get; }
@@ -948,19 +533,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand PresenterNextCommand { get; }
     public RelayCommand PresenterPrevCommand { get; }
     public RelayCommand PresenterResetCommand { get; }
-    public RelayCommand AddAudioFilesCommand { get; }
-    public RelayCommand AddAudioFolderCommand { get; }
-    public RelayCommand<AudioTrackConfig> RemoveAudioItemCommand { get; }
-    public RelayCommand<string> RemoveAudioFolderCommand { get; }
-    public RelayCommand<AudioTrackConfig> PlayAudioItemCommand { get; }
-    public RelayCommand<AudioTrackConfig> MoveAudioItemUpCommand { get; }
-    public RelayCommand<AudioTrackConfig> MoveAudioItemDownCommand { get; }
-    public RelayCommand AudioNextCommand { get; }
-    public RelayCommand AudioPrevCommand { get; }
-    public RelayCommand ReshuffleAudioCommand { get; }
-    public RelayCommand PlayAudioCommand { get; }
-    public RelayCommand StopAudioCommand { get; }
-    public RelayCommand RefreshAudioDevicesCommand { get; }
     public RelayCommand NewLowerThirdCommand { get; }
     public RelayCommand<LowerThirdDesign> DuplicateLowerThirdCommand { get; }
     public RelayCommand<LowerThirdDesign> DeleteLowerThirdCommand { get; }
@@ -988,8 +560,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand PickElementFileCommand { get; }
     public RelayCommand SaveLowerThirdFileCommand { get; }
     public RelayCommand<string> LoadLowerThirdFileCommand { get; }
-    public RelayCommand ClearCropCommand { get; }
-    public RelayCommand<string> CropPresetCommand { get; }
     public RelayCommand NewEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> DeleteEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> UseEntryCommand { get; }
@@ -1002,8 +572,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand ExportPeopleCommand { get; }
     public RelayCommand SavePeopleTemplateCommand { get; }
     public RelayCommand PreviewRestartCommand { get; }
-    public RelayCommand ResetWarpCommand { get; }
-    public RelayCommand ResetBlendCommand { get; }
     public RelayCommand AddSerialDeviceCommand { get; }
     public RelayCommand AddIpDeviceCommand { get; }
     public RelayCommand<DeviceConfig> RemoveDeviceCommand { get; }
@@ -1016,6 +584,12 @@ public sealed partial class MainViewModel : Observable
     /// <summary>Press a control on the surface and the row writes itself — the desk asks rather than assuming.</summary>
     public RelayCommand<DeviceConfig> LearnMidiCommand { get; }
 
+    /// <summary>Round 73: a learn waiting for a control stops, nothing bound.</summary>
+    public RelayCommand CancelMidiLearnCommand { get; }
+
+    /// <summary>Round 73: one mapped control forgotten.</summary>
+    public RelayCommand<MidiBinding> ForgetMidiBindingCommand { get; }
+
     /// <summary>The published numbers for a known surface, as rows the operator can read and edit.</summary>
     public RelayCommand<DeviceConfig> SeedMidiCommand { get; }
     public RelayCommand AddProgrammeCommand { get; }
@@ -1027,10 +601,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand SupportBundleCommand { get; }
     public RelayCommand CheckInNowCommand { get; }
     public RelayCommand ApplyUpdateCommand { get; }
-    public RelayCommand AddGapCommand { get; }
-    public RelayCommand<WallGap> RemoveGapCommand { get; }
-    public RelayCommand SetGapsFromGridCommand { get; }
-    public RelayCommand ClearGapsCommand { get; }
     public RelayCommand WalkNextCommand { get; }
     public RelayCommand WalkBackCommand { get; }
     public RelayCommand WalkRestartCommand { get; }
@@ -1038,25 +608,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand FadeToBlackCommand { get; }
     public RelayCommand FadeUpCommand { get; }
     public RelayCommand LookBackCommand { get; }
-    public RelayCommand RestoreBackupCommand { get; }
-    public RelayCommand OpenBackupsFolderCommand { get; }
-    public RelayCommand AddStingerFilesCommand { get; }
-    public RelayCommand<StingerItemConfig> RemoveStingerCommand { get; }
-    public RelayCommand<StingerItemConfig> FireStingerCommand { get; }
-    public RelayCommand<StingerItemConfig> FireVogCommand { get; }
-    public RelayCommand<StingerItemConfig> FireStingCommand { get; }
-    public RelayCommand StopStingerCommand { get; }
-    public RelayCommand SpotifyConnectCommand { get; }
-    public RelayCommand SpotifyDisconnectCommand { get; }
-    public RelayCommand RefreshSpotifyDevicesCommand { get; }
-    public RelayCommand RefreshSpotifyPlaylistsCommand { get; }
-    public RelayCommand AddMusicItemCommand { get; }
-    public RelayCommand AddSpotifyPlaylistCommand { get; }
-    public RelayCommand<SpotifyItemConfig> RemoveMusicItemCommand { get; }
-    public RelayCommand<SpotifyItemConfig> PlayMusicItemCommand { get; }
-    public RelayCommand ResumeMusicCommand { get; }
-    public RelayCommand PauseMusicCommand { get; }
-    public RelayCommand SkipMusicCommand { get; }
     public RelayCommand SandboxSendAllCommand { get; }
     public RelayCommand SandboxSendSelectedCommand { get; }
     public RelayCommand TakeCommand { get; }
@@ -1067,10 +618,6 @@ public sealed partial class MainViewModel : Observable
     public RelayCommand StopStreamCommand { get; }
     public RelayCommand RestartAppCommand { get; }
     public RelayCommand OpenAppFolderCommand { get; }
-    public RelayCommand AddPlannedScreenCommand { get; }
-    public RelayCommand<ScreenPlacement> RemovePlannedScreenCommand { get; }
-    public RelayCommand<ScreenPlacement> AdoptPlannedScreenCommand { get; }
-    public RelayCommand RefreshAdoptTargetsCommand { get; }
 
     /// <summary>A send consumes its targets — the next look starts from a clean strip.</summary>
     private void ClearSendTargets()
@@ -1082,7 +629,7 @@ public sealed partial class MainViewModel : Observable
     }
 
 
-    private static readonly FilePickerFileType AudioTypes = new("Audio")
+    internal static readonly FilePickerFileType AudioTypes = new("Audio")
     {
         Patterns = Glob(PlaylistSequencer.AudioExtensions),
     };
@@ -1118,13 +665,13 @@ public sealed partial class MainViewModel : Observable
     /// <summary>The canvas size panel only applies to non-wall patterns (walls define their own).</summary>
     public bool ShowCanvasPanel => ActivePattern.Kind is not (PatternKind.LedWall or PatternKind.VideoWall or PatternKind.ProjectionBlend);
 
-    public string HeaderClock => DateTime.Now.ToString("HH:mm:ss");
+    public string HeaderClock => DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
     public string CountdownPreview
     {
         get
         {
-            var s = CountdownService.Evaluate(State.Countdown, DateTime.Now, DateTime.UtcNow);
+            var s = CountdownService.Evaluate(State.Countdown, _services.Clock.Now, _services.Clock.UtcNow);
             return s.Phase switch
             {
                 CountdownPhase.Running => $"Live: {CountdownService.Format(s.Remaining)} remaining",
@@ -1139,7 +686,7 @@ public sealed partial class MainViewModel : Observable
     private static string[] Glob(params string[][] extensionSets)
         => extensionSets.SelectMany(set => set.Select(e => "*" + e)).ToArray();
 
-    private static readonly FilePickerFileType VideoTypes = new("Video & audio")
+    internal static readonly FilePickerFileType VideoTypes = new("Video & audio")
     {
         Patterns = Glob(PlaylistSequencer.VideoExtensions, PlaylistSequencer.AudioExtensions),
     };
@@ -1156,12 +703,12 @@ public sealed partial class MainViewModel : Observable
         Patterns = Glob(PlaylistSequencer.VideoExtensions, PlaylistSequencer.ImageExtensions),
     };
 
-    private static readonly FilePickerFileType MediaTypes = new("Images, video, audio & decks (PDF, PowerPoint)")
+    internal static readonly FilePickerFileType MediaTypes = new("Images, video, audio & decks (PDF, PowerPoint)")
     {
         Patterns = Glob(PlaylistSequencer.ImageExtensions, PlaylistSequencer.VideoExtensions, PlaylistSequencer.AudioExtensions, PlaylistSequencer.DeckExtensions),
     };
 
-    private static readonly FilePickerFileType DeckTypes = new("Deck — PDF, PowerPoint, Keynote or Impress")
+    internal static readonly FilePickerFileType DeckTypes = new("Deck — PDF, PowerPoint, Keynote or Impress")
     {
         Patterns = Glob(PlaylistSequencer.DeckExtensions),
     };
@@ -1171,7 +718,7 @@ public sealed partial class MainViewModel : Observable
         Patterns = new[] { "*.patshow.json", "*.json" },
     };
 
-    private async Task PickFileAsync(string title, FilePickerFileType type, Action<string> assign)
+    internal async Task PickFileAsync(string title, FilePickerFileType type, Action<string> assign)
     {
         var path = await PickOpenPathAsync(title, type, null);
         if (path is not null) assign(path);
@@ -1185,24 +732,45 @@ public sealed partial class MainViewModel : Observable
     {
         var path = await PickOpenPathAsync(append ? "Append a cue sheet" : "Import a cue sheet", CueSheetTypes, null);
         if (path is null) return;
-        StatusMessage = ImportCueSheetFrom(path, append);
+        StatusMessage = await ImportCueSheetFromAsync(path, append);
     }
 
-    /// <summary>Reads a CSV or the first sheet of an .xlsx into the selected list; returns the words for the status line.</summary>
+    /// <summary>The sheet read and parsed off the desk's thread — a big sheet on a share holds no click — then its rows applied once, as one edit.</summary>
+    public async Task<string> ImportCueSheetFromAsync(string path, bool append)
+    {
+        var (table, problem) = await Task.Run(() => ReadSheet(path));
+        if (table is null) return problem;
+        return ApplySheet(table, path, append);
+    }
+
+    /// <summary>Reads a CSV or the first sheet of an .xlsx into the selected list on this thread; returns the words for the status line.</summary>
     public string ImportCueSheetFrom(string path, bool append)
     {
-        TableData table;
+        var (table, problem) = ReadSheet(path);
+        return table is null ? problem : ApplySheet(table, path, append);
+    }
+
+    /// <summary>The file read and parsed — on whatever thread calls, so the command calls from a worker — with the parse timed into the files budget.</summary>
+    private (TableData? Table, string Problem) ReadSheet(string path)
+    {
+        var at = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            table = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
+            var table = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
                 ? XlsxTable.Read(File.ReadAllBytes(path))
                 : CsvTable.Parse(File.ReadAllText(path));
+            _services.Files.Record(FileBudget.CueSheetParse, System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds, onDeskThread: Avalonia.Threading.Dispatcher.UIThread.CheckAccess());
+            return (table, "");
         }
         catch (Exception ex)
         {
             Log.Error("Cue sheet read failed.", ex);
-            return $"Could not read {Path.GetFileName(path)}: {ex.Message}";
+            return (null, $"Could not read {Path.GetFileName(path)}: {ex.Message}");
         }
+    }
+
+    private string ApplySheet(TableData table, string path, bool append)
+    {
         var report = Cues.ImportRows(table, append);
         return $"{report.Split('\n')[0]} ({Path.GetFileName(path)})";
     }
@@ -1221,7 +789,7 @@ public sealed partial class MainViewModel : Observable
             });
             var path = file?.TryGetLocalPath();
             if (path is null) return;
-            File.WriteAllText(path, text, new System.Text.UTF8Encoding(false)); // the text carries its own BOM for Excel
+            await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(false)); // the text carries its own BOM for Excel
             StatusMessage = $"{doneWord}: {Path.GetFileName(path)}";
         }
         catch (Exception ex)
@@ -1273,8 +841,7 @@ public sealed partial class MainViewModel : Observable
             var path = file?.TryGetLocalPath();
             if (path is null) return;
             if (State.Name.Length == 0) State.Name = SettingsStore.ShowNameFor(path);
-            _services.Store.SaveTo(path, State);
-            StatusMessage = $"Show saved: {Path.GetFileName(path)}";
+            StatusMessage = await SaveShowToAsync(path);
         }
         catch (Exception ex)
         {
@@ -1287,31 +854,108 @@ public sealed partial class MainViewModel : Observable
     {
         var path = await PickOpenPathAsync("Load show", ShowTypes, null);
         if (path is null) return;
-        var loaded = _services.Store.LoadFrom(path);
-        if (loaded is null)
+        StatusMessage = await LoadShowFromAsync(path);
+    }
+
+    /// <summary>
+    /// A show file read and parsed on a worker — a big show on a share holds no click, no frame —
+    /// then applied once on the desk as one edit; the parse timed into the files budget. Returns
+    /// the words for the status line.
+    /// </summary>
+    public async Task<string> LoadShowFromAsync(string path)
+    {
+        var store = _services.Store;
+        var files = _services.Files;
+        var loaded = await Task.Run(() =>
         {
-            StatusMessage = "Show file could not be read.";
-            return;
-        }
+            var at = System.Diagnostics.Stopwatch.GetTimestamp();
+            var state = store.LoadFrom(path);
+            files.Record(FileBudget.ShowLoadParse, System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds);
+            return state;
+        });
+        if (loaded is null) return "Show file could not be read.";
         ApplyLoadedShow(loaded, $"Show loaded: {Path.GetFileName(path)}");
+        return StatusMessage;
+    }
+
+    /// <summary>A show saved where the operator said: serialised on the desk's thread, where the model is consistent, and written by a worker. Returns the words for the status line.</summary>
+    public async Task<string> SaveShowToAsync(string path)
+    {
+        var store = _services.Store;
+        var files = _services.Files;
+        var at = System.Diagnostics.Stopwatch.GetTimestamp();
+        var json = JsonUtil.Serialize(State);
+        files.Record(FileBudget.ShowSaveSerialise, System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds, onDeskThread: true);
+        try
+        {
+            await Task.Run(() =>
+            {
+                var t = System.Diagnostics.Stopwatch.GetTimestamp();
+                store.SaveJsonTo(path, json);
+                files.Record(FileBudget.ShowSaveWrite, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds);
+            });
+            return $"Show saved: {Path.GetFileName(path)}";
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Show save failed.", ex);
+            return $"Show save failed: {ex.Message}";
+        }
     }
 
     /// <summary>A show read from a file becomes the show: the model copied over, every list started over, the desk refreshed.</summary>
-    private void ApplyLoadedShow(ShowState loaded, string status)
+    internal void ApplyLoadedShow(ShowState loaded, string status)
     {
+        // Round 89: a show from a file (or an earlier version) is made safe before it becomes the show — a page's pass it
+        // still holds raw is kept on this machine and held as kept://…; one journal row says what was kept.
+        _services.WebPasses.MigrateShow(loaded, _services.Journal);
+        _services.BulkEdit(() => ModelCopier.Copy(loaded, State));
+        RefreshAfterShowReplaced();
+        StatusMessage = status;
+    }
+
+    /// <summary>
+    /// Round 72: the operator's session on the last show is the last show's. A show opens as a show
+    /// opens — nothing pending, every target armed, the programme focused — so nothing the last
+    /// session left behind runs against, or lands on, the show that replaced it:
+    ///   the one-shot (a TAKE NEXT set for the last show's take),
+    ///   a sting's ticket (a TAKE waiting under a clip — the clip and its saved pictures are the last show's),
+    ///   the ticks on the wall tiles (a tile rebuild carries them; a replaced show does not),
+    ///   the focus (the panes and CUT / TAKE FOCUSED mean the programme again),
+    ///   the arming (runtime only, back to everything armed, as a show opens),
+    ///   the edit watchers (they watched the last show's staged copies; the copies went with its state — the
+    ///   loaded show's own pictures stand as its file says, nothing is staged),
+    ///   and the programme the audience has: with EDIT SAFE open the frozen programme was the last show's — a
+    ///   discard would have put the last show's pictures into the loaded one — so the loaded show is frozen
+    ///   as the programme too, and the preview is the same show.
+    /// </summary>
+    private void ResetSession()
+    {
+        _services.NextTake.Set(null);
+        _services.Stingers.ForgetSession();
+        ClearSendTargets();
+        _editWatches.Clear();
+        _services.Arming.ArmAll();
+        if (EditTargets.Count > 0) EditTarget = EditTargets[0];      // the programme is the editing target, as a show opens
+        SelectTarget(null);
+        if (_services.Sandbox.Active) _services.Sandbox.RestoreProgram(JsonUtil.Clone(State));
+    }
+
+    /// <summary>The model under the desk is another show now — loaded from a file, restored from a version, mirrored from a twin: every list starts over and every hook is re-tied.</summary>
+    private void RefreshAfterShowReplaced()
+    {
+        Raise(nameof(HasLowerThirds));
         // A different show: nothing the last one left waiting may run against it.
         _services.Tail.DropAll();
-        _services.BulkEdit(() => ModelCopier.Copy(loaded, State));
+        ResetSession();
         HookTransition();
         HookMonitor();
         RefreshWallDestinations();   // another show, another set of walls and outputs
         _services.Cues.Reset(); // every list starts over, disarmed
         Cues.OnShowLoaded();
-        RefreshSpotifyDevices();
-        RefreshStingerGroups();
-        RefreshAfterChoices();
+        Music.OnShowLoaded();
+        Audio.OnShowLoaded();
         ReconcilePlacements();
         BuildLibrary();
-        StatusMessage = status;
     }
 }

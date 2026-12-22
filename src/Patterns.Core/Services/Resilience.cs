@@ -1,3 +1,4 @@
+using System.Globalization;
 using Patterns.Core.Model;
 
 namespace Patterns.Core.Services;
@@ -37,6 +38,16 @@ public sealed class SupervisorPolicy
     public static readonly TimeSpan HangTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
+    /// Round 87: how long silence counts as a hang while the outputs are live or the stack is armed — the child says so
+    /// with <see cref="LiveBeat"/>. An audience looking at a frozen wall is a minute too long at thirty seconds; ten is
+    /// past any honest stall the desk measures (the tick budget, a page switch, a save) and short enough to matter.
+    /// </summary>
+    public static readonly TimeSpan LiveHangTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The hang timeout for a child whose last beat said it was live, or not.</summary>
+    public static TimeSpan HangTimeoutFor(bool live) => live ? LiveHangTimeout : HangTimeout;
+
+    /// <summary>
     /// Exit code the app uses to ask the supervisor for an immediate relaunch (the Admin
     /// tab's Restart button, applying a GPU change). Restarted with no backoff delay, but
     /// still counted against the crash-loop window so a restart storm can't flap forever.
@@ -50,9 +61,73 @@ public sealed class SupervisorPolicy
     /// </summary>
     public const int UpdateRequestExitCode = 83;
 
-    /// <summary>Hung = the child was beating and then went silent past the timeout.</summary>
-    public static bool IsHung(DateTime? lastBeatUtc, DateTime utcNow)
-        => lastBeatUtc is { } beat && utcNow - beat > HangTimeout;
+    /// <summary>
+    /// Round 76: the exit of a desk that handed its screens to its replacement. A restart asked for
+    /// while the outputs are live is a handover, not a gap: the desk asks the supervisor for a
+    /// replacement through its heartbeat (<see cref="HandoverBeat"/>), keeps its windows and its
+    /// sound up while the replacement boots, opens nothing new, and leaves with this code once the
+    /// replacement has its own windows over the old ones and has asked for the screens. The
+    /// supervisor then starts nothing — the replacement is already the child it watches.
+    /// </summary>
+    public const int ReplacedExitCode = 84;
+
+    /// <summary>The heartbeat byte of a child that is alive.</summary>
+    public const byte AliveBeat = 1;
+
+    /// <summary>The heartbeat byte of a child that is alive and asks to be replaced (round 76): start the next desk now, beside this one.</summary>
+    public const byte HandoverBeat = 2;
+
+    /// <summary>Round 87: the heartbeat byte of a child that is alive with its outputs live or its stack armed — judged by <see cref="LiveHangTimeout"/>.</summary>
+    public const byte LiveBeat = 3;
+
+    /// <summary>Round 87: the byte the child beats — the handover ask wins, then live, then plain alive.</summary>
+    public static byte BeatFor(byte asked, bool live) => asked == HandoverBeat ? HandoverBeat : live ? LiveBeat : AliveBeat;
+
+    /// <summary>
+    /// How long a desk that asked to be replaced waits for the replacement's ask before it takes
+    /// its place back — the supervisor gone, a replacement that never became a desk. The startup
+    /// deadline is the replacement's; this is a little less, so the old desk says so first and
+    /// carries on rather than sitting frozen behind a restart that is not coming.
+    /// </summary>
+    public static readonly TimeSpan HandoverPatience = TimeSpan.FromSeconds(90);
+
+    /// <summary>Hung = the child was beating and then went silent past the timeout (its live one when its last beat said live).</summary>
+    public static bool IsHung(DateTime? lastBeatUtc, DateTime utcNow, bool live = false)
+        => lastBeatUtc is { } beat && utcNow - beat > HangTimeoutFor(live);
+
+    /// <summary>
+    /// How long a child may run before its first heartbeat (round 65). The runtime, the
+    /// framework, the graphics device, the outputs' takeover, the desk and its window all come
+    /// up inside it on the slowest show machine with a cold disk; a child still silent past it
+    /// wedged before it ever became a desk — a driver, a takeover, a construction — and is a
+    /// startup hang, not a process to wait for forever.
+    /// </summary>
+    public static readonly TimeSpan StartupDeadline = TimeSpan.FromSeconds(120);
+
+    /// <summary>The child as the watchdog reads it (round 65).</summary>
+    public enum ChildPhase
+    {
+        /// <summary>Started, no heartbeat yet, inside the startup deadline.</summary>
+        Starting,
+        /// <summary>Beating within the hang timeout.</summary>
+        Beating,
+        /// <summary>Never beat, and the startup deadline has passed.</summary>
+        StartupHang,
+        /// <summary>Beat once, then silent past the hang timeout.</summary>
+        Hung,
+    }
+
+    /// <summary>
+    /// Where the child stands: before the first beat the startup deadline judges it, after the
+    /// first beat the hang timeout does. Both ends kill the child and go through <see cref="OnExit"/>
+    /// as a hang, so the backoff and the crash-loop cap apply to a start that never finishes
+    /// exactly as to a desk that froze.
+    /// </summary>
+    public static ChildPhase Phase(DateTime startedUtc, DateTime? lastBeatUtc, DateTime utcNow, bool live = false)
+    {
+        if (lastBeatUtc is { } beat) return utcNow - beat > HangTimeoutFor(live) ? ChildPhase.Hung : ChildPhase.Beating;
+        return utcNow - startedUtc > StartupDeadline ? ChildPhase.StartupHang : ChildPhase.Starting;
+    }
 
     public SupervisorVerdict OnExit(int exitCode, bool killedForHang, TimeSpan ranFor, DateTime utcNow)
     {
@@ -71,7 +146,9 @@ public sealed class SupervisorPolicy
             return new SupervisorVerdict(SupervisorAction.GiveUp, TimeSpan.Zero);
         }
 
-        if (exitCode is RestartRequestExitCode or UpdateRequestExitCode && !killedForHang)
+        // A desk that left after handing its screens over (84) with no replacement running is a
+        // restart the supervisor missed — it comes straight back, like a restart request.
+        if (exitCode is RestartRequestExitCode or UpdateRequestExitCode or ReplacedExitCode && !killedForHang)
         {
             return new SupervisorVerdict(SupervisorAction.Restart, TimeSpan.Zero);
         }
@@ -108,6 +185,11 @@ public sealed class SupervisorPolicy
 /// picture itself — the LIVE strip, the look tallies, LOOK BACK, the beacon and every remote read
 /// them. Restored with the pixels, or the wall is right and the desk claims to know nothing
 /// about it at the moment a caller most needs to trust the strip.
+/// <paramref name="Deliberate"/> (round 76) says the record was written for a restart the operator
+/// asked for — the Machine page's RESTART, the wire's — rather than left behind by a crash. A
+/// deliberate restart puts the show back whatever the watchdog's AutoRestore choice says: that
+/// choice is about a crash the operator did not ask for, and it must never be the reason a restart
+/// they did ask for leaves a dark room.
 /// </summary>
 public sealed record RecoverySnapshot(
     bool Live,
@@ -122,7 +204,8 @@ public sealed record RecoverySnapshot(
     string? AirLabel = null,
     string? AirLookId = null,
     string? PreviousAirLookId = null,
-    string? PreviewLookId = null);
+    string? PreviewLookId = null,
+    bool Deliberate = false);
 
 /// <summary>
 /// The caller's place, written atomically on every GO: what was on standby, what ran last and
@@ -142,40 +225,94 @@ public sealed record RunPlace(string? StandbyCueId, string? LastCueId, DateTime?
 public sealed class RecoveryStore
 {
     private readonly string _path;
+    private readonly string _backup;
 
-    public RecoveryStore(string directory) => _path = Path.Combine(directory, "patterns.recovery.json");
+    public RecoveryStore(string directory)
+    {
+        _path = Path.Combine(directory, "patterns.recovery.json");
+        _backup = _path + ".bak";
+    }
 
+    /// <summary>Round 83: what the last read found wrong, or "" — a record unreadable at boot and read from the one before it, or one with no readable backup either; the Super Check's row.</summary>
+    public string Problem { get; private set; } = "";
+
+    /// <summary>
+    /// The record, or null when a clean exit cleared it. A record that cannot be read (a power cut mid-move, a stick
+    /// whose move is not atomic) is not "no crash": the one written before it is read instead (round 83), and the
+    /// problem is kept for the Super Check so a disk that loses writes is seen. A file that parses to no record at
+    /// all — the literal null — is unreadable in the same sense (round 85): it holds no record, so the backup is read.
+    /// </summary>
     public RecoverySnapshot? Read()
     {
+        Problem = "";
+        if (!File.Exists(_path)) return null;
         try
         {
-            if (!File.Exists(_path)) return null;
-            return JsonUtil.Deserialize<RecoverySnapshot>(File.ReadAllText(_path));
+            if (JsonUtil.Deserialize<RecoverySnapshot>(File.ReadAllText(_path)) is { } record) return record;
+            Log.Warn("Recovery file holds no record.");
         }
         catch (Exception ex)
         {
             Log.Warn("Recovery file unreadable.", ex);
-            return null;
         }
+        if (File.Exists(_backup))
+        {
+            try
+            {
+                if (JsonUtil.Deserialize<RecoverySnapshot>(File.ReadAllText(_backup)) is { } previous)
+                {
+                    Problem = "the recovery record was unreadable at boot; the one written before it was put back instead";
+                    Log.Warn(Problem);
+                    return previous;
+                }
+                Log.Warn("Recovery backup holds no record either.");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Recovery backup unreadable too.", ex);
+            }
+        }
+        Problem = "the recovery record was unreadable at boot and had no readable backup — the last air was not put back";
+        Log.Warn(Problem);
+        return null;
     }
 
     /// <summary>The plain record: what was live, and nothing about the picture. Used by tests and by an install's own bookkeeping.</summary>
     public void Write(bool live, bool audioPlaying, string? airLook = null, RunPlace? run = null)
         => Write(new RecoverySnapshot(live, audioPlaying, DateTime.UtcNow, airLook, run));
 
-    public void Write(RecoverySnapshot snapshot)
+    public void Write(RecoverySnapshot snapshot) => WriteJson(Serialize(snapshot));
+
+    /// <summary>The record as its file holds it — compact, stamped now: the record holds a whole show state, and it is made while a show is running.</summary>
+    public static string Serialize(RecoverySnapshot snapshot) => JsonUtil.SerializeCompact(snapshot with { UpdatedUtc = DateTime.UtcNow });
+
+    /// <summary>
+    /// A record already serialised, onto the disk whole: flushed, then moved over the old one with the old one kept as
+    /// .bak, so a reader never sees half a record and a torn one has a whole predecessor. The old one is kept only when
+    /// it is a record (round 85): a torn file rotated into .bak would bury the whole record the ladder exists to keep.
+    /// </summary>
+    public void WriteJson(string json)
     {
         try
         {
-            var tmp = _path + ".tmp";
-            // Compact: the record holds a whole show state now, and it is written while a show is
-            // running — on every GO among other moments.
-            File.WriteAllText(tmp, JsonUtil.SerializeCompact(snapshot with { UpdatedUtc = DateTime.UtcNow }));
-            File.Move(tmp, _path, overwrite: true);
+            AtomicFile.WriteAllTextKeepingBackup(_path, json, worthKeeping: IsRecord);
         }
         catch (Exception ex)
         {
             Log.Warn("Recovery file write failed.", ex);
+        }
+    }
+
+    /// <summary>True when the text is a whole record: it parses, and to something.</summary>
+    private static bool IsRecord(string text)
+    {
+        try
+        {
+            return JsonUtil.Deserialize<RecoverySnapshot>(text) is not null;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -184,6 +321,7 @@ public sealed class RecoveryStore
         try
         {
             File.Delete(_path);
+            File.Delete(_backup);                                                         // a clean exit leaves no record to resurrect from the backup
         }
         catch
         {
@@ -326,6 +464,7 @@ public static class ExitCodes
         0 => "a clean close",
         SupervisorPolicy.RestartRequestExitCode => "a restart asked for on the Machine page",
         SupervisorPolicy.UpdateRequestExitCode => "a restart to apply an update",
+        SupervisorPolicy.ReplacedExitCode => "a restart handed over to its replacement — the screens never went dark",
         AccessViolation => "an access violation (a native fault: a decoder, a driver or a library wrote where it should not)",
         IllegalInstruction => "an illegal instruction (a native fault)",
         StackOverflow => "a stack overflow",
@@ -353,7 +492,7 @@ public sealed record CrashNote(int ExitCode, string Words, bool NativeFault, boo
     {
         get
         {
-            var when = AtUtc.ToLocalTime().ToString("HH:mm:ss");
+            var when = AtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
             var ran = RanForSeconds >= 3600 ? $"{RanForSeconds / 3600:0.#} h" : RanForSeconds >= 60 ? $"{RanForSeconds / 60:0} min" : $"{RanForSeconds:0} s";
             var why = Hung ? "a hung UI thread (the watchdog ended it)" : Words;
             var detail = Detail.Length > 0 ? $" — {Detail} —" : "";
@@ -452,10 +591,7 @@ public static class CrashMarker
     {
         try
         {
-            var path = Path.Combine(directory, FileName);
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonUtil.Serialize(note));
-            File.Move(tmp, path, overwrite: true);
+            AtomicFile.WriteAllText(Path.Combine(directory, FileName), JsonUtil.Serialize(note));
         }
         catch
         {
@@ -594,3 +730,128 @@ public static class VideoDecodingChoice
         };
     }
 }
+
+/// <summary>
+/// Who may move the show, or read its state, over OSC. OSC is UDP with no session, so it cannot present a proof: on a
+/// desk with no token it is open as before (kept to the control network by the bind address, round 79); on a paired desk
+/// its mutating verbs and its STATUS (the show's state, ADR-016) are taken only from this machine or from an address the
+/// operator named (Remote page, OSC ALLOW), and its PING and CUE LIST stay open, as the wire's do. A proof on the wire
+/// or the web proves a key on that one connection and grants nothing to the address it came from (ADR-017): no machine
+/// reaches this list but by the operator's hand. Pure: the list is handed in.
+/// </summary>
+public static class OscGate
+{
+    public static bool Allows(string token, System.Net.IPAddress from, bool trustLoopback, string allowList)
+    {
+        if (!PairingToken.Needed(token)) return true;
+        if (trustLoopback && System.Net.IPAddress.IsLoopback(from)) return true;
+        return AllowList(allowList).Contains(Normal(from));
+    }
+
+    /// <summary>The addresses the allow-list names (<see cref="Read"/>).</summary>
+    public static IReadOnlySet<string> AllowList(string? words) => Read(words).Addresses;
+
+    /// <summary>
+    /// The allow-list as the desk reads it: commas, semicolons or spaces between entries, each entry one whole address
+    /// read as the bind address is (<see cref="BindAddress.TryAddress"/>), and every other entry left out and named —
+    /// never counted. The parser's shorthand would take '192.168.1' as 192.168.0.1, so a typo would read as a listed
+    /// address on the Super Check and the Eye while the controller it meant stayed refused.
+    /// </summary>
+    public static OscAllowList Read(string? words)
+    {
+        var addresses = new HashSet<string>(StringComparer.Ordinal);
+        var leftOut = new List<string>();
+        foreach (var w in (words ?? "").Split(Separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (BindAddress.TryAddress(w, out var a)) addresses.Add(Normal(a));
+            else if (!leftOut.Contains(w, StringComparer.Ordinal)) leftOut.Add(w);
+        }
+        return new OscAllowList(addresses, leftOut);
+    }
+
+    private static readonly char[] Separators = { ',', ';', ' ', '\t' };
+
+    /// <summary>An address as compared: IPv4 written plainly even when it came mapped into IPv6.</summary>
+    public static string Normal(System.Net.IPAddress a) => (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).ToString();
+
+    /// <summary>The refusal an unlisted sender hears on /patterns/error; it opens "not paired —", the words a controller's operator searches for.</summary>
+    public const string NotListed = "not paired — on a paired desk OSC moves the show only from the desk's own machine or an address on its Remote page's OSC ALLOW list; pairing on the wire or the web grants nothing to an address";
+
+    /// <summary>
+    /// ADR-016: the refusal an unlisted sender of /patterns/status hears on /patterns/error — the show's state answers the
+    /// addresses the verbs come from; it opens "not paired —" as <see cref="NotListed"/> does.
+    /// </summary>
+    public const string ReadNotListed = "not paired — on a paired desk OSC answers STATUS (the show's state) only to the desk's own machine or an address on its Remote page's OSC ALLOW list, as the wire answers it only to a paired connection; pairing on the wire or the web grants nothing to an address";
+
+    /// <summary>The paired desk's rule as the Super Check and the Eye say it.</summary>
+    public const string PairedRule = "on this paired desk its verbs come only from this machine or an address on the Remote page's OSC ALLOW list — a proof on the wire or the web grants nothing to an address";
+
+    /// <summary>
+    /// What a listed address leaves open while the port listens on every interface: a datagram's source is whatever its
+    /// sender writes, so the list narrows who is believed, never who can write that address — only the bind does.
+    /// </summary>
+    public const string ListedNotProof = "a listed address is not a proof — any machine that reaches this port can write it as its source; bind the control ports to keep it to the control network";
+
+    /// <summary>What the allow-list names, in the readers' words: none listed says who is refused until one is; an entry that is not an address is named as left out.</summary>
+    public static string Listed(int count, IReadOnlyList<string>? leftOut = null)
+    {
+        var words = count switch
+        {
+            <= 0 => "OSC ALLOW names no address, so a controller on another machine is refused until its address is listed",
+            1 => "OSC ALLOW names 1 address",
+            _ => $"OSC ALLOW names {count} addresses",
+        };
+        return leftOut is { Count: > 0 } ? words + "; " + LeftOutWords(leftOut) : words;
+    }
+
+    /// <summary>The entries the list left out, each named as the typo it is: the first three, then how many more.</summary>
+    public static string LeftOutWords(IReadOnlyList<string> leftOut)
+    {
+        var named = string.Join("; ", leftOut.Take(LeftOutNamedMost).Select(w => $"'{(w.Length > 40 ? w[..40] + "…" : w)}' is not an address — left out"));
+        return leftOut.Count > LeftOutNamedMost ? $"{named}; and {leftOut.Count - LeftOutNamedMost} more" : named;
+    }
+
+    private const int LeftOutNamedMost = 3;
+
+    /// <summary>
+    /// A paired desk's OSC note after the port's own reason, the one sentence the Super Check's row and the Eye's node
+    /// share: the rule, that STATUS follows it and PING and CUE LIST stay open (ADR-016), what the list names and leaves
+    /// out, and — while the port listens on every interface and the list names someone — what a listed address does not
+    /// prove.
+    /// </summary>
+    public static string PairedWords(int allowed, IReadOnlyList<string>? leftOut, bool bound)
+        => $"{PairedRule}; {StateRule}. {Listed(allowed, leftOut)}" + (allowed > 0 && !bound ? ". " + Capital(ListedNotProof) : "");
+
+    /// <summary>ADR-016: what a paired desk's OSC answers to whom — the show's state as its verbs, the ping and the cue list to anyone.</summary>
+    public const string StateRule = "its STATUS answers those addresses alone, and its PING and CUE LIST stay open";
+
+    private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
+
+    /// <summary>How many addresses the log names a refused verb for, each once, before one line says it names no more.</summary>
+    public const int RefusedNamedMost = 64;
+
+    /// <summary>
+    /// The log line for a refused verb, by what <see cref="SaidOnce"/> answered for its address: the address named the first
+    /// time, the one line past the bound that says later addresses are no longer named, and nothing otherwise.
+    /// </summary>
+    public static string? RefusedLine(SaidOnceAnswer said, string address) => said switch
+    {
+        SaidOnceAnswer.Say => $"OSC: a verb from {address} refused — this desk is paired and {address} is not on the Remote page's OSC ALLOW list (a proof on the wire or the web grants nothing to an address); list it there if that machine is yours. Said once for this address.",
+        SaidOnceAnswer.Full => $"OSC: verbs refused from more than {RefusedNamedMost} addresses — no more addresses are named in this log; the Remote page's OSC line counts every refusal.",
+        _ => null,
+    };
+
+    /// <summary>
+    /// ADR-016: the log line for a refused STATUS, by what its own <see cref="SaidOnce"/> answered for the address — named
+    /// once, at most <see cref="RefusedNamedMost"/> addresses, then one line that says no more are named.
+    /// </summary>
+    public static string? ReadRefusedLine(SaidOnceAnswer said, string address) => said switch
+    {
+        SaidOnceAnswer.Say => $"OSC: STATUS from {address} refused — this desk is paired and shows its state only to this machine and the Remote page's OSC ALLOW list, as the wire shows it only to a paired connection (ADR-016); list {address} there if that machine is yours. Said once for this address.",
+        SaidOnceAnswer.Full => $"OSC: STATUS refused from more than {RefusedNamedMost} addresses — no more addresses are named in this log; the Remote page's OSC line counts every refusal.",
+        _ => null,
+    };
+}
+
+/// <summary>The OSC allow-list as read: the addresses it names, as compared, and the entries it left out because they are not one whole address.</summary>
+public sealed record OscAllowList(IReadOnlySet<string> Addresses, IReadOnlyList<string> LeftOut);

@@ -13,6 +13,46 @@ public static class ScreenRoles
     /// <summary>The follow default a role picks when it is chosen: main and repeater screens follow, monitors do not.</summary>
     public static bool DefaultFollows(ScreenRole role) => role is ScreenRole.Main or ScreenRole.Repeater;
 
+    /// <summary>A role by its word — main, confidence (conf, stage, notes), info (foyer), repeater (rep, mirror) — or null.</summary>
+    public static ScreenRole? Parse(string? word) => (word ?? "").Trim().ToLowerInvariant() switch
+    {
+        "main" or "program" or "pgm" or "audience" => ScreenRole.Main,
+        "confidence" or "conf" or "stage" or "monitor" or "notes" => ScreenRole.Confidence,
+        "info" or "foyer" or "information" => ScreenRole.Info,
+        "repeater" or "rep" or "mirror" or "repeat" => ScreenRole.Repeater,
+        _ => null,
+    };
+
+    /// <summary>The role's word on the wire and in a cue: main, confidence, info, repeater.</summary>
+    public static string Word(ScreenRole role) => role.ToString().ToLowerInvariant();
+
+    /// <summary>Round 81: the kinds a take can reach as a group — main, confidence, info. A repeater draws its source and is no group of its own.</summary>
+    public static bool IsTakeKind(string kind) => kind is "main" or "confidence" or "info";
+
+    /// <summary>
+    /// Round 81: the group a target is in, by kind — the role's word for a screen (a feed screen has a role
+    /// too), the members' one word for a canvas whose screens agree, "" for a canvas whose screens differ
+    /// (MIXED on its tile) or a target not in the rig. GROUPS on the wall takes to every target of the ticked
+    /// tiles' kinds; a joined canvas is one target and never a group.
+    /// </summary>
+    public static string KindOf(ShowState state, string targetId)
+    {
+        if (targetId.Length == 0) return "";
+        if (ContentTargets.IsCanvasKey(targetId))
+        {
+            string? kind = null;
+            foreach (var id in ContentTargets.Members(targetId))
+            {
+                if (Find(state, id) is not { } member) return "";
+                var word = Word(member.Role);
+                if (kind is null) kind = word;
+                else if (kind != word) return "";
+            }
+            return kind ?? "";
+        }
+        return Find(state, targetId) is { } p ? Word(p.Role) : "";
+    }
+
     /// <summary>The wall tile's badge; empty for a main screen.</summary>
     public static string Badge(ScreenRole role) => role switch
     {

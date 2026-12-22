@@ -1,3 +1,4 @@
+using Patterns.Devices;
 using System.Net;
 using System.Net.Sockets;
 using Avalonia.Headless.XUnit;
@@ -46,6 +47,53 @@ public class BeaconAppTests
             Thread.Sleep(5);
         }
         throw new TimeoutException("the beacon never came");
+    }
+
+    /// <summary>
+    /// Round 78: a port held by another process (the desk this one replaces, through a handover) is asked for
+    /// again — every failed bind counts, so the log carries the first and then one line a minute rather than a
+    /// warning every five seconds — and the count goes when the port comes free.
+    /// </summary>
+    [AvaloniaFact]
+    public void AHeldBeaconPortCountsItsFailedBindsAndForgetsThemWhenItBinds()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var services = b.Services;
+            var cfg = b.Vm.State.Watchdog;
+            var holder = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+            var held = ((IPEndPoint)holder.Client.LocalEndPoint!).Port;
+            try
+            {
+                cfg.BeaconListenPort = held;
+                cfg.BeaconListen = true;
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(services.Beacon.BindFailed);
+                Assert.False(services.Beacon.Listening);
+                var first = services.Beacon.BindFailures;                 // one per publish that reached the beacon, and the poll may have asked once already
+                Assert.True(first >= 1);
+
+                // Asked again and again while the port is held: the count climbs, the flag stays.
+                for (var i = 0; i < 13; i++) services.Beacon.Reconcile();
+                Assert.Equal(first + 13, services.Beacon.BindFailures);
+                Assert.True(services.Beacon.BindFailed);
+            }
+            finally
+            {
+                holder.Dispose();
+            }
+
+            // The port comes free: the next ask binds, and the count is forgotten.
+            services.Beacon.Reconcile();
+            Assert.True(services.Beacon.Listening);
+            Assert.False(services.Beacon.BindFailed);
+            Assert.Equal(0, services.Beacon.BindFailures);
+        }
+        finally
+        {
+            b.Dispose();
+        }
     }
 
     [AvaloniaFact]
@@ -101,7 +149,8 @@ public class BeaconAppTests
             Assert.Contains("MAIN MACHINE MAIN-PC: its watchdog gave up", services.Beacon.WatchText);
             Assert.EndsWith("Take over?", services.Beacon.WatchText);
 
-            // Off: nothing goes out, nothing is heard.
+            // Off: nothing goes out, nothing is heard — once callers are not accepted either (a desk that accepts them keeps the beacon on).
+            services.State.Twin.AcceptCallers = false;
             cfg.BeaconEnabled = false;
             cfg.BeaconListen = false;
             Dispatcher.UIThread.RunJobs();

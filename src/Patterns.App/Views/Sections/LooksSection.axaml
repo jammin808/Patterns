@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Patterns.App.Views.Controls"
              xmlns:vm="using:Patterns.App.ViewModels"
              xmlns:m="using:Patterns.Core.Model"
              x:Class="Patterns.App.Views.Sections.LooksSection"
@@ -13,9 +14,9 @@
 
     <TextBlock Classes="h2" Text="SAVE THE CURRENT STATE AS A LOOK" />
     <Grid ColumnDefinitions="*,8,110,8,Auto">
-      <TextBox Grid.Column="0" Watermark="Look name — e.g. Walk-in" Text="{Binding NewLookName}" />
-      <ComboBox Grid.Column="2" ItemsSource="{Binding HotkeySlots}"
-                SelectedItem="{Binding NewLookHotkey, Mode=TwoWay}"
+      <TextBox Grid.Column="0" Watermark="Look name — e.g. Walk-in" Text="{Binding Show.NewLookName}" />
+      <ComboBox Grid.Column="2" ItemsSource="{Binding Show.HotkeySlots}"
+                SelectedItem="{Binding Show.NewLookHotkey, Mode=TwoWay}"
                 ToolTip.Tip="Hotkey slot: F1–F12, or no key">
         <ComboBox.ItemTemplate>
           <DataTemplate x:DataType="x:Int32">
@@ -23,7 +24,7 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="4" Classes="chip" Content="Save look" Command="{Binding SaveLookCommand}" />
+      <Button Grid.Column="4" Classes="chip" Content="Save look" Command="{Binding Show.SaveLookCommand}" />
     </Grid>
     <TextBlock Classes="hint tip" Text="Saving with an existing name updates that look. A hotkey slot in use moves to the new look." />
 
@@ -32,7 +33,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="m:LookConfig">
           <!-- The tally: a red edge and chip for the look on air, green for the one in the preview; "EDITED" once the picture moved on. -->
-          <Border Classes="lookRow" Classes.pvw="{Binding IsInPreview}" Classes.air="{Binding IsOnAir}" CornerRadius="8" Padding="10,7" Margin="0,3">
+          <Border Classes="lookRow" Classes.pvw="{Binding IsInPreview}" Classes.air="{Binding IsOnAir}" CornerRadius="8" Padding="10,7" Margin="0,3" ctl:Menus.Kind="look">
             <Grid ColumnDefinitions="Auto,10,*,8,Auto,8,Auto,6,Auto,8,Auto,Auto,Auto,Auto">
               <Border Grid.Column="0" Background="#20242E" CornerRadius="7" Padding="8,3" MinWidth="38"
                       IsVisible="{Binding Hotkey, Converter={StaticResource Positive}}">
@@ -50,7 +51,7 @@
               <ComboBox Grid.Column="6" Name="LookMusic" MinWidth="150" MaxWidth="230"
                         SelectedValueBinding="{Binding Id, x:DataType=vm:LookMusicChoice}"
                         DisplayMemberBinding="{Binding Label, x:DataType=vm:LookMusicChoice}"
-                        ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).LookMusicChoices}"
+                        ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Music.LookChoices}"
                         SelectedValue="{Binding MusicItemId, Mode=TwoWay}"
                         IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).State.Spotify.Enabled}"
                         ToolTip.Tip="Break music this look starts, or pauses, as it goes on air (Audio page entries)" />
@@ -63,18 +64,18 @@
                         ToolTip.Tip="Start or stop the stream as this look goes on air — the same verb a cue runs. Loading the look into the preview never touches it: nothing that has not gone to air may reach the internet" />
               <Button Grid.Column="10" Classes="mini" Content="→ PVW"
                       ToolTip.Tip="Load into the preview to tweak, then CUT or TAKE it to air"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ApplyLookToPreviewCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.ApplyLookToPreviewCommand}"
                       CommandParameter="{Binding}" />
               <Button Grid.Column="11" Classes="mini" Content="ON AIR"
                       ToolTip.Tip="Put this look on the screens now (same as its F-key)"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ApplyLookCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.ApplyLookCommand}"
                       CommandParameter="{Binding}" />
               <Button Grid.Column="12" Classes="mini" Content="⟳"
                       ToolTip.Tip="Overwrite this look with the current screen state"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).UpdateLookCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.UpdateLookCommand}"
                       CommandParameter="{Binding}" />
               <Button Grid.Column="13" Classes="mini" Content="✕" ToolTip.Tip="Delete look"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).DeleteLookCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.DeleteLookCommand}"
                       CommandParameter="{Binding}" />
             </Grid>
           </Border>
@@ -92,7 +93,7 @@
             <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}" ToolTip.Tip="Cue armed" />
             <TextBox Grid.Column="2" Watermark="HH:mm" Text="{Binding Time}" />
             <ComboBox Grid.Column="4"
-                      ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).LookNames}"
+                      ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.LookNames}"
                       SelectedItem="{Binding LookName, Mode=TwoWay}"
                       PlaceholderText="Look to fire…" />
             <Button Grid.Column="6" Classes="mini" Content="✕"
@@ -121,7 +122,7 @@
                        ToolTip.Tip="Optional daily start time (24 h): the part takes over at this time" />
               <Button Grid.Column="6" Classes="mini" Content="ON AIR"
                       ToolTip.Tip="Put this part on air now"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SetPlaylistSectionCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.SetPlaylistSectionCommand}"
                       CommandParameter="{Binding}" />
             </Grid>
           </DataTemplate>

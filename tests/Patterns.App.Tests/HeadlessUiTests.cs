@@ -26,9 +26,9 @@ public class TestAppBuilder
 
 public class HeadlessUiTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
     }
 
@@ -85,6 +85,7 @@ public class HeadlessUiTests
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
             }
+            Assert.Equal(Enum.GetValues<PatternKind>()[^1], vm.ActivePattern.Kind);   // every kind went through the real UI and the last one stuck
         }
         finally
         {
@@ -130,8 +131,8 @@ public class HeadlessUiTests
             if (screens.Count > 0)
             {
                 var placement = vm.State.Output.Placements.First(p => p.ScreenId == screens[0].Id);
-                vm.SelectedPlacement = placement;
-                vm.SelectedUseCustom = true;
+                vm.Screens.SelectedPlacement = placement;
+                vm.Screens.SelectedUseCustom = true;
                 Dispatcher.UIThread.RunJobs();
 
                 // Assignment created, edit target appeared and was auto-selected.
@@ -146,7 +147,7 @@ public class HeadlessUiTests
                 Assert.Equal(programmeWas, services.State.Pattern.Kind);   // the screen's own, not the show's
 
                 // Enable toggle pins the user's choice.
-                vm.SelectedEnabled = false;
+                vm.Screens.SelectedEnabled = false;
                 Assert.True(placement.UserPinned);
                 Assert.False(placement.Enabled);
             }

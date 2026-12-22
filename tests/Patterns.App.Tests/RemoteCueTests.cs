@@ -17,15 +17,6 @@ namespace Patterns.App.Tests;
 /// <summary>The cue stack over the wire: HELLO, CUE verbs, STOPALL, the pushed cuestack block, the tablet's endpoints, the pop-out.</summary>
 public class RemoteCueTests
 {
-    private static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
-
     private static T Pump<T>(Task<T> task, int timeoutMs = 8000)
     {
         var deadline = Environment.TickCount64 + timeoutMs;
@@ -56,11 +47,11 @@ public class RemoteCueTests
     {
         b.Vm.IsSandboxActive = false;
         b.Vm.ActivePattern.Kind = PatternKind.ColorBars;
-        b.Vm.NewLookName = "A";
-        b.Vm.SaveLookCommand.Execute(null);
+        b.Vm.Show.NewLookName = "A";
+        b.Vm.Show.SaveLookCommand.Execute(null);
         b.Vm.ActivePattern.Kind = PatternKind.Focus;
-        b.Vm.NewLookName = "B";
-        b.Vm.SaveLookCommand.Execute(null);
+        b.Vm.Show.NewLookName = "B";
+        b.Vm.Show.SaveLookCommand.Execute(null);
         b.Vm.ActivePattern.Kind = PatternKind.Grid;
         var stack = CueStacks.Caller(b.Vm.State);
         RunCueConfig Cue(string number, string name, string look)
@@ -84,13 +75,13 @@ public class RemoteCueTests
         try
         {
             var built = Build(b);
-            b.Vm.State.Control.HttpPort = FreePort();
-            b.Vm.State.Control.TcpPort = FreePort();
+            (b.Vm.State.Control.HttpPort, b.Vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
 
             using var client = new TcpClient();
             Pump(client.ConnectAsync(IPAddress.Loopback, b.Vm.State.Control.TcpPort));
             using var stream = client.GetStream();
+            stream.Write("\n"u8);                                           // Show Bus 1.3 §13.8.5: a connector speaks first — a blank line, which the wire ignores — and the desk greets once that byte has come.
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var pushed = new List<string>();
 
@@ -190,8 +181,7 @@ public class RemoteCueTests
         try
         {
             var built = Build(b);
-            b.Vm.State.Control.HttpPort = FreePort();
-            b.Vm.State.Control.TcpPort = FreePort();
+            (b.Vm.State.Control.HttpPort, b.Vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{b.Vm.State.Control.HttpPort}/") };
 

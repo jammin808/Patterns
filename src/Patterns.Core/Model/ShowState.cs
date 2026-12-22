@@ -8,6 +8,7 @@ public sealed class OutputConfig : Observable
     private bool _topmost = true;
     private bool _hideCursor = true;
     private int _masterFps;
+    private bool _followDisplays = true;
 
     public bool Topmost { get => _topmost; set => Set(ref _topmost, value); }
     public bool HideCursor { get => _hideCursor; set => Set(ref _hideCursor, value); }
@@ -20,14 +21,22 @@ public sealed class OutputConfig : Observable
     public int MasterFps { get => _masterFps; set => Set(ref _masterFps, Math.Clamp(value, 0, 240)); }
 
     /// <summary>
+    /// Round 80: the master rate follows the displays — the show never asks a display for more
+    /// frames than it refreshes: a 50 Hz display under a 60 fps show runs the show at 50, and the
+    /// desk says so (OutputRate.Master). Off holds the set rate whatever the displays do. On by
+    /// default; a show saved before this round follows.
+    /// </summary>
+    public bool FollowDisplays { get => _followDisplays; set => Set(ref _followDisplays, value); }
+
+    /// <summary>
     /// The spatial screen arrangement. Screens dragged flush against each other form one
     /// spanned canvas; screens standing alone are independent outputs. Placement positions
     /// are in arrangement space (device pixels), unrelated to the OS desktop layout.
     /// </summary>
-    public ObservableCollection<ScreenPlacement> Placements { get; init; } = new();
+    public ShowCollection<ScreenPlacement> Placements { get; init; } = new();
 
     /// <summary>Operator names for joined canvases ("Main wall"), keyed by their member set.</summary>
-    public ObservableCollection<CanvasNameConfig> CanvasNames { get; init; } = new();
+    public ShowCollection<CanvasNameConfig> CanvasNames { get; init; } = new();
 }
 
 /// <summary>A custom name for one joined canvas. The key survives letters shifting as screens rearrange.</summary>
@@ -134,6 +143,33 @@ public sealed class ScreenPlacement : Observable
     /// <summary>Id prefix that marks a placement as planned rather than a detected display.</summary>
     public const string PlannedIdPrefix = "planned:";
 
+    // ---- what the screen remembers of its display: hot-plug ------------------------------------
+
+    private string _displayKey = "";
+    private string _displayOrigin = "";
+    private int _displayHz;
+    private DateTime? _lostAtUtc;
+    private bool _wasEnabled;
+    private bool _wasPinned;
+
+    /// <summary>The display last seen behind this screen — its name and size ("DELL U2415|1920x1080") — so a display that re-indexed, or a lost one that comes back, is known again.</summary>
+    public string DisplayKey { get => _displayKey; set => Set(ref _displayKey, value ?? ""); }
+
+    /// <summary>Where that display sat on the desktop ("1920,0"): the tie-break between two displays of one name and size.</summary>
+    public string DisplayOrigin { get => _displayOrigin; set => Set(ref _displayOrigin, value ?? ""); }
+
+    /// <summary>That display's refresh rate when it was known, 0 otherwise — a substitute must match it, or be forced to.</summary>
+    public int DisplayHz { get => _displayHz; set => Set(ref _displayHz, Math.Max(0, value)); }
+
+    /// <summary>When the display was unplugged — the screen then waits, planned and off, for it or a substitute; null while it has its display.</summary>
+    public DateTime? LostAtUtc { get => _lostAtUtc; set => Set(ref _lostAtUtc, value); }
+
+    /// <summary>Whether the screen was on when its display went — restored when the display, or a substitute, is adopted.</summary>
+    public bool WasEnabled { get => _wasEnabled; set => Set(ref _wasEnabled, value); }
+
+    /// <summary>Whether the operator had pinned the screen's on/off before it was lost.</summary>
+    public bool WasPinned { get => _wasPinned; set => Set(ref _wasPinned, value); }
+
     private string _virtual = "";
 
     /// <summary>
@@ -208,18 +244,62 @@ public sealed class ScreenPlacement : Observable
     public string MirrorOf { get => _mirrorOf; set => Set(ref _mirrorOf, value ?? ""); }
 
     /// <summary>
+    /// Round 69: where the sound of what this screen shows leaves — a destination key of the routing
+    /// matrix (dev:&lt;output&gt; or ndi:&lt;send&gt;), "" for none. With the matrix following the picture,
+    /// the programme's sound goes here while the screen shows the programme, its own picture's
+    /// soundtrack while it shows one of its own, and a repeater carries the sound of the screen it
+    /// repeats — the route moves with the picture, the operator names the wire once.
+    /// </summary>
+    public string AudioOutput { get => _audioOutput; set => Set(ref _audioOutput, value ?? ""); }
+    private string _audioOutput = "";
+
+    /// <summary>
     /// The dead strips inside this screen's picture — the gaps of an LED wall whose panels are
     /// packed side by side in the processor's raster, the bezels of a wall controller's
     /// displays — in the picture's own pixels as the room sees it (after rotation). Content is
     /// laid out across them and this output leaves them out. A member of a joined canvas adds
     /// its strips to the canvas's, beside the seams the canvas compensates itself.
     /// </summary>
-    public ObservableCollection<WallGap> Gaps { get; init; } = new();
+    public ShowCollection<WallGap> Gaps { get; init; } = new();
 
     private int _fpsOverride;
 
     /// <summary>This output's own frame rate; 0 = the show's master rate (or the display's refresh when that is 0 too).</summary>
     public int FpsOverride { get => _fpsOverride; set => Set(ref _fpsOverride, Math.Clamp(value, 0, 240)); }
+
+    /// <summary>
+    /// The signal this screen's link is meant to carry (round 65): the transport raster, the exact
+    /// rate, the encoding, the depth, the range, HDR, the audio — the engineer's intent, which the
+    /// desk holds what Windows sends against. Empty: the display's own, nothing verified.
+    /// </summary>
+    public SignalContract Signal { get; init; } = new();
+
+    private bool _testRoute;
+    /// <summary>
+    /// Round 65.10: TEST ROUTE — the diagnostic profile (1080p50, RGB, 8-bit, SDR, stereo) stands in for
+    /// the contract while a path is proven, the contract itself untouched. A screen on the test route
+    /// holds the commissioning flow at CONTRACT: the route may be proven, the design is not.
+    /// </summary>
+    public bool TestRoute { get => _testRoute; set => Set(ref _testRoute, value); }
+
+    /// <summary>The contract the desk holds the link against right now: the diagnostic profile on the test route, else the engineer's.</summary>
+    public SignalContract EffectiveSignal => TestRoute ? SignalContract.Diagnostic() : Signal;
+
+    /// <summary>
+    /// Round 65.11: what the far end — the processor, the scaler, the projector — says it receives on
+    /// this link: its input status, read by a device's input-status adapter or typed by the engineer
+    /// from the box's own panel (SCREEN n RECEIVED 3840x2160 50 RGB 8). The third witness beside the
+    /// contract and Windows' observation; empty when nothing has said.
+    /// </summary>
+    public SignalContract Received { get; init; } = new();
+
+    private string _receivedBy = "";
+    /// <summary>Who said it: "engineer", or the device's name; "" when nothing has.</summary>
+    public string ReceivedBy { get => _receivedBy; set => Set(ref _receivedBy, value ?? ""); }
+
+    private DateTime? _receivedAtUtc;
+    /// <summary>When it was said.</summary>
+    public DateTime? ReceivedAtUtc { get => _receivedAtUtc; set => Set(ref _receivedAtUtc, value); }
     public double BrightnessPct { get => _brightnessPct; set => Set(ref _brightnessPct, Math.Clamp(value, 10, 200)); }
     /// <summary>Midtone gamma trim; 1.0 = neutral, above darkens mids, below lifts them.</summary>
     public double Gamma { get => _gamma; set => Set(ref _gamma, Math.Clamp(value, 0.4, 2.5)); }
@@ -245,6 +325,38 @@ public sealed class ScreenPlacement : Observable
     public int WarpBrx { get => _warpBrx; set => Set(ref _warpBrx, Math.Clamp(value, -4096, 4096)); }
     public int WarpBry { get => _warpBry; set => Set(ref _warpBry, Math.Clamp(value, -4096, 4096)); }
 
+    // ---- the edge bends: a curved screen or a lens's bow, on top of the keystone ----------------
+
+    private int _warpTopBow;
+    private int _warpRightBow;
+    private int _warpBottomBow;
+    private int _warpLeftBow;
+
+    /// <summary>How far the top edge bows outward at its middle, in this output's pixels (negative bows inward).</summary>
+    public int WarpTopBow { get => _warpTopBow; set => Set(ref _warpTopBow, Math.Clamp(value, -4096, 4096)); }
+    public int WarpRightBow { get => _warpRightBow; set => Set(ref _warpRightBow, Math.Clamp(value, -4096, 4096)); }
+    public int WarpBottomBow { get => _warpBottomBow; set => Set(ref _warpBottomBow, Math.Clamp(value, -4096, 4096)); }
+    public int WarpLeftBow { get => _warpLeftBow; set => Set(ref _warpLeftBow, Math.Clamp(value, -4096, 4096)); }
+
+    [JsonIgnore]
+    public bool HasBend => _warpTopBow != 0 || _warpRightBow != 0 || _warpBottomBow != 0 || _warpLeftBow != 0;
+
+    // ---- the mesh: a lattice of points pulled into place, for a dome, a set piece, a lens ----------
+
+    private int _warpMeshColumns = 5;
+    private int _warpMeshRows = 5;
+    private string _warpMesh = "";
+
+    /// <summary>The lattice's density; the offsets are resampled when it changes.</summary>
+    public int WarpMeshColumns { get => _warpMeshColumns; set => Set(ref _warpMeshColumns, Math.Clamp(value, 2, 17)); }
+    public int WarpMeshRows { get => _warpMeshRows; set => Set(ref _warpMeshRows, Math.Clamp(value, 2, 17)); }
+
+    /// <summary>Each point's pull from its rest in this output's pixels — "dx,dy;dx,dy;…" row by row; "" is a lattice at rest.</summary>
+    public string WarpMesh { get => _warpMesh; set => Set(ref _warpMesh, value ?? ""); }
+
+    [JsonIgnore]
+    public bool HasMesh => _warpMesh.Length > 0;
+
     public bool HasWarp =>
         _warpTlx != 0 || _warpTly != 0 || _warpTrx != 0 || _warpTry != 0 ||
         _warpBlx != 0 || _warpBly != 0 || _warpBrx != 0 || _warpBry != 0;
@@ -269,7 +381,26 @@ public sealed class ScreenPlacement : Observable
     /// <summary>Compensates the projectors' gamma so the two ramps add up to flat light; 1 = the raw curve.</summary>
     public double BlendGamma { get => _blendGamma; set => Set(ref _blendGamma, Math.Clamp(value, 0.5, 3.0)); }
 
-    public bool HasBlend => _blendAuto || _blendLeftPx > 0 || _blendTopPx > 0 || _blendRightPx > 0 || _blendBottomPx > 0;
+    private double _blendBlackPct;
+
+    /// <summary>
+    /// Black-level matching: the pedestal this projector adds outside its blend zones, as a
+    /// percentage of white, so the picture between the zones sits on the same floor as the
+    /// overlaps (two blacks bright) and a grid's corner (four). 0 = off. Found on a black test
+    /// picture: slide it until the bands and the middle square go.
+    /// </summary>
+    public double BlendBlackPct { get => _blendBlackPct; set => Set(ref _blendBlackPct, Math.Clamp(value, 0, 25)); }
+
+    private string _blendMaskPath = "";
+
+    /// <summary>A blend mask a camera calibration made — a grey picture over this output's raster that multiplies its light — or "" for the zones alone. A masked output blends, so it joins the canvas its overlaps make.</summary>
+    public string BlendMaskPath { get => _blendMaskPath; set => Set(ref _blendMaskPath, value ?? ""); }
+
+    public bool HasBlend => _blendAuto || _blendLeftPx > 0 || _blendTopPx > 0 || _blendRightPx > 0 || _blendBottomPx > 0 || _blendMaskPath.Length > 0;
+
+    /// <summary>The overlaps this screen has join it to a canvas: on automatic blend, or with a camera's mask.</summary>
+    [JsonIgnore]
+    public bool BlendsOverlaps => _blendAuto || _blendMaskPath.Length > 0;
 }
 
 /// <summary>Per-screen pattern in Independent mode.</summary>
@@ -357,13 +488,38 @@ public sealed class LogoOverlay : Observable, IAnchored
 /// <summary>
 /// The Patterns badge: the app's own mark — the test-card icon, the PATTERNS wordmark and a line
 /// under it, in the app's neon colours — drawn by the engine on every sink over a test pattern,
-/// so a test card carries its maker's name at an expo or on a rig day. On by default, centred in
-/// the lower third; it travels with looks like every overlay and drags on the PREVIEW pane. Off
-/// for a client's media (video, images, decks, web pages) and the multiview unless asked.
+/// so a test card carries its maker's name at an expo or on a rig day. On by default, centred
+/// just above the lower thirds — clear of the band a lower third comes into, so the mark and a
+/// name never share the same pixels; it travels with looks like every overlay and drags on the
+/// PREVIEW pane. Off for a client's media (video, images, decks, web pages) and the multiview
+/// unless asked.
 /// </summary>
 public sealed class BadgeOverlay : Observable, IAnchored
 {
     public const string DefaultLine = "rig · playback · show control";
+
+    /// <summary>
+    /// The badge's default height, as a share of the canvas height: 11 % — 119 lines at 1080p.
+    /// A size up from the 9 % it opened at, so the wordmark reads from the back of a room.
+    /// </summary>
+    public const double DefaultHeightPct = 11;
+
+    /// <summary>
+    /// The default nudge up from the bottom edge, as a share of the canvas height: −25 %. From the
+    /// bottom-centre anchor the card's base is the edge margin (3 % of the height) up; this lifts
+    /// it to a bottom edge at 72 % of the height. The lower third's own design box — 220 lines
+    /// tall and 60 up at 1080 (<see cref="Patterns.Core.LowerThirds.LowerThirdDesign"/>), scaled
+    /// with the canvas — starts at 74.1 %, so the badge sits just above the band with a breath
+    /// between them, at every canvas size the same arithmetic applies to. Held as a constant so
+    /// the migration and the tests read the one number.
+    /// </summary>
+    public const double DefaultOffsetYPct = -25;
+
+    /// <summary>The height the badge opened at until round 73 (9 %); <see cref="SettingsStore.Migrate"/> moves a badge still at it to <see cref="DefaultHeightPct"/>.</summary>
+    public const double LegacyHeightPct = 9;
+
+    /// <summary>The nudge the badge opened at until round 73 (−12 %, the middle of the lower third); <see cref="SettingsStore.Migrate"/> moves a badge still at it to <see cref="DefaultOffsetYPct"/>.</summary>
+    public const double LegacyOffsetYPct = -12;
 
     /// <summary>
     /// What the line said before. A settings file already carries the words it was written with,
@@ -376,10 +532,10 @@ public sealed class BadgeOverlay : Observable, IAnchored
 
     private bool _enabled = true;
     private Anchor9 _anchor = Anchor9.BottomCenter;
-    private double _heightPct = 9;
+    private double _heightPct = DefaultHeightPct;
     private double _opacity = 0.95;
     private double _offsetXPct;
-    private double _offsetYPct = -12;
+    private double _offsetYPct = DefaultOffsetYPct;
     private bool _onMediaToo;
     private bool _showLine = true;
     private string _line = DefaultLine;
@@ -391,7 +547,7 @@ public sealed class BadgeOverlay : Observable, IAnchored
     public double HeightPct { get => _heightPct; set => Set(ref _heightPct, Math.Clamp(value, 3, 40)); }
     public double Opacity { get => _opacity; set => Set(ref _opacity, Math.Clamp(value, 0.05, 1)); }
 
-    /// <summary>A nudge from the anchor as a share of the canvas (−100..100) — a drag on the PREVIEW pane writes it. The default lifts it off the bottom edge into the middle of the lower third.</summary>
+    /// <summary>A nudge from the anchor as a share of the canvas (−100..100) — a drag on the PREVIEW pane writes it. The default (<see cref="DefaultOffsetYPct"/>) lifts it off the bottom edge to just above the lower thirds' band.</summary>
     public double OffsetXPct { get => _offsetXPct; set => Set(ref _offsetXPct, Math.Clamp(value, -100, 100)); }
     public double OffsetYPct { get => _offsetYPct; set => Set(ref _offsetYPct, Math.Clamp(value, -100, 100)); }
 
@@ -570,8 +726,27 @@ public sealed class WeatherSettings : Observable
     public double RefreshMinutes { get => _refreshMinutes; set => Set(ref _refreshMinutes, Math.Clamp(value, 10, 24 * 60)); }
 }
 
+/// <summary>
+/// How overlays, or a layer, arrive and leave (round 63): a fade by default, a cut, or a slide in
+/// from the edge they sit at — over the show's transition time unless a time of their own is set.
+/// Switched on live or by a TAKE that changes them alone, they used to pop; a TAKE that changes
+/// the whole picture carries them in its own transition and this does not run again on top.
+/// </summary>
+public sealed class AppearanceConfig : Observable
+{
+    private AppearKind _kind = AppearKind.Fade;
+    private double _durationMs;
+
+    public AppearKind Kind { get => _kind; set => Set(ref _kind, value); }
+
+    /// <summary>Milliseconds; 0 = the show's transition time.</summary>
+    public double DurationMs { get => _durationMs; set => Set(ref _durationMs, Math.Clamp(double.IsFinite(value) ? value : 0, 0, 3000)); }
+}
+
 public sealed class OverlaySet : Observable
 {
+    /// <summary>How every overlay and the countdown arrive and leave.</summary>
+    public AppearanceConfig Appear { get; init; } = new();
     public ClockOverlay Clock { get; init; } = new();
     public LogoOverlay Logo { get; init; } = new();
     /// <summary>The Patterns badge — the app's own mark on a test pattern; on by default, in every look like the rest.</summary>
@@ -645,6 +820,14 @@ public sealed class CountdownConfig : Observable, IAnchored
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
     /// <summary>e.g. “BACK FROM LUNCH AT”, “REHEARSAL RESUMES IN”, “DOORS IN”.</summary>
     public string Label { get => _label; set => Set(ref _label, value); }
+    private bool _followPlan;
+    /// <summary>
+    /// The countdown follows the running order: its target is the standby cue's planned start, as a
+    /// time of day, and it moves when the plan does — a slip, a resume, a catch-up, a GO that moves
+    /// the standby — so the speaker timer, the stage display and the info screen read the one clock the
+    /// caller is keeping. A standby cue with no planned start leaves the countdown as it was.
+    /// </summary>
+    public bool FollowPlan { get => _followPlan; set => Set(ref _followPlan, value); }
     public CountdownTargetKind TargetKind { get => _targetKind; set => Set(ref _targetKind, value); }
     /// <summary>Wall-clock target “HH:mm” (24 h), local time.</summary>
     public string TargetTime { get => _targetTime; set => Set(ref _targetTime, value); }
@@ -656,6 +839,123 @@ public sealed class CountdownConfig : Observable, IAnchored
     public bool ShowProgressBar { get => _showProgressBar; set => Set(ref _showProgressBar, value); }
     public Anchor9 Anchor { get => _anchor; set => Set(ref _anchor, value); }
     public double SizePct { get => _sizePct; set => Set(ref _sizePct, Math.Clamp(value, 4, 45)); }
+}
+
+/// <summary>A message to the stage — the speaker's display, or the crew's — and whether it was seen.</summary>
+public sealed class StageMessage : Observable
+{
+    private string _id = Guid.NewGuid().ToString("N")[..8];
+    private string _text = "";
+    private string _channel = "speaker";
+    private DateTime _sentUtc = DateTime.UtcNow;
+    private DateTime? _ackUtc;
+    private string _from = "";
+    private bool _flash;
+    private string _via = "";
+    private long _swMessageId;
+    private string _swAck = "";
+    private string _swAckBy = "";
+    private string _swWords = "";
+    private string _swName = "";
+    private string _swRequestId = "";
+    private string _execution = "";
+
+    public string Id { get => _id; set => Set(ref _id, value ?? ""); }
+    public string Text { get => _text; set => Set(ref _text, value ?? ""); }
+    /// <summary>"speaker" — the presenter's display; "crew" — the stage manager's and the technicians'.</summary>
+    public string Channel { get => _channel; set => Set(ref _channel, (value ?? "speaker").Trim().ToLowerInvariant() is { Length: > 0 } c ? c : "speaker"); }
+    public DateTime SentUtc { get => _sentUtc; set => Set(ref _sentUtc, value); }
+    /// <summary>When the display's ACK was pressed; null while unseen.</summary>
+    public DateTime? AckUtc { get => _ackUtc; set => Moved(Set(ref _ackUtc, value)); }
+    /// <summary>Who sent it — the desk, a caller, a cue.</summary>
+    public string From { get => _from; set => Set(ref _from, value ?? ""); }
+    /// <summary>Flash the display until it is acknowledged.</summary>
+    public bool Flash { get => _flash; set => Set(ref _flash, value); }
+    /// <summary>"" — a message on this desk's displays; "stagewatch" — one sent to the speaker through the Stagewatch the stage follows.</summary>
+    public string Via { get => _via; set => Moved(Set(ref _via, value ?? "")); }
+    /// <summary>The Stagewatch's signal for the message once a receipt or a frame names it; 0 before, or when it names none.</summary>
+    public long SwMessageId { get => _swMessageId; set => Set(ref _swMessageId, value); }
+    /// <summary>
+    /// The step the message's route stands at (<see cref="Patterns.Core.Services.StageSpeakerWords"/>): requested, accepted, sent,
+    /// done, or — its route ended on this desk's displays — refused, unconfirmed, not-sent; cleared once it is off the displays
+    /// unanswered. "" for a message on this desk's displays that nobody cleared.
+    /// </summary>
+    public string SwAck { get => _swAck; set => Moved(Set(ref _swAck, value ?? "")); }
+    /// <summary>Who answered it, in the Stagewatch's words: a name and the device's address.</summary>
+    public string SwAckBy { get => _swAckBy; set => Moved(Set(ref _swAckBy, value ?? "")); }
+    /// <summary>A refusal's words, or why the message was not sent or not confirmed; "" otherwise.</summary>
+    public string SwWords { get => _swWords; set => Moved(Set(ref _swWords, value ?? "")); }
+    /// <summary>The Stagewatch the message was sent to, by name.</summary>
+    public string SwName { get => _swName; set => Moved(Set(ref _swName, value ?? "")); }
+    /// <summary>The request's id on the link (Show Bus 1.3 §13.12.1): its receipt is matched by it.</summary>
+    public string SwRequestId { get => _swRequestId; set => Set(ref _swRequestId, value ?? ""); }
+    /// <summary>The cue execution that sent it, whose row waits for the message's receipt; "" for a message no cue sent.</summary>
+    public string Execution { get => _execution; set => Set(ref _execution, value ?? ""); }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Seen => _ackUtc is not null;
+
+    /// <summary>
+    /// The message's receipt as the desk's stage panel says it (<see cref="Patterns.Core.Services.StageSpeakerWords.PanelLine"/>):
+    /// its route's step, or waiting, or seen with the time — "seen" only for a message somebody saw. Raised when a field it
+    /// reads moves.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Receipt => Patterns.Core.Services.StageSpeakerWords.PanelLine(this);
+
+    private void Moved(bool changed)
+    {
+        if (changed) Raise(nameof(Receipt));
+    }
+}
+
+/// <summary>
+/// The stage: a professional stage timer and messages to stage, on the countdown's own clock. The
+/// timer is the countdown overlay's — one clock for the wall, the confidence screen, the stage page
+/// and the caller — with the thresholds that colour it, a pause that keeps what is left, and the
+/// segments the running order gives it. The messages go to the speaker's display or the crew's and
+/// come back with a receipt when the display's ACK is pressed.
+/// </summary>
+public sealed class StageConfig : Observable
+{
+    private int _amberSeconds = 120;
+    private int _redSeconds = 60;
+    private bool _speakerSeesSegment;
+    private bool _crewSeesSegment = true;
+    private bool _speakerSeesClock = true;
+    private bool _paused;
+    private double _pausedRemainingSeconds;
+    private DateTime? _flashUntilUtc;
+
+    /// <summary>The timer turns amber with this many seconds left.</summary>
+    public int AmberSeconds { get => _amberSeconds; set => Set(ref _amberSeconds, Math.Clamp(value, 0, 3600)); }
+
+    /// <summary>The timer turns red with this many seconds left, and stays red past zero.</summary>
+    public int RedSeconds { get => _redSeconds; set => Set(ref _redSeconds, Math.Clamp(value, 0, 3600)); }
+
+    /// <summary>The speaker's display shows the running order's segment under the time.</summary>
+    public bool SpeakerSeesSegment { get => _speakerSeesSegment; set => Set(ref _speakerSeesSegment, value); }
+
+    /// <summary>The crew's display shows the segment, the next cue and the drift.</summary>
+    public bool CrewSeesSegment { get => _crewSeesSegment; set => Set(ref _crewSeesSegment, value); }
+
+    /// <summary>The speaker's display shows the time of day beside the timer.</summary>
+    public bool SpeakerSeesClock { get => _speakerSeesClock; set => Set(ref _speakerSeesClock, value); }
+
+    /// <summary>The timer is paused: what was left is kept in <see cref="PausedRemainingSeconds"/> and shown still.</summary>
+    public bool Paused { get => _paused; set => Set(ref _paused, value); }
+
+    public double PausedRemainingSeconds { get => _pausedRemainingSeconds; set => Set(ref _pausedRemainingSeconds, Math.Max(0, value)); }
+
+    /// <summary>The words one press sends to the speaker.</summary>
+    public ShowCollection<string> Presets { get; init; } = new() { "Wrap up", "5 minutes", "1 minute", "Q&A next", "Louder please", "Slower please", "Look at camera 1" };
+
+    /// <summary>The messages sent this show, newest last, capped by the service.</summary>
+    public ShowCollection<StageMessage> Messages { get; init; } = new();
+
+    /// <summary>Runtime: the displays flash until this moment — a FLASH without a message.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime? FlashUntilUtc { get => _flashUntilUtc; set => Set(ref _flashUntilUtc, value); }
 }
 
 /// <summary>Corporate branding used across patterns, particles and overlays.</summary>
@@ -738,7 +1038,7 @@ public sealed class NdiSenderConfig : Observable
 public sealed class NdiConfig : Observable
 {
     /// <summary>All configured NDI sources; each enabled one runs its own sender thread.</summary>
-    public ObservableCollection<NdiSenderConfig> Senders { get; init; } = new();
+    public ShowCollection<NdiSenderConfig> Senders { get; init; } = new();
 }
 
 /// <summary>Soundcheck tone generator (Windows audio device).</summary>
@@ -865,8 +1165,8 @@ public sealed class CueConfig : Observable
 
 public sealed class LooksConfig : Observable
 {
-    public ObservableCollection<LookConfig> Looks { get; init; } = new();
-    public ObservableCollection<CueConfig> Cues { get; init; } = new();
+    public ShowCollection<LookConfig> Looks { get; init; } = new();
+    public ShowCollection<CueConfig> Cues { get; init; } = new();
 }
 
 /// <summary>Crossfade between content changes on every sink (looks, playlist advances, blackout).</summary>
@@ -948,7 +1248,7 @@ public sealed class PresenterConfig : Observable
     public bool Loop { get => _loop; set => Set(ref _loop, value); }
 
     /// <summary>Kept for files from before schema 5; migrated into the clicker list on load.</summary>
-    public ObservableCollection<PresenterStepConfig> Steps { get; init; } = new();
+    public ShowCollection<PresenterStepConfig> Steps { get; init; } = new();
 
     /// <summary>Runtime-only: the step currently applied (-1 = not started).</summary>
     [JsonIgnore]
@@ -1022,6 +1322,106 @@ public sealed class MonitorConfig : Observable
     public double VolumePct { get => _volumePct; set => Set(ref _volumePct, Math.Clamp(value, 0, 125)); }
 }
 
+/// <summary>What a VOG does to everything else on a destination while it plays.</summary>
+public enum AudioVogMode
+{
+    /// <summary>Everything else steps down to the duck level underneath the announcement and comes back after it.</summary>
+    Duck,
+    /// <summary>The announcement alone: everything else goes to silence under it and comes back after it.</summary>
+    Replace,
+    /// <summary>The announcement never reaches this destination — a stream that stays clean, a screen with its own soundtrack.</summary>
+    Leave,
+}
+
+/// <summary>
+/// One place sound goes: a Windows output by name ("dev:Speakers (Realtek…)", "dev:(computer output)"),
+/// or an NDI send by its id ("ndi:…"). Its trim, its lip-sync delay, its mute, and what a VOG does on it.
+/// </summary>
+public sealed class AudioDestinationConfig : Observable
+{
+    private string _key = "";
+    private string _label = "";
+    private double _trimDb;
+    private int _delayMs;
+    private bool _mute;
+    private AudioVogMode _vogMode = AudioVogMode.Duck;
+    private double? _vogDuckDb;
+    private int _attackMs = 40;
+    private int _releaseMs = 600;
+
+    public string Key { get => _key; set => Set(ref _key, value ?? ""); }
+
+    /// <summary>The operator's name for it ("Room desk", "Info screen"); empty = the device's own.</summary>
+    public string Label { get => _label; set => Set(ref _label, value ?? ""); }
+
+    /// <summary>A trim on everything that reaches it, −60…+12 dB.</summary>
+    public double TrimDb { get => _trimDb; set => Set(ref _trimDb, Services.Db.ClampLevel(value)); }
+
+    /// <summary>Its lip-sync offset: its sound leaves this much later, 0–2000 ms.</summary>
+    public int DelayMs { get => _delayMs; set => Set(ref _delayMs, Math.Clamp(value, 0, 2000)); }
+
+    public bool Mute { get => _mute; set => Set(ref _mute, value); }
+
+    public AudioVogMode VogMode { get => _vogMode; set => Set(ref _vogMode, value); }
+
+    /// <summary>The level everything else drops to under a VOG here, in dB (−60…0); null = the show's own duck level.</summary>
+    public double? VogDuckDb { get => _vogDuckDb; set => Set(ref _vogDuckDb, value is { } v ? Math.Clamp(v, -60, 0) : null); }
+
+    /// <summary>How fast the duck engages, 5–2000 ms.</summary>
+    public int AttackMs { get => _attackMs; set => Set(ref _attackMs, Math.Clamp(value, 5, 2000)); }
+
+    /// <summary>How fast the others come back after the VOG, 20–10000 ms.</summary>
+    public int ReleaseMs { get => _releaseMs; set => Set(ref _releaseMs, Math.Clamp(value, 20, 10000)); }
+}
+
+/// <summary>One crosspoint: a source on a destination at a level.</summary>
+public sealed class AudioRouteConfig : Observable
+{
+    private string _source = "";
+    private string _destination = "";
+    private double _levelDb;
+    private bool _enabled = true;
+
+    /// <summary>A source id: programme, screen:&lt;target&gt;, preview, music, vog, sting, tone.</summary>
+    public string Source { get => _source; set => Set(ref _source, value ?? ""); }
+
+    /// <summary>A destination key: dev:&lt;name&gt; or ndi:&lt;id&gt;.</summary>
+    public string Destination { get => _destination; set => Set(ref _destination, value ?? ""); }
+
+    /// <summary>−60…+12 dB; 0 is unity.</summary>
+    public double LevelDb { get => _levelDb; set => Set(ref _levelDb, Services.Db.ClampLevel(value)); }
+
+    public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
+}
+
+/// <summary>
+/// Which soundtrack goes where. Off — the default, and every show made before it — the desk keeps
+/// round 26's two wires: the programme's sound on the programme's outputs, the operator's own on
+/// the monitor. On, the matrix is in charge: each destination lists the sources it carries and at
+/// what level, and a VOG ducks, replaces or leaves each one as it says.
+/// </summary>
+public sealed class AudioRoutingConfig : Observable
+{
+    private bool _enabled;
+    private bool _followPicture = true;
+
+    public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
+
+    /// <summary>
+    /// Round 69: the sound follows the picture. Each screen that names a sound output
+    /// (<see cref="ScreenPlacement.AudioOutput"/>) gets the route its picture makes — the programme's
+    /// sound while it shows the programme, its own picture's soundtrack while it shows one of its own,
+    /// the repeated screen's while it repeats — derived at every reading and moving with every take;
+    /// the operator's own rows stand beside them and win where both name the same crosspoint. Off,
+    /// the matrix is the operator's rows alone.
+    /// </summary>
+    public bool FollowPicture { get => _followPicture; set => Set(ref _followPicture, value); }
+
+    public ShowCollection<AudioDestinationConfig> Destinations { get; init; } = new();
+
+    public ShowCollection<AudioRouteConfig> Routes { get; init; } = new();
+}
+
 public sealed class AudioPlayerConfig : Observable
 {
     private string _path = "";
@@ -1035,10 +1435,10 @@ public sealed class AudioPlayerConfig : Observable
     public string Path { get => _path; set => Set(ref _path, value ?? ""); }
 
     /// <summary>The rows, in the order they play (unless shuffled).</summary>
-    public ObservableCollection<AudioTrackConfig> Items { get; init; } = new();
+    public ShowCollection<AudioTrackConfig> Items { get; init; } = new();
 
     /// <summary>Folders whose audio files play after the rows, in name order — dropped in live, they are seen within half a minute.</summary>
-    public ObservableCollection<string> Folders { get; init; } = new();
+    public ShowCollection<string> Folders { get; init; } = new();
 
     /// <summary>The list loops at its end; off, it stops there.</summary>
     public bool Loop { get => _loop; set => Set(ref _loop, value); }
@@ -1056,7 +1456,7 @@ public sealed class AudioPlayerConfig : Observable
     /// monitoring is a separate destination (<see cref="MonitorConfig.Device"/>) so the two can be
     /// different wires.
     /// </summary>
-    public ObservableCollection<string> Devices { get; init; } = new();
+    public ShowCollection<string> Devices { get; init; } = new();
 
     /// <summary>Runtime-only: playback never auto-starts with the app.</summary>
     [JsonIgnore]
@@ -1076,7 +1476,7 @@ public sealed class AudioPlayerConfig : Observable
     public int VideoAudioDelayMs { get => _videoAudioDelayMs; set => Set(ref _videoAudioDelayMs, Math.Clamp(value, -1000, 2000)); }
 
     /// <summary>Per-output lip-sync offsets: the track, VOGs and stingers on that device leave this much later.</summary>
-    public ObservableCollection<OutputDelayConfig> OutputDelays { get; init; } = new();
+    public ShowCollection<OutputDelayConfig> OutputDelays { get; init; } = new();
 
     /// <summary>The delay set for a device (its friendly name or the computer-output key), 0 when none.</summary>
     public int DelayFor(string device)
@@ -1128,6 +1528,9 @@ public enum StingerAfter
 
     /// <summary>Apply a named look, or fire a named cue — <see cref="StingerItemConfig.AfterTarget"/> is its id.</summary>
     Custom,
+
+    /// <summary>Round 67.6: TAKE the preview when the clip ends — the sting is the transition; <see cref="StingerItemConfig.AfterTarget"/> carries the take's scope words (blank = the wall's).</summary>
+    Take,
 }
 
 /// <summary>One library item: a sound or clip fired over the show with a single press — a VOG or a stinger.</summary>
@@ -1292,7 +1695,7 @@ public sealed class StingerItemConfig : Observable
         {
             if (_name.Length > 0) return _name;
             if (_source == StingerSource.EffectPulse) return $"{_pulsePreset} pulse";
-            var cut = _path.LastIndexOfAny(new[] { '/', '\\' });
+            var cut = _path.AsSpan().LastIndexOfAny(Services.Separators.Path);
             return cut >= 0 ? _path[(cut + 1)..] : _path;
         }
     }
@@ -1316,7 +1719,7 @@ public sealed class StingerConfig : Observable
     private int _duckFadeMs = 300;
     private bool _duckActive;
 
-    public ObservableCollection<StingerItemConfig> Items { get; init; } = new();
+    public ShowCollection<StingerItemConfig> Items { get; init; } = new();
 
     /// <summary>Music-track level (as % of its own volume) while a <em>VOG sound</em> plays. A stinger fades the music out instead.</summary>
     public double DuckPct { get => _duckPct; set => Set(ref _duckPct, Math.Clamp(value, 0, 100)); }
@@ -1410,7 +1813,7 @@ public sealed class SpotifyConfig : Observable
     /// <summary>Off by default: a show that does not use break music behaves exactly as before.</summary>
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
 
-    public ObservableCollection<SpotifyItemConfig> Items { get; init; } = new();
+    public ShowCollection<SpotifyItemConfig> Items { get; init; } = new();
 
     /// <summary>The Spotify device's own volume, 0–100 (Spotify's range, not the file player's 0–125).</summary>
     public double LevelPct { get => _levelPct; set => Set(ref _levelPct, Math.Clamp(value, 0, 100)); }
@@ -1501,7 +1904,7 @@ public sealed class StreamConfig : Observable
     /// <summary>The stream's lip-sync offset, −1000–2000 ms: the sound is held back (or brought forward) against the picture in the encode.</summary>
     public int AudioDelayMs { get => _audioDelayMs; set => Set(ref _audioDelayMs, Math.Clamp(value, -1000, 2000)); }
 
-    public ObservableCollection<StreamDestinationConfig> Destinations { get; init; } = new();
+    public ShowCollection<StreamDestinationConfig> Destinations { get; init; } = new();
 
     /// <summary>Runtime-only: streaming never auto-starts with the app.</summary>
     [JsonIgnore]
@@ -1561,6 +1964,10 @@ public sealed class DeskLayoutConfig : Observable
     public const double MaxWideScreensWidth = 1000;
 
     /// <summary>The Run area: how much of its width the cue stack takes — about a third by default, the wall the rest.</summary>
+    /// <summary>Round 73: the pop-out settings column's width in pixels — what a settings form needs; the column's own handle drags it and the show remembers it.</summary>
+    public const double DefaultPopOutWidth = 420;
+    public const double MinPopOutWidth = 300;
+    public const double MaxPopOutWidth = 720;
     public const double DefaultRunCueShare = 0.35;
     public const double MinRunCueShare = 0.2;
     public const double MaxRunCueShare = 0.7;
@@ -1571,7 +1978,10 @@ public sealed class DeskLayoutConfig : Observable
     private double _wideScreensWidth = DefaultWideScreensWidth;
     private bool _showHints;
     private double _runCueShare = DefaultRunCueShare;
+    private double _popOutWidth = DefaultPopOutWidth;
     private bool _runWallCollapsed;
+    private bool _runPadOpen;
+    private string _runMonitor = "";
 
     /// <summary>The page column's width in pixels (the divider between the page and the screens).</summary>
     public double EditorWidth
@@ -1608,6 +2018,18 @@ public sealed class DeskLayoutConfig : Observable
     /// </summary>
     public bool ShowHints { get => _showHints; set => Set(ref _showHints, value); }
 
+    /// <summary>
+    /// Round 73: the pop-out settings column's width in pixels (the handle on its left edge drags
+    /// it). The page column grows by it while the column is open, so the page keeps its own width
+    /// (<see cref="EditorWidth"/>) whatever the column is set to. Absent in an older file, so the
+    /// column opens at its default.
+    /// </summary>
+    public double PopOutWidth
+    {
+        get => _popOutWidth;
+        set => Set(ref _popOutWidth, Math.Clamp(double.IsFinite(value) ? value : DefaultPopOutWidth, MinPopOutWidth, MaxPopOutWidth));
+    }
+
     /// <summary>The cue stack's share of the Run area's width (the divider between the wall and the stack); the wall takes the rest.</summary>
     public double RunCueShare
     {
@@ -1618,12 +2040,35 @@ public sealed class DeskLayoutConfig : Observable
     /// <summary>The Run area's wall tiles collapsed to vertical title bars — the tally and the name on their side — so the stack has the room.</summary>
     public bool RunWallCollapsed { get => _runWallCollapsed; set => Set(ref _runWallCollapsed, value); }
 
+    /// <summary>The caller's pad open on the Run surface.</summary>
+    public bool RunPadOpen { get => _runPadOpen; set => Set(ref _runPadOpen, value); }
+
     /// <summary>
     /// The wall tiles collapsed one by one to their title bars (▸ on a tile's title row; ▾ on the
     /// bar opens it again): their target ids — a screen id, a canvas key, "" for PGM. Absent in an
     /// older file, so every tile opens full.
     /// </summary>
-    public ObservableCollection<string> CollapsedTiles { get; init; } = new();
+    /// <summary>
+    /// What the RUN surface's monitor shows (round 62): "" the main screen, "PGM" the programme,
+    /// "OFF" hidden, else a screen id or a canvas key. RUN MONITOR on the wire, the right-click
+    /// on the monitor on the desk; the show remembers.
+    /// </summary>
+    public string RunMonitor { get => _runMonitor; set => Set(ref _runMonitor, value ?? ""); }
+
+    /// <summary>Round 79: the rate the desk's monitors present at by default — a miniature at 25 fps costs the machine less than half of what it did at the display's 60, and the outputs get the beats first.</summary>
+    public const int DefaultMonitorFps = 25;
+
+    private int _monitorFps = DefaultMonitorFps;
+
+    /// <summary>
+    /// Round 79: the rate the desk's monitors — the wall's PGM and PVW miniatures, the PROGRAM pane, the RUN
+    /// surface's monitor — present at, through the same pacer the outputs use; the preview pane stays at every
+    /// beat, since it is where the operator's hand is. 0 leaves the monitors at every beat as before. The desk's
+    /// own (this section never travels to a twin): a laptop desk turns it down, a workstation up.
+    /// </summary>
+    public int MonitorFps { get => _monitorFps; set => Set(ref _monitorFps, Math.Clamp(value, 0, 120)); }
+
+    public ShowCollection<string> CollapsedTiles { get; init; } = new();
 }
 
 /// <summary>Watchdog: the supervisor process that restarts the show after a crash or hang.</summary>
@@ -1665,6 +2110,122 @@ public sealed class WatchdogConfig : Observable
     public string BeaconName { get => _beaconName; set => Set(ref _beaconName, (value ?? "").Trim()); }
 }
 
+/// <summary>
+/// The twin link: a second Patterns kept in step with this one — every edit mirrored as it lands,
+/// the air record with it — with its outputs held closed until the main goes silent or the
+/// operator says TAKE OVER. On this machine it is a second process in its own folder (a second
+/// crash domain); on another machine it is the beacon's backup, in step instead of merely told.
+/// </summary>
+public sealed class TwinConfig : Observable
+{
+    private bool _sendSecrets;
+    private TwinRole _role;
+    private int _port = 9699;
+    private string _mainHost = "";
+    private string _key = "";
+    private bool _autoTakeOver;
+    private bool _localStandby;
+    private string _takeOverCue = "";
+    private string _takeBackCue = "";
+    private bool _acceptCallers = true;
+
+    /// <summary>Off, the main that lets a standby join, or the standby that follows one.</summary>
+    public TwinRole Role { get => _role; set => Set(ref _role, value); }
+
+    /// <summary>The port the main listens on and the standby dials.</summary>
+    public int Port { get => _port; set => Set(ref _port, Math.Clamp(value, 1024, 65535)); }
+
+    /// <summary>The main's address or name for a standby; empty = whichever main's beacon this machine hears.</summary>
+    public string MainHost { get => _mainHost; set => Set(ref _mainHost, (value ?? "").Trim()); }
+
+    /// <summary>A word both machines must share for the link to open. A main with none is given one (<see cref="Patterns.Core.Services.TwinKeys"/>) before its port opens: a keyless main would let any machine on the network hold its outputs.</summary>
+    public string Key { get => _key; set => Set(ref _key, (value ?? "").Trim()); }
+
+    /// <summary>The standby takes the show by itself once the main has been silent past the limit; off, TAKE OVER is the operator's press. From another machine, only with a wall-switch cue.</summary>
+    public bool AutoTakeOver { get => _autoTakeOver; set => Set(ref _autoTakeOver, value); }
+
+    /// <summary>
+    /// The cue this desk fires once it has taken the show over: the wall switched to this machine's
+    /// input — a switcher's HTTP or OSC verb, a PJLink input, a matrix route — so whichever desk the
+    /// room shows is the one running the show. The room's own fence, and what taking over by itself
+    /// from another machine needs. Named by its number, its name or its id; empty = none.
+    /// </summary>
+    public string TakeOverCue { get => _takeOverCue; set => Set(ref _takeOverCue, (value ?? "").Trim()); }
+
+    /// <summary>The cue the main fires on TAKE BACK: the wall switched back to this machine's input. Empty = none.</summary>
+    public string TakeBackCue { get => _takeBackCue; set => Set(ref _takeBackCue, (value ?? "").Trim()); }
+
+    /// <summary>
+    /// Whether the secrets the show carries — a projector's PJLink password, the weather key, the
+    /// passes of its kept pages — travel to a standby on this machine. Off by default (round 89):
+    /// they are blanked on the wire and the standby keeps the ones typed on it. On: a standby whose
+    /// link never leaves this machine runs the show with nothing typed twice. A standby on another
+    /// machine is never sent them while the twin's link is plain — refused whatever this says, with
+    /// words on both desks (<see cref="Patterns.Core.Services.TwinSecrets"/>). The twin's key, the
+    /// admin passcode and the management token never travel either way.
+    /// </summary>
+    public bool SendSecrets { get => _sendSecrets; set => Set(ref _sendSecrets, value); }
+
+    /// <summary>
+    /// A caller node may link to this desk: the desk sends and hears the beacon so the two find each
+    /// other, and listens on the twin's port for callers whatever its twin role — a caller joins
+    /// with this desk's key, follows the show and calls it, and never holds an output. Off, the
+    /// beacon stays as the Machine page sets it and no caller can link.
+    /// </summary>
+    public bool AcceptCallers { get => _acceptCallers; set => Set(ref _acceptCallers, value); }
+
+    /// <summary>
+    /// A main runs its own standby as a second process on this machine: the same build, its own
+    /// folder beside the show (twin-standby), dialled to this desk, taking over by itself when this
+    /// desk stops beating, restarted by this desk when it exits. Off, a standby is started by hand
+    /// or lives on another machine.
+    /// </summary>
+    public bool LocalStandby { get => _localStandby; set => Set(ref _localStandby, value); }
+}
+
+/// <summary>
+/// The show lock: what Patterns holds off on this machine while the show runs — the things that
+/// have interrupted shows: a toast over the desk, a new-mail chime through the PA, a Teams call
+/// ringing, Sticky Keys popping up when the caller hammers Shift, the screen going to sleep, the
+/// Windows key opening Start. Each is its own switch; the lock goes on with the outputs by
+/// default and comes off with them, or by hand.
+/// </summary>
+public sealed class LockConfig : Observable
+{
+    private bool _autoWithOutputs = true;
+    private bool _notifications = true;
+    private bool _sounds = true;
+    private bool _otherAudio = true;
+    private bool _shortcuts = true;
+    private bool _keepAwake = true;
+    private bool _windowsKey = true;
+    private string _allowedAudio = "Spotify";
+
+    /// <summary>Lock when the outputs open, unlock when they close.</summary>
+    public bool AutoWithOutputs { get => _autoWithOutputs; set => Set(ref _autoWithOutputs, value); }
+
+    /// <summary>Windows toasts and banners off for this user.</summary>
+    public bool Notifications { get => _notifications; set => Set(ref _notifications, value); }
+
+    /// <summary>The system sound scheme silenced: no chime, no ding, no default beep.</summary>
+    public bool Sounds { get => _sounds; set => Set(ref _sounds, value); }
+
+    /// <summary>Every other app's audio session muted, and kept muted as new ones start — Teams' ring, Outlook's alert, a browser.</summary>
+    public bool OtherAudio { get => _otherAudio; set => Set(ref _otherAudio, value); }
+
+    /// <summary>The Sticky Keys, Filter Keys and Toggle Keys shortcuts off, so a caller hammering Shift never gets a dialog and a beep.</summary>
+    public bool Shortcuts { get => _shortcuts; set => Set(ref _shortcuts, value); }
+
+    /// <summary>The machine kept awake and the display on; the screensaver off.</summary>
+    public bool KeepAwake { get => _keepAwake; set => Set(ref _keepAwake, value); }
+
+    /// <summary>The Windows key swallowed, so nothing opens Start over the desk.</summary>
+    public bool WindowsKey { get => _windowsKey; set => Set(ref _windowsKey, value); }
+
+    /// <summary>Apps whose audio the lock lets through, by process name — the break-music player the show itself drives.</summary>
+    public string AllowedAudio { get => _allowedAudio; set => Set(ref _allowedAudio, value ?? ""); }
+}
+
 /// <summary>Which GPU renders the show. Applied at startup — changing it needs an app restart.</summary>
 public sealed class GraphicsConfig : Observable
 {
@@ -1702,6 +2263,22 @@ public sealed class AdminConfig : Observable
 
     /// <summary>Where LibreOffice is on this machine when Patterns cannot find it by itself (soffice.exe, or its folder) — PowerPoint decks convert through it.</summary>
     public string LibreOfficePath { get => _libreOfficePath; set => Set(ref _libreOfficePath, value ?? ""); }
+
+    /// <summary>Where yt-dlp is, when it is not beside Patterns.exe or on PATH (round 68.6): the file, or the folder holding it; "" to search.</summary>
+    public string YtDlpPath { get => _ytDlpPath; set => Set(ref _ytDlpPath, value ?? ""); }
+    private string _ytDlpPath = "";
+}
+
+/// <summary>
+/// How the room's phones reach the audience port. Flat: each phone on its own address, the venue's
+/// Wi-Fi handing them out, so the per-address budgets tell one runaway phone from the room. Venue
+/// NAT: every phone arrives from one address — a NAT gateway, a captive portal's proxy, a hotel's
+/// guest network — so the per-address budgets open to the room and the per-phone ones do the work.
+/// </summary>
+public enum AudienceNetwork
+{
+    Flat,
+    VenueNat,
 }
 
 /// <summary>Remote control server: web remote + TCP line protocol (Companion).</summary>
@@ -1719,6 +2296,66 @@ public sealed class ControlConfig : Observable
     /// <summary>A remote may ARM / disarm the caller's cue stack (CUE ARM ON / OFF). Off by default: arming is a deliberate act at the desk.</summary>
     public bool RemotesMayArm { get => _remotesMayArm; set => Set(ref _remotesMayArm, value); }
 
+    private string _bind = "";
+    private string _token = "";
+
+    /// <summary>
+    /// The address the control listeners bind — the web remote, the Companion wire, OSC and (round
+    /// 89) the twin's port, whether or not remote control is on; "" is every interface. On a desk
+    /// with two networks, the control network's own address, so the audience network never sees
+    /// the control ports at all (round 65); the twin also listens on 127.0.0.1 beside a bound address,
+    /// for a standby on this machine. One that is not an address opens none of them.
+    /// </summary>
+    public string Bind { get => _bind; set => Set(ref _bind, (value ?? "").Trim()); }
+
+    /// <summary>
+    /// The show's pairing token: what a remote presents before the desk runs its mutating verbs —
+    /// AUTH on the wire, X-Patterns-Token on the web. On the wire the show's state (the STATE greeting
+    /// and pushes, STATUS, EYE, CONTEXT and every read but the handshake and scope A's five open ones)
+    /// is for a connection that proved it (round 91, ADR-016); on the web everything but the pages themselves, the EDID files and the audience
+    /// port does (rounds 83 and 85); this machine's own browsers never do, opened by the desk's own
+    /// name (localhost, its address or its machine name; round 89: a page under any other name, or
+    /// from another origin, is answered as another machine's). Empty is open — any device on the
+    /// network, as before, and a browser only under the desk's own name — and Super Check says so. Saved with the show; this
+    /// machine's own, never mirrored to a twin (set the same token on a standby for the remotes to
+    /// follow a handover); never in a URL.
+    /// </summary>
+    public string Token { get => _token; set => Set(ref _token, (value ?? "").Trim()); }
+
+    private bool _requireHttps;
+    /// <summary>
+    /// Round 88 (Show Bus 1.2 §10): the web remote refuses plain HTTP from other machines — only https:// (the same port;
+    /// the first byte tells TLS from plain) — while this machine's own browsers may stay plain. Off by default: turning it
+    /// on asks every tablet to trust the desk's certificate first (the /tls page says how). The audience port is exempt.
+    /// </summary>
+    public bool RequireHttps { get => _requireHttps; set => Set(ref _requireHttps, value); }
+
+    private bool _announce = true;
+    /// <summary>Announce this process on the network (mDNS, _patterns._tcp) so a Companion lists it under "Desk on the network" instead of asking for an address. On by default; a deliberate switch for a network that must stay quiet.</summary>
+    public bool Announce { get => _announce; set => Set(ref _announce, value); }
+
+    private bool _audienceEnabled;
+    private int _audiencePort = 9701;
+    private string _audienceBind = "";
+    private int _audienceMaxPlayers = 500;
+    private bool _assistantOnWire;
+
+    /// <summary>
+    /// The audience listener: a socket of its own, off by default, that answers the play pages and
+    /// nothing else — never the control API. The one port a room of phones may reach.
+    /// </summary>
+    public bool AudienceEnabled { get => _audienceEnabled; set => Set(ref _audienceEnabled, value); }
+    public int AudiencePort { get => _audiencePort; set => Set(ref _audiencePort, Math.Clamp(value, 1024, 65535)); }
+    /// <summary>The address the audience listener binds ("" = every interface): the audience network's own, when the hub has two.</summary>
+    public string AudienceBind { get => _audienceBind; set => Set(ref _audienceBind, (value ?? "").Trim()); }
+    public int AudienceMaxPlayers { get => _audienceMaxPlayers; set => Set(ref _audienceMaxPlayers, Math.Clamp(value, 1, 5000)); }
+    /// <summary>Whether a node on the wire may put a question to this desk's assistant (a hub's queue) — off, the key is the desk's alone.</summary>
+    public bool AssistantOnWire { get => _assistantOnWire; set => Set(ref _assistantOnWire, value); }
+
+    private AudienceNetwork _audienceNetwork;
+    /// <summary>How the phones reach the audience port: each on its own address, or all behind one (a venue NAT), where the per-address budgets open to the room.</summary>
+    public AudienceNetwork AudienceNetwork { get => _audienceNetwork; set => Set(ref _audienceNetwork, value); }
+
     private bool _oscEnabled;
     private int _oscPort = 9698;
     private string _oscFeedbackHost = "";
@@ -1731,6 +2368,209 @@ public sealed class ControlConfig : Observable
     /// <summary>Where OSC feedback goes on every change — a host name or address; empty sends none (replies still go to whoever sent a command).</summary>
     public string OscFeedbackHost { get => _oscFeedbackHost; set => Set(ref _oscFeedbackHost, (value ?? "").Trim()); }
     public int OscFeedbackPort { get => _oscFeedbackPort; set => Set(ref _oscFeedbackPort, Math.Clamp(value, 1, 65535)); }
+
+    private string _oscAllow = "";
+    /// <summary>
+    /// On a paired desk, the addresses besides this machine OSC may move the show from ("10.0.0.9, 10.0.0.12"). OSC
+    /// cannot pair, and a proof on the wire or the web grants nothing to the address it came from, so a paired desk
+    /// takes OSC's verbs, and its STATUS (ADR-016), only from this machine or an address named here — the operator's list,
+    /// which nothing the desk hears adds to; its ping and cue list stay open. Each entry is one whole address (<see cref="Patterns.Core.Services.OscGate.Read"/>); one
+    /// that is not is left out and named. Empty: this machine only.
+    /// </summary>
+    public string OscAllow { get => _oscAllow; set => Set(ref _oscAllow, (value ?? "").Trim()); }
+
+    /// <summary>Round 87: the link to a Stagewatch on the show network — off until it is turned on here.</summary>
+    public StagewatchLinkConfig Stagewatch { get; init; } = new();
+}
+
+/// <summary>
+/// Round 87: the desk's link to a Stagewatch (Show Bus 1.1). Off by default. With no address the desk follows the first
+/// Stagewatch it hears on the show network. The key is a Stagewatch API key (swk_…) — a secret by its name, masked in
+/// every bundle, never mirrored to a twin (it lives under Control), sent only in a header and never in a URL.
+/// </summary>
+public sealed class StagewatchLinkConfig : Observable
+{
+    private bool _enabled;
+    private string _host = "";
+    private string _apiKey = "";
+    private bool _followStage = true;
+
+    /// <summary>Link to a Stagewatch: its timer on the stage pages, its things on the Eye, its context in the assistant's brief.</summary>
+    public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
+
+    /// <summary>"host:port" or "host" (port 9924); empty follows the first Stagewatch heard on the show network.</summary>
+    public string Host { get => _host; set => Set(ref _host, (value ?? "").Trim()); }
+
+    /// <summary>The Stagewatch API key this desk presents (Authorization: Bearer) — a read or node key is enough.</summary>
+    public string ApiKey { get => _apiKey; set => Set(ref _apiKey, (value ?? "").Trim()); }
+
+    /// <summary>The stage pages and the stage timer node show the Stagewatch's time instead of this desk's own countdown.</summary>
+    public bool FollowStage { get => _followStage; set => Set(ref _followStage, value); }
+
+    /// <summary>
+    /// Round 88 (Show Bus 1.2 §10): the Stagewatch certificates this desk has pinned, by node ("node:&lt;id&gt;" or
+    /// "addr:&lt;host&gt;:&lt;port&gt;"). Not secrets — a fingerprint is public — but this machine's own trust: never mirrored.
+    /// </summary>
+    public ShowCollection<CertificatePin> Pins { get; init; } = new();
+
+    /// <summary>
+    /// What the link compares to know the pins it dials by moved: the pins a person or a proof made. A <c>first</c> pin is
+    /// kept for comparison and changes nothing a dial does (Show Bus 1.3 §13.8.2), so pinning one never starts the link again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PinsKey => string.Join(";", Pins.Where(p => p.Trust == Services.PinTrust.Person).Select(p => p.Key + "=" + p.Fingerprint + "=" + p.Made));
+
+    /// <summary>
+    /// Show Bus 1.3 §13.8.2: the pin a proof made — LINK's acceptor proof verified over this certificate — kept for the next run. A
+    /// person's pin of the same certificate stands as it is. The run that verified dials by its own core's pin, so keeping it here
+    /// starts nothing again (<see cref="PinsKey"/> reads a person's pins alone). False when nothing changed.
+    /// </summary>
+    public bool PinProof(string key, string fingerprint)
+    {
+        if (Pins.Any(p => p.Key == key && p.Fingerprint == fingerprint && p.Trust != Services.PinTrust.First)) return false;
+        SetPin(key, fingerprint, Services.PinTrust.Proof);
+        return true;
+    }
+
+    /// <summary>
+    /// Show Bus 1.3 §13.9.3: what a verified link to a Stagewatch reached, kept by node — <c>node:&lt;id&gt;</c>, and the typed
+    /// address's <c>addr:</c> key when the link was dialled by one — so a later link that offers less is refused, also after a
+    /// restart. Floors come only from a verified link and leave only by a person's FLOOR LOWER. Not secrets; this machine's own.
+    /// </summary>
+    public ShowCollection<StagewatchFloor> Floors { get; init; } = new();
+
+    /// <summary>
+    /// Show Bus 1.3 §12.4: the windows Stagewatches granted this desk, kept with the machine (this Control section, which no twin
+    /// mirrors) so a restart or a dropped link drops nothing; only a received <c>grants</c> list that leaves a window out removes
+    /// it. At most <see cref="Services.StagewatchGrants.Max"/>. A page grant's address rides here as <c>Secret</c>, masked by its
+    /// name wherever the settings are carried; the show names the window only as <c>stagewatch://&lt;sw&gt;/&lt;window&gt;</c>.
+    /// </summary>
+    public ShowCollection<Services.StagewatchGrant> Grants { get; init; } = new();
+
+    /// <summary>The grants kept now, swapped whole for <paramref name="next"/> when they differ; false when nothing changed.</summary>
+    public bool SetGrants(IReadOnlyList<Services.StagewatchGrant> next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        var bounded = next.Take(Services.StagewatchGrants.Max).ToList();
+        if (bounded.SequenceEqual(Grants)) return false;
+        Grants.Clear();
+        foreach (var g in bounded) Grants.Add(g);
+        return true;
+    }
+
+    /// <summary>
+    /// A verified link's floor (UI thread), replacing the one kept for <paramref name="key"/>, with the node id the link verified
+    /// (<paramref name="node"/>, empty when it named none); at most 64 kept.
+    /// </summary>
+    public void SetFloor(string key, bool tls, int level, string proof, string node = "")
+    {
+        if (key.Length == 0) return;
+        var old = Floors.FirstOrDefault(f => f.Key == key);
+        if (old is not null && old.Tls == tls && old.Level == level && old.Proof == proof && old.Node == node) return;
+        if (old is not null) Floors.Remove(old);
+        while (Floors.Count >= 64) Floors.RemoveAt(0);
+        Floors.Add(new StagewatchFloor(key, tls, level, proof, DateTime.UtcNow, node));
+    }
+
+    /// <summary>
+    /// A person's FLOOR LOWER (UI thread): the floors kept for these keys are gone, and with them every floor recorded for one of
+    /// <paramref name="nodes"/> — under its <c>node:</c> key or any address it was verified at — so no address of a lowered Stagewatch
+    /// refuses it again. Returns how many went.
+    /// </summary>
+    public int LowerFloor(IEnumerable<string> keys, IEnumerable<string>? nodes = null)
+    {
+        var set = keys.Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var ids = (nodes ?? []).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var gone = Floors.Where(f => set.Contains(f.Key) || ids.Contains(f.Node) || (f.Key.StartsWith("node:", StringComparison.Ordinal) && ids.Contains(f.Key[5..]))).ToList();
+        foreach (var f in gone) Floors.Remove(f);
+        return gone.Count;
+    }
+
+    /// <summary>
+    /// Pin (or re-pin) a node's certificate (UI thread), saying who made the pin: the desk at first use (<c>first</c>, compared
+    /// and never trusted), a person on this desk (Trust beside the short fingerprint, or ACCEPT after a change), or a proof.
+    /// </summary>
+    public void SetPin(string key, string fingerprint, Services.PinTrust trust = Services.PinTrust.First)
+    {
+        if (key.Length == 0 || !Services.TlsFingerprint.IsValid(fingerprint)) return;
+        foreach (var old in Pins.Where(p => p.Key == key).ToList()) Pins.Remove(old);
+        while (Pins.Count >= 64) Pins.RemoveAt(0);
+        Pins.Add(new CertificatePin(key, fingerprint, DateTime.UtcNow, CertificatePin.WordOf(trust)));
+    }
+
+    /// <summary>
+    /// The desk's pin at first use (UI thread): kept for comparison unless a person or a proof pinned that key already — a first
+    /// pin that lands after a person's Trust never takes its place. False when it was not kept.
+    /// </summary>
+    public bool PinFirst(string key, string fingerprint)
+    {
+        if (Pins.Any(p => p.Key == key && p.Trust != Services.PinTrust.First)) return false;
+        SetPin(key, fingerprint, Services.PinTrust.First);
+        return true;
+    }
+
+    private string _keyFor = "";
+
+    /// <summary>
+    /// G34: the Stagewatch the key goes to and to no other (<see cref="Services.StagewatchKeyFor"/>) — <c>node:&lt;id&gt;</c>,
+    /// <c>addr:&lt;host&gt;:&lt;port&gt;</c>, <c>none</c>, or "" (unbound: the target this desk's own settings name, bound to it at
+    /// the first 2xx a key-shaped key earns). Set by the key typed on the Nodes page, a person's BIND KEY there and that first answer;
+    /// a link set from a line turns "" to <c>none</c>, and no line's value is ever written here. Not a secret — where, never what.
+    /// </summary>
+    public string KeyFor { get => _keyFor; set => Set(ref _keyFor, (value ?? "").Trim()); }
+
+    /// <summary>
+    /// G34: the key as a person types it on the Nodes page — the one way a new key is bound to nothing: a key that differs from the one
+    /// kept starts unbound (<see cref="KeyFor"/> ""), following the target this desk's own settings name until its first answer binds
+    /// it, whatever the key before it was bound to. A key and its binding read together from the settings or a show stay together:
+    /// they are copied as a pair, never through here.
+    /// </summary>
+    public void TypeKey(string? key)
+    {
+        var typed = (key ?? "").Trim();
+        if (string.Equals(typed, _apiKey, StringComparison.Ordinal)) return;
+        KeyFor = "";
+        ApiKey = typed;
+    }
+}
+
+/// <summary>
+/// Round 88: one pinned certificate — whose (a node id or an address), its fingerprint, and when it was pinned. Show Bus 1.3
+/// §13.8.2: <see cref="Made"/> says who made it, at the record's end — <c>person</c> (a person on this desk confirmed or typed
+/// it), <c>proof</c> (a proof verified over it) or <c>first</c>. A pin with no word (one the desk made before it said who) reads
+/// <c>first</c>: the desk made it, neither a proof nor a person, so it carries no key until someone presses Trust.
+/// </summary>
+public sealed record CertificatePin(string Key, string Fingerprint, DateTime PinnedUtc, string Made = "")
+{
+    /// <summary>Who made the pin, as the core reads it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Services.PinTrust Trust => Made switch
+    {
+        "person" => Services.PinTrust.Person,
+        "proof" => Services.PinTrust.Proof,
+        _ => Services.PinTrust.First,
+    };
+
+    /// <summary>The word a pin made by <paramref name="trust"/> is kept with.</summary>
+    public static string WordOf(Services.PinTrust trust) => trust switch
+    {
+        Services.PinTrust.Person => "person",
+        Services.PinTrust.Proof => "proof",
+        _ => "first",
+    };
+}
+
+/// <summary>
+/// Round 96 (Show Bus 1.3 §13.9.3): what a verified link to a Stagewatch reached — over TLS or not, its PeerLink level and its proof —
+/// by whose it is (<c>node:&lt;id&gt;</c> or <c>addr:&lt;host&gt;:&lt;port&gt;</c>), when it was recorded and the node id the link
+/// verified (empty when it named none), by which a person's FLOOR LOWER finds it at every address. A later link that offers less is
+/// refused until a person lowers it.
+/// </summary>
+public sealed record StagewatchFloor(string Key, bool Tls, int Level, string Proof, DateTime RecordedUtc, string Node = "")
+{
+    /// <summary>The floor as the link's core keeps it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Services.LinkFloor Floor => new(Tls, Level, Proof);
 }
 
 /// <summary>How a device is reached: an Arduino on a serial port, or a Raspberry Pi, ESP32 or show controller over IP.</summary>
@@ -1745,6 +2585,30 @@ public enum DeviceLink
     /// the trigger table, the action layer, the journal and the arm fence are the ones already here.
     /// </summary>
     Midi,
+    /// <summary>A box with an HTTP API — a line is a request: GET /api/play, POST /cue {"n":3}; the answer's status and first line come back as a line.</summary>
+    Http,
+}
+
+/// <summary>
+/// What a device is, beyond where it is: the vocabulary its words are turned into. Plain lines
+/// for a board or a script; a projector's PJLink; Disguise's show control over OSC; Pixera's
+/// JSON-RPC; any OSC box. The profile is the reason a cue can say POWER ON to a projector and
+/// PLAY to a media server in the same words a person would.
+/// </summary>
+public enum DeviceProfile
+{
+    Lines,
+    PjLink,
+    Disguise,
+    Pixera,
+    Osc,
+    /// <summary>Bitfocus Companion's own TCP remote-control API: PAGE, PRESS, VAR — the desk driving the Stream Deck's pages and buttons.</summary>
+    Companion,
+    /// <summary>
+    /// A Show Bus node's line wire (PlayMap on TCP 9941): paired by proof before anything is taken from it or sent to it as a fact,
+    /// each command tagged with its own request id and read by its own receipt, the node's context kept for the Eye and the brief.
+    /// </summary>
+    ShowBusNode,
 }
 
 /// <summary>The line break a device expects at the end of every line Patterns writes.</summary>
@@ -1773,9 +2637,38 @@ public sealed class DeviceTriggerConfig : Observable
 /// One device of the Interactive area: where it is, how its lines are framed, what its words
 /// mean, and whether it hears the show back. The status is runtime, read from the service.
 /// </summary>
+/// <summary>
+/// How sure the show wants to be that a box did what it was told — the four things a send can
+/// establish, in order. A cue's step is journaled as dispatched the moment it goes; the receipt
+/// that follows says which of these the box reached, and a fence (the twin's wall switch) waits
+/// for the level the device is set to.
+/// </summary>
+public enum ConfirmLevel
+{
+    /// <summary>The bytes left this desk. All a UDP datagram or a MIDI note can say.</summary>
+    Sent,
+
+    /// <summary>The connection took them (TCP, serial), or the box answered at all (HTTP).</summary>
+    Delivered,
+
+    /// <summary>The box said yes: PJLink's OK, Pixera's result, an OK line, a 2xx.</summary>
+    Accepted,
+
+    /// <summary>Asked afterwards, the box's state is what was asked for.</summary>
+    Observed,
+}
+
 public sealed class DeviceConfig : Observable
 {
     private string _id = Guid.NewGuid().ToString("N");
+    private ConfirmLevel _confirm = ConfirmLevel.Accepted;
+    private string _observeQuery = "";
+    private string _inputQuery = "";
+    private string _inputPattern = "";
+    private string _inputScreen = "";
+    private int _inputEverySeconds;
+    private string _observeExpect = "";
+    private int _confirmTimeoutMs = 2000;
     private string _name = "Arduino";
     private DeviceLink _link = DeviceLink.Serial;
     private string _port = "";
@@ -1789,8 +2682,31 @@ public sealed class DeviceConfig : Observable
     private bool _echoReplies = true;
     private string _testText = "PING";
     private string _status = "";
+    private DeviceProfile _profile;
+    private string _secret = "";
 
     public string Id { get => _id; set => Set(ref _id, value ?? ""); }
+
+    /// <summary>The vocabulary the device speaks — plain lines, PJLink, Disguise, Pixera, OSC; see <see cref="Services.DeviceProfiles"/>.</summary>
+    public DeviceProfile Profile
+    {
+        get => _profile;
+        set
+        {
+            if (Set(ref _profile, value)) Raise(nameof(Words));
+        }
+    }
+
+    /// <summary>A password the box asks for — a projector's PJLink password. Kept with the show, as the rig's other addresses are.</summary>
+    public string Secret { get => _secret; set => Set(ref _secret, value ?? ""); }
+
+    private string _surface = "";
+    /// <summary>For a Companion: the surface a bare PAGE means — Companion's id for the Stream Deck, as its Surfaces page shows it (streamdeck:…, or emulator:emulator for the browser one).</summary>
+    public string Surface { get => _surface; set => Set(ref _surface, (value ?? "").Trim()); }
+
+    /// <summary>The words this device understands, for the page — the profile's list.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Words => Services.DeviceProfiles.Words(_profile);
 
     /// <summary>What the cues and the wire call it: DEVICE Arduino RELAY 1.</summary>
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
@@ -1830,11 +2746,58 @@ public sealed class DeviceConfig : Observable
     /// <summary>The line the page's SEND button writes — a handshake to try the wiring.</summary>
     public string TestText { get => _testText; set => Set(ref _testText, value ?? ""); }
 
-    public ObservableCollection<DeviceTriggerConfig> Triggers { get; init; } = new();
+    /// <summary>
+    /// The confirmation the show wants of this box, capped at what its link and profile can give
+    /// (<see cref="Services.DeviceConfirmation.Effective"/>): a receipt below it is a failure in the
+    /// journal and on the card, and the twin's wall switch waits for it.
+    /// </summary>
+    public ConfirmLevel Confirm { get => _confirm; set => Set(ref _confirm, value); }
+
+    /// <summary>For Observed: the words sent after the box accepted, asking what it did — INPUT ? on a projector, GET /api/route on a switcher.</summary>
+    public string ObserveQuery { get => _observeQuery; set => Set(ref _observeQuery, value ?? ""); }
+
+    /// <summary>For Observed: what the answer to the query must contain — 31, or "input":"hdmi1".</summary>
+    public string ObserveExpect { get => _observeExpect; set => Set(ref _observeExpect, value ?? ""); }
+
+    /// <summary>
+    /// Round 65.11: the input-status adapter — the words that ask the box what its input receives
+    /// (a PJLink class 2 projector's IRES ?, a processor's GET /api/input/…); "" for the profile's own
+    /// default, "-" for none.
+    /// </summary>
+    public string InputQuery { get => _inputQuery; set => Set(ref _inputQuery, value ?? ""); }
+
+    /// <summary>
+    /// Round 65.11: the pattern that reads the answer — a regular expression with the groups w, h (the
+    /// raster), hz (the rate), enc (RGB / 444 / 422 / 420) and bits where the box says them; "" for the
+    /// profile's own default.
+    /// </summary>
+    public string InputPattern { get => _inputPattern; set => Set(ref _inputPattern, value ?? ""); }
+
+    /// <summary>Round 65.11: the screen this box's input carries — its number in the overview, or its label; "" for none.</summary>
+    public string InputScreen { get => _inputScreen; set => Set(ref _inputScreen, (value ?? "").Trim()); }
+
+    /// <summary>Round 65.11: how often the input is asked while the link is open (5–600 s); 0 leaves it to the profile (30 s), and no screen means no asking.</summary>
+    public int InputEverySeconds { get => _inputEverySeconds; set => Set(ref _inputEverySeconds, value <= 0 ? 0 : Math.Clamp(value, 5, 600)); }
+
+    /// <summary>How long a receipt is waited for before it is a failure (200 ms to 30 s).</summary>
+    public int ConfirmTimeoutMs { get => _confirmTimeoutMs; set => Set(ref _confirmTimeoutMs, Math.Clamp(value, 200, 30000)); }
+
+    public ShowCollection<DeviceTriggerConfig> Triggers { get; init; } = new();
 
     /// <summary>Runtime: open, reconnecting, the last line in and out — set by the service, never saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
+
+    private Services.DeviceRuntime _runtime = Services.DeviceRuntime.None;
+    private string _historyText = "";
+
+    /// <summary>What the box did lately — runtime alone, never in the file: the last line, reply, confirmation, observed state and failure with their times. The service writes it; the card, STATE and the assistant read it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Services.DeviceRuntime Runtime { get => _runtime; set => Set(ref _runtime, value ?? Services.DeviceRuntime.None); }
+
+    /// <summary>The card's history line with the ages — refreshed by the desk's tick, never saved.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string HistoryText { get => _historyText; set => Set(ref _historyText, value ?? ""); }
 }
 
 /// <summary>The Interactive area: devices over serial and IP that fire commands and hear the show. Off by default — opening ports is a deliberate act.</summary>
@@ -1844,7 +2807,7 @@ public sealed class InteractiveConfig : Observable
 
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
 
-    public ObservableCollection<DeviceConfig> Devices { get; init; } = new();
+    public ShowCollection<DeviceConfig> Devices { get; init; } = new();
 }
 
 /// <summary>What a slot of a permanent install's schedule is.</summary>
@@ -1990,7 +2953,7 @@ public sealed class InstallConfig : Observable
     /// <summary>How long a free-text announcement (ANNOUNCE some words) stays up.</summary>
     public int AnnouncementSeconds { get => _announcementSeconds; set => Set(ref _announcementSeconds, Math.Clamp(value, 1, 3600)); }
 
-    public ObservableCollection<ScheduleSlotConfig> Slots { get; init; } = new();
+    public ShowCollection<ScheduleSlotConfig> Slots { get; init; } = new();
 
     /// <summary>The passcode the web remote's ADMIN page, RESTART and UPDATE APPLY ask for; "" = remote administration off.</summary>
     public string AdminPasscode { get => _adminPasscode; set => Set(ref _adminPasscode, (value ?? "").Trim()); }
@@ -2006,6 +2969,11 @@ public sealed class InstallConfig : Observable
     /// <summary>A staged package (updates/*.zip) is applied by itself at the update window's minute.</summary>
     public bool AutoUpdate { get => _autoUpdate; set => Set(ref _autoUpdate, value); }
 
+    private bool _rigDayGames;
+
+    /// <summary>Rig day, gamified — opt-in, per operator: the show-ready bar on the health line, the alignment game, Blend Quest, the caller's on-time streak. Off, none of it shows.</summary>
+    public bool RigDayGames { get => _rigDayGames; set => Set(ref _rigDayGames, value); }
+
     /// <summary>"HH:mm" — the quiet hour an automatic update lands in.</summary>
     public string UpdateWindow { get => _updateWindow; set => Set(ref _updateWindow, (value ?? "").Trim()); }
 }
@@ -2017,6 +2985,15 @@ public sealed class WebConfig : Observable
     private string _targetScreenId = "";
     private Services.PageServicePick _service;
     private bool _clean;
+    private bool _showPointer;
+
+    /// <summary>
+    /// Draw the desk's pointer and its clicks on every web page the show puts up — a pattern's page
+    /// and a layer's alike. Off by default: the room sees the page, not the operator's hand. The
+    /// desk's own choice (round 62), kept with the show and never re-armed by a look, a preset, a
+    /// target switch or a TAKE, which is why it lives here and not on the picture.
+    /// </summary>
+    public bool ShowPointer { get => _showPointer; set => Set(ref _showPointer, value); }
 
     /// <summary>The page the Remote &amp; web page puts on the pattern (https://… or a local file path).</summary>
     public string Url { get => _url; set => Set(ref _url, value); }
@@ -2029,8 +3006,18 @@ public sealed class WebConfig : Observable
     /// <summary>Kept for show files from before pages lived inside the engine; nothing opens outside Patterns any more.</summary>
     public string TargetScreenId { get => _targetScreenId; set => Set(ref _targetScreenId, value); }
 
+    private bool _preferH264 = true;
+
+    /// <summary>
+    /// Round 76: a YouTube page is told the browser cannot play VP9 or AV1, so its player picks H.264
+    /// — the codec every card decodes in hardware — and the picture the screencast captures comes
+    /// smooth where a software VP9/AV1 decode made it stutter. On by default; off for a 4K wall that
+    /// needs YouTube's above-1080p streams and has a card that decodes them.
+    /// </summary>
+    public bool PreferH264 { get => _preferH264; set => Set(ref _preferH264, value); }
+
     /// <summary>Quick-recall URLs (session schedules, dashboards, wayfinding pages).</summary>
-    public ObservableCollection<string> SavedUrls { get; init; } = new();
+    public ShowCollection<string> SavedUrls { get; init; } = new();
 }
 
 /// <summary>The mode a capture device opens in — what the card's driver calls a stream capability.</summary>
@@ -2044,12 +3031,21 @@ public sealed class CaptureFormatConfig : Observable
 
     /// <summary>"1920x1080@60" — a <c>CaptureFormat</c> key; empty means the device's default.</summary>
     public string Format { get => _format; set => Set(ref _format, value ?? ""); }
+
+    private bool _lowLatency;
+
+    /// <summary>
+    /// The decoder opens the device with no input buffer and no clock smoothing: a frame reaches
+    /// the screen as soon as it is decoded, and a hitch drops one rather than shows it late. For a
+    /// camera the room sees beside the speaker (IMAG); off for a confidence feed that must not skip.
+    /// </summary>
+    public bool LowLatency { get => _lowLatency; set => Set(ref _lowLatency, value); }
 }
 
 /// <summary>Root of everything the operator can configure. Serialized as the portable settings/show file.</summary>
 public sealed class ShowState : Observable
 {
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
 
     private bool _blackout = false;
     private int _schemaVersion; // absent in old files → 0 → migrations run
@@ -2075,7 +3071,7 @@ public sealed class ShowState : Observable
     /// <summary>The program pattern (Duplicate/Span modes, preview, NDI).</summary>
     public PatternConfig Pattern { get; init; } = new();
     /// <summary>Per-screen patterns for Independent mode.</summary>
-    public ObservableCollection<OutputAssignment> Independent { get; init; } = new();
+    public ShowCollection<OutputAssignment> Independent { get; init; } = new();
 
     /// <summary>
     /// The monitor walls this show has — up to <see cref="Multiviews.Max"/> of them, each with its
@@ -2083,9 +3079,12 @@ public sealed class ShowState : Observable
     /// screen: the show's picture stays the show's picture, and however many outputs point at a
     /// wall — a spare display, an NDI send, the stream — they all draw the same one.
     /// </summary>
-    public ObservableCollection<MultiviewOptions> Multiviews { get; init; } = new();
+    public ShowCollection<MultiviewOptions> Multiviews { get; init; } = new();
     public OverlaySet Overlays { get; init; } = new();
     public CountdownConfig Countdown { get; init; } = new();
+
+    /// <summary>The stage: the timer's thresholds and pauses, the messages to the speaker and the crew with their receipts, the presets.</summary>
+    public StageConfig Stage { get; init; } = new();
     public BrandKit Brand { get; init; } = new();
 
     /// <summary>The venue and the forecast's source for the weather overlay — the show's, never a look's.</summary>
@@ -2098,7 +3097,7 @@ public sealed class ShowState : Observable
     public PresenterConfig Presenter { get; init; } = new();
 
     /// <summary>The caller's cue stack and the speaker's clicker list (schema 5); see <see cref="Services.CueStacks"/>.</summary>
-    public ObservableCollection<CueStackConfig> Stacks { get; init; } = new();
+    public ShowCollection<CueStackConfig> Stacks { get; init; } = new();
     public AudioPlayerConfig AudioPlayer { get; init; } = new();
     public ControlConfig Control { get; init; } = new();
 
@@ -2113,22 +3112,31 @@ public sealed class ShowState : Observable
     public SpotifyConfig Spotify { get; init; } = new();
 
     public WatchdogConfig Watchdog { get; init; } = new();
+
+    /// <summary>A twin: a second Patterns kept in step with this one, on this machine or another, that can take the show. This machine's own — never mirrored.</summary>
+    public TwinConfig Twin { get; init; } = new();
+
+    /// <summary>The show lock: what the machine is held off during the show — this machine's own, never mirrored to a twin.</summary>
+    public LockConfig Lock { get; init; } = new();
     public StreamConfig Stream { get; init; } = new();
     public AdminConfig Admin { get; init; } = new();
     public SwitcherConfig Switcher { get; init; } = new();
 
     /// <summary>What the desk's own speakers are listening to; the programme unless the operator says otherwise.</summary>
     public MonitorConfig Monitor { get; init; } = new();
+
+    /// <summary>Which soundtrack goes where: sources × destinations, off until the show asks for it (<see cref="Services.AudioRouting"/>).</summary>
+    public AudioRoutingConfig AudioRouting { get; init; } = new();
     public DeskLayoutConfig Desk { get; init; } = new();
 
     /// <summary>The lower thirds: the designs, and the one on air since when.</summary>
     public global::Patterns.Core.LowerThirds.LowerThirdsConfig LowerThirds { get; init; } = new();
 
     /// <summary>Operator nicknames for live inputs, keyed "ndi:&lt;source&gt;" / "cap:&lt;device&gt;".</summary>
-    public ObservableCollection<InputLabelConfig> InputLabels { get; init; } = new();
+    public ShowCollection<InputLabelConfig> InputLabels { get; init; } = new();
 
     /// <summary>The mode each capture device opens in ("1920x1080@60"), by device name; absent = the device's default.</summary>
-    public ObservableCollection<CaptureFormatConfig> CaptureFormats { get; init; } = new();
+    public ShowCollection<CaptureFormatConfig> CaptureFormats { get; init; } = new();
 
     /// <summary>The stored mode key for a capture device, or "" for the device's default.</summary>
     public string CaptureFormatFor(string device)
@@ -2140,18 +3148,44 @@ public sealed class ShowState : Observable
         return "";
     }
 
-    /// <summary>Sets (or clears, with "") the mode a capture device opens in.</summary>
+    /// <summary>Sets (or clears, with "") the mode a capture device opens in. An entry with neither a mode nor the low-latency profile goes.</summary>
     public void SetCaptureFormat(string device, string format)
     {
         if (string.IsNullOrWhiteSpace(device)) return;
         var existing = CaptureFormats.FirstOrDefault(f => string.Equals(f.Device, device, StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrWhiteSpace(format))
         {
-            if (existing is not null) CaptureFormats.Remove(existing);
+            if (existing is null) return;
+            if (existing.LowLatency) existing.Format = "";
+            else CaptureFormats.Remove(existing);
             return;
         }
         if (existing is null) CaptureFormats.Add(new CaptureFormatConfig { Device = device, Format = format });
         else existing.Format = format;
+    }
+
+    /// <summary>Whether a capture device opens in the low-latency profile (<see cref="CaptureFormatConfig.LowLatency"/>).</summary>
+    public bool CaptureLowLatencyFor(string device)
+    {
+        foreach (var f in CaptureFormats)
+        {
+            if (string.Equals(f.Device, device, StringComparison.OrdinalIgnoreCase)) return f.LowLatency;
+        }
+        return false;
+    }
+
+    /// <summary>Sets the low-latency profile for a capture device; an entry with neither a mode nor the profile goes.</summary>
+    public void SetCaptureLowLatency(string device, bool lowLatency)
+    {
+        if (string.IsNullOrWhiteSpace(device)) return;
+        var existing = CaptureFormats.FirstOrDefault(f => string.Equals(f.Device, device, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            if (lowLatency) CaptureFormats.Add(new CaptureFormatConfig { Device = device, LowLatency = true });
+            return;
+        }
+        if (!lowLatency && existing.Format.Length == 0) CaptureFormats.Remove(existing);
+        else existing.LowLatency = lowLatency;
     }
 
     /// <summary>The nickname for an input key, or the fallback when none is set.</summary>
@@ -2165,7 +3199,7 @@ public sealed class ShowState : Observable
     }
 
     /// <summary>Media the operator has loaded — surfaces in the Library under "My media".</summary>
-    public ObservableCollection<MediaLibraryEntry> MediaLibrary { get; init; } = new();
+    public ShowCollection<MediaLibraryEntry> MediaLibrary { get; init; } = new();
 }
 
 public sealed class MediaLibraryEntry : Observable
@@ -2180,7 +3214,7 @@ public sealed class MediaLibraryEntry : Observable
     /// <summary>Stable identity (schema 7): thumbnails and the Library page key on it, never on the file name.</summary>
     public string Id { get => _id; set => Set(ref _id, value); }
 
-    public string Path { get => _path; set => Set(ref _path, value); }
+    public string Path { get => _path; set => Set(ref _path, value ?? ""); }
 
     /// <summary>Decoded by libVLC (a video or an audio file) rather than shown as a picture. Kept for older files; <see cref="Kind"/> is the finer truth.</summary>
     public bool IsVideo { get => _isVideo; set => Set(ref _isVideo, value); }

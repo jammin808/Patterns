@@ -15,9 +15,9 @@ namespace Patterns.App.Tests;
 /// <summary>The Admin tab end to end: metrics → advisor → UI, GPU choice, restart, CSV, support info.</summary>
 public class AdminTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window, string Dir) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window, string Dir) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window, b.Dir);
     }
 
@@ -72,6 +72,40 @@ public class AdminTests
             Assert.True(vm.AdminRamSpark.Count > 10);
             Assert.Single(vm.AdminSuggestions);
             Assert.Contains("All clear", vm.AdminSuggestions[0].Title);
+        }
+        finally
+        {
+            services.Shutdown();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AReadingMovingWithinOneLightReplacesItsOwnRowAndNeverResetsTheList()
+    {
+        var (services, vm, _, _) = Boot();
+        try
+        {
+            // The sampler stopped: the samples are the test's.
+            services.Metrics.Live = false;
+            for (var i = 0; i < 70; i++) services.Metrics.Ingest(Healthy(i) with { Faults = 5 });
+            vm.PollNow();
+            var rows = vm.AdminSuggestions.Count;
+            Assert.Contains(vm.AdminSuggestions, r => r.Title == "Errors caught and contained: 5 this session");
+
+            var actions = new List<System.Collections.Specialized.NotifyCollectionChangedAction>();
+            vm.AdminSuggestions.CollectionChanged += (_, e) => actions.Add(e.Action);
+            services.Metrics.Ingest(Healthy(70) with { Faults = 6 });
+            vm.PollNow();
+            Assert.Equal(rows, vm.AdminSuggestions.Count);
+            Assert.Contains(vm.AdminSuggestions, r => r.Title == "Errors caught and contained: 6 this session");
+            Assert.DoesNotContain(vm.AdminSuggestions, r => r.Title.StartsWith("Errors caught and contained: 5", StringComparison.Ordinal));
+            Assert.True(actions.SequenceEqual(new[] { System.Collections.Specialized.NotifyCollectionChangedAction.Replace }),
+                $"one row replaced in place, the list never reset: {string.Join(", ", actions)}");
+
+            // A poll with nothing moved touches nothing.
+            actions.Clear();
+            vm.PollNow();
+            Assert.Empty(actions);
         }
         finally
         {
@@ -249,6 +283,9 @@ public class AdminTests
         var (services, vm, window, _) = Boot();
         try
         {
+            // The desk's own sampler, once a second, would read this machine over the numbers this
+            // test feeds in — and did, once, between the poll and the page's render on a slow build.
+            services.Metrics.Live = false;
             for (var i = 0; i < 70; i++) services.Metrics.Ingest(Healthy(i));
             // The RENDER tile also reads the machine this test runs on — the preview pipeline's real
             // frame times and the desk's own tick — and a slow build agent turned it amber once
@@ -265,7 +302,12 @@ public class AdminTests
             Assert.Equal(CheckLight.Green, cpu.Light);
             Assert.Equal("closed", vm.DashboardTiles.Single(t => t.Id == "outputs").Value);   // no output window on the headless desk
             Assert.Equal("mains", vm.DashboardTiles.Single(t => t.Id == "power").Value);
-            Assert.Equal("All clear", vm.DashboardHeadline);
+            // The REMOTE tile is red while the control start's fault stands: a port held by something else names it here,
+            // with the ports this desk asked for and who holds the one that faulted, before the headline says only "REMOTE".
+            if (services.Control.StartFault is { } fault)
+                Assert.Fail($"the desk's control start failed: {fault.Words} ({TestListeners.Asked(vm.State.Control)}); port {fault.Port} is held by {PortHolder.Of(fault.Port)}");
+            var notGreen = vm.DashboardTiles.Where(t => t.Light != CheckLight.Green).Select(t => $"{t.Title} = {t.Value} ({t.Light}: {t.Detail})");
+            Assert.True(vm.DashboardHeadline == "All clear", $"the headline is '{vm.DashboardHeadline}'; the tiles not green: {string.Join("; ", notGreen)}");
             Assert.Contains("closed", vm.DashboardDetail);
 
             // The same tile objects, updated in place as the numbers move: a battery and a pinned CPU.
@@ -309,8 +351,7 @@ public class AdminTests
     [AvaloniaFact]
     public void SettingsRoundTripKeepsAdminChoices()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "patterns-admin-persist-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        using var dir = TempRun.Folder("patterns-admin-persist-");
         var store = new SettingsStore(dir);
         var state = store.Load();
         state.Admin.Graphics.Preference = GpuPreferenceKind.PowerSaving;

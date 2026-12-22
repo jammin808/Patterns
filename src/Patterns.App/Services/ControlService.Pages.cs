@@ -126,6 +126,8 @@ public sealed partial class ControlService
   <div id="vtrow" class="grid row2" hidden>
     <button onclick="cmd('VIDEO RESTART')">⟲ Clip from the top</button>
     <button class="warm" onclick="cmd('VIDEO END')">⏭ Last 10 s</button>
+    <button onclick="cmd('VIDEO PAUSE')">⏸ Pause</button>
+    <button onclick="cmd('VIDEO PLAY')">▶ Play on</button>
   </div>
   <div class="sec">TRANSPORT</div>
   <div class="grid row3">
@@ -166,6 +168,13 @@ public sealed partial class ControlService
   <div class="sec" id="websec" hidden>PAGE ON AIR</div>
   <div id="webname" class="line"></div>
   <div id="webacts" class="grid row3"></div>
+  <div class="sec" id="webvtsec" hidden>ARMED VT</div>
+  <div id="webvt" class="line"></div>
+  <div id="webvtrow" class="grid row3" hidden>
+    <button class="go" onclick="cmd('WEB ARM')" title="Hold the video at the mark (else where it is now) and play from there when the page goes to air">▶ ARM</button>
+    <button onclick="cmd('WEB MARK')" title="Set the start point where the player is now">MARK</button>
+    <button class="stop" onclick="cmd('WEB DISARM')">DISARM</button>
+  </div>
 </section>
 
 <section id="tab-cues">
@@ -185,6 +194,7 @@ public sealed partial class ControlService
   <div class="grid row2" style="margin-top:10px">
     <button id="arm" onclick="arm()">ARM</button>
     <a class="link" href="/run">The caller's page ⟩</a>
+    <a class="link" href="/timer">Stage timer ⟩</a>
   </div>
   <div class="sec">NEXT</div>
   <div class="card rows" id="next"></div>
@@ -308,13 +318,17 @@ public sealed partial class ControlService
     <div class="grid row2">
       <a class="link" href="/run">Caller's page ⟩</a>
       <a class="link" href="/multiview">Multiview ⟩</a>
+      <a class="link" href="/timer">Stage timer ⟩</a>
+      <a class="link" href="/stage">Stage display ⟩</a>
+      <a class="link" href="/pad">Arcade pad ⟩</a>
+      <a class="link" href="/host">Play host (passcode) — the phones join on the audience port ⟩</a>
       <a class="link" href="/admin">Admin (passcode) ⟩</a>
     </div>
   </div>
   <div class="card">
     <div class="sec" style="margin-top:0">THIS DEVICE</div>
     <div class="line" id="where"></div>
-    <div class="line">Everything here goes straight to what the audience sees. A Stream Deck uses the Companion module; QLab and TouchOSC use OSC — both on the Remote page of the desk. No password: anyone on this network can drive the show while remote control is on.</div>
+    <div class="line">Everything here goes straight to what the audience sees. A Stream Deck uses the Companion module; QLab and TouchOSC use OSC — both on the Remote page of the desk. With a pairing token set (Remote page, TRUST) this page asks for it once; without one, anyone on this network can drive the show while remote control is on.</div>
   </div>
 </section>
 
@@ -325,10 +339,17 @@ var st = null, rev = 0, standbyId = '', stopArmedUntil = 0;
 var TABS = ['show', 'cues', 'looks', 'screens', 'audio', 'lower', 'overlays', 'setup'];
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
 function err(t){ document.getElementById('err').textContent = t || ''; }
-function cmd(c) {
-  return fetch('/api/cmd', { method:'POST', body:c, headers:{'X-Patterns-Client':'phone'} })
-    .then(function(r){ return r.json(); })
-    .then(function(j){ err(j.ok ? '' : j.msg); })
+function tok(){ try { return localStorage.getItem('patterns.token') || ''; } catch (e) { return ''; } }
+function pair(){ var t = prompt('This desk asks for its pairing token (Remote page, TRUST):'); if (!t) return false; try { localStorage.setItem('patterns.token', t.trim()); } catch (e) {} try { document.cookie = 'patterns-token=' + encodeURIComponent(t.trim()) + '; path=/; SameSite=Strict'; } catch (e) {} return true; }
+function hdr(){ return {'X-Patterns-Token':tok()}; }
+function asks(j){ var m = (j && j.msg) || ''; return !m || m.indexOf('not paired') >= 0; }   // the desk's words ask for the token, or say why a token would not help
+function gate(r){ if (r.status !== 403) return r; return r.json().catch(function(){ return {}; }).then(function(j){ err((j && j.msg) || 'This desk asks for its pairing token.'); if (asks(j) && pair()) location.reload(); throw new Error('not paired'); }); }
+function cmd(c, again) {
+  return fetch('/api/cmd', { method:'POST', body:c, headers:{'X-Patterns-Client':'phone', 'X-Patterns-Token':tok()} })
+    .then(function(r){
+      if (r.status === 403 && !again) return r.json().catch(function(){ return {}; }).then(function(j){ if (asks(j) && pair()) return cmd(c, true); err((j && j.msg) || ''); });
+      return r.json().then(function(j){ err(j.ok ? '' : j.msg); });
+    })
     .catch(function(){ err('Connection lost'); });
 }
 function go(){ if (standbyId) cmd('CUE GO ' + standbyId); }
@@ -383,8 +404,9 @@ function render(s) {
   // SHOW
   var p = s.presenter || { count: 0, index: -1, steps: [] };
   document.getElementById('step').textContent =
-    p.count === 0 ? 'No presenter steps' :
-    (p.index < 0 ? p.count + ' steps ready' : 'Step ' + (p.index + 1) + ' / ' + p.count + (p.steps[p.index] ? ' — ' + p.steps[p.index] : ''));
+    (p.count === 0 ? 'No presenter steps' :
+    (p.index < 0 ? p.count + ' steps ready' : 'Step ' + (p.index + 1) + ' / ' + p.count + (p.steps[p.index] ? ' — ' + p.steps[p.index] : '')))
+    + (s.webArmed && s.webArmed.short ? ' · ' + s.webArmed.short + ' (' + s.webArmed.page + ')' : '');
   var bo = document.getElementById('bo');
   bo.classList.toggle('on', !!s.blackout); bo.textContent = s.blackout ? 'BLACKOUT — ON' : 'BLACKOUT';
   var duck = document.getElementById('duck');
@@ -424,6 +446,15 @@ function render(s) {
   document.getElementById('webname').textContent = w ? ((w.service ? w.service + ' · ' : '') + (w.title || w.page)) : '';
   var wa = document.getElementById('webacts'); wa.innerHTML = '';
   if (w) (w.actions || []).forEach(function(a){ wa.appendChild(btn(esc(a.label), '', function(){ cmd('WEB KEY ' + a.id); })); });
+  // THE ARMED VT — a page's video held at a mark to play when the page goes to air: the one armed anywhere on the desk,
+  // else the page on air's own player (its clock, an advert over it). ARM / MARK / DISARM reach the page in the preview first.
+  var wv = s.webArmed || null, wp = w && (w.arm || w.player) ? w : null;
+  var vsec = document.getElementById('webvtsec'), vline = document.getElementById('webvt'), vrow = document.getElementById('webvtrow');
+  var show = !!(wv || wp);
+  vsec.hidden = !show; vrow.hidden = !show;
+  vline.textContent = wv ? (wv.page + ' — ' + wv.words + (wv.preRolled ? ' · opened early' : ''))
+    : wp ? ((wp.arm && wp.arm.words) || (wp.player && (wp.player.text + (wp.player.paused ? ' · paused' : ' · playing') + (wp.player.ad ? ' · ADVERT' : ''))) || '') : '';
+  vline.classList.toggle('out', !!(wp && wp.player && wp.player.ad));
 
   // CUES
   var sb = c.standby; standbyId = sb ? sb.id : '';
@@ -574,13 +605,13 @@ function render(s) {
   document.getElementById('where').textContent = 'Connected to ' + location.host + ' · state ' + rev;
 }
 function poll() {
-  fetch('/api/state?since=' + rev).then(function(r){ return r.json(); })
+  fetch('/api/state?since=' + rev, { headers: hdr() }).then(gate).then(function(r){ return r.json(); })
     .then(function(s){ render(s); document.getElementById('dot').classList.add('ok'); err(''); poll(); })
-    .catch(function(){ document.getElementById('dot').classList.remove('ok'); err('Connection lost — retrying…'); setTimeout(poll, 1500); });
+    .catch(function(e){ document.getElementById('dot').classList.remove('ok'); if (!(e && e.message === 'not paired')) { err('Connection lost — retrying…'); setTimeout(poll, 1500); } });
 }
-fetch('/api/state').then(function(r){ return r.json(); })
+fetch('/api/state', { headers: hdr() }).then(gate).then(function(r){ return r.json(); })
   .then(function(s){ render(s); document.getElementById('dot').classList.add('ok'); poll(); })
-  .catch(function(){ err('Connection lost — retrying…'); setTimeout(poll, 1500); });
+  .catch(function(e){ if (!(e && e.message === 'not paired')) { err('Connection lost — retrying…'); setTimeout(poll, 1500); } });
 </script>
 </body>
 </html>

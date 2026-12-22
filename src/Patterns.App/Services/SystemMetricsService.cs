@@ -1,7 +1,10 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia.Threading;
+using Patterns.Core.Model;
 using Patterns.Core.Services;
+using Patterns.Platform.Windows;
 
 namespace Patterns.App.Services;
 
@@ -24,17 +27,41 @@ public sealed class SystemMetricsService : IDisposable
     private DateTime _prevProcessWallUtc = DateTime.UtcNow;
     private int _sinceCsv;
     private bool _csvHeaderChecked;
+    private bool _csvHeaderRead;
 
     public MetricsHistory History { get; } = new();
     public MetricSample? Current { get; private set; }
     public IReadOnlyList<HealthSuggestion> Suggestions { get; private set; } = Array.Empty<HealthSuggestion>();
 
+    /// <summary>The owners this desk registers on the ledger, unregistered with it (round 64: a static reader that captured the desk kept it alive).</summary>
+    private static readonly string[] LedgerOwners = { "pictures", "frame pools", "retiring", "deck pages", "managed heap" };
+
+    private readonly Func<long> _extra;
+
     public SystemMetricsService(AppServices services)
     {
         _services = services;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        RegisterLedger();
+        Pressure = new MemoryPressureLadder(services);
+        _extra = () => _services.DeckIn.PageBytes;
+        MediaMemory.Extra = _extra;
+        _timer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromSeconds(1));
         _timer.Tick += (_, _) => Poll();
         _timer.Start();
+    }
+
+    /// <summary>The memory pressure ladder: read and applied with every poll.</summary>
+    public MemoryPressureLadder Pressure { get; }
+
+    /// <summary>The owners the memory ledger reads: the pictures, the frame pools, the frames held, the decks' pages, the managed heap and what the runtime committed for it.</summary>
+    private void RegisterLedger()
+    {
+        MemoryLedger.Register("pictures", () => (Patterns.Rendering.Media.ImageCache.Bytes, $"{Patterns.Rendering.Media.ImageCache.Count} cached"));
+        MemoryLedger.Register("frame pools", () => (Patterns.Rendering.Media.FramePools.Bytes, $"{Patterns.Rendering.Media.FramePools.Count} source{(Patterns.Rendering.Media.FramePools.Count == 1 ? "" : "s")}"));
+        MemoryLedger.Register("retiring", () => (Patterns.Rendering.Media.RetiredFrames.Bytes + Patterns.Rendering.Media.FramePools.RetiringBytes,
+            $"{Patterns.Rendering.Media.RetiredFrames.CountOf(Patterns.Rendering.Media.RetiredFrames.Kind.Frame)} frames, {Patterns.Rendering.Media.RetiredFrames.CountOf(Patterns.Rendering.Media.RetiredFrames.Kind.Picture)} pictures, {Patterns.Rendering.Media.FramePools.PendingFree} pools behind the fence"));
+        MemoryLedger.Register("deck pages", () => (_services.DeckIn.PageBytes, $"{_services.DeckIn.DeckCount} deck{(_services.DeckIn.DeckCount == 1 ? "" : "s")}"));
+        MemoryLedger.Register("managed heap", () => (GC.GetTotalMemory(false), $"{GC.GetGCMemoryInfo().TotalCommittedBytes / (1024 * 1024)} MB committed"));
     }
 
     /// <summary>
@@ -58,6 +85,24 @@ public sealed class SystemMetricsService : IDisposable
         var utcNow = DateTime.UtcNow;
         var elapsed = Math.Clamp((utcNow - _lastTickUtc).TotalSeconds, 0.25, 5.0);
         _lastTickUtc = utcNow;
+        // The order is the tick's truth: the ladder's rung from the bytes first, the GPU governor's limit from that rung
+        // (and the last sample's card figures), then the sample — which carries the limit decided this tick — and the ledger.
+        try
+        {
+            Pressure.Apply(MediaMemory.Read(MemoryBudget.MachineMB));                                   // the ladder: the rung from the bytes, its steps taken, every second
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Memory pressure ladder failed.", ex);
+        }
+        try
+        {
+            GovernGpuCache();                                                                            // round 69: the GPU cache's limit for this card and rung, applied by the sinks' next draw
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("GPU cache governor failed.", ex);
+        }
         try
         {
             Ingest(Sample(utcNow, elapsed));
@@ -66,6 +111,41 @@ public sealed class SystemMetricsService : IDisposable
         {
             Log.Warn("Metrics sample failed.", ex);
         }
+        try
+        {
+            _services.Residency.Poll(Pressure.Level);                                                    // round 69: the ledger's rows, and idle pictures let go on their clock
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Residency ledger failed.", ex);
+        }
+    }
+
+    /// <summary>The rung the GPU cache is governed at now: the worse of the media ladder's and the card's own (what it uses of the budget the OS grants).</summary>
+    public MemoryPressure GpuRung { get; private set; }
+
+    /// <summary>The dedicated memory of the card the desk draws with (MB), 0 unknown — the machine's reading, the largest hardware adapter.</summary>
+    public static long DedicatedVramMB()
+    {
+        try
+        {
+            var facts = MachineProbe.Read();
+            return facts.IsEmpty ? 0 : facts.Gpus.Where(g => !g.Software).Select(g => g.VramMB).DefaultIfEmpty(0L).Max();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Round 69: the policy's limit and purge for this second, handed to the sinks' draws.</summary>
+    private void GovernGpuCache()
+    {
+        var sample = Current;
+        var vram = GpuGovernor.VramPressure(sample?.VramUsedMB ?? -1, sample?.VramTotalMB ?? -1);
+        GpuRung = GpuGovernor.Worse(Pressure.Level, vram);
+        var limit = GpuGovernor.LimitBytes(MemoryBudget.ClassOf(MemoryBudget.MachineMB), DedicatedVramMB(), GpuRung);
+        Patterns.App.Rendering.GpuCacheGovernor.Want(limit, GpuGovernor.PurgeAt(GpuRung));
     }
 
     /// <summary>History + advisor + CSV for one sample. Public so tests can feed synthetic data.</summary>
@@ -82,6 +162,13 @@ public sealed class SystemMetricsService : IDisposable
         }
     }
 
+    /// <summary>Round 80: the master rate in force — the setting, or the slowest display it follows — as a target; 60 when unlimited.</summary>
+    private int TargetFpsInForce()
+    {
+        var master = OutputRate.EffectiveMaster(_services.State.Output);
+        return master > 0 ? master : 60;
+    }
+
     /// <summary>The advisor's view of the rig for one sample; the target rate follows the show's master frame rate (60 when unlimited).</summary>
     public AdvisorContext BuildContext(MetricSample sample) => new()
     {
@@ -90,7 +177,7 @@ public sealed class SystemMetricsService : IDisposable
         // stopped draws nothing, and that is the one case the frozen-outputs rule must still see.
         ContentContinuous = sample.OutputWindows > 0 && (sample.OutputFps > 15 || ContentWantsFrames()),
         StreamError = _services.State.Stream.LastError,
-        TargetFps = _services.State.Output.MasterFps > 0 ? _services.State.Output.MasterFps : 60,
+        TargetFps = TargetFpsInForce(),   // round 80: the master rate in force, 60 when unlimited
         WatchdogEnabled = _services.State.Watchdog.Enabled,
         WatchdogRestarts = HealthMonitor.Restarts,
         DiscreteGpuPresent = GpuService.DiscreteGpuPresent,
@@ -103,7 +190,7 @@ public sealed class SystemMetricsService : IDisposable
     {
         try
         {
-            return Patterns.Core.Rendering.PatternEngine.CadenceOf(_services.Bus.Current, null, DateTime.UtcNow) == Patterns.Core.Rendering.RedrawCadence.Continuous;
+            return Patterns.Rendering.PatternEngine.CadenceOf(_services.Bus.Current, null, DateTime.UtcNow) == Patterns.Rendering.RedrawCadence.Continuous;
         }
         catch
         {
@@ -116,6 +203,7 @@ public sealed class SystemMetricsService : IDisposable
     private MetricSample Sample(DateTime utcNow, double elapsedSeconds)
     {
         var (previewFps, outputFps, windows, worstMs, slow) = RenderStats.Drain(elapsedSeconds);
+        var outputs = FrameBudgets.Readings(ShowClock.Seconds).Where(r => r.Kind == SinkKind.Output).ToList();   // the last minute's p95 and drops, per output
 
         double cpuSys = -1;
         if (Win32Perf.TryGetSystemTimes(out var idle, out var kernel, out var user))
@@ -129,7 +217,7 @@ public sealed class SystemMetricsService : IDisposable
             (_prevIdle, _prevKernel, _prevUser) = (idle, kernel, user);
         }
 
-        double cpuApp = -1, ramApp = -1;
+        double cpuApp = -1, ramApp = -1, privateMB = -1, managedMB = -1, committedMB = -1;
         int threads = 0, handles = 0;
         try
         {
@@ -144,6 +232,9 @@ public sealed class SystemMetricsService : IDisposable
             _prevProcessCpu = cpuNow;
             _prevProcessWallUtc = utcNow;
             ramApp = _process.WorkingSet64 / (1024.0 * 1024.0);
+            privateMB = _process.PrivateMemorySize64 / (1024.0 * 1024.0);
+            managedMB = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
+            committedMB = GC.GetGCMemoryInfo().TotalCommittedBytes / (1024.0 * 1024.0);
             threads = _process.Threads.Count;
             handles = OperatingSystem.IsWindows() ? _process.HandleCount : 0;
         }
@@ -172,6 +263,8 @@ public sealed class SystemMetricsService : IDisposable
         {
             // Not available on every runtime configuration.
         }
+        var gc = ShowGc.Facts();                                                                          // round 69: the collector's generations, the large-object heap, the last pause
+        var gpuCache = Patterns.App.Rendering.GpuCacheGovernor.Facts;                                     // round 69: Skia's GPU cache as governed — limit, fill, purges
 
         double diskFree = -1;
         try
@@ -187,6 +280,7 @@ public sealed class SystemMetricsService : IDisposable
             // Network/removable drives can refuse — unknown is fine.
         }
 
+        var eye = _services.Eye.Cost.Read(utcNow);
         return new MetricSample
         {
             Utc = utcNow,
@@ -204,9 +298,33 @@ public sealed class SystemMetricsService : IDisposable
             OutputWindows = windows,
             WorstFrameMs = worstMs,
             SlowFrames = slow,
+            P95FrameMs = outputs.Count > 0 ? outputs.Max(r => r.P95Ms) : -1,
+            MissedSlots = outputs.Sum(r => r.Missed),
+            RenderFaults = outputs.Sum(r => r.Faults),
+            SwitchWorstMs = _services.Switches.Worst?.TotalMs ?? -1,
+            SlowSwitches = (int)Math.Min(int.MaxValue, _services.Switches.SlowSwitches),
+            GoWorstMs = _services.CueStack.GoClock.Worst?.TotalMs ?? -1,
+            LagWorstMs = outputs.Count > 0 ? outputs.Max(r => r.LagMs) : -1,
+            LiveAgeWorstMs = outputs.Count > 0 ? outputs.Max(r => r.LiveAgeMs) : -1,
+            RetiringMB = (Patterns.Rendering.Media.RetiredFrames.Bytes + Patterns.Rendering.Media.FramePools.RetiringBytes) / (1024.0 * 1024.0),
+            PoolStarved = Patterns.Rendering.Media.FramePools.Starved,
+            EyeBuildWorstMs = eye.WorstMs,                                                      // the Eye's rebuilds of the last minute, measured where they ran
+            EyeBuilds = eye.Builds,
+            EyeNodes = eye.Nodes,
             Threads = threads,
             Handles = handles,
             GcPausePct = gcPause,
+            GcGen0 = gc.Gen0,
+            GcGen1 = gc.Gen1,
+            GcGen2 = gc.Gen2,
+            LohMB = gc.LohMB,
+            GcLastPauseMs = gc.LastPauseMs,
+            GpuCacheLimitMB = gpuCache.HasContext || gpuCache.LimitBytes > 0 ? Math.Round(gpuCache.LimitBytes / (1024.0 * 1024.0)) : -1,
+            GpuCacheUsedMB = gpuCache.HasContext ? Math.Round(gpuCache.UsedBytes / (1024.0 * 1024.0), 1) : -1,
+            GpuCachePurges = gpuCache.Purges,
+            PrivateMB = privateMB,
+            ManagedMB = managedMB,
+            GcCommittedMB = committedMB,
             DiskFreeGB = diskFree,
             OnBattery = onBattery,
             BatteryPct = batteryPct,
@@ -228,6 +346,19 @@ public sealed class SystemMetricsService : IDisposable
                 _csvHeaderChecked = true;
                 if (File.Exists(path) && new FileInfo(path).Length > 1024 * 1024)
                 {
+                    File.Copy(path, path + ".old", overwrite: true);
+                    File.Delete(path);
+                }
+            }
+            if (File.Exists(path) && !_csvHeaderRead)
+            {
+                // A file from a build with other columns is kept as .old and started again: a row never lands under the wrong header.
+                _csvHeaderRead = true;
+                using var reader = new StreamReader(path);
+                var first = reader.ReadLine();
+                if (first is not null && first != MetricsCsv.Header)
+                {
+                    reader.Dispose();
                     File.Copy(path, path + ".old", overwrite: true);
                     File.Delete(path);
                 }
@@ -287,8 +418,13 @@ public sealed class SystemMetricsService : IDisposable
     public string MemoryCeilingLine()
     {
         var sample = Current;
-        var ceilings = MemoryBudget.For(sample?.RamTotalMB ?? -1, Patterns.Core.Media.ImageCache.Capacity, VideoEngine.MaxMounts);
-        return MemoryBudget.Describe(sample?.RamAppMB ?? -1, ceilings, Patterns.Core.Media.ImageCache.Count, _services.Video.MountCount, VlcFrameSource.RetiredImageCount);
+        var ceilings = MemoryBudget.For(sample?.RamTotalMB ?? -1, Patterns.Rendering.Media.ImageCache.Capacity, VideoEngine.MaxMounts);
+        var line = MemoryBudget.Describe(sample?.RamAppMB ?? -1, ceilings, Patterns.Rendering.Media.ImageCache.Count, _services.Video.MountCount, VlcFrameSource.RetiredImageCount,
+            Patterns.Rendering.Media.ImageCache.Bytes, Patterns.Rendering.Media.FramePools.Bytes, Patterns.Rendering.Media.FramePools.Count,
+            Patterns.Rendering.Media.FramePools.RetiringBytes, Patterns.Rendering.Media.RetiredFrames.Bytes,
+            Patterns.Rendering.Media.FramePools.OverTarget(ceilings.FramePoolBytesPerSource), _services.Video.RetiredCount);
+        var media = Pressure.Reading ?? MediaMemory.Read(MemoryBudget.MachineMB);
+        return line + " · " + media.Words + " · placed: " + MemoryLedger.Describe();
     }
 
     public CheckFacts GatherFacts()
@@ -300,7 +436,7 @@ public sealed class SystemMetricsService : IDisposable
         try
         {
             version = typeof(SystemMetricsService).Assembly.GetName().Version?.ToString() ?? "dev";
-            uptime = (DateTime.Now - _process.StartTime).TotalSeconds;
+            uptime = (DateTime.UtcNow - _process.StartTime.ToUniversalTime()).TotalSeconds;              // the process's start is a wall-clock fact; UTC keeps a daylight-saving step out of it
         }
         catch
         {
@@ -348,7 +484,7 @@ public sealed class SystemMetricsService : IDisposable
                 {
                     try
                     {
-                        var device = DisplayModes.DeviceFor(sc.Bounds);
+                        var device = DisplayModes.DeviceFor(sc.Bounds.ToRaster());
                         if (device is not null && DisplayModes.Current(device) is { } mode) hz = mode.Hz;
                     }
                     catch
@@ -357,12 +493,37 @@ public sealed class SystemMetricsService : IDisposable
                     }
                 }
                 displays.Add(new CheckDisplay(placement is null ? sc.Label : Rig.LabelFor(placement, sc), sc.Bounds.Width, sc.Bounds.Height, sc.Scaling, sc.IsPrimary,
-                    placement?.Enabled ?? false, sc.IsPlanned, hz));
+                    placement?.Enabled ?? false, sc.IsPlanned, hz,
+                    Missing: placement is not null && HotPlugWatch.IsLost(placement) ? HotPlugWatch.LostWords(placement) : ""));
             }
         }
         catch (Exception ex)
         {
             Log.Warn("Super-check: display probe failed.", ex);
+        }
+
+        IReadOnlyList<SignalReport> signals = Array.Empty<SignalReport>();
+        try
+        {
+            signals = _services.Actions.SignalReports();      // round 65: each screen's contract against what Windows sends
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Super-check: signal probe failed.", ex);
+        }
+
+        // Round 65.9: the rig of the day against the commissioned one — no probe on this thread; with a
+        // rig saved, the section waits until the first reading of the machine has landed.
+        RigDrift? rigDrift = null;
+        var rigChecked = false;
+        try
+        {
+            rigDrift = _services.Actions.RigDriftNow();
+            rigChecked = _services.Kernel.KnownGood.Known is null || rigDrift is not null;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Super-check: rig probe failed.", ex);
         }
 
         var senders = state.Ndi.Senders.Where(x => x.Enabled).ToList();
@@ -373,20 +534,12 @@ public sealed class SystemMetricsService : IDisposable
             senderLines.Add($"{cfg.Name} · {cfg.Width}×{cfg.Height}{(status.Length > 0 ? $" · {status}" : "")}");
         }
 
-        var audioDevices = -1;
-        try
-        {
-            if (OperatingSystem.IsWindows()) audioDevices = AudioPlayerService.OutputDevices().Count;
-        }
-        catch
-        {
-            // No audio stack — unknown.
-        }
+        var audioDevices = OperatingSystem.IsWindows() ? _services.AudioEndpoints.RenderNames.Count : -1;   // round 71: the catalogue's count, not an enumeration every fifth tick
 
         var remoteUrl = "";
         try
         {
-            if (state.Control.Enabled) remoteUrl = _services.Control.RemoteUrls().Skip(1).FirstOrDefault() ?? _services.Control.RemoteUrls().FirstOrDefault() ?? "";
+            if (state.Control.Enabled) remoteUrl = _services.Control.ReachableUrl();
         }
         catch
         {
@@ -403,11 +556,20 @@ public sealed class SystemMetricsService : IDisposable
             // libVLC missing: the note says so.
         }
 
+        // Round 80: the master rate as the show runs it — the target every rate row reads, and its own row.
+        var master = Rig.MasterRate(state, _services.Screens.All);
+
+        // Round 89: every place the edited show and the air name a private page address, and whether this machine opens it.
+        var privatePages = PrivatePageFacts(state, _services.AirState);
+
         // The engine's frame budget and the start-up, read once for the facts.
         var frames = FrameBudgets.Readings(ShowClock.Seconds);
         var worstFrame = FrameBudgets.Worst(frames);
         var startup = _services.Startup;
         var startupPhases = startup.Phases;
+
+        // On a paired desk the machines besides this one OSC's verbs are taken from, and the entries that name none.
+        var oscAllow = OscGate.Read(state.Control.OscAllow);
 
         return new CheckFacts
         {
@@ -434,10 +596,14 @@ public sealed class SystemMetricsService : IDisposable
             DirectOutputInForce = DirectOutputService.ModeInForce == DirectOutputMode.LowLatencySwapChain,
             DirectOutputSummary = DirectOutputService.Summary(state),
             Displays = displays,
+            Signals = signals,
+            RigChecked = rigChecked,
+            RigDrift = rigDrift,
             OutputsLive = _services.Outputs.IsLive,
             OutputWindows = s?.OutputWindows ?? -1,
             OutputFps = History.Recent.Count > 0 ? History.AvgRecent(60, x => x.OutputFps) : -1,
-            TargetFps = state.Output.MasterFps > 0 ? state.Output.MasterFps : 60,
+            TargetFps = master.Effective > 0 ? master.Effective : 60,
+            Master = master,
             WorstFrameMs = s?.WorstFrameMs ?? -1,
             SlowFrames = s?.SlowFrames ?? -1,
             Faults = (int)Math.Min(int.MaxValue, HealthMonitor.Faults),
@@ -446,12 +612,30 @@ public sealed class SystemMetricsService : IDisposable
             DeskTickWorstArea = _services.DeskTick.WorstArea,
             DeskSlowTicks = (int)Math.Min(int.MaxValue, _services.DeskTick.SlowTicks),
             DeskTickFaults = (int)Math.Min(int.MaxValue, _services.DeskTick.Faults),
+            SwitchWorstMs = _services.Switches.Worst?.TotalMs ?? -1,
+            SwitchWorstWords = _services.Switches.Worst?.Words ?? "",
+            SwitchAverageMs = _services.Switches.AverageMs,
+            SlowSwitches = (int)Math.Min(int.MaxValue, _services.Switches.SlowSwitches),
+            GoWorstMs = _services.CueStack.GoClock.Worst?.TotalMs ?? -1,
+            GoWorstWords = _services.CueStack.GoClock.Worst?.Words ?? "",
+            GoAverageMs = _services.CueStack.GoClock.AverageMs,
+            SlowGos = (int)Math.Min(int.MaxValue, _services.CueStack.GoClock.SlowGos),
             RenderWorstMs = worstFrame?.WorstMs ?? -1,
             RenderWorstStage = worstFrame?.WorstStage ?? "",
             RenderWorstSink = worstFrame?.Name ?? "",
             RenderAverageMs = frames.Count > 0 ? frames.Average(r => r.AverageMs) : -1,
             RenderSlowFrames = frames.Count > 0 ? FrameBudgets.SlowFrames(frames) : -1,
             RenderSinks = frames.Count,
+            RenderFaults = frames.Sum(r => r.Faults),
+            RenderConsecutiveFaults = frames.Count > 0 ? frames.Max(r => r.ConsecutiveFaults) : 0,
+            RenderLastFault = frames.Where(r => r.ConsecutiveFaults > 0 || r.Faults > 0).Select(r => $"{r.Name}: {r.LastFault}").FirstOrDefault() ?? "",
+            RenderClockHz = FrameBudgets.ClockHz(frames),
+            ClockLimited = FrameBudgets.ClockLimited(frames),
+            LiveAgeWorstMs = frames.Count > 0 ? frames.Max(r => r.LiveAgeMs) : -1,
+            SideEffectPasses = _services.Reconciles.Passes,
+            SideEffectWorstMs = _services.Reconciles.WorstPassMs,
+            SideEffectWorstSections = _services.Reconciles.WorstPassSections,
+            SlowSideEffectPasses = _services.Reconciles.SlowPasses,
             StartupSeconds = startup.TotalMs >= 0 ? startup.TotalMs / 1000 : -1,
             StartupPhases = startupPhases.Count > 0 ? string.Join(" · ", startupPhases.Select(p => $"{p.Phase} {StartupBudget.Span(p.Ms)}")) : "",
             StartupComplete = startup.Complete,
@@ -459,16 +643,44 @@ public sealed class SystemMetricsService : IDisposable
             QualityLevel = _services.Quality.Ladder.Level,
             QualityWords = _services.Quality.Describe(),
             RamAppMB = s?.RamAppMB ?? -1,
-            ImagesCached = Patterns.Core.Media.ImageCache.Count,
+            ImagesCached = Patterns.Rendering.Media.ImageCache.Count,
             Decoders = _services.Video.MountCount,
             DecoderCap = VideoEngine.MaxMounts,
             HeldFrames = VlcFrameSource.RetiredImageCount,
+            PictureBytes = Patterns.Rendering.Media.ImageCache.Bytes,
+            FramePoolBytes = Patterns.Rendering.Media.FramePools.Bytes,
+            FramePools = Patterns.Rendering.Media.FramePools.Count,
+            PoolsPendingFree = Patterns.Rendering.Media.FramePools.PendingFree,
+            RetiringPoolBytes = Patterns.Rendering.Media.FramePools.RetiringBytes,
+            RetiringFrameBytes = Patterns.Rendering.Media.RetiredFrames.Bytes,
+            FenceOldestMs = Math.Max(Patterns.Rendering.Media.FramePools.OldestRetiredMs, Patterns.Rendering.Media.RetiredFrames.OldestMs),
+            FenceLiveSinks = Patterns.Rendering.Media.RenderFence.LiveSinks,
+            PoolStarved = Patterns.Rendering.Media.FramePools.Starved,
+            HungSinks = Patterns.Rendering.Media.RenderFence.HungSinks,
+            HungFrames = Patterns.Rendering.Media.RenderFence.HungFrames,
+            FenceRefused = Patterns.Rendering.Media.RenderFence.Refused,
+            QuarantinedBytes = Patterns.Rendering.Media.RetiredFrames.QuarantinedBytes + Patterns.Rendering.Media.FramePools.QuarantinedBytes,
+            MediaBytes = (Pressure.Reading ?? MediaMemory.Read(MemoryBudget.MachineMB)).Total,
+            MediaBudgetBytes = MediaMemory.BudgetBytes(MemoryBudget.MachineMB),
+            Pressure = Pressure.Level,
+            PoolsOverTarget = Patterns.Rendering.Media.FramePools.OverTarget(MemoryBudget.FramePoolBytesPerSource(MemoryBudget.MachineMB)),
+            RetiringDecoders = _services.Video.RetiredCount,
+            PrivateMB = s?.PrivateMB ?? -1,
+            ManagedMB = s?.ManagedMB ?? -1,
             WatchdogEnabled = state.Watchdog.Enabled,
             WatchdogRestarts = HealthMonitor.Restarts,
+            RecoveryProblem = _services.Recovery.Problem,                                            // round 83: a record read from its backup, or lost
             BeaconSending = _services.Beacon.Sending,
             BeaconListening = _services.Beacon.Listening,
             BeaconWatch = _services.Beacon.WatchText,
-            NdiRuntime = Patterns.Core.Ndi.NdiSender.RuntimeAvailable,
+            TwinRole = state.Twin.Role,
+            TwinPhase = _services.Twin.Phase,
+            TwinWords = _services.Twin.Status,
+            TwinWithout = _services.Twin.WithoutWords,                                                // round 89: a standby without the show's secrets
+            TwinPortClosed = _services.Twin.PortClosed,                                               // round 89: the port wanted and closed
+            TwinWindowsCheck = _services.Twin.WindowsReport,                                          // granted windows on air a takeover would show black
+            ShowLock = _services.ShowLock.Report,
+            NdiRuntime = Patterns.Ndi.NdiSender.RuntimeAvailable,
             NdiSendersConfigured = senders.Count,
             NdiSendersActive = _services.Ndi.ActiveCount,
             NdiSenderLines = senderLines,
@@ -476,6 +688,7 @@ public sealed class SystemMetricsService : IDisposable
             StreamDestinations = state.Stream.Destinations.Count,
             StreamStatus = _services.Stream.Status,
             AudioOutputDevices = audioDevices,
+            AudioEndpointWords = _services.AudioEndpoints.Words,
             AudioStatus = _services.AudioPlayer.Status,
             ToneStatus = _services.Audio.Status,
             SyncLock = state.AudioPlayer.SyncLock,
@@ -483,10 +696,57 @@ public sealed class SystemMetricsService : IDisposable
             SyncWorstLagMs = _services.AudioPlayer.SyncWorstLagMs,
             RemoteEnabled = state.Control.Enabled,
             RemoteUrl = remoteUrl,
+            RemoteBind = state.Control.Bind,
+            RemoteBindProblem = _services.Control.BindProblem,                                          // round 85: closed on a bind that is not an address
+            AudienceBindProblem = _services.Control.AudienceBindProblem,
+            RemoteStartProblem = _services.Control.StartFault?.Words ?? "",                                // the listener whose port could not be opened, named
+            RemoteToken = PairingToken.Needed(state.Control.Token),
+            OscOpen = state.Control.Enabled && state.Control.OscEnabled,                                  // round 79: the port that cannot pair
+            OscPort = state.Control.OscPort,
+            OscAllowed = oscAllow.Addresses.Count,
+            OscLeftOut = oscAllow.LeftOut,
+            WireFaults = _services.Control.FaultCount,                                                 // round 83: the faults behind the wire
+            WireReadsRefused = _services.Control.UnpairedReadsRefused,                                 // round 91 (ADR-016): reads refused to an unpaired connection
+            WireReadRefusedLast = _services.Control.LastUnpairedRead,
+            TokenSeenInClear = _services.Kernel.TokenSeenInClear.For(state.Control.Token),             // round 89: the token arrived unencrypted from these machines
+            WirePort = state.Control.Enabled ? state.Control.TcpPort : 0,                               // Show Bus 1.3 §13.8.5: the wire's TLS, told by the first byte
+            WireTlsFingerprint = state.Control.Enabled ? _services.Kernel.Tls.Fingerprint : "",
+            WireTlsProblem = state.Control.Enabled ? _services.Kernel.Tls.Problem : "",
+            WireOverTls = _services.Kernel.WireDoors.OverTls,
+            WirePlain = _services.Kernel.WireDoors.Plain,
+            WireUnanswered = _services.Kernel.WireDoors.Unanswered,
+            AppKeys = _services.Kernel.AppKeys.InForce(state.Control.Token),                          // Show Bus 1.3 §13.5: kids, bindings, scopes, marks — never a key
+            AppKeysProtection = _services.Kernel.AppKeys.Protection,
+            AppKeysProblem = _services.Kernel.AppKeys.Problem,
+            AppLinks = _services.Control.AppLinkList,                                                 // Show Bus 1.3 §13.16.5: the acceptor's list, never decks
+            DeskStall = _services.Control.DeskStall,                                                  // LP-1: the desk thread's stall as the wire measured it
+            ShowNetworkLinks = new[] { _services.Kernel.Stagewatch.Record },                          // Show Bus 1.3 §13.16.4: the link's record, read once
+            EyeNetwork = _services.Eye.Graph.NetworkLine,                                            // the Eye's read of the show network, beside the Eye
+            PostedContexts = _services.Control.Posted.Select(p => new PostedContextFact(p.T, p.Id, p.Kept.Context.Node.Name, p.AgeMs(_services.Control.PostedNowMs()), p.Bytes)).ToList(),   // §6: told, by age
+            PostRefusals = _services.Control.PostRefusals,
             VideoPlayback = video,
-            VideoNote = Patterns.Core.Media.VideoService.AvailabilityNote,
+            VideoNote = Patterns.Rendering.Media.VideoService.AvailabilityNote,
+            PrivatePages = privatePages,
+            PassBookProblem = _services.WebPasses.Frozen,
             Advice = Suggestions,
         };
+    }
+
+    /// <summary>
+    /// Round 89: the Super Check's private pages facts — each place the show (and, while EDIT SAFE holds them apart, the
+    /// air) names a private page address, the address in its held form and what this machine's book makes of it.
+    /// </summary>
+    private List<PrivatePageFact> PrivatePageFacts(ShowState state, ShowState air)
+    {
+        var places = WebPassMigration.Places(state).ToList();
+        if (!ReferenceEquals(air, state)) places.AddRange(WebPassMigration.Places(air).Where(p => !places.Contains(p)).Select(p => p with { Where = "on air: " + p.Where }));
+        var facts = new List<PrivatePageFact>(places.Count);
+        foreach (var p in places)
+        {
+            var opens = p.Raw ? new WebPassResolution(null, WebPassBook.UnkeptWhy) : _services.WebPasses.Resolve(p.Address);
+            facts.Add(new PrivatePageFact(p.Where, p.Address, p.Raw, opens.Resolved, opens.Why));
+        }
+        return facts;
     }
 
     // ---- support info -----------------------------------------------------------------------
@@ -497,18 +757,19 @@ public sealed class SystemMetricsService : IDisposable
         var sb = new System.Text.StringBuilder();
         var s = Current;
         sb.AppendLine("PATTERNS SUPPORT INFO");
-        sb.AppendLine($"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss} (local)");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Generated: {DateTime.Now:yyyy-MM-dd HH:mm:ss} (local)");
         try
         {
             var version = typeof(SystemMetricsService).Assembly.GetName().Version?.ToString() ?? "dev";
-            sb.AppendLine($"App: Patterns {version} · .NET {Environment.Version} · {RuntimeInformation.ProcessArchitecture}");
-            sb.AppendLine($"OS: {RuntimeInformation.OSDescription}");
-            sb.AppendLine($"Machine: {Environment.MachineName}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"App: Patterns {version} · .NET {Environment.Version} · {RuntimeInformation.ProcessArchitecture}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"OS: {RuntimeInformation.OSDescription}");
+            sb.AppendLine(Modules.Words());
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Machine: {Environment.MachineName}");
             var cpuName = WinRegistry.ReadCpuName();
-            sb.AppendLine($"CPU: {(cpuName.Length > 0 ? cpuName : "unknown")} · {Environment.ProcessorCount} threads");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"CPU: {(cpuName.Length > 0 ? cpuName : "unknown")} · {Environment.ProcessorCount} threads");
             if (s is { RamTotalMB: > 0 })
             {
-                sb.AppendLine($"RAM: {s.RamTotalMB / 1024.0:0.0} GB total · {s.RamSystemPct:0}% in use");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"RAM: {s.RamTotalMB / 1024.0:0.0} GB total · {s.RamSystemPct:0}% in use");
             }
             if (GpuService.Adapters.Count > 0)
             {
@@ -516,34 +777,47 @@ public sealed class SystemMetricsService : IDisposable
                 {
                     var active = string.Equals(g.Name, GpuService.ActiveAdapterName, StringComparison.OrdinalIgnoreCase)
                         ? " — in use" : "";
-                    sb.AppendLine($"GPU: {g.Name} · {g.DedicatedVideoMemoryMB / 1024.0:0.#} GB · {g.VendorName}{active}");
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"GPU: {g.Name} · {g.DedicatedVideoMemoryMB / 1024.0:0.#} GB · {g.VendorName}{active}");
                 }
             }
             var screens = _services.Screens.All;
-            sb.AppendLine($"Screens: {screens.Count}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Screens: {screens.Count}");
             foreach (var sc in screens)
             {
-                sb.AppendLine($"  {sc.Label}: {sc.Bounds.Width}×{sc.Bounds.Height} @ {sc.Scaling:0.##}x{(sc.IsPrimary ? " · primary" : "")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  {sc.Label}: {sc.Bounds.Width}×{sc.Bounds.Height} @ {sc.Scaling:0.##}x{(sc.IsPrimary ? " · primary" : "")}");
             }
-            sb.AppendLine($"Folder: {_services.Store.BaseDirectory}");
-            sb.AppendLine($"Watchdog: {(_services.State.Watchdog.Enabled ? "on" : "off")} · {HealthMonitor.Summary(DateTime.UtcNow)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Lifetime census: {DeskCensus.Take(_services).Describe()}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Folder: {_services.Store.BaseDirectory}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Watchdog: {(_services.State.Watchdog.Enabled ? "on" : "off")} · {HealthMonitor.Summary(DateTime.UtcNow)}");
             var (onBattery, pct) = (s?.OnBattery ?? false, s?.BatteryPct ?? -1);
-            sb.AppendLine($"Power: {(onBattery ? $"battery{(pct >= 0 ? $" {pct}%" : "")}" : "mains/unknown")}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Power: {(onBattery ? $"battery{(pct >= 0 ? $" {pct}%" : "")}" : "mains/unknown")}");
             if (s is not null)
             {
-                sb.AppendLine($"Now: app CPU {P(s.CpuAppPct)} · system CPU {P(s.CpuSystemPct)} · app RAM {P(s.RamAppMB, " MB")} · " +
+                sb.AppendLine(CultureInfo.InvariantCulture, $"Now: app CPU {P(s.CpuAppPct)} · system CPU {P(s.CpuSystemPct)} · app RAM {P(s.RamAppMB, " MB")} · " +
                               $"VRAM {P(s.VramUsedMB, " MB")}/{P(s.VramTotalMB, " MB")} · GPU {P(s.GpuBusyPct)} · " +
                               $"outputs {s.OutputFps:0} fps ×{s.OutputWindows} · worst frame {s.WorstFrameMs:0.0} ms · " +
                               $"threads {s.Threads} · handles {s.Handles} · disk free {P(s.DiskFreeGB, " GB")}");
             }
             foreach (var advice in Suggestions)
             {
-                sb.AppendLine($"Advice [{advice.Severity}]: {advice.Title} — {advice.Detail}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"Advice [{advice.Severity}]: {advice.Said} — {advice.Detail}");
             }
+
+            // Round 65.9: the machine as Windows describes it, and the rig against the commissioned one.
+            var machine = MachineProbe.Read();
+            sb.AppendLine();
+            sb.AppendLine("MACHINE (as Windows describes it)");
+            if (machine.IsEmpty) sb.AppendLine("not read yet");
+            else foreach (var line in machine.Lines) sb.AppendLine(line);
+            sb.AppendLine();
+            sb.AppendLine("KNOWN GOOD RIG");
+            var drift = _services.Actions.RigDriftNow();
+            sb.AppendLine(_services.Kernel.KnownGood.Words);
+            if (drift is not null) foreach (var line in drift.Words) sb.AppendLine(line);
         }
         catch (Exception ex)
         {
-            sb.AppendLine($"(support info incomplete: {ex.Message})");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"(support info incomplete: {ex.Message})");
         }
         return sb.ToString();
 
@@ -553,6 +827,8 @@ public sealed class SystemMetricsService : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        if (ReferenceEquals(MediaMemory.Extra, _extra)) MediaMemory.Extra = null;         // the static hook let go of this desk
+        foreach (var owner in LedgerOwners) MemoryLedger.Unregister(owner);                // and the ledger's readers, which read through it
         if (OperatingSystem.IsWindows())
         {
             _gpuCounter?.Dispose();

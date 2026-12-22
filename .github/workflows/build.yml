@@ -3,22 +3,50 @@ name: build
 on:
   push:
     branches: ["**"]
+    # A tag is a version worth keeping (CHANGELOG.md): the same build, then a Release.
+    tags: ["round-*", "show-*"]
   pull_request:
+  # The rollback workflow pushes with the workflow token, which starts no build by itself, so
+  # it starts this one on the rolled-back branch.
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The SDK is the one global.json names, in every job: each setup-dotnet step installs
+      # from global-json-file and names no version of its own, and no line runs dotnet-install
+      # (SdkPinTests holds both). global.json pins the bench's SDK with rollForward latestPatch;
+      # setup-dotnet turns latestPatch into the pin's feature band (major.minor.Nxx, N the patch
+      # field's first digit) and installs that band's newest patch, and the SDK resolver takes the
+      # highest patch of that band at or above the pin. So CI builds on the pinned band, never
+      # another: a newer band on the runner image decides no analysis rule. A patch newer than the
+      # bench's is the one update the pin allows.
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json
+      # The App suite's PeerLinkWireTests run the scripted PeerLink peer (tools/showbus/peerlink-peer.mjs) on Node 22,
+      # the version the Show Bus tools are written for; without it those tests fail, they never skip.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Restore
         run: dotnet restore
       - name: Build
         run: dotnet build -c Release --no-restore
+      # L64: the order this runner resolves localhost in, whichever it is. The App suite's scripted Stagewatch listens by
+      # that name, on the address it resolves to first alone; the link dials a name's IPv4 addresses first, then its IPv6 ones.
+      - name: How this runner resolves localhost
+        run: getent ahosts localhost
       - name: Test
         run: dotnet test -c Release --no-build --logger "trx;LogFileName=results.trx"
+      # L64: the address each scripted Stagewatch was reached at, from the App suite's test output, counted.
+      - name: Where the scripted Stagewatch was reached
+        if: always()
+        run: |
+          grep -ho "Scripted Stagewatch (an HttpListener on localhost:[0-9]*): [^<]*" tests/Patterns.App.Tests/TestResults/*.trx \
+            | sed -E 's/localhost:[0-9]+/localhost/; s/ \([0-9]+ requests?\)//g' | sort | uniq -c || true
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v5
@@ -27,48 +55,161 @@ jobs:
           path: "**/TestResults/*.trx"
           if-no-files-found: ignore
 
+  # Round 64: lifetime, proved by counting. The desk boots and closes a hundred times with the
+  # Run layout opened, two pages walked and a node built and shut in each; after every close a
+  # full collection and the lifetime census (desks alive, seats, budgets, pools, frames, owners,
+  # mounts) must read what the first close read, and the managed heap must have no slope. A
+  # green functional suite proves nothing about this; round 62's 13.5 GB test host did not.
+  lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # The SDK global.json names, its band's newest patch (the invariant at the test job's step).
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore tests/Patterns.App.Tests/Patterns.App.Tests.csproj
+      - name: Build
+        run: dotnet build tests/Patterns.App.Tests/Patterns.App.Tests.csproj -c Release --no-restore
+      - name: Boot and close the desk a hundred times, the census read after each
+        env:
+          PATTERNS_LIFECYCLE_CYCLES: "100"
+          PATTERNS_LIFECYCLE_STRICT: "1"
+          PATTERNS_TEST_MEMLOG: ${{ github.workspace }}/lifecycle-memlog.txt
+        run: dotnet test tests/Patterns.App.Tests/Patterns.App.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~LifecycleTests" --logger "trx;LogFileName=lifecycle.trx"
+      - name: Footprint per role (its own process — a timer loads neither the room nor the arcade)
+        env:
+          PATTERNS_FOOTPRINT_STRICT: "1"
+        run: dotnet test tests/Patterns.App.Tests/Patterns.App.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~NodeLightnessTests" --logger "trx;LogFileName=footprint.trx"
+      - name: Upload the census log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lifecycle-memlog
+          path: lifecycle-memlog.txt
+          if-no-files-found: ignore
+
+  companion-module:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/companion-module-patterns
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: integrations/companion-module-patterns/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Test (builds and checks the package the way Companion imports it)
+        run: npm test
+      - name: Lines are current
+        run: node test/emit-lines.mjs | diff - test/lines.txt
+      - name: Module check
+        run: npm run check
+      - name: Package for Companion
+        run: npm run package
+      - name: Upload module package
+        uses: actions/upload-artifact@v5
+        with:
+          name: companion-module-patterns
+          path: integrations/companion-module-patterns/*.tgz
+
   portable-exe:
     runs-on: windows-latest
     needs: test
     steps:
       - uses: actions/checkout@v5
+      # The SDK global.json names, its band's newest patch (the invariant at the test job's step).
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json
+      # Round 79: the build says which build it is. The version is 0.<round>.<run> — the round from the
+      # changelog's newest header, the run number from Actions — and the informational version carries
+      # the round and the commit (0.79.312+round-79.9410292), so the wire, the beacon, the pages, the
+      # support bundle and a deck's HELLO name this exe and not "1.0.0". A local publish (build/*.sh,
+      # *.cmd) does the same from git; a plain build stays 1.0.0+<sha>, an honest developer build.
       - name: Publish portable win-x64
-        run: >
-          dotnet publish src/Patterns.App/Patterns.App.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=false
-          -p:DebugType=embedded
-          -o dist/win-x64
-      - name: Upload portable app
-        uses: actions/upload-artifact@v5
-        with:
-          name: Patterns-portable-win-x64
-          path: dist/win-x64/Patterns.exe
+        shell: pwsh
+        run: |
+          $round = (Select-String -Path CHANGELOG.md -Pattern '^## Round (\d+)' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if (-not $round) { throw "CHANGELOG.md has no '## Round NN' header to take the round from" }
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $version = "0.$round.$env:GITHUB_RUN_NUMBER"
+          "PATTERNS_VERSION=$version" >> $env:GITHUB_ENV
+          "PATTERNS_ROUND=$round" >> $env:GITHUB_ENV
+          Write-Host "Building $version+round-$round.$sha"
+          dotnet publish src/Patterns.App/Patterns.App.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=false `
+            -p:DebugType=embedded `
+            "-p:Version=$version" `
+            "-p:InformationalVersion=$version+round-$round.$sha" `
+            -o dist/win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path dist/win-x64/createdump.exe)) { throw "createdump.exe is not beside the exe: the publish target did not place it (native crashes would leave no mini-dump)" }
 
-      # The full bundle is the same exe plus a loose libvlc folder beside it (the app
-      # loads libVLC from exeDir/libvlc/win-x64). The libvlc payload is taken straight
-      # from the restored VideoLAN package — its build-time copy items don't survive a
-      # single-file publish, so the package tree is the one dependable source.
+      # The full bundle is the same exe plus a loose libvlc folder beside it (the app loads
+      # libVLC from exeDir/libvlc/win-x64). Round 64: the payload is the exact package the
+      # restore chose — read from the restore's own assets file, never "the newest in the cache"
+      # — and the bundle carries a manifest of what it was built from; then the exe runs its
+      # runtime check with libVLC required, so a bundle whose native runtime does not load fails
+      # here and not on a rig.
+      - name: Resolve the exact libVLC package the restore chose
+        id: vlc
+        shell: pwsh
+        run: |
+          dotnet restore src/Patterns.App/Patterns.App.csproj -p:BundleVlc=true
+          $assets = Get-Content src/Patterns.App/obj/project.assets.json -Raw | ConvertFrom-Json
+          $libs = $assets.libraries.PSObject.Properties.Name
+          $vlc = $libs | Where-Object { $_ -like 'VideoLAN.LibVLC.Windows/*' } | Select-Object -First 1
+          $sharp = $libs | Where-Object { $_ -like 'LibVLCSharp/*' } | Select-Object -First 1
+          if (-not $vlc) { throw "VideoLAN.LibVLC.Windows is not in the restore's assets: the bundle would have nothing to carry" }
+          $vlcVersion = $vlc.Split('/')[1]
+          $sharpVersion = if ($sharp) { $sharp.Split('/')[1] } else { 'unknown' }
+          "vlc=$vlcVersion" >> $env:GITHUB_OUTPUT
+          "sharp=$sharpVersion" >> $env:GITHUB_OUTPUT
+          Write-Host "VideoLAN.LibVLC.Windows $vlcVersion · LibVLCSharp $sharpVersion"
       - name: Assemble full bundle with libVLC
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/win-x64-full | Out-Null
           Copy-Item dist/win-x64/Patterns.exe dist/win-x64-full/
-          dotnet restore src/Patterns.App/Patterns.App.csproj -p:BundleVlc=true
           $root = ((dotnet nuget locals global-packages --list) -join ' ') -replace '^\s*global-packages:\s*', ''
-          $cache = Join-Path $root.Trim() "videolan.libvlc.windows"
-          $pkg = Get-ChildItem $cache -Directory | Sort-Object Name -Descending | Select-Object -First 1
-          Write-Host "Copying libvlc from package $($pkg.FullName)"
+          $pkg = Join-Path $root.Trim() "videolan.libvlc.windows/${{ steps.vlc.outputs.vlc }}"
+          if (-not (Test-Path "$pkg/build/x64/libvlc.dll")) { throw "the restored package at $pkg has no build/x64/libvlc.dll" }
+          Write-Host "Copying libvlc from the restored package $pkg"
           $dest = "dist/win-x64-full/libvlc/win-x64"
           New-Item -ItemType Directory -Force $dest | Out-Null
-          Copy-Item "$($pkg.FullName)/build/x64/*" $dest -Recurse -Force
+          Copy-Item "$pkg/build/x64/*" $dest -Recurse -Force
           Remove-Item "$dest/include" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item "$dest/*.lib" -Force -ErrorAction SilentlyContinue
+      - name: Write the release manifest
+        shell: pwsh
+        run: |
+          # Round 79: the round is the changelog's newest header ('## Round NN — …'), never the first
+          # back-ticked `round-NN` in the prose (which was round-15, in the tag table's introduction).
+          $round = "round-$env:PATTERNS_ROUND"
+          $module = (Get-Content integrations/companion-module-patterns/package.json -Raw | ConvertFrom-Json).version
+          $manifest = [ordered]@{
+            commit = $env:GITHUB_SHA
+            ref = $env:GITHUB_REF_NAME
+            round = $round
+            version = $env:PATTERNS_VERSION
+            built = (Get-Date).ToUniversalTime().ToString('o')
+            dotnet = (dotnet --version).Trim()
+            libvlcsharp = '${{ steps.vlc.outputs.sharp }}'
+            videolanLibVlcWindows = '${{ steps.vlc.outputs.vlc }}'
+            companionModule = $module
+          }
+          $manifest | ConvertTo-Json | Set-Content dist/win-x64-full/manifest.json
+          Copy-Item dist/win-x64-full/manifest.json dist/win-x64/manifest.json
+          Get-Content dist/win-x64-full/manifest.json
       - name: Verify libVLC bundle
         shell: pwsh
         run: |
@@ -80,8 +221,148 @@ jobs:
           Write-Host "--- dist/win-x64-full ---"
           Get-ChildItem -Recurse -Depth 2 dist/win-x64-full | Select-Object -ExpandProperty FullName
           throw "libvlc.dll or plugins missing from full bundle"
+      - name: Run the full bundle's runtime check (libVLC required)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path dist/win-x64-full/Patterns.exe) -ArgumentList '--verify-runtime','--require-vlc','--no-watchdog','--report',(Join-Path $PWD 'runtime-full.txt') -Wait -PassThru
+          if (Test-Path runtime-full.txt) { Get-Content runtime-full.txt }
+          if ($p.ExitCode -ne 0) { throw "the full bundle's runtime check failed with $($p.ExitCode)" }
+      - name: Run the portable exe's runtime check
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path dist/win-x64/Patterns.exe) -ArgumentList '--verify-runtime','--no-watchdog','--report',(Join-Path $PWD 'runtime-portable.txt') -Wait -PassThru
+          if (Test-Path runtime-portable.txt) { Get-Content runtime-portable.txt }
+          if ($p.ExitCode -ne 0) { throw "the portable exe's runtime check failed with $($p.ExitCode)" }
+      - name: Upload the runtime reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: runtime-checks
+          path: runtime-*.txt
+          if-no-files-found: ignore
+      - name: Upload portable app
+        uses: actions/upload-artifact@v5
+        with:
+          name: Patterns-portable-win-x64
+          path: dist/win-x64/
       - name: Upload portable app with video
         uses: actions/upload-artifact@v5
         with:
           name: Patterns-portable-win-x64-full
           path: dist/win-x64-full/
+
+  # Round 64: a Windows lane. The desk is a Windows application; the suites above run on Ubuntu.
+  # This job builds on Windows, runs every suite but the App's whole, runs the App suite's desk,
+  # menu, preview, pipeline, lifecycle and memory classes headless on Windows, and runs the
+  # built exe's runtime check — Skia, libVLC where the runner has it, the audio endpoints, the
+  # WebView2 runtime opening a page (round 89, required here), the modules — so a Windows-only
+  # regression fails a build before a tag.
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      # The SDK global.json names, its band's newest patch (the invariant at the test job's step).
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore
+      - name: Build
+        run: dotnet build -c Release --no-restore
+      - name: The suites that are not the desk's
+        run: dotnet test -c Release --no-build --logger "trx;LogFileName=windows.trx" --filter "FullyQualifiedName!~Patterns.App.Tests"
+      - name: The desk's classes on Windows headless
+        run: dotnet test tests/Patterns.App.Tests/Patterns.App.Tests.csproj -c Release --no-build --logger "trx;LogFileName=windows-app.trx" --filter "FullyQualifiedName~ShellTests|FullyQualifiedName~DeskMenuAppTests|FullyQualifiedName~PreviewMenuAppTests|FullyQualifiedName~MonitorTileLifetimeTests|FullyQualifiedName~OutputRateAppTests|FullyQualifiedName~LifecycleTests|FullyQualifiedName~MemoryAppTests|FullyQualifiedName~FrameLifetimeAppTests|FullyQualifiedName~DeskLayoutTests"
+      - name: The built exe's runtime check
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path src/Patterns.App/bin/Release/net10.0/Patterns.exe
+          $p = Start-Process -FilePath $exe -ArgumentList '--verify-runtime','--require-webview2','--no-watchdog','--report',(Join-Path $PWD 'runtime-windows.txt') -Wait -PassThru
+          if (Test-Path runtime-windows.txt) { Get-Content runtime-windows.txt }
+          if ($p.ExitCode -ne 0) { throw "the runtime check failed with $($p.ExitCode)" }
+      - name: A timer node's footprint (its own process — no room, no arcade)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path src/Patterns.App/bin/Release/net10.0/Patterns.exe
+          $out = Join-Path $PWD 'footprint-timer.txt'
+          $p = Start-Process -FilePath $exe -ArgumentList '--node','timer','--footprint',$out,'--no-watchdog' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the timer node did not start cleanly: exit $($p.ExitCode)" }
+          $words = Get-Content $out -Raw
+          Write-Host $words
+          if ($words -notmatch 'not loaded: [^\r\n]*Arcade' -or $words -notmatch 'not loaded: [^\r\n]*Audience') { throw "the timer node loaded the room or the arcade" }
+      - name: What Windows says it sends (QueryDisplayConfig, advanced colour, the EDID)
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path src/Patterns.App/bin/Release/net10.0/Patterns.exe
+          $out = Join-Path $PWD 'signal-report.txt'
+          $p = Start-Process -FilePath $exe -ArgumentList '--signal-report',$out,'--no-watchdog' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the signal report failed: exit $($p.ExitCode)" }
+          $words = Get-Content $out -Raw
+          Write-Host $words
+          if ($words -notmatch 'observation: \d+ active display path') { throw "the observation layer did not answer on Windows" }
+      - name: Upload Windows results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: windows-smoke
+          path: |
+            footprint-timer.txt
+            signal-report.txt
+            **/TestResults/windows*.trx
+            runtime-windows.txt
+          if-no-files-found: ignore
+
+  # Round 64: the rollback script under test — a scratch remote, three versions, every case the
+  # workflow can be asked for, nothing pushed (.github/scripts/test-rollback.sh).
+  rollback-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Every roll-back case against a scratch remote
+        run: bash .github/scripts/test-rollback.sh
+
+  # A tag named round-NN or show-<name> is a version worth keeping: its Release carries the
+  # portable exe, the full bundle with libVLC and the Companion module package, all built from
+  # that tag by the jobs above, with the changelog's entry as its notes. A Release is a roll-back
+  # that needs no build: download, run. A branch push never reaches this job.
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: [portable-exe, companion-module, windows-smoke]   # round 79: no Release without the Windows lane green — the exe was launched, the runtime checked, the desk's classes run on Windows
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Collect this run's builds
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -n Patterns-portable-win-x64 -D release/exe
+          gh run download "$GITHUB_RUN_ID" -n Patterns-portable-win-x64-full -D release/full
+          gh run download "$GITHUB_RUN_ID" -n companion-module-patterns -D release/module
+          tag="$GITHUB_REF_NAME"
+          mkdir -p release/out
+          cp release/exe/Patterns.exe "release/out/Patterns-$tag.exe"
+          cp release/exe/manifest.json "release/out/Patterns-$tag-manifest.json"
+          (cd release/full && zip -qr "../out/Patterns-$tag-full-win-x64.zip" .)
+          cp release/module/*.tgz release/out/
+          (cd release/out && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          ls -l release/out
+      - name: Notes from the changelog
+        run: bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME" | tee release/notes.md
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # A re-run of the tag's workflow refreshes the files and the notes of the release it made.
+            gh release upload "$tag" release/out/* --clobber
+            gh release edit "$tag" --notes-file release/notes.md
+          else
+            gh release create "$tag" release/out/* --verify-tag --title "Patterns $tag" --notes-file release/notes.md
+          fi

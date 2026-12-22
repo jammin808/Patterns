@@ -9,6 +9,7 @@ using Patterns.App.Rendering;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using SkiaSharp;
@@ -31,6 +32,18 @@ public class DeckConversionAppTests
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
+    }
+
+    /// <summary>A page outside the rendered window lands from a worker: the pane is read once it has.</summary>
+    private static void WaitShown(PdfDeckSource deck)
+    {
+        var deadline = Environment.TickCount64 + 10000;
+        while (!deck.PageShown && Environment.TickCount64 < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+        Assert.True(deck.PageShown, $"page {deck.Page} did not land");
     }
 
     private static SKBitmap RenderPane(RenderPipeline pipeline, int width, int height)
@@ -79,6 +92,21 @@ public class DeckConversionAppTests
             return (true, "");
         };
 
+    /// <summary>
+    /// Pumps until the stand-in has been started <paramref name="count"/> times. The converter runs
+    /// on its own lane, and a Settle pumps the desk without waiting for a lane: read the moment
+    /// after a reload, the count was still the old one now and then (round 62, twice in one day).
+    /// </summary>
+    private static void WaitStarted(List<string> sources, int count)
+    {
+        var deadline = Environment.TickCount64 + 10000;
+        while (sources.Count < count && Environment.TickCount64 < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+    }
+
     private static void WaitForConversions(AppServices services, Window window)
     {
         TestApp.Pump(services.DeckIn.WhenConversionsSettled().ContinueWith(_ => true));
@@ -113,14 +141,15 @@ public class DeckConversionAppTests
             Assert.Contains("Converting keynote talk.pptx", pending.StatusText);
             Assert.Equal(0, pending.PageCount);
             vm.PollNow();
-            Assert.Contains("Converting", vm.DeckPageText);
-            Assert.Contains("LibreOffice found", vm.DeckToolText);
-            Assert.False(vm.DeckToolMissing);
-            Assert.False(vm.DeckOnAir);
+            Assert.Contains("Converting", vm.Media.DeckPageText);
+            Assert.Contains("LibreOffice found", vm.Media.DeckToolText);
+            Assert.False(vm.Media.DeckToolMissing);
+            Assert.False(vm.Media.DeckOnAir);
             Assert.StartsWith("ERR", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse("DECK NEXT"))));
             var pendingState = System.Text.Json.JsonDocument.Parse(router.StateJson()).RootElement.GetProperty("deck");
             Assert.True(pendingState.GetProperty("converting").GetBoolean());
             Assert.True(services.DeckIn.Converting);
+            WaitStarted(sources, 1);
             Assert.Single(sources);                      // LibreOffice was started once, and is at work
 
             // The conversion lands: the PDF takes the pending deck's place — the same key, the pages on the PREVIEW pane.
@@ -134,13 +163,15 @@ public class DeckConversionAppTests
             Assert.NotNull(services.DeckIn.Converter.Cached(pptx));
             Assert.StartsWith(services.DeckIn.Converter.CacheDirectory, services.DeckIn.Converter.Cached(pptx)!);
             var pipeline = window.PreviewPipeline!;
+            WaitShown(deck);
             using (var page1 = RenderPane(pipeline, 800, 450)) AssertNear(SKColors.Red, page1.GetPixel(400, 225));
             Assert.True(services.Actions.PresenterAdvance(+1, ActionOrigin.Clicker));
             Assert.Equal(2, deck.Page);
+            WaitShown(deck);
             using (var page2 = RenderPane(pipeline, 800, 450)) AssertNear(SKColors.Blue, page2.GetPixel(400, 225));
             vm.PollNow();
-            Assert.True(vm.DeckOnAir);
-            Assert.StartsWith("Page 2 / 2", vm.DeckPageText);
+            Assert.True(vm.Media.DeckOnAir);
+            Assert.StartsWith("Page 2 / 2", vm.Media.DeckPageText);
             var state = System.Text.Json.JsonDocument.Parse(router.StateJson()).RootElement.GetProperty("deck");
             Assert.Equal("PowerPoint", state.GetProperty("kind").GetString());
             Assert.False(state.GetProperty("converting").GetBoolean());
@@ -160,10 +191,11 @@ public class DeckConversionAppTests
             // RELOAD drops the cached PDF and converts afresh — held at a new gate, so the drop and the
             // pending deck are seen before the stand-in lands; an edited file (a new size) converts by itself.
             gate = new TaskCompletionSource();
-            vm.ReloadDeckCommand.Execute(null);
+            vm.Media.ReloadDeckCommand.Execute(null);
             Assert.Null(services.DeckIn.Converter.Cached(pptx));
             Settle(window);
             Assert.IsType<PendingDeckSource>(services.DeckIn.For(key));
+            WaitStarted(sources, 2);
             Assert.Equal(2, sources.Count);
             gate.SetResult();
             WaitForConversions(services, window);
@@ -217,8 +249,8 @@ public class DeckConversionAppTests
             Assert.True(pending.Failed);
             Assert.Contains("LibreOffice not found", pending.StatusText);
             vm.PollNow();
-            Assert.Contains("LibreOffice not found", vm.DeckPageText);
-            Assert.True(vm.DeckToolMissing);
+            Assert.Contains("LibreOffice not found", vm.Media.DeckPageText);
+            Assert.True(vm.Media.DeckToolMissing);
             Assert.StartsWith("ERR", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse("DECK NEXT"))));
             var state = System.Text.Json.JsonDocument.Parse(router.StateJson()).RootElement.GetProperty("deck");
             Assert.False(state.GetProperty("converting").GetBoolean());

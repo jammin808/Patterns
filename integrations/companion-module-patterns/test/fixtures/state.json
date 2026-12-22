@@ -1,0 +1,731 @@
+{
+  "show": "Gala",
+  "rev": 42,
+  "version": "1.9.0",
+  "airLabel": "Look: Awards",
+  "linked": 1,
+  "cuestack": {
+    "armed": true,
+    "hold": false,
+    "seq": 7,
+    "listRev": 3,
+    "confirm": "",
+    "previous": {
+      "id": "c1",
+      "number": "01.010",
+      "name": "Walk-in"
+    },
+    "standby": {
+      "id": "c2",
+      "number": "01.020",
+      "name": "Keynote",
+      "requireConfirm": false,
+      "plannedStart": "19:30"
+    },
+    "next": [
+      {
+        "id": "c3",
+        "number": "01.030",
+        "name": "Q&A"
+      },
+      {
+        "id": "c4",
+        "number": "01.040",
+        "name": "Break"
+      }
+    ],
+    "last": {
+      "id": "c1",
+      "number": "01.010",
+      "name": "Walk-in",
+      "outcome": "Done",
+      "execution": "a1b2c3d4",
+      "pending": 0
+    },
+    "timing": {
+      "offsetSeconds": 420,
+      "offset": "7 MIN LATE",
+      "nextBreak": "01.040 Break 20:05",
+      "end": "22:00",
+      "follow": ""
+    }
+  },
+  "blackout": false,
+  "black": {
+    "count": 1,
+    "text": "Screen 2",
+    "audio": false,
+    "targets": [
+      "Screen 2"
+    ]
+  },
+  "live": true,
+  "review": false,
+  "frozen": false,
+  "editSafe": true,
+  "previousLook": "Walk-in",
+  "airLook": "Awards",
+  "previewLook": "Walk-in",
+  "pattern": "Grid",
+  "patternKinds": [
+    "Grid",
+    "ColorBars",
+    "LedWall"
+  ],
+  "looks": [
+    {
+      "n": 1,
+      "name": "Walk-in",
+      "slot": 1,
+      "air": false,
+      "preview": true
+    },
+    {
+      "n": 2,
+      "name": "Awards",
+      "slot": 0,
+      "air": true,
+      "preview": false
+    }
+  ],
+  "lookEdited": true,
+  "lookScreensOff": 1,
+  "presenter": {
+    "armed": false,
+    "index": 2,
+    "count": 5,
+    "steps": []
+  },
+  "screens": [
+    {
+      "n": 1,
+      "label": "Main wall",
+      "enabled": true,
+      "group": "",
+      "locked": false,
+      "role": "main",
+      "armed": false,
+      "ticked": true,
+      "own": false,
+      "black": false,
+      "pattern": "Grid",
+      "off": false,
+      "signal": {
+        "design": "3840\u00d72160 \u00b7 50 Hz \u00b7 RGB 4:4:4 \u00b7 8-bit \u00b7 SDR",
+        "observed": "3840\u00d72160 \u00b7 50 Hz (50/1) \u00b7 RGB 4:4:4 \u00b7 8-bit \u00b7 SDR",
+        "result": "MATCH"
+      },
+      "audioOut": "dev:Main HDMI",
+      "audioOutLabel": "Main HDMI",
+      "audioSource": "the programme"
+    },
+    {
+      "n": 2,
+      "label": "Side",
+      "enabled": true,
+      "group": "",
+      "locked": true,
+      "role": "info",
+      "armed": false,
+      "ticked": false,
+      "own": true,
+      "black": true,
+      "pattern": "TestCard",
+      "off": true,
+      "signal": {
+        "design": "",
+        "observed": "1920\u00d71080 \u00b7 60 Hz (60/1) \u00b7 encoding unknown \u00b7 bit depth unknown \u00b7 HDR unknown",
+        "result": "UNVERIFIED"
+      },
+      "audioOut": "",
+      "audioOutLabel": "",
+      "audioSource": ""
+    }
+  ],
+  "audioRouting": {
+    "on": true,
+    "words": "Routing on: 5 routes on 1 destination. The picture makes 1 more.",
+    "status": "",
+    "vog": false,
+    "follow": true,
+    "followWords": "Sound follows the picture on 1 screen: Main wall \u2192 Main HDMI (the programme).",
+    "followed": [
+      {
+        "screen": "s1",
+        "source": "programme",
+        "destination": "dev:Main HDMI",
+        "label": "Main HDMI",
+        "what": "the programme"
+      }
+    ],
+    "sources": [
+      {
+        "id": "programme",
+        "label": "Programme",
+        "kind": "programme"
+      },
+      {
+        "id": "screen:s2",
+        "label": "Side",
+        "kind": "screen"
+      }
+    ],
+    "destinations": [
+      {
+        "key": "dev:Main HDMI",
+        "label": "Main HDMI",
+        "kind": "device",
+        "row": false,
+        "delayMs": 0,
+        "trimDb": 0,
+        "mute": false,
+        "vogMode": "duck",
+        "peakDb": -60,
+        "error": "",
+        "lanes": [
+          {
+            "source": "programme",
+            "db": 0,
+            "gain": 1,
+            "liveDb": -60,
+            "followed": true,
+            "screen": "s1"
+          }
+        ]
+      }
+    ]
+  },
+  "audio": {
+    "playing": true,
+    "track": "Intro",
+    "n": 1,
+    "count": 2,
+    "next": "Outro",
+    "position": 12,
+    "length": 60,
+    "remaining": 48,
+    "positionText": "0:12",
+    "lengthText": "1:00",
+    "remainingText": "0:48",
+    "items": [
+      {
+        "n": 1,
+        "name": "Intro"
+      },
+      {
+        "n": 2,
+        "name": "Outro"
+      }
+    ],
+    "level": 100
+  },
+  "music": {
+    "on": true,
+    "playing": false,
+    "level": 60,
+    "now": "",
+    "device": "Desk",
+    "status": "paused",
+    "items": [
+      {
+        "n": 1,
+        "name": "Lounge"
+      }
+    ]
+  },
+  "tone": false,
+  "lowerThirds": [
+    {
+      "n": 1,
+      "name": "Name strap"
+    }
+  ],
+  "lowerThird": "Name strap",
+  "people": [
+    {
+      "n": 1,
+      "name": "Jane Doe",
+      "role": "CEO"
+    }
+  ],
+  "lowerThirdPerson": "Jane Doe",
+  "lowerThirdPreview": "",
+  "lowerThirdPreviewPerson": "",
+  "lowerThirdDefault": "Name strap",
+  "lowerThirdEdited": false,
+  "web": null,
+  "deck": {
+    "file": "deck.pdf",
+    "kind": "PDF",
+    "page": 3,
+    "count": 12,
+    "ended": false
+  },
+  "video": null,
+  "weather": {
+    "on": true,
+    "view": "now",
+    "place": "Manchester",
+    "text": "Manchester \u00b7 18\u00b0 \u00b7 Light rain",
+    "figure": "18\u00b0",
+    "sky": "Rain",
+    "source": "",
+    "status": ""
+  },
+  "overlays": {
+    "clock": {
+      "on": true,
+      "hours": 24,
+      "seconds": false,
+      "date": false,
+      "text": "19:28:11"
+    },
+    "message": {
+      "on": false,
+      "text": "Doors open at 7",
+      "scroll": false
+    },
+    "countdown": {
+      "on": true,
+      "phase": "running",
+      "label": "DOORS IN",
+      "target": "19:30",
+      "remaining": 109,
+      "text": "1:49 \u00b7 DOORS IN"
+    },
+    "logo": {
+      "on": false,
+      "file": true
+    },
+    "pip": {
+      "on": false
+    },
+    "text": "Clock 24 h \u00b7 Countdown 1:49 to 19:30"
+  },
+  "interactive": true,
+  "devices": [
+    {
+      "n": 1,
+      "name": "Projector",
+      "link": "tcp",
+      "address": "10.0.0.9",
+      "enabled": true,
+      "open": true,
+      "status": "power on",
+      "lastIn": "",
+      "lastOut": "",
+      "lastCommand": "INPUT HDMI 2",
+      "lastCommandUtc": "2026-09-14T19:00:10Z",
+      "lastReply": "POWR: OK",
+      "lastReplyUtc": "2026-09-14T19:00:02Z",
+      "confirmed": "accepted",
+      "confirmedUtc": "2026-09-14T19:00:02Z",
+      "observed": "",
+      "observedUtc": null,
+      "lastFailure": "INPUT HDMI 2 \u2014 no answer in 2 s (delivered, not accepted)",
+      "lastFailureUtc": "2026-09-14T19:00:12Z",
+      "failing": true,
+      "history": "Last sent INPUT HDMI 2 (5 s ago) \u00b7 reply POWR: OK \u2014 accepted (13 s ago) \u00b7 FAILED INPUT HDMI 2 \u2014 no answer in 2 s (delivered, not accepted) (3 s ago)"
+    },
+    {
+      "n": 2,
+      "name": "Lights",
+      "link": "udp",
+      "address": "10.0.0.12",
+      "enabled": true,
+      "open": true,
+      "status": "open",
+      "lastIn": "",
+      "lastOut": "",
+      "lastCommand": "/wall/main 1",
+      "lastCommandUtc": "2026-09-14T18:59:00Z",
+      "lastReply": "",
+      "lastReplyUtc": null,
+      "confirmed": "sent",
+      "confirmedUtc": "2026-09-14T18:59:00Z",
+      "observed": "",
+      "observedUtc": null,
+      "lastFailure": "",
+      "lastFailureUtc": null,
+      "failing": false,
+      "history": "Last sent /wall/main 1 (1 min ago) \u00b7 sent (1 min ago)"
+    }
+  ],
+  "install": {
+    "on": false,
+    "programme": "",
+    "over": "",
+    "overKind": "",
+    "next": "",
+    "status": ""
+  },
+  "stingers": [
+    {
+      "n": 1,
+      "name": "Whoosh",
+      "kind": "sting",
+      "source": "file"
+    },
+    {
+      "n": 2,
+      "name": "Welcome",
+      "kind": "vog",
+      "source": "file"
+    }
+  ],
+  "stingerPlaying": "",
+  "stingerKind": "",
+  "vogSound": "",
+  "stingHold": "",
+  "duck": false,
+  "sections": [
+    {
+      "n": 1,
+      "name": "Part one",
+      "active": true
+    },
+    {
+      "n": 2,
+      "name": "Part two",
+      "active": false
+    }
+  ],
+  "playlist": "",
+  "nextCue": "",
+  "stream": {
+    "active": true,
+    "status": "Live",
+    "word": "good",
+    "health": "good",
+    "light": "Green",
+    "up": "0:42:10",
+    "fps": 30,
+    "trouble": false,
+    "destinations": 1
+  },
+  "health": "OK",
+  "quality": {
+    "mode": "Auto",
+    "level": 0,
+    "factor": 1,
+    "text": ""
+  },
+  "memory": {
+    "appMB": 900,
+    "ceilingMB": 2000,
+    "text": "",
+    "pressure": "elevated",
+    "residency": {
+      "grace": 60,
+      "words": "3 held (212 MB): 2 on air, 1 idle \u2014 the first lets go in 43 s",
+      "letGo": 2,
+      "holds": []
+    }
+  },
+  "inputs": {
+    "mounted": 1,
+    "retiring": 0,
+    "limitNote": "",
+    "pendingNote": "Low latency change pending \u2014 Cam Link 4K is on air; applies when it leaves the air or the outputs go off air.",
+    "pending": []
+  },
+  "machine": {
+    "cpu": 31,
+    "ram": 48,
+    "fps": 60,
+    "battery": false,
+    "advice": 0,
+    "renderFaults": 0,
+    "faulting": false,
+    "liveAgeMs": 33,
+    "inventory": "NVIDIA RTX A4000 \u00b7 driver 560.94 \u00b7 2 displays \u00b7 1 audio output \u00b7 High performance",
+    "rig": "unchanged since 2026-09-15 09:00 (first show)",
+    "gpuCache": {
+      "hasContext": true,
+      "limitMB": 128,
+      "usedMB": 48.2,
+      "resources": 212,
+      "purges": 0,
+      "rung": "none",
+      "words": "GPU cache 48 MB of 128 MB (212 resources)"
+    }
+  },
+  "commissioning": {
+    "complete": false,
+    "done": 6,
+    "total": 7,
+    "stage": "Known good",
+    "headline": "6 of 7 stages green \u00b7 at Known good: not saved",
+    "next": "SAVE KNOWN GOOD on the Machine page (RIG SAVE first show) once every stage above is green"
+  },
+  "beacon": {
+    "sending": true,
+    "listening": false,
+    "main": ""
+  },
+  "nodes": [
+    {
+      "n": 1,
+      "instance": "a1b2",
+      "kind": "caller",
+      "name": "FOH-CALL",
+      "show": "Gala",
+      "live": false,
+      "fresh": true,
+      "words": "Caller FOH-CALL \u00b7 linked",
+      "address": "10.0.0.12",
+      "http": 9696,
+      "link": 9700,
+      "heardSecondsAgo": 1
+    },
+    {
+      "n": 2,
+      "instance": "c3d4",
+      "kind": "timer",
+      "name": "STAGE-PI",
+      "show": "Gala",
+      "live": false,
+      "fresh": false,
+      "words": "",
+      "address": "10.0.0.13",
+      "http": 9696,
+      "link": 0,
+      "heardSecondsAgo": 40
+    }
+  ],
+  "twin": {
+    "role": "main",
+    "phase": "inStep",
+    "words": "Twin: in step with STANDBY-PC",
+    "main": "",
+    "standbys": [
+      "STANDBY-PC"
+    ],
+    "holder": "",
+    "clocks": "STANDBY-PC 0.3 s",
+    "apart": false,
+    "secrets": "ride",
+    "without": ""
+  },
+  "stage": {
+    "timer": {
+      "phase": "running",
+      "remaining": 95.4,
+      "text": "1:35",
+      "colour": "amber",
+      "progress": 0.83,
+      "label": "KEYNOTE",
+      "paused": false
+    },
+    "segment": "01.020 Keynote",
+    "next": "01.030 Q&A",
+    "pendingSpeaker": "Wrap up",
+    "pendingCrew": "",
+    "flash": false,
+    "speakerFrom": "stagewatch",
+    "speakerAck": "sent",
+    "speakerAckBy": ""
+  },
+  "take": {
+    "scope": "",
+    "scopeLabel": "every screen",
+    "words": "\u2192 1 \u00b7 Main wall \u00b7 1 held (locked)",
+    "where": "on 1 \u00b7 Main wall",
+    "taken": [
+      "s1"
+    ],
+    "held": [
+      {
+        "id": "s2",
+        "label": "2 \u00b7 Side",
+        "reason": "locked \u2014 it keeps its picture"
+      }
+    ],
+    "outside": 0,
+    "refusal": "",
+  "focused": "s2",
+  "focusedLabel": "2 \u00b7 Side",
+  "groups": ["main", "confidence"],
+    "next": {
+      "set": true,
+      "words": "STING Whoosh",
+      "wire": "TAKE NEXT STING Whoosh",
+      "sting": "st1"
+    }
+  },
+  "eye": {
+    "headline": "Main LED: MISMATCH \u2014 Rate: 50 Hz asked \u00b7 59.94 Hz observed",
+    "worst": "screen:s1",
+    "worstLight": "red",
+    "worstWords": "Main LED: MISMATCH \u2014 Rate: 50 Hz asked \u00b7 59.94 Hz observed",
+    "red": 1,
+    "amber": 1,
+    "green": 9,
+    "grey": 2,
+    "things": 13,
+    "problems": 2,
+    "focus": "",
+    "lens": "all",
+    "apps": 2,
+    "linksRed": 0,
+    "linksAmber": 1,
+    "network": "2 apps \u00b7 2 links \u00b7 1 amber: Stagewatch Hall A \u2014 legacy",
+    "linksWorst": "amber"
+  },
+  "decks": [
+    {
+      "name": "FOH deck",
+      "module": "3.14.0",
+      "address": "10.0.0.5",
+      "where": "PLAN \u203a Cues",
+      "recording": false,
+      "level": 0,
+      "t": "",
+      "id": "",
+      "verified": "",
+      "scope": "operate"
+    },
+    {
+      "name": "Stagewatch Hall A",
+      "module": "",
+      "address": "10.0.0.7",
+      "where": "",
+      "recording": false,
+      "level": 1,
+      "t": "main",
+      "id": "3f9c2a1b7d0e",
+      "verified": "key",
+      "scope": "drive",
+      "tls": true,
+      "kid": "e63c317763b1454f",
+      "light": "green",
+      "mark": "\u2713",
+      "words": "Stagewatch Hall A (Stagewatch 3f9c2a1b7d0e, 10.0.0.7) \u00b7 key e63c317763b1454f \u00b7 scope drive \u00b7 line over TLS \u00b7 since 20:14:03 UTC",
+      "ended": false
+    }
+  ],
+  "nav": {
+    "page": "Cues",
+    "rail": "PLAN",
+    "hue": "#6E9BFF",
+    "run": false,
+    "settings": {
+      "open": true,
+      "key": "cue",
+      "title": "SELECTED CUE \u00b7 01.020 Keynote",
+      "identity": "cue:c2"
+    },
+    "back": "Panel",
+    "selection": "cue 01.020 Keynote",
+    "words": "On the Cues page \u00b7 cue 01.020 Keynote \u00b7 settings column: SELECTED CUE \u00b7 01.020 Keynote \u00b7 back: Panel",
+    "decks": [
+      {
+        "name": "FOH deck",
+        "where": "PLAN \u203a Cues",
+        "recording": false
+      }
+    ]
+  },
+  "masterFps": 60,
+  "masterFollows": true,
+  "masterFpsEffective": 50,
+  "masterRate": "50 fps \u2014 following Lobby (50 Hz); set 60",
+  "bus": {
+    "heard": 1,
+    "apps": [
+      {
+        "kind": "main",
+        "id": "a1b2c3d4",
+        "name": "Hall A",
+        "light": "amber",
+        "headline": "Keynote \u2014 Ana",
+        "mark": "\u25b3",
+        "link": "live"
+      }
+    ],
+    "stagewatch": {
+      "on": true,
+      "state": "live",
+      "name": "Hall A",
+      "following": false,
+      "title": "",
+      "text": "",
+      "light": "amber",
+      "headline": "Keynote \u2014 Ana",
+      "clock": "",
+      "words": "Stagewatch link: connected to Hall A at 10.0.0.9:9924.",
+      "stuck": false,
+      "carrier": "plain",
+      "key": "key",
+      "held": "",
+      "link": {
+        "peer": {
+          "t": "main",
+          "id": "a1b2c3d4",
+          "name": "Hall A"
+        },
+        "carrier": "ws",
+        "level": 0,
+        "tls": "local",
+        "pin": "",
+        "proof": "legacy",
+        "kid": "e63c317763b14546",
+        "scope": "none",
+        "state": "live",
+        "refusal": "",
+        "show": "live",
+        "flags": [
+          "legacy"
+        ],
+        "light": "amber",
+        "mark": "\u25b3",
+        "words": "Hall A cannot prove itself yet \u2014 an older build; anything at its address could answer",
+        "since": 1761591600000,
+        "heardMs": 420,
+        "attempt": 0,
+        "nextMs": null,
+        "clock": {
+          "offsetMs": 12.5,
+          "errMs": 3,
+          "ageMs": 900,
+          "samples": 6,
+          "apart": false
+        },
+        "counts": {
+          "unconfirmed": 0,
+          "late": 0,
+          "replayed": 0,
+          "oversize": 0,
+          "malformed": 0,
+          "unmatched": 0
+        },
+        "floor": null
+      },
+      "follow": true,
+      "pending": "",
+      "keyFor": "",
+      "windows": [
+        {
+          "window": "wk3m9x2",
+          "name": "lobby",
+          "how": "page",
+          "held": "stagewatch://3f9c2a1b7d0e/wk3m9x2",
+          "granted": true,
+          "cannot": "",
+          "link": "tls",
+          "ready": true,
+          "why": "",
+          "shown": "on air",
+          "screens": [
+            "2"
+          ],
+          "staged": []
+        }
+      ]
+    }
+  },
+  "control": {
+    "clearSeen": [],
+    "words": ""
+  }
+}

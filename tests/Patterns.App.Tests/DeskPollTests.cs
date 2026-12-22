@@ -30,8 +30,8 @@ public class DeskPollTests
         for (var i = 0; i < 12; i++)
         {
             vm.ActivePattern.Kind = kinds[i % kinds.Length];
-            vm.NewLookName = $"Look {i + 1}";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = $"Look {i + 1}";
+            vm.Show.SaveLookCommand.Execute(null);
         }
         for (var i = 0; i < 6; i++)
         {
@@ -104,6 +104,56 @@ public class DeskPollTests
     }
 
     [AvaloniaFact]
+    public void TheHousekeepingRunsInTurnUnderItsBudgetAndWhatDidNotFitRunsFirstNextTick()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            var lanes = vm.PollLanes;
+            lanes.BudgetMs = TickScheduler.HousekeepingBudgetMs;                                        // the desk's real budget, not the harness's
+            Assert.Equal(TickScheduler.HousekeepingBudgetMs, new TickScheduler().BudgetMs);
+            Assert.Equal(new[] { "tallies", "health", "screens", "run", "install", "sweep", "cues", "clock" }, lanes.Critical.Select(a => a.Name));
+            Assert.Contains("devices", lanes.Steady.Select(a => a.Name));
+            var housekeeping = lanes.Housekeeping.Select(a => a.Name).ToList();
+            Assert.Equal(new[] { "machine", "remote", "install page", "pickers", "web", "pages" }, housekeeping);
+
+            // Every housekeeping area costs more than the whole lane's budget: one fits a tick, the
+            // rest are carried and run first next tick — over a round each ran once, none starved,
+            // and the critical and steady lanes ran every tick regardless.
+            var carriedBefore = b.Services.DeskTick.Carried;
+            var seen = new List<string>();
+            vm.PollAreaProbe = area =>
+            {
+                seen.Add(area);
+                if (housekeeping.Contains(area)) Thread.Sleep((int)TickScheduler.HousekeepingBudgetMs + 1);
+            };
+            for (var i = 0; i < housekeeping.Count; i++) vm.PollNow();
+            foreach (var name in housekeeping) Assert.Equal(1, seen.Count(a => a == name));
+            Assert.Equal(housekeeping.Count, seen.Count(a => a == "cues"));
+            Assert.Equal(housekeeping.Count, seen.Count(a => a == "devices"));
+            Assert.Equal((housekeeping.Count - 1) * housekeeping.Count, b.Services.DeskTick.Carried - carriedBefore);
+            Assert.True(b.Services.DeskTick.HousekeepingP95Ms >= TickScheduler.HousekeepingBudgetMs);
+            Assert.Contains("housekeeping p95", vm.DeskTickText);
+            Assert.Contains("carried to the next tick", vm.DeskTickText);
+
+            // Headroom again: the carried areas run first and the whole lane fits one tick.
+            seen.Clear();
+            vm.PollAreaProbe = seen.Add;
+            var carried = b.Services.DeskTick.Carried;
+            vm.PollNow();
+            foreach (var name in housekeeping) Assert.Equal(1, seen.Count(a => a == name));
+            Assert.Equal(carried, b.Services.DeskTick.Carried);
+            Assert.StartsWith("Pages:", vm.PagesText);                                              // the pages line, made when a page was built
+            Assert.Contains(" built", vm.PagesText);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
     public void TheRemoteAddressesAreKeptForHalfAMinuteAndFollowThePort()
     {
         var b = TestApp.Boot();
@@ -135,10 +185,13 @@ public class DeskPollTests
         try
         {
             var vm = b.Vm;
-            Assert.Equal("", vm.DeskTickText);
-            for (var i = 0; i < 6; i++) vm.PollNow();
             var budget = b.Services.DeskTick;
-            Assert.Equal(6, budget.Ticks);
+            // The desk's own timer ticks once a second from the moment the desk is built, so a slow
+            // (cold) boot may have ticked before the test looks: the text is empty only until the first tick.
+            var ticked = budget.Ticks;
+            if (ticked == 0) Assert.Equal("", vm.DeskTickText);
+            for (var i = 0; i < 6; i++) vm.PollNow();
+            Assert.Equal(ticked + 6, budget.Ticks);
             Assert.True(budget.WorstMs >= 0 && budget.AverageMs >= 0);
             Assert.NotEqual("", budget.WorstArea);
             Assert.StartsWith("Desk tick ", vm.DeskTickText);
@@ -149,11 +202,12 @@ public class DeskPollTests
             Assert.Equal(budget.WorstArea, facts.DeskTickWorstArea);
             Assert.Contains("desk tick worst", HealthDashboard.Tiles(facts).Single(t => t.Id == "render").Detail);
 
+            var worstArea = budget.WorstArea;                             // the rows are built now; the pump below may tick again
             vm.RunSuperCheck();
             Dispatcher.UIThread.RunJobs();
             var row = vm.SuperCheckRows.Single(r => r.Item == "Desk tick");
             Assert.Contains("worst", row.Value);
-            Assert.Contains($"({budget.WorstArea})", row.Value);
+            Assert.Contains($"({worstArea})", row.Value);
         }
         finally
         {

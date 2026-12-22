@@ -18,19 +18,10 @@ namespace Patterns.App.Tests;
 /// <summary>The remote-control server end to end: real sockets against the live app.</summary>
 public class RemoteControlTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
-    }
-
-    private static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     /// <summary>Waits for a background task while pumping the (blocked) UI thread's queue.</summary>
@@ -64,13 +55,13 @@ public class RemoteControlTests
         var (services, vm, window) = Boot();
         try
         {
-            vm.State.Control.HttpPort = FreePort();
-            vm.State.Control.TcpPort = FreePort();
+            (vm.State.Control.HttpPort, vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs(); // publish → listeners start
 
             using var client = new TcpClient();
             Pump(client.ConnectAsync(IPAddress.Loopback, vm.State.Control.TcpPort));
             using var stream = client.GetStream();
+            stream.Write("\n"u8);                                           // Show Bus 1.3 §13.8.5: a connector speaks first — a blank line, which the wire ignores — and the desk greets once that byte has come.
             using var reader = new StreamReader(stream, Encoding.UTF8);
 
             // Greeting carries the full state for feedback initialisation.
@@ -131,8 +122,7 @@ public class RemoteControlTests
         var (services, vm, window) = Boot();
         try
         {
-            vm.State.Control.HttpPort = FreePort();
-            vm.State.Control.TcpPort = FreePort();
+            (vm.State.Control.HttpPort, vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
 
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{vm.State.Control.HttpPort}/") };
@@ -167,11 +157,11 @@ public class RemoteControlTests
         try
         {
             vm.ActivePattern.Kind = PatternKind.ColorBars;
-            vm.NewLookName = "One";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "One";
+            vm.Show.SaveLookCommand.Execute(null);
             vm.ActivePattern.Kind = PatternKind.Focus;
-            vm.NewLookName = "Two";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Two";
+            vm.Show.SaveLookCommand.Execute(null);
 
             var clicker = CueStacks.Clicker(vm.State);
             foreach (var name in new[] { "One", "Two" })
@@ -263,6 +253,7 @@ public class RemoteControlTests
             vm.State.Pattern.FlatField.ShowLabel = false;
             vm.State.Pattern.Canvas.FollowOutput = true;
             vm.State.Transition.Enabled = false;
+            vm.State.Overlays.Badge.Enabled = false;   // round 73: the badge sits centred just above the lower thirds — right where this reads the field
             Dispatcher.UIThread.RunJobs();
 
             var viewport = new PipelineViewport(SinkKind.Output, SKSizeI.Empty, default, null, 1, "warp")
@@ -308,7 +299,9 @@ public class RemoteControlTests
     {
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Empty(AudioPlayerService.OutputDevices());
+            using var catalogue = new Patterns.Audio.AudioEndpointCatalogue();   // round 71: the desk's list is the catalogue's
+            catalogue.ReadNow("test");
+            Assert.Empty(catalogue.RenderNames);
         }
     }
 }

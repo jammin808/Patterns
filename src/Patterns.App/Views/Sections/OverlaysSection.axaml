@@ -10,6 +10,24 @@
   <StackPanel Classes="form" Margin="4,8,12,16">
     <TextBlock Classes="h1 neon-time" Text="Overlays" />
 
+    <!-- Round 63: how every overlay arrives and leaves — a fade by default, a cut, or a slide from its edge -->
+    <StackPanel Classes="form">
+      <TextBlock Classes="h2" Text="APPEARANCE" />
+      <Grid ColumnDefinitions="130,*,8,Auto,96">
+        <TextBlock Classes="label" Text="Arrive and leave" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1" ItemsSource="{Binding AppearKinds}"
+                  SelectedValue="{Binding State.Overlays.Appear.Kind, Mode=TwoWay}"
+                  SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
+        <TextBlock Grid.Column="3" Classes="label" Text="ms" VerticalAlignment="Center" Margin="8,0,4,0" />
+        <NumericUpDown Grid.Column="4" Minimum="0" Maximum="3000" Increment="50" FormatString="0"
+                       Value="{Binding State.Overlays.Appear.DurationMs, Mode=TwoWay, Converter={StaticResource Num}}"
+                       ToolTip.Tip="0 = the show's transition time" />
+      </Grid>
+      <TextBlock Classes="hint tip"
+                 Text="Every overlay — the clock, the logo, the message, the weather, the countdown, the PiP, the badge — arrives and leaves this way when it is switched on or off, live or by a TAKE that changes it alone. A TAKE that changes the whole picture carries them in its own transition; a CUT, or the show's transitions off, switches them. 0 ms is the show's transition time." />
+    </StackPanel>
+
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="clock">
     <TextBlock Classes="h2" Text="TIME &amp; DATE" />
     <CheckBox Content="Show clock" IsChecked="{Binding State.Overlays.Clock.Enabled}" />
     <StackPanel IsEnabled="{Binding State.Overlays.Clock.Enabled}">
@@ -43,6 +61,8 @@
       </Grid>
     </StackPanel>
 
+    </StackPanel>
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="logo">
     <TextBlock Classes="h2" Text="LOGO WATERMARK" />
     <CheckBox Content="Show logo (set the file in Branding)" IsChecked="{Binding State.Overlays.Logo.Enabled}" />
     <StackPanel IsEnabled="{Binding State.Overlays.Logo.Enabled}">
@@ -68,6 +88,8 @@
       </Grid>
     </StackPanel>
 
+    </StackPanel>
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="message">
     <TextBlock Classes="h2" Text="MESSAGE" />
     <CheckBox Content="Show message" IsChecked="{Binding State.Overlays.Message.Enabled}" />
     <StackPanel IsEnabled="{Binding State.Overlays.Message.Enabled}">
@@ -145,6 +167,8 @@
       </StackPanel>
     </StackPanel>
 
+    </StackPanel>
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="weather">
     <TextBlock Classes="h2" Text="WEATHER" />
     <CheckBox Content="Show the weather" IsChecked="{Binding State.Overlays.Weather.Enabled}" />
     <Grid ColumnDefinitions="130,*,8,Auto">
@@ -242,6 +266,8 @@
     <TextBlock Classes="hint tip"
                Text="MET Norway's forecast is free the world over, needs no key, and asks only to be credited (the chip's small line) and told who is calling (the contact). Open-Meteo is free for non-commercial use and sells a key for commercial shows. The place search is OpenStreetMap's: a town and a country finds it; a venue it does not know takes its coordinates typed in. A look carries the chip and its view; the place and the source are the show's. The Show panel's drawer, a cue (Weather on / off / the view), WEATHER on the wire and Companion switch it live." />
 
+    </StackPanel>
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="pip">
     <TextBlock Classes="h2" Text="PICTURE-IN-PICTURE (LIVE INSET)" />
     <CheckBox Content="Show a live inset over the content" IsChecked="{Binding State.Overlays.Pip.Enabled}" />
     <StackPanel IsEnabled="{Binding State.Overlays.Pip.Enabled}">
@@ -254,25 +280,33 @@
       <Grid ColumnDefinitions="130,*,8,Auto"
             IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.NdiFeed}}">
         <TextBlock Classes="label" Text="NDI source" />
-        <ComboBox Grid.Column="1" ItemsSource="{Binding NdiSourceOptions}"
+        <ComboBox Grid.Column="1" ItemsSource="{Binding Media.NdiSourceOptions}"
                   SelectedItem="{Binding State.Overlays.Pip.NdiSourceName, Mode=TwoWay}"
                   PlaceholderText="NDI sources…" />
-        <Button Grid.Column="3" Classes="mini" Content="Refresh" Command="{Binding RefreshNdiSourcesCommand}" />
+        <Button Grid.Column="3" Classes="mini" Content="Refresh" Command="{Binding Media.RefreshNdiSourcesCommand}" />
       </Grid>
       <Grid ColumnDefinitions="130,*,8,Auto"
             IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.Capture}}">
         <TextBlock Classes="label" Text="Device" />
-        <ComboBox Grid.Column="1" ItemsSource="{Binding CaptureDeviceOptions}"
+        <ComboBox Grid.Column="1" ItemsSource="{Binding Media.CaptureDeviceOptions}"
                   SelectedItem="{Binding State.Overlays.Pip.CaptureDevice, Mode=TwoWay}"
                   PlaceholderText="Capture devices…" />
-        <Button Grid.Column="3" Classes="mini" Content="Refresh" Command="{Binding RefreshCaptureDevicesCommand}" />
+        <Button Grid.Column="3" Classes="mini" Content="Refresh" Command="{Binding Media.RefreshCaptureDevicesCommand}" />
       </Grid>
+      <TextBlock Classes="hint" TextWrapping="Wrap"
+                 IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.Arcade}}"
+                 Text="This machine's game as the inset, straight from the game loop — the Arcade page runs it; a games break in the corner of the show." />
+      <Button Classes="mini" Content="OPEN ARCADE" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding OpenPageCommand}" CommandParameter="Arcade"
+              IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.Arcade}}" />
       <Grid ColumnDefinitions="130,*"
             IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.Capture}}">
         <TextBlock Classes="label" Text="Format" />
         <ComboBox Grid.Column="1" ItemsSource="{Binding PipCaptureFormat.Options}"
                   SelectedItem="{Binding PipCaptureFormat.Selected, Mode=TwoWay}" HorizontalAlignment="Stretch" />
       </Grid>
+      <CheckBox Margin="0,4,0,0" Content="Low latency (IMAG)" IsChecked="{Binding PipCaptureFormat.LowLatency, Mode=TwoWay}"
+                IsVisible="{Binding State.Overlays.Pip.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:PipSource.Capture}}"
+                ToolTip.Tip="For a camera the room sees beside the speaker (IMAG): the decoder opens the device with no input buffer (the default keeps 80 ms) and no clock smoothing, so a frame reaches the screen as soon as it is decoded. The price: a hitch drops a frame rather than shows it late. Leave it off for a confidence monitor or a feed that must never skip. The Machine page's super-check and the glance line say how old the live picture on the screens is, decoder to frame." />
       <Grid ColumnDefinitions="130,*">
         <TextBlock Classes="label" Text="Position" />
         <ComboBox Grid.Column="1" ItemsSource="{Binding Anchors}"
@@ -317,8 +351,12 @@
                  Text="A second live input (camera, remote feed) in the corner of whatever is showing — its own receiver/decoder, independent of the Media source, on every screen and NDI output. Crop away a slate, a border or a black bar from any side; the inset takes the cropped shape, never squashes. Inset audio is not played." />
     </StackPanel>
 
+    </StackPanel>
+    <StackPanel Classes="form" c:Menus.Kind="overlay" c:Menus.Subject="info">
     <TextBlock Classes="h2" Text="TECH INFO CHIP" />
-    <CheckBox Content="Show sink name, pattern and FPS" IsChecked="{Binding State.Overlays.Info.Enabled}" />
+    <TextBlock Classes="hint tip"
+               Text="The engineer's readout on every output: the sink, its pixels and their shape, the kind of picture, then what Patterns is trying to push down the link — the contract's raster and rate when one is set, else the output's own pixels at the rate asked — and the show's master rate, then the frames it draws against the rate it presents at and the display's refresh (LIMITED BY RENDER CLOCK when the clock cannot keep up). Intent and answer side by side." />
+    <CheckBox Content="Show the sink, its pixels, the kind, what Patterns pushes and the FPS" IsChecked="{Binding State.Overlays.Info.Enabled}" />
     <StackPanel IsEnabled="{Binding State.Overlays.Info.Enabled}">
       <CheckBox Content="Include FPS" IsChecked="{Binding State.Overlays.Info.ShowFps}" />
       <Grid ColumnDefinitions="130,*">
@@ -327,6 +365,7 @@
                   SelectedValue="{Binding State.Overlays.Info.Anchor, Mode=TwoWay}"
                   SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
       </Grid>
+    </StackPanel>
     </StackPanel>
   </StackPanel>
 </UserControl>

@@ -1,9 +1,11 @@
+using Patterns.Devices;
 using System.Text.RegularExpressions;
 using System.Windows.Input;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
 
@@ -42,7 +44,7 @@ public sealed class RelayCommand<T> : ICommand
         _execute = execute;
     }
 
-    public event EventHandler? CanExecuteChanged { add { } remove { } }
+    public event EventHandler? CanExecuteChanged { add { /* always executable: never raised */ } remove { /* never raised */ } }
 
     public bool CanExecute(object? parameter) => true;
 
@@ -56,12 +58,12 @@ public sealed class RelayCommand<T> : ICommand
 /// <summary>One audio output device row with a live selection checkbox.</summary>
 public sealed class AudioDeviceChoice : Patterns.Core.Model.Observable
 {
-    private readonly MainViewModel _vm;
+    private readonly AudioPage _page;
     private bool _isSelected;
 
-    public AudioDeviceChoice(MainViewModel vm, string name, bool selected, string? label = null)
+    public AudioDeviceChoice(AudioPage page, string name, bool selected, string? label = null)
     {
-        _vm = vm;
+        _page = page;
         Name = name;
         Label = label ?? name;
         _isSelected = selected;
@@ -76,11 +78,11 @@ public sealed class AudioDeviceChoice : Patterns.Core.Model.Observable
     /// <summary>The lip-sync offset of this output, ms (Audio page slider): the track, VOGs and stingers on it leave this much later.</summary>
     public int DelayMs
     {
-        get => _vm.State.AudioPlayer.DelayFor(Name);
+        get => _page.State.AudioPlayer.DelayFor(Name);
         set
         {
             if (value == DelayMs) return;
-            _vm.State.AudioPlayer.SetDelay(Name, value);
+            _page.State.AudioPlayer.SetDelay(Name, value);
             Raise(nameof(DelayMs));
         }
     }
@@ -90,7 +92,7 @@ public sealed class AudioDeviceChoice : Patterns.Core.Model.Observable
         get => _isSelected;
         set
         {
-            if (Set(ref _isSelected, value)) _vm.AudioDeviceChanged(this);
+            if (Set(ref _isSelected, value)) _page.DeviceChanged(this);
         }
     }
 }
@@ -149,6 +151,7 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
     private bool _isBlack;
     private bool _isCollapsed;
     private bool _canSend;
+    private bool _isStaged;
     private Patterns.Core.Model.LookConfig? _pendingLook;
 
     public SwitcherTile(MainViewModel vm, string title, string? targetId, IReadOnlyList<string> memberIds,
@@ -156,7 +159,7 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
         bool isLocked = false, string roleBadge = "", string mirrorNote = "", bool isCollapsed = false, string kindWord = "")
     {
         _vm = vm;
-        Title = title;
+        _title = title;
         TargetId = targetId;
         MemberIds = memberIds;
         Size = size;
@@ -177,8 +180,11 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
         CollapseCommand = new RelayCommand(() => IsCollapsed = true);
         ExpandCommand = new RelayCommand(() => IsCollapsed = false);
         ToPreviewCommand = new RelayCommand(() => _vm.LoadTileIntoPreview(this));
-        PgmViewport = Patterns.App.Rendering.PipelineViewport.Monitor(targetId, size, title, previewSide: false);
-        PvwViewport = Patterns.App.Rendering.PipelineViewport.Monitor(targetId, size, title, previewSide: true);
+        TakeHereCommand = new RelayCommand(() => _vm.TakeToTile(this, cut: false));
+        CutHereCommand = new RelayCommand(() => _vm.TakeToTile(this, cut: true));
+        var monitorFps = vm.State.Desk.MonitorFps;                                              // round 79: the miniatures pace to the desk's monitor rate
+        PgmViewport = Patterns.App.Rendering.PipelineViewport.Monitor(targetId, size, title, previewSide: false, monitorFps);
+        PvwViewport = Patterns.App.Rendering.PipelineViewport.Monitor(targetId, size, title, previewSide: true, monitorFps);
     }
 
     /// <summary>The look chosen on the Show panel for this screen alone — sent by SendLookCommand.</summary>
@@ -252,7 +258,7 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
         ? (IsMirror ? MirrorNote : SizeText)
         : IsMirror ? $"{KindWord} {MirrorNote}" : $"{KindWord} · {SizeText}";
 
-    private const string GroupRoute = "Click: SETUP → Screens opens with this screen selected — Role (Main, Confidence, Info, Repeater), whether it follows cues, and Mirror of are set there.";
+    private const string GroupRoute = "Right-click the tile: THIS TILE → Group changes it (Main, Confidence, Info, Repeater). Click: SETUP → Screens opens with this screen selected — whether it follows cues and Mirror of are set there.";
 
     /// <summary>What the foot line means, and where the group is set.</summary>
     public string GroupTip => KindWord switch
@@ -274,6 +280,16 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
     public RelayCommand SendHereCommand { get; }
 
     /// <summary>
+    /// TAKE on the tile (round 63): the preview to this screen alone, with the transition — it becomes
+    /// the screen's own picture (OWN lights up), the programme and every other screen stay, and the
+    /// preview keeps the picture. The same verb as SCREEN n TAKE on the wire and a Companion key.
+    /// </summary>
+    public RelayCommand TakeHereCommand { get; }
+
+    /// <summary>CUT on the tile: the same, instantly.</summary>
+    public RelayCommand CutHereCommand { get; }
+
+    /// <summary>
     /// → PVW: the picture this target shows on air — its own, its source's when it repeats one,
     /// else the program — into the sandboxed preview, to edit and SEND back or TAKE; the air is
     /// untouched.
@@ -290,8 +306,21 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
         private set => Set(ref _canSend, value);
     }
 
-    /// <summary>"PGM", "A · Main wall" or "2 · Stage left".</summary>
-    public string Title { get; }
+    private string _title;
+
+    /// <summary>"PGM", "A · Main wall" or "2 · Stage left". Follows a label typed on the Screens page without the wall being rebuilt.</summary>
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            if (!Set(ref _title, value)) return;
+            PgmViewport = PgmViewport with { Label = value };
+            PvwViewport = PvwViewport with { Label = value };
+            Raise(nameof(PgmViewport));
+            Raise(nameof(PvwViewport));
+        }
+    }
 
     /// <summary>The content target this tile stands for: a screen id, a canvas key (a+b), or null for the program.</summary>
     public string? TargetId { get; }
@@ -309,10 +338,10 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
     public string SizeText => $"{Size.Width}×{Size.Height}";
 
     /// <summary>What is on air for this target (never the sandbox).</summary>
-    public Patterns.App.Rendering.PipelineViewport PgmViewport { get; }
+    public Patterns.App.Rendering.PipelineViewport PgmViewport { get; private set; }
 
     /// <summary>What the next TAKE would put there (the sandbox while it is open, else the same as PGM).</summary>
-    public Patterns.App.Rendering.PipelineViewport PvwViewport { get; }
+    public Patterns.App.Rendering.PipelineViewport PvwViewport { get; private set; }
 
     /// <summary>Screen this tile edits when clicked; null = the program.</summary>
     public string? EditScreenId => IsOwn ? TargetId : null;
@@ -338,7 +367,10 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
     public bool IsSendTarget
     {
         get => _isSendTarget;
-        set => Set(ref _isSendTarget, value);
+        set
+        {
+            if (Set(ref _isSendTarget, value)) _vm.RefreshTakeScope();   // the plan under CUT / TAKE follows the tick at once
+        }
     }
 
     /// <summary>OWN: this target shows its own pattern instead of the program.</summary>
@@ -423,11 +455,22 @@ public sealed class SwitcherTile : Patterns.Core.Model.Observable
         private set => Set(ref _isBlack, value);
     }
 
+    /// <summary>
+    /// Round 78: this tile's PVW holds a picture the audience has not seen — staged by SEND, or edited in
+    /// the preview — and a CUT / TAKE on the tile puts it up. The tile wears PVW while it does.
+    /// </summary>
+    public bool IsStaged
+    {
+        get => _isStaged;
+        private set => Set(ref _isStaged, value);
+    }
+
     /// <summary>Refreshes live state without rebuilding the wall (keeps focus, ticks and MON).</summary>
-    public void RefreshExternal(bool enabled, bool isSelected, bool isOwn, bool isArmed, bool onAir, bool held, bool locked, bool black = false, bool canSend = false)
+    public void RefreshExternal(bool enabled, bool isSelected, bool isOwn, bool isArmed, bool onAir, bool held, bool locked, bool black = false, bool canSend = false, bool staged = false)
     {
         IsBlack = black;
         CanSend = canSend && !IsProgramTile;
+        IsStaged = staged && !IsProgramTile;
         if (_isLocked != locked)
         {
             _isLocked = locked;
@@ -485,17 +528,132 @@ public sealed record SendChoice(string Name, string Group, bool IsPreset, string
     public override string ToString() => Name;
 }
 
+/// <summary>One destination of the routing matrix on the Audio page: its row's settings, and a cell per source.</summary>
+public sealed class RoutingRowVm : Patterns.Core.Model.Observable
+{
+    private string _liveWords = "";
+    private string _meter = "";
+    private string _error = "";
+
+    public RoutingRowVm(AudioDestinationConfig row, string label, bool present)
+    {
+        Row = row;
+        Label = label;
+        Present = present;
+    }
+
+    public AudioDestinationConfig Row { get; }
+
+    /// <summary>The device's or send's name, or the operator's label.</summary>
+    public string Label { get; }
+
+    public bool IsNdi => AudioRouting.IsNdi(Row.Key);
+
+    public string KindWord => IsNdi ? "NDI" : "OUTPUT";
+
+    /// <summary>The machine has this output (or the show runs this send) right now.</summary>
+    public bool Present { get; }
+
+    public System.Collections.ObjectModel.ObservableCollection<RoutingCellVm> Cells { get; } = new();
+
+    /// <summary>The row's line: its trim, delay, VOG mode and what it carries.</summary>
+    public string LiveWords { get => _liveWords; set => Set(ref _liveWords, value); }
+
+    /// <summary>The lane's meter, "−18 dB"; "" for a destination whose sound the desk does not meter.</summary>
+    public string Meter { get => _meter; set => Set(ref _meter, value); }
+
+    /// <summary>What the lane could not do — a device that would not open — or "".</summary>
+    public string Error { get => _error; set => Set(ref _error, value); }
+}
+
+/// <summary>One crosspoint: a source on a destination — on or off, at a level, with the gain it runs at now.</summary>
+public sealed class RoutingCellVm : Patterns.Core.Model.Observable
+{
+    private readonly AudioPage _page;
+    private bool _isOn;
+    private bool _followed;
+    private string _levelText = "";
+    private string _liveText = "";
+
+    public RoutingCellVm(AudioPage page, string destination, AudioSourceInfo source, AudioRouteConfig? route, FollowedRoute? followed = null)
+    {
+        _page = page;
+        Destination = destination;
+        Source = source;
+        _isOn = route is { Enabled: true };
+        _followed = route is null && followed is not null;
+        _levelText = route is null ? "" : Db.Text(route.LevelDb);
+    }
+
+    /// <summary>Round 69: the picture makes this route (a screen that names this output shows this source now) and no row of the operator's names the crosspoint.</summary>
+    public bool Followed { get => _followed; private set => Set(ref _followed, value); }
+
+    public string Destination { get; }
+    public AudioSourceInfo Source { get; }
+    public string Label => Source.Label;
+
+    /// <summary>The colour the source wears — the palette's word for its kind.</summary>
+    public string Hue => Source.Kind switch
+    {
+        RoutedSourceKind.Programme => "pgm",
+        RoutedSourceKind.Screen => "screen",
+        RoutedSourceKind.Preview => "pvw",
+        RoutedSourceKind.Music => "music",
+        RoutedSourceKind.Vog => "vog",
+        RoutedSourceKind.Sting => "sting",
+        _ => "tone",
+    };
+
+    /// <summary>The crosspoint, two-way: ticked puts the source on the destination at its last level (0 dB when new).</summary>
+    public bool IsOn
+    {
+        get => _isOn;
+        set
+        {
+            if (!Set(ref _isOn, value)) return;
+            _page.SetCell(this, value);
+        }
+    }
+
+    /// <summary>The level as text ("−6", "+3"); typing writes the crosspoint.</summary>
+    public string LevelText
+    {
+        get => _levelText;
+        set
+        {
+            if (!Set(ref _levelText, value ?? "")) return;
+            _page.SetCellLevel(this, value ?? "");
+        }
+    }
+
+    /// <summary>The gain the lane runs at now, in dB — "−12 dB" under a VOG; "" while nothing plays there.</summary>
+    public string LiveText { get => _liveText; set => Set(ref _liveText, value); }
+
+    internal void Sync(AudioRouteConfig? route, FollowedRoute? followed = null)
+    {
+        var on = route is { Enabled: true };
+        if (on != _isOn)
+        {
+            _isOn = on;
+            Raise(nameof(IsOn));
+        }
+        Followed = route is null && followed is not null;
+        var text = route is null ? "" : Db.Text(route.LevelDb);
+        if (text != _levelText)
+        {
+            _levelText = text;
+            Raise(nameof(LevelText));
+        }
+    }
+}
+
 public sealed record EnumItem(object Value, string Label)
 {
     public override string ToString() => Label;
 }
 
 /// <summary>One line of the Install page's day: "09:00–17:00 · PROGRAMME · Daytime · look Daytime · NOW".</summary>
-public sealed record InstallRow(string TimeText, string KindText, string Name, string Detail, string State)
-{
-    public bool IsNow => State == "NOW";
-    public bool IsPast => State == "done";
-}
+public sealed record InstallRow(string TimeText, string KindText, string Name, string Detail, string State);
 
 /// <summary>One advisor line on the Admin tab, with its severity colour resolved.</summary>
 public sealed record SuggestionRow(string Title, string Detail, Avalonia.Media.IBrush Dot);
@@ -603,12 +761,19 @@ public sealed record FpsOption(int Value, string Label)
         new(0, "The show's master rate"),
         new(24, "24 fps"), new(25, "25 fps"), new(30, "30 fps"), new(50, "50 fps"), new(60, "60 fps"),
     };
+
+    /// <summary>Round 79: the desk's monitors — the wall's miniatures, the PROGRAM pane, the RUN monitor.</summary>
+    public static readonly FpsOption[] Monitor =
+    {
+        new(0, "Every beat of the display (unlimited)"),
+        new(15, "15 fps"), new(20, "20 fps"), new(25, "25 fps (default)"), new(30, "30 fps"), new(50, "50 fps"), new(60, "60 fps"),
+    };
 }
 
 public static class Lists
 {
     private static string Pretty(string name)
-        => Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])", " ");
+        => Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])", " ", RegexOptions.None, SafeRegex.Timeout);
 
     public static EnumItem[] Of<T>() where T : struct, Enum
         => Enum.GetValues<T>().Select(v => new EnumItem(v, Pretty(v.ToString()))).ToArray();
@@ -662,6 +827,7 @@ public static class Lists
         new(MultiviewSource.Pip, "PiP input"),
         new(MultiviewSource.Clock, "Clock"),
         new(MultiviewSource.Preview, "Preview (what the desk is building)"),
+        new(MultiviewSource.Arcade, "Arcade (this machine's game)"),
     };
 
     public static readonly EnumItem[] GpuPreferences =
@@ -674,7 +840,7 @@ public static class Lists
 
     public static readonly EnumItem[] QualityModes =
     {
-        new(QualityMode.Auto, "Auto — steps the effects down on slow frames, back up when clean"),
+        new(QualityMode.Auto, "Auto — steps the effects down when a second's frames press past the display's budget, back up after thirty clean seconds"),
         new(QualityMode.Full, "Full — never steps down"),
         new(QualityMode.Balanced, "Balanced — locked one level down (70 %)"),
         new(QualityMode.Economy, "Economy — locked two levels down (50 %)"),
@@ -715,9 +881,13 @@ public static class Lists
         new(StingerAfter.Manual, "Hold — I'll TAKE or GO"),
         new(StingerAfter.Next, "GO the next cue"),
         new(StingerAfter.Custom, "A look or cue I name…"),
+        new(StingerAfter.Take, "TAKE the preview — the sting is the transition"),
     };
 
     public static readonly EnumItem[] Anchors = Of<Anchor9>();
+
+    /// <summary>How overlays and layers arrive and leave (round 63).</summary>
+    public static readonly EnumItem[] AppearKinds = Of<AppearKind>();
 
     public static readonly EnumItem[] WeatherViews =
     {
@@ -889,6 +1059,21 @@ public static class Lists
         new(PageServicePick.Page, "A plain web page"),
     };
 
+    /// <summary>How a web page's frames reach the glass (round 68): the look's choice, applied live.</summary>
+    public static readonly EnumItem[] WebSmoothings =
+    {
+        new(Patterns.Core.Media.WebSmoothing.Auto, "Auto — a video smoothed, a live page at once"),
+        new(Patterns.Core.Media.WebSmoothing.Smooth, "Smooth — a few frames of buffer, a regular picture"),
+        new(Patterns.Core.Media.WebSmoothing.LowLatency, "Low latency — the newest frame at once"),
+    };
+
+    /// <summary>How a page's video is played (round 68.6): the browser, or its stream through the native player.</summary>
+    public static readonly EnumItem[] WebPlayVias =
+    {
+        new(Patterns.Core.Media.WebPlayVia.Browser, "Browser — the page as the site drew it"),
+        new(Patterns.Core.Media.WebPlayVia.NativePlayer, "Native player — the stream through libVLC (YouTube, Vimeo; needs yt-dlp)"),
+    };
+
     public static readonly EnumItem[] AudioSources =
     {
         new(AudioSourceKind.None, "No sound — just the motion"),
@@ -917,6 +1102,26 @@ public static class Lists
         new(DeviceLink.Tcp, "TCP — Raspberry Pi, ESP32, a controller on the network"),
         new(DeviceLink.Udp, "UDP — datagrams on the network, no connection"),
         new(DeviceLink.Midi, "MIDI — a control surface: APC40, Launchpad, nanoKONTROL, X-Touch"),
+        new(DeviceLink.Http, "HTTP — a box with a web API: each line is a request (GET /api/play)"),
+    };
+
+    public static readonly EnumItem[] ConfirmLevels =
+    {
+        new(ConfirmLevel.Sent, "Sent — the bytes left this desk (all UDP or MIDI can say)"),
+        new(ConfirmLevel.Delivered, "Delivered — the connection took them, or the box answered at all"),
+        new(ConfirmLevel.Accepted, "Accepted — the box said yes (PJLink OK, Pixera result, an OK line, a 2xx)"),
+        new(ConfirmLevel.Observed, "Observed — asked afterwards, its state is what was asked for"),
+    };
+
+    public static readonly EnumItem[] DeviceProfiles =
+    {
+        new(DeviceProfile.Lines, "Plain lines — a board, a script, a web API: the words go as they are"),
+        new(DeviceProfile.PjLink, "Projector (PJLink) — POWER ON, INPUT HDMI 1, SHUTTER ON"),
+        new(DeviceProfile.Disguise, "Disguise d3 (OSC) — PLAY, STOP, NEXT, CUE 1.2, TRACK name"),
+        new(DeviceProfile.Pixera, "Pixera (JSON-RPC) — TIMELINE name PLAY, CUE timeline cue"),
+        new(DeviceProfile.Osc, "OSC device — /address and its arguments (QLab, Resolume, TouchDesigner…)"),
+        new(DeviceProfile.Companion, "Companion (its TCP API) — PAGE 3, PRESS 2/0/1, VAR name value: the desk drives the Stream Deck"),
+        new(DeviceProfile.ShowBusNode, "Show Bus node (PlayMap) — paired by proof, its verbs with their own receipts, its context on the Eye"),
     };
 
     /// <summary>The starter row sets, by name — what the page's picker offers.</summary>
@@ -950,6 +1155,7 @@ public static class Lists
         new(MediaSource.Capture, "Capture device (HDMI / SDI / webcam)"),
         new(MediaSource.Web, "Web page (inside the engine)"),
         new(MediaSource.Deck, "Deck — a PDF presentation, a page at a time"),
+        new(MediaSource.Arcade, "Arcade — this machine's game, straight from its loop"),
     };
     public static readonly EnumItem[] ParticleShapes = Of<ParticleShape>();
     public static readonly EnumItem[] ParticleEmitters =
@@ -984,6 +1190,7 @@ public static class Lists
         new(LayerSource.Capture, "Capture device (HDMI / SDI / webcam)"),
         new(LayerSource.Screen, "Another screen or canvas"),
         new(LayerSource.Web, "Web page"),
+        new(LayerSource.Arcade, "Arcade — this machine's game"),
     };
 
     public static readonly EnumItem[] ScreenRoles =
@@ -1008,6 +1215,26 @@ public static class Lists
         new(GapAxis.Horizontal, "Horizontal (between rows, at a y)"),
     };
 
+    public static readonly EnumItem[] TwinRoles =
+    {
+        new(TwinRole.Off, "Off — this desk runs alone"),
+        new(TwinRole.Main, "Main — a standby may join and follow this desk"),
+        new(TwinRole.Standby, "Standby — follow a main with the outputs held, ready to take over"),
+    };
+
+    public static readonly EnumItem[] AudienceNetworks =
+    {
+        new(AudienceNetwork.Flat, "Flat — each phone on its own address"),
+        new(AudienceNetwork.VenueNat, "Venue NAT — the phones share one address"),
+    };
+
+    public static readonly EnumItem[] VogModes =
+    {
+        new(AudioVogMode.Duck, "VOG ducks the rest"),
+        new(AudioVogMode.Replace, "VOG replaces the rest"),
+        new(AudioVogMode.Leave, "VOG stays off it"),
+    };
+
     public static readonly EnumItem[] ToneModes =
     {
         new(ToneMode.ChannelIdent, "Channel ident (L pip · R pip-pip)"),
@@ -1025,6 +1252,7 @@ public static class Lists
     {
         new(PipSource.NdiFeed, "NDI feed (network)"),
         new(PipSource.Capture, "Capture device (HDMI / SDI / webcam)"),
+        new(PipSource.Arcade, "Arcade — this machine's game"),
     };
 
     public static readonly EnumItem[] FeedKinds =

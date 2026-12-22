@@ -8,8 +8,9 @@ using Patterns.App.Rendering;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Xunit;
@@ -53,9 +54,44 @@ public sealed class FakeWebSource : IWebSource, IDisposable
     public SKPoint? PointerNorm { get; private set; }
     public DateTime? LastClickUtc { get; private set; }
     public string CurrentUrl { get; private set; }
-    public string Title => "A page";
+
+    /// <summary>Round 96: the page as its browser reads it — black and why (held), and what a Stagewatch window's shell last said.</summary>
+    public bool Withheld { get; set; }
+    public string WithheldWhy { get; set; } = "";
+    public WebShellState? Shell { get; set; }
+
+    public string Title { get; set; } = "A page";
     public double ZoomPct { get; set; } = 100;
     public bool IsMuted { get; set; }
+
+    /// <summary>Round 77: every SetMuted call — muted, and the fade it was given (0 = at once).</summary>
+    public List<(bool Muted, int FadeMs)> MuteCalls { get; } = new();
+
+    public void SetMuted(bool muted, int fadeMs)
+    {
+        MuteCalls.Add((muted, fadeMs));
+        IsMuted = muted;
+    }
+    public bool PreferH264 { get; set; }
+
+    // Round 68: the look's smoothing, the desk's capture plan and the leaving fade, as the engine hands them over.
+    public Patterns.Core.Media.WebSmoothing Smoothing { get; set; } = Patterns.Core.Media.WebSmoothing.Auto;
+    public Patterns.Core.Media.WebCapturePlan? Plan { get; private set; }
+    public int PlansApplied;
+    public double LeftAfter = -1;
+
+    public void ApplyCapture(Patterns.Core.Media.WebCapturePlan plan)
+    {
+        Plan = plan;
+        PlansApplied++;
+    }
+
+    public void BeginLeaving(double fadeSeconds) => LeftAfter = fadeSeconds;
+
+    /// <summary>A stand-in report once a plan has been applied — what a real page's pipeline would say — so STATE's row can be read in a test.</summary>
+    public WebFrameReport FrameReport => Plan is null ? WebFrameReport.None : new WebFrameReport("smooth 2 (67 ms)", 2, 66.7, 4.1, 6.2, 30, 30, 1, 0, 2, 0, 58_060_800, 12);
+
+    public string CaptureWords => Plan is { } p ? p.Words : "";
 
     public void PointerMove(float nx, float ny)
     {
@@ -83,8 +119,40 @@ public sealed class FakeWebSource : IWebSource, IDisposable
     public void PressKey(string key) => Keys.Add(key);
     public string CleanCss { get; set; } = "";
 
+    /// <summary>The output the page's sound was steered to ("" = the machine's default).</summary>
+    public string AudioDevice { get; set; } = "";
+
+    public string AudioRouteNote => AudioDevice.Length == 0 ? "" : $"routed to {AudioDevice} (1 player)";
+
     public void RunScript(string script) => Scripts.Add(script);
-    public void Navigate(string url) => CurrentUrl = url;
+
+    /// <summary>What the page's player answers when asked: the JSON the browser would hand back, doubly encoded as it does; "" for a page with no player.</summary>
+    public string PlayerAnswer { get; set; } = "";
+
+    /// <summary>The player readings asked for — kept apart from <see cref="Scripts"/>, which is what the desk did to the page.</summary>
+    public int Readings { get; private set; }
+
+    public Task<string> RunScriptAsync(string script)
+    {
+        Readings++;
+        return Task.FromResult(PlayerAnswer);
+    }
+
+    /// <summary>The page answers as a YouTube player at a time would.</summary>
+    public void AnswerAsPlayer(double position, double duration = 300, bool paused = false, bool ad = false)
+    {
+        var inner = $"{{\"ok\":true,\"t\":{position.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"d\":{duration.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"paused\":{(paused ? "true" : "false")},\"ad\":{(ad ? "true" : "false")},\"muted\":false}}";
+        PlayerAnswer = System.Text.Json.JsonSerializer.Serialize(inner);
+    }
+
+    /// <summary>Round 89: every address the desk sent the page to, in order (a held page is sent its held address).</summary>
+    public List<string> Navigations { get; } = new();
+
+    public void Navigate(string url)
+    {
+        Navigations.Add(url);
+        CurrentUrl = url;
+    }
     public void GoBack() => Backs++;
     public void GoForward() => Forwards++;
     public void Reload() => Reloads++;
@@ -155,7 +223,7 @@ public class WebAppTests
             vm.State.Web.Url = "https://video.acme-corp.example/embed/abc123";
             vm.State.Web.Service = PageServicePick.YouTube;   // the address does not say; the operator does
             vm.State.Web.Clean = true;
-            vm.PutWebPageOnPatternCommand.Execute(null);
+            vm.Media.PutWebPageOnPatternCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(PatternKind.Media, vm.ActivePattern.Kind);
@@ -275,8 +343,8 @@ public class WebAppTests
             Assert.True(page.Events.Last().X > 0.5f);
             window.PreviewWebRelease(new Point(centre.X + 40, centre.Y));
             Assert.Equal("up", page.Events.Last().Kind);
-            Assert.True(vm.HasWebPage);
-            Assert.Contains("example.com", vm.WebControlsTarget);
+            Assert.True(vm.Media.HasWebPage);
+            Assert.Contains("example.com", vm.Media.WebControlsTarget);
 
             // Hovering tells the page where the pointer is; leaving the page tells it that too; the wheel scrolls.
             Assert.True(window.PreviewWebHover(centre));
@@ -308,7 +376,7 @@ public class WebAppTests
             Assert.True(window.PreviewWebPress(at));
             Assert.Equal("down", other.Events.Last().Kind);
             window.PreviewWebRelease(at);
-            Assert.Contains("other.org", vm.WebControlsTarget);
+            Assert.Contains("other.org", vm.Media.WebControlsTarget);
 
             Assert.True(window.BeginPreviewDrag(at));
             window.MovePreviewDrag(new Point(at.X + 40, at.Y));
@@ -334,32 +402,32 @@ public class WebAppTests
 
             // From the Remote & web page: the typed address becomes the pattern and is remembered.
             vm.State.Web.Url = "schedule.example.org";
-            vm.PutWebPageOnPatternCommand.Execute(null);
+            vm.Media.PutWebPageOnPatternCommand.Execute(null);
             Settle(window);
             Assert.Equal(PatternKind.Media, vm.State.Pattern.Kind);
             Assert.Equal(MediaSource.Web, vm.State.Pattern.Media.Source);
             Assert.Equal("https://schedule.example.org", vm.State.Pattern.Media.WebUrl);
             Assert.Contains("https://schedule.example.org", vm.State.Web.SavedUrls);
             var page = made.Single();
-            Assert.True(vm.HasWebPage);
+            Assert.True(vm.Media.HasWebPage);
 
             // The controls drive the pattern's page until the desk points at another.
-            vm.WebTypedText = "hello";
-            vm.SendWebTextCommand.Execute(null);
+            vm.Media.WebTypedText = "hello";
+            vm.Media.SendWebTextCommand.Execute(null);
             Assert.Equal("hello", Assert.Single(page.Typed));
-            Assert.Equal("", vm.WebTypedText);
-            vm.WebKeyCommand.Execute("Enter");
+            Assert.Equal("", vm.Media.WebTypedText);
+            vm.Media.WebKeyCommand.Execute("Enter");
             Assert.Equal("Enter", Assert.Single(page.Keys));
-            vm.WebBackCommand.Execute(null);
-            vm.WebForwardCommand.Execute(null);
-            vm.WebReloadCommand.Execute(null);
+            vm.Media.WebBackCommand.Execute(null);
+            vm.Media.WebForwardCommand.Execute(null);
+            vm.Media.WebReloadCommand.Execute(null);
             Assert.Equal((1, 1, 1), (page.Backs, page.Forwards, page.Reloads));
 
             // A saved page picked on the Media page becomes the pattern's address; Remember keeps a typed one.
-            vm.SavedWebPick = "https://other.org";
+            vm.Media.SavedWebPick = "https://other.org";
             Assert.Equal("https://other.org", vm.State.Pattern.Media.WebUrl);
             vm.State.Pattern.Media.WebUrl = "third.example";
-            vm.RememberWebUrlCommand.Execute(null);
+            vm.Media.RememberWebUrlCommand.Execute(null);
             Assert.Contains("https://third.example", vm.State.Web.SavedUrls);
 
             // The Media page carries the page block and the controls; the Remote & web page its button.
@@ -375,9 +443,49 @@ public class WebAppTests
             // Without a page anywhere, the controls say so instead of throwing.
             vm.State.Pattern.Media.Source = MediaSource.Image;
             Settle(window);
-            vm.WebTypedText = "x";
-            vm.SendWebTextCommand.Execute(null);
+            vm.Media.WebTypedText = "x";
+            vm.Media.SendWebTextCommand.Execute(null);
             Assert.Contains("No web page", vm.StatusMessage);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Round 76: a YouTube page's player is steered to H.264 while the show says so — the setting is on
+    /// by default, off is the operator's — and a page of any other service is left to its own codecs.
+    /// </summary>
+    [AvaloniaFact]
+    public void AYouTubePagePrefersH264WhileTheShowSaysSoAndAPlainPageNever()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm, _) = b;
+            var pages = FakePages(services);
+            Assert.True(vm.State.Web.PreferH264);
+
+            ShowPage(vm, "https://www.youtube.com/embed/abc123");
+            Dispatcher.UIThread.RunJobs();
+            services.WebIn.Reconcile(services.Bus.Current);
+            Dispatcher.UIThread.RunJobs();
+            var tube = Assert.Single(pages);
+            Assert.True(tube.PreferH264);
+
+            vm.State.Web.PreferH264 = false;
+            Dispatcher.UIThread.RunJobs();
+            services.WebIn.Reconcile(services.Bus.Current);
+            Assert.False(tube.PreferH264);                                              // the operator's choice reaches the page live
+
+            vm.State.Web.PreferH264 = true;
+            ShowPage(vm, "https://boards.example/wayfinding");
+            Dispatcher.UIThread.RunJobs();
+            services.WebIn.Reconcile(services.Bus.Current);
+            Dispatcher.UIThread.RunJobs();
+            var board = pages.Last(p => p.CurrentUrl.Contains("wayfinding", StringComparison.Ordinal));
+            Assert.False(board.PreferH264);                                             // not YouTube: its own codecs
         }
         finally
         {

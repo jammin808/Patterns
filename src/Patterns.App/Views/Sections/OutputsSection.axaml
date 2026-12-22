@@ -3,6 +3,7 @@
              xmlns:vm="using:Patterns.App.ViewModels"
              xmlns:c="using:Patterns.App.Views.Controls"
              xmlns:m="using:Patterns.Core.Model"
+             xmlns:s="using:Patterns.App.Services"
              x:Class="Patterns.App.Views.Sections.OutputsSection"
              Classes="hue-screens"
              x:DataType="vm:MainViewModel">
@@ -19,6 +20,32 @@
     <TextBlock Classes="hint tip"
                Text="PREP is for the day before: add the screens the venue will have, arrange and label them, give each its pattern, type in the NDI and capture names the rig will use, and build every look — all without a display, a camera or a wall attached. Outputs are held closed so nothing can go live by accident. At the venue, switch to SHOW and adopt each planned screen onto the display it turned out to be; everything programmed against it comes with it." />
 
+    <Border Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,4" IsVisible="{Binding HasHotPlug}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h2" Text="A DISPLAY CHANGED" />
+        <TextBlock Classes="label" Text="{Binding HotPlugStatus}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding HotPlugOffers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="s:HotPlugOffer">
+              <StackPanel Spacing="4" Margin="0,4,0,0">
+                <TextBlock Classes="label" Text="{Binding Words}" TextWrapping="Wrap" />
+                <WrapPanel>
+                  <Button Classes="go" Content="{Binding SubstituteLabel}" IsVisible="{Binding CanSubstitute}" Padding="12,6" Margin="0,0,8,4"
+                          ToolTip.Tip="Everything programmed for the missing screen — position, label, pattern, trims, warp, blend and every look that names it — goes onto this display, and it is turned on as the screen was"
+                          Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SubstituteScreenCommand}" CommandParameter="{Binding}" />
+                  <Button Classes="mini" Content="ITS OWN SCREEN" VerticalAlignment="Center" Margin="0,0,0,4"
+                          ToolTip.Tip="This display is a new screen of its own, turned on; the missing screen keeps waiting for its display"
+                          Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OwnScreenCommand}" CommandParameter="{Binding}" />
+                </WrapPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="hint tip"
+                   Text="A display unplugged mid-show leaves its screen waiting — planned, off, everything programmed for it kept. Plug the same display back in and it is recognised, adopted and turned on by itself. A different display connected meanwhile is offered here: as a substitute when its resolution and rate match the missing screen's (or its mode can be forced to), or as a screen of its own." />
+      </StackPanel>
+    </Border>
+
     <TextBlock Classes="h2" Text="PLANNED SCREENS" IsVisible="{Binding PlannedScreenCount, Converter={StaticResource Positive}}" />
     <ItemsControl ItemsSource="{Binding State.Output.Placements}">
       <ItemsControl.ItemTemplate>
@@ -29,7 +56,7 @@
               <Grid ColumnDefinitions="*,8,Auto">
                 <TextBox Grid.Column="0" Watermark="Name (e.g. Main wall)" Text="{Binding CustomLabel}" />
                 <Button Grid.Column="2" Classes="mini" Content="✕" ToolTip.Tip="Remove this planned screen"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemovePlannedScreenCommand}"
+                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Screens.RemovePlannedScreenCommand}"
                         CommandParameter="{Binding}" />
               </Grid>
               <Grid ColumnDefinitions="46,86,4,86,*">
@@ -43,13 +70,13 @@
               </Grid>
               <Grid ColumnDefinitions="*,8,Auto">
                 <ComboBox Grid.Column="0" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).AdoptTargets}"
+                          ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Screens.AdoptTargets}"
                           SelectedValue="{Binding AdoptTargetId, Mode=TwoWay}"
                           SelectedValueBinding="{Binding ScreenId, x:DataType=vm:EditTarget}"
                           PlaceholderText="At the venue: which display is this?" />
                 <Button Grid.Column="2" Classes="chip" Content="Adopt"
                         ToolTip.Tip="Bind this planned screen to the chosen display — position, label, pattern, trims and looks all follow"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).AdoptPlannedScreenCommand}"
+                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Screens.AdoptPlannedScreenCommand}"
                         CommandParameter="{Binding}" />
               </Grid>
             </StackPanel>
@@ -58,8 +85,8 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-      <Button Classes="chip" Content="+ Plan a screen" Command="{Binding AddPlannedScreenCommand}" />
-      <Button Classes="chip" Content="Refresh displays" Command="{Binding RefreshAdoptTargetsCommand}" />
+      <Button Classes="chip" Content="+ Plan a screen" Command="{Binding Screens.AddPlannedScreenCommand}" />
+      <Button Classes="chip" Content="Refresh displays" Command="{Binding Screens.RefreshAdoptTargetsCommand}" />
     </StackPanel>
 
     <TextBlock Classes="h2" Text="FEED SCREENS (NDI SENDS, THE STREAM)" IsVisible="{Binding VirtualScreenCount, Converter={StaticResource Positive}}" />
@@ -97,22 +124,34 @@
     <TextBlock Classes="h2" Text="FRAME RATE" />
     <Grid ColumnDefinitions="130,*">
       <TextBlock Classes="label" Text="Master rate" VerticalAlignment="Center" />
-      <ComboBox Grid.Column="1" ItemsSource="{Binding MasterFpsOptions}"
-                SelectedValue="{Binding MasterFps, Mode=TwoWay}"
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Screens.MasterFpsOptions}"
+                SelectedValue="{Binding Screens.MasterFps, Mode=TwoWay}"
                 SelectedValueBinding="{Binding Value, x:DataType=vm:FpsOption}" />
     </Grid>
     <TextBlock Classes="hint tip"
                Text="The show's frame rate. Every output presents at it — a 30 fps show on 60 Hz displays draws every other refresh, evenly, on one clock — an NDI sender set to 'master' sends at it, and the stream can follow it. Unlimited leaves every display at its own refresh. The selected screen can override it in its settings column." />
+    <CheckBox Content="Follow the displays — never ask a display for more frames than it refreshes" IsChecked="{Binding Screens.FollowDisplays, Mode=TwoWay}" />
+    <TextBlock Classes="label" Text="{Binding Screens.MasterRateWords}" />
+    <TextBlock Classes="hint tip"
+               Text="With the follow on, a display slower than the master rate leads: a 50 Hz TV under a 60 fps show runs the show at 50, the line above says which display and what was set, the log and the Super Check say the same, and the outputs, the NDI 'master' rate, the stream and the tech info chip all read the rate in force. Off holds the set rate; the Super Check then names the display that is over-asked." />
+    <Grid ColumnDefinitions="130,*">
+      <TextBlock Classes="label" Text="Desk monitors" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding MonitorFpsOptions}"
+                SelectedValue="{Binding MonitorFps, Mode=TwoWay}"
+                SelectedValueBinding="{Binding Value, x:DataType=vm:FpsOption}" />
+    </Grid>
+    <TextBlock Classes="hint tip"
+               Text="The rate the desk's own monitors draw at — the wall's miniatures, the PROGRAM pane and the RUN surface's monitor — so they cost the machine less and the outputs get the beats first; the PREVIEW pane, where your hand is, stays at every beat. 25 fps by default; this desk's setting, never the twin's." />
 
     <TextBlock Classes="h2" Text="SELECTED SCREEN" />
     <!-- The selected screen's settings live in the pop-out column beside this page (round 19): the overview keeps its room. -->
-    <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding HasSelection}">
+    <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding Screens.HasSelection}">
       <TextBlock Classes="hint" Text="{Binding PopOutHint}" TextWrapping="Wrap" VerticalAlignment="Center" />
       <Button Grid.Column="2" Classes="mini" Content="SETTINGS ▸" Command="{Binding OpenPopOutCommand}" IsVisible="{Binding !PopOut.IsOpen}"
               ToolTip.Tip="Open the selected screen's settings in the column beside this page" />
     </Grid>
-    <TextBlock Classes="hint" Text="Click a screen in the overview to select it." IsVisible="{Binding !HasSelection}" />
-    <TextBlock Classes="hint" IsVisible="{Binding !HasSelection}" Text="Click a screen tile to select it." />
+    <TextBlock Classes="hint" Text="Click a screen in the overview to select it." IsVisible="{Binding !Screens.HasSelection}" />
+    <TextBlock Classes="hint" IsVisible="{Binding !Screens.HasSelection}" Text="Click a screen tile to select it." />
 
     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
       <Button Classes="chip" Content="Identify screens" Command="{Binding IdentifyCommand}" />

@@ -38,8 +38,8 @@ public class InstallAppTests
     private static LookConfig MakeLook(MainViewModel vm, string name, PatternKind kind)
     {
         vm.ActivePattern.Kind = kind;
-        vm.NewLookName = name;
-        vm.SaveLookCommand.Execute(null);
+        vm.Show.NewLookName = name;
+        vm.Show.SaveLookCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         return LookService.Find(vm.State, name) ?? throw new InvalidOperationException($"look {name} was not saved");
     }
@@ -293,12 +293,5 @@ public class InstallAppTests
         }
     }
 
-    private static int FreePort()
-    {
-        var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        return port;
-    }
+    private static int FreePort() => TestPorts.Free();
 }

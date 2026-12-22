@@ -13,6 +13,11 @@ public sealed partial class MainViewModel
     private readonly Dictionary<string, object?> _pollSeen = new();
     private readonly Stopwatch _tickWatch = new();
     private readonly Stopwatch _areaWatch = new();
+    private readonly TickScheduler _lanes = Lanes();
+    private readonly List<TickScheduler.Area> _notRun = new();
+    private Dictionary<string, Action>? _pollAreas;
+    private (int Built, int Pauses, int LeftToDemand, int Pending) _pagesSeen = (-1, -1, -1, -1);
+    private string _pagesText = "";
     private string _tickSlowestArea = "";
     private double _tickSlowestMs = -1;
     private string _deskTickText = "";
@@ -39,6 +44,11 @@ public sealed partial class MainViewModel
     /// <summary>The STABILITY block's render line: the worst frame of the last minute, the stage that took it and the sink, every sink's average and rate.</summary>
     public string RenderBudgetText { get => _renderBudgetText; private set => Set(ref _renderBudgetText, value); }
 
+    private string _goText = "";
+
+    /// <summary>The STABILITY block's GO line: the press to the first frame every output drew with it, the worst of the last sixty and where its time went.</summary>
+    public string GoText { get => _goText; private set => Set(ref _goText, value); }
+
     /// <summary>The STABILITY block's start-up line: how long this start took to become a desk, phase by phase.</summary>
     public string StartupText { get => _startupText; private set => Set(ref _startupText, value); }
 
@@ -56,57 +66,150 @@ public sealed partial class MainViewModel
     /// <summary>The STABILITY block's line: what the tick costs, its worst minute and the area that took it, what failed.</summary>
     public string DeskTickText { get => _deskTickText; private set => Set(ref _deskTickText, value); }
 
-    /// <summary>The status-timer body, callable directly (tests drive it without waiting on the clock).</summary>
-    public void PollNow() => PollStatus();
+    private string _switchText = "";
+
+    /// <summary>The line under the tick's: what a page switch costs from the press to the frame, the worst of the last sixty and where its time went.</summary>
+    public string SwitchText { get => _switchText; private set => Set(ref _switchText, value); }
+
+    private string _sideEffectsText = "";
+    private string _filesText = "";
+
+    /// <summary>The line under the side effects': what the show's files cost — the autosave's phases on their worker, the recovery record, a show loaded, a sheet imported — and whether anything held the desk.</summary>
+    public string FilesText { get => _filesText; private set => Set(ref _filesText, value); }
+
+    /// <summary>The line under the files': the pages built of the rail's, the slowest build, the warm-up's waits for headroom, and what a small machine left to the click.</summary>
+    public string PagesText { get => _pagesText; private set => Set(ref _pagesText, value); }
+
+    /// <summary>The tick's lanes: which areas run every tick first, which after them, and which take turns under the housekeeping budget.</summary>
+    public TickScheduler PollLanes => _lanes;
+
+    /// <summary>The line under the switch's: what the side effects after an edit cost — the passes, what the change mask let skip, the systems that took the time.</summary>
+    public string SideEffectsText { get => _sideEffectsText; private set => Set(ref _sideEffectsText, value); }
 
     /// <summary>
-    /// One tick a second on the UI thread. Every area is guarded: a status read that throws is
-    /// logged once a minute, counted as a fault, and the areas after it still run — the cue
-    /// schedule, the tallies and the clock never wait on a broken probe. The whole tick is timed,
-    /// with the slowest area inside it, and kept in the budget the Machine page and the
-    /// super-check read.
+    /// The status-timer body, callable directly (tests drive it without waiting on the clock). A
+    /// tick asked for now reads the machine as it is now: the dashboard's facts memo, kept five
+    /// ticks on the timer, is dropped first, so a budget or a tick reset before the call is what
+    /// the poll reads — never the preview's first cold frames from a tick the clock ran earlier.
+    /// </summary>
+    public void PollNow()
+    {
+        _dashboardFacts = null;
+        PollStatus();
+    }
+
+    /// <summary>
+    /// The desk's second in lanes. The critical lane runs every tick, first, whatever the budget:
+    /// the tallies, the health line with the twin and the stage, the screens' ownership beat, the
+    /// run's timing, the install schedule's clock, the resources released, the cue schedule, the
+    /// clock. The steady lane runs every tick after it: the desk's own surfaces that read once a
+    /// second. The housekeeping lane — the metrics and the sparklines, the remote's words, the
+    /// Install page, the pickers' enumeration, the web page's controls, the pages line — runs
+    /// under a budget of a few milliseconds, in turn: what does not fit waits for the next tick
+    /// and runs first then, so a slow enumeration never sits in the same second as a GO.
+    /// </summary>
+    private static TickScheduler Lanes() => new TickScheduler()
+        .Add("tallies", TickLane.Critical)
+        .Add("health", TickLane.Critical)
+        .Add("screens", TickLane.Critical)
+        .Add("run", TickLane.Critical)
+        .Add("install", TickLane.Critical)
+        .Add("sweep", TickLane.Critical)
+        .Add("cues", TickLane.Critical)
+        .Add("clock", TickLane.Critical)
+        .Add("controls", TickLane.Steady)
+        .Add("media", TickLane.Steady)
+        .Add("audio", TickLane.Steady)
+        .Add("quality", TickLane.Steady)
+        .Add("inputs", TickLane.Steady)
+        .Add("switcher", TickLane.Steady)
+        .Add("devices", TickLane.Steady)
+        .Add("desk", TickLane.Steady)
+        .Add("playlist", TickLane.Steady)
+        .Add("places", TickLane.Steady)
+        .Add("machine", TickLane.Housekeeping)
+        .Add("remote", TickLane.Housekeeping)
+        .Add("install page", TickLane.Housekeeping)
+        .Add("pickers", TickLane.Housekeeping)
+        .Add("web", TickLane.Housekeeping)
+        .Add("pages", TickLane.Housekeeping);
+
+    /// <summary>Each area's work by the name the lanes and the budget know it by.</summary>
+    private Dictionary<string, Action> PollAreasByName() => new(StringComparer.Ordinal)
+    {
+        ["tallies"] = RefreshTallies,
+        ["health"] = PollHealth,
+        ["screens"] = PollOwnership,
+        ["run"] = PollRun,
+        ["install"] = PollInstallSchedule,
+        ["sweep"] = SweepRetired,
+        ["cues"] = CheckCues,
+        ["clock"] = PollClock,
+        ["controls"] = PollControls,
+        ["media"] = PollMedia,
+        ["audio"] = PollAudio,
+        ["quality"] = PollQuality,
+        ["inputs"] = Media.RefreshActiveInputs,
+        ["switcher"] = RefreshSwitcherTiles,
+        ["devices"] = PollDevices,
+        ["desk"] = PollDesk,
+        ["playlist"] = PollPlaylist,
+        ["places"] = PollPlaces,
+        ["machine"] = PollAdmin,
+        ["remote"] = PollRemote,
+        ["install page"] = PollInstall,
+        ["pickers"] = PollPickers,
+        ["web"] = Media.RefreshWebControls,
+        ["pages"] = PollPages,
+    };
+
+    /// <summary>
+    /// One tick a second on the UI thread, lane by lane. Every area is guarded: a status read
+    /// that throws is logged once a minute, counted as a fault, and the areas after it still run
+    /// — the cue schedule, the tallies and the clock never wait on a broken probe. The whole tick
+    /// is timed, with the slowest area inside it, and the housekeeping lane's cost and carry-over
+    /// with it, all kept in the budget the Machine page and the super-check read.
     /// </summary>
     private void PollStatus()
     {
+        _pollAreas ??= PollAreasByName();
         _tickWatch.Restart();
         _tickSlowestArea = "";
         _tickSlowestMs = -1;
         _statusTicks++;
-        Guard("controls", PollControls);
-        Guard("media", PollMedia);
-        Guard("audio", PollAudio);
-        Guard("tallies", RefreshTallies);
-        Guard("health", PollHealth);
-        Guard("screens", PollOwnership);
-        Guard("quality", PollQuality);
-        Guard("machine", PollAdmin);
-        Guard("inputs", RefreshActiveInputs);
-        Guard("switcher", RefreshSwitcherTiles);
-        Guard("run", PollRun);
-        Guard("remote", PollRemote);
-        Guard("devices", PollDevices);
-        Guard("install", PollInstall);
-        Guard("desk", PollDesk);
-        Guard("sweep", SweepRetired);
-        Guard("cues", CheckCues);
-        Guard("playlist", PollPlaylist);
-        Guard("pickers", PollPickers);
-        Guard("web", RefreshWebControls);
-        Guard("clock", PollClock);
-        Guard("places", PollPlaces);
+        foreach (var area in _lanes.Critical) Guard(area.Name, _pollAreas[area.Name]);
+        foreach (var area in _lanes.Steady) Guard(area.Name, _pollAreas[area.Name]);
+        var spent = 0.0;
+        _notRun.Clear();
+        foreach (var area in _lanes.HousekeepingOrder())
+        {
+            if (!TickScheduler.Fits(spent, _lanes.BudgetMs))
+            {
+                _notRun.Add(area);                                                   // next tick, first
+                continue;
+            }
+            spent += Guard(area.Name, _pollAreas[area.Name]);
+        }
+        var carried = _lanes.Settle(_notRun);
+        _services.DeskTick.RecordHousekeeping(spent, carried);
         _services.DeskTick.Record(_tickWatch.Elapsed.TotalMilliseconds, _tickSlowestArea, _tickSlowestMs);
         DeskTickText = _services.DeskTick.Describe();
+        SwitchText = _services.Switches.Describe();
+        SideEffectsText = _services.Reconciles.Describe();
+        FilesText = _services.Files.Describe();
         RenderBudgetText = FrameBudgets.Describe(ShowClock.Seconds);
+        GoText = _services.CueStack.GoClock.Describe();
         StartupText = _services.Startup.Describe();
         RuntimeText = $"Runtime {RuntimeName} · garbage collector {ShowGc.Describe()}.";
     }
 
     /// <summary>
-    /// Runs one area of the tick and times it. An area that throws is carried past: the fault is
-    /// counted, and logged (with the health line told) once a minute per area so a probe that
-    /// fails every second reads as one story, not three thousand lines an hour.
+    /// Runs one area of the tick and times it; returns what it cost, ms. An area that throws is
+    /// carried past: the fault is counted, and logged (with the health line told) once a minute
+    /// per area so a probe that fails every second reads as one story, not three thousand lines
+    /// an hour.
     /// </summary>
-    private void Guard(string area, Action work)
+    private double Guard(string area, Action work)
     {
         _areaWatch.Restart();
         try
@@ -131,6 +234,20 @@ public sealed partial class MainViewModel
             _tickSlowestMs = ms;
             _tickSlowestArea = area;
         }
+        return ms;
+    }
+
+    /// <summary>
+    /// The pages line, remade only when a page was built or the warm-up moved: counting the
+    /// window's pages walks its logical tree, which is not a thing to do every second.
+    /// </summary>
+    private void PollPages()
+    {
+        if (_services.MainWindow is not { } window) return;
+        var key = (Views.Controls.LazyPage.BuildTimes.Count, Views.Controls.LazyPage.WarmUpPauses, Views.Controls.LazyPage.WarmUpLeftToDemand, Views.Controls.LazyPage.WarmUpPending);
+        if (key == _pagesSeen) return;
+        _pagesSeen = key;
+        PagesText = Views.Controls.LazyPage.Words(window);
     }
 
     /// <summary>Raises a computed property only when its value moved since the last tick — a bound TextBlock re-reads nothing otherwise.</summary>
@@ -153,46 +270,44 @@ public sealed partial class MainViewModel
         NdiStatus = active > 0
             ? $"{active} sender{(active == 1 ? "" : "s")} active"
             : NdiRuntimeFound ? "Off" : "Runtime not found";
-        PlaylistStatus = _services.Playlist.Status;
+        Media.PollStatus();
         FeedStatus = _services.Feeds.Status;
         WeatherStatus = _services.Weather.Status;
         RaiseIfChanged(nameof(WeatherCoordinatesText), WeatherCoordinatesText);
         RaiseIfChanged(nameof(DirectOutputSummary), DirectOutputSummary);
-        RefreshCropSummary();
-        RefreshDeck();
         SyncVirtualScreens();
     }
 
     private void PollAudio()
     {
-        ToneStatus = _services.Audio.Status;
-        AudioPlayerStatus = _services.AudioPlayer.Status;
-        SyncStatus = BuildSyncStatus();
-        StingerStatus = _services.Stingers.Status;
-        RefreshStingerGroups();
-        RefreshAfterChoices();
-        StingerHolding = _services.Stingers.Holding;
-        StingerHoldText = StingerHolding ? $"'{_services.Stingers.HoldName}' is holding the screens." : "";
-        SpotifyStatus = _services.Spotify.Status;
-        SpotifyAccountText = _services.Spotify.AccountText;
-        SpotifyNowPlaying = _services.Spotify.NowPlaying;
-        if (!ReferenceEquals(_spotifyDevicesSeen, _services.Spotify.Devices)) RefreshSpotifyDevices();       // CONNECT filled them in
-        if (!ReferenceEquals(_spotifyPlaylistsSeen, _services.Spotify.Playlists)) RefreshSpotifyPlaylists();
-        if (!ReferenceEquals(_spotifyTracksSeen, _services.Spotify.Tracks) ||
-            !ReferenceEquals(_spotifySearchSeen, _services.Spotify.SearchHits) ||
-            SpotifyBrowseStatus != _services.Spotify.BrowseStatus)
-        {
-            RefreshSpotifyBrowse();
-        }
-        RefreshLookMusicChoices(); // a renamed or added entry, a loaded show
-        FractalAudioStatus = _services.Analyser.Status;
-        if (ActivePattern.Kind is PatternKind.Fractal or PatternKind.Reactive) RefreshAudioCaptureDevices();
+        Audio.Poll();
+        Music.Poll();
     }
 
     private void PollHealth()
     {
         var watch = _services.Beacon.WatchText;
+        _services.Twin.Poll(); // the marker a standby on this machine leaves when it takes the show
+        PollNodes();           // the beacons onto the Nodes page and the rail's foot
+        PollEye();             // the God's Eye's facts, rebuilt when they moved; the rail's EYE foot
+        PollStage();           // the stage timer's line and the receipts
+        PollArcade();          // the arcade node's words, its picture's status and its board
+        PollPlay();            // the room's clock (a quiz closing itself), its queue to the assistant, its words
+        var twin = _services.Twin.HealthWords;
+        if (twin.Length > 0) watch = watch.Length > 0 ? twin + " · " + watch : twin;
+        var missing = _services.HotPlug.HealthWords;   // a screen without its display leads the line: the room is short a picture
+        if (missing.Length > 0) watch = watch.Length > 0 ? missing + " · " + watch : missing;
+        var held = _services.ShowLock.HealthWords;
+        if (held.Length > 0) watch = watch.Length > 0 ? held + " · " + watch : held;
+        var device = _services.Devices.HealthWords;   // the last box that said no, until it answers again
+        if (device.Length > 0) watch = watch.Length > 0 ? watch + " · " + device : device;
+        PollRigDay();          // the show-ready facts every two seconds, the quest, the game's words — when the games are on
+        var ready = _services.RigDay.ReadyWords;
         HealthText = watch.Length > 0 ? $"{HealthMonitor.Summary(DateTime.UtcNow)} · {watch}" : HealthMonitor.Summary(DateTime.UtcNow);
+        if (ready.Length > 0) HealthText += " · " + ready;
+        TwinStatus = _services.Twin.Status;
+        _services.ShowLock.Tick();   // new audio sessions muted, the foreground watched, the pending restart read
+        ShowLockStatus = _services.ShowLock.Status;
         StreamStatus = _services.Stream.Status;
         StreamHealth = _services.Stream.Health;
         var beacon = _services.Beacon;
@@ -211,10 +326,15 @@ public sealed partial class MainViewModel
     private void PollOwnership()
     {
         _services.Ownership.Tick();
+        _services.PollHandover();   // round 76: a replacement that never asked is given up on, and the desk says so
+        _services.RetryListeners(); // round 77: a wire, twin or beacon port held at the start is asked for again
+        _services.PollPrimary();    // round 78: a second desk on the folder takes it over the moment the first has gone
         var live = _services.Outputs.IsLive;
         var took = _services.Takeover;
+        var trouble = _services.Ownership.Trouble;
         ScreensOwnedText = live
             ? $"The screens are this desk's: {OutputOwnership.TargetWords(_services.Outputs.LiveTargetNames())} live under pid {Environment.ProcessId}."
+              + (trouble.Length > 0 ? " " + trouble : "")
             : took.Words.Length > 0
                 ? took.Words
                 : "The outputs are closed — no screen is this desk's.";
@@ -223,7 +343,7 @@ public sealed partial class MainViewModel
     private void PollRun()
     {
         Run.Tick();
-        RefreshVideoClock();
+        Show.RefreshVideoClock();
         var progression = ProgressionText;
         if (progression != _progressionSeen)
         {
@@ -234,10 +354,47 @@ public sealed partial class MainViewModel
 
     private void PollRemote()
     {
-        RemoteStatus = State.Control.Enabled
-            ? $"Remote: {_services.Control.RemoteUrls().Skip(1).FirstOrDefault() ?? _services.Control.RemoteUrls()[0]}"
-            : "Remote control off.";
+        RemoteStatus = !State.Control.Enabled ? "Remote control off."
+            : _services.Control.BindProblem.Length > 0 ? $"Remote: closed — {_services.Control.BindProblem}."     // round 85: never every interface by mistake
+            : _services.Control.StartFault is { } fault ? $"Remote: closed — {fault.Words}"                      // never an address nothing answers on
+            : $"Remote: {_services.Control.RemoteUrls().Skip(1).FirstOrDefault() ?? _services.Control.RemoteUrls()[0]}";
         OscStatus = _services.Osc.StatusLine;
+        CompanionText = CompanionStrip();
+        TlsText = TlsLine();
+    }
+
+    private string _tlsText = "";
+
+    /// <summary>Round 88: the Remote page's HTTPS line — the certificate's fingerprint, how its key is kept, and the connections that used it, the wire's among them (Show Bus 1.3 §13.8.5).</summary>
+    public string TlsText { get => _tlsText; private set => Set(ref _tlsText, value); }
+
+    private string TlsLine()
+    {
+        var tls = _services.Kernel.Tls;
+        if (tls.Fingerprint.Length == 0) return "HTTPS: off — " + (tls.Problem.Length > 0 ? tls.Problem : "no certificate yet.");
+        // Show Bus 1.3 §13.8.5: the wire's port serves the same certificate — said only while the wire listens (remote control on,
+        // its bind an address, its last start not failed), as the Super Check's Wire TLS row is.
+        var wire = _services.Kernel.WireDoors;
+        var wireListens = State.Control.Enabled && _services.Control.BindProblem.Length == 0 && !_services.Control.StartFailed;
+        return $"HTTPS on the same port as the web remote · certificate {TlsFingerprint.Short(tls.Fingerprint)} ({tls.Protection}) · {_services.Control.TlsConnections} connection(s) over TLS since start · /tls says how to trust it"
+               + (wireListens ? $" · the wire on port {State.Control.TcpPort} too, TLS or plain by the first byte: {wire.OverTls} over TLS, {wire.Plain} plain" : "");
+    }
+
+    private string _companionText = "";
+
+    /// <summary>The Remote page's COMPANION strip: this desk on the network, the decks connected, the Companions heard.</summary>
+    public string CompanionText { get => _companionText; private set => Set(ref _companionText, value); }
+
+    private string CompanionStrip()
+    {
+        var mdns = _services.Kernel.Mdns;
+        var instance = mdns.Advert?.InstanceLabel ?? mdns.Build().InstanceLabel;
+        return string.Join("\n",
+            CompanionWords.AnnounceLine(State.Control.Enabled, State.Control.Announce, mdns.Status, instance),
+            CompanionWords.DecksLine(_services.Control.Decks),
+            CompanionWords.HeardLine(mdns.Companions))
+            // Show Bus 1.3 §13.16.5: the app links LINK verified are named apart from the decks, never counted among them.
+            + (AcceptorWords.Line(_services.Control.AppLinkList) is { Length: > 0 } links ? "\n" + links + " (Nodes page, APP LINKS)" : "");
     }
 
     private void PollDesk()
@@ -247,7 +404,7 @@ public sealed partial class MainViewModel
             _reviewSeen = _services.Bus.ReviewOnMultiview; // a remote flipped it: the desk's toggles follow
             Raise(nameof(ReviewOnMultiview));
         }
-        if (_selectedPlacement is { Gaps.Count: > 0 }) RaiseIfChanged(nameof(GapSummary), GapSummary); // a gap row edited in place: the words follow
+        Screens.Poll();                                                               // a gap row edited in place: the words follow
         ObserveWalkChecks();                                                          // a walkthrough step ticks itself as the desk does the work
         if (_frozenSeen != _services.Bus.Frozen)
         {
@@ -266,8 +423,13 @@ public sealed partial class MainViewModel
     private void SweepRetired()
     {
         _services.Video.SweepRetired();
+        _services.Video.ApplyResumes();   // round 76: a clip mounted again after a restart moves to where it would be by now
+        _services.WritePlayhead();        // round 76: where every clip and the music are, for the next restart to resume from
         _services.NdiIn.SweepRetired();
         _services.WebIn.SweepRetired();
+        _services.WebIn.Poll();
+        _services.AudioGraph?.Poll();   // a show that loads with the matrix on gets its lanes without waiting for a press
+        _services.ArcadeIn.SweepRetired();
     }
 
     private void PollPlaylist()
@@ -278,21 +440,14 @@ public sealed partial class MainViewModel
         {
             item.IsNowPlaying = nowPath is not null && string.Equals(item.Path, nowPath, StringComparison.OrdinalIgnoreCase);
         }
-        RaisePlaylistSection(onlyOnChange: true);
+        Media.RaisePlaylistSection(onlyOnChange: true);
     }
 
     private void PollPickers()
     {
         // Keep pick lists warm while their panels are in use (NDI discovery is push-based
         // and cheap to read; capture enumeration is COM, so on demand + first need only).
-        if (ActivePattern.Media.Source == MediaSource.NdiFeed && ++_ndiPollTick % 3 == 0)
-        {
-            RefreshNdiSources(quiet: true);
-        }
-        if (ActivePattern.Media.Source == MediaSource.Capture && !_captureListLoaded)
-        {
-            RefreshCaptureDevices(quiet: true);
-        }
+        Media.PollPickers();
         // The Format pickers follow their device; a refresh is free while the device is unchanged.
         if (ActivePattern.Media.Source == MediaSource.Capture) CaptureFormat.Refresh();
         if (State.Overlays.Pip.Enabled && State.Overlays.Pip.Source == PipSource.Capture) PipCaptureFormat.Refresh();
@@ -323,7 +478,7 @@ public sealed partial class MainViewModel
         Raise(nameof(IsSandboxActive));
         Raise(nameof(CanvasInfo));
         Raise(nameof(ShowCanvasPanel));
-        Raise(nameof(InputNickname));
+        Media.RaiseInputNickname();
         RaiseArrangement();
         Raise(nameof(IsBlackout)); // Space, Shift+F8, a remote or an output-window key moved it
         RefreshSwitcherTiles(); // tally: blackout, a screen switched, the sandbox opened or closed
@@ -351,6 +506,8 @@ public sealed partial class MainViewModel
         Raise(nameof(PlannedScreenCount));
         Raise(nameof(VirtualScreenCount));
         Raise(nameof(PrepSummary));
+        HotPlugStatus = _services.HotPlug.Status;
+        Raise(nameof(HasHotPlug));
     }
 
     public bool IsLive => _services.Outputs.IsLive;

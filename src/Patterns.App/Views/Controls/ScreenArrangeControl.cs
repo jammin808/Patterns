@@ -1,3 +1,5 @@
+using System.Globalization;
+using Patterns.Core.Geometry;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,7 +12,7 @@ using Patterns.App.Rendering;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 
@@ -22,6 +24,7 @@ namespace Patterns.App.Views.Controls;
 /// Drag a screen flush against another to join them into one canvas; drag it away to split.
 /// Click selects; the detail strip below the control edits the selection.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "An Avalonia control: the guard opens on attach and closes on detach; the visual tree owns the lifetime.")]
 public sealed class ScreenArrangeControl : Control
 {
     private const double MaxViewScale = 0.22;
@@ -49,7 +52,10 @@ public sealed class ScreenArrangeControl : Control
     public ScreenArrangeControl()
     {
         ClipToBounds = true;
-        _animTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        // Round 67.7: a right-click on a screen opens its menu — the same as its wall tile's (group, lock, preview, TAKE).
+        Menus.SetKind(this, "screen");
+        Menus.SetSubjectAt(this, PlacementAt);
+        _animTimer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render);
         _animTimer.Tick += (_, _) =>
         {
             if (AnyTileAnimated()) InvalidateVisual();
@@ -146,7 +152,7 @@ public sealed class ScreenArrangeControl : Control
 
         // Grouping over ENABLED screens at their committed (or previewed) positions.
         var enabledArr = entries.Where(x => x.P.Enabled)
-            .Select(x => new ArrangedScreen(x.P.ScreenId, x.Rect, x.P.BlendAuto))
+            .Select(x => new ArrangedScreen(x.P.ScreenId, x.Rect.ToRaster(), x.P.BlendsOverlaps))
             .ToList();
         var groups = ScreenLayout.Groups(enabledArr);
         var groupIndexOf = new Dictionary<string, (int Index, int Size)>();
@@ -172,7 +178,7 @@ public sealed class ScreenArrangeControl : Control
             var view = new Rect(offX + rect.Left * scale, offY + rect.Top * scale, rect.Width * scale, rect.Height * scale);
             var (gi, gs) = p.Enabled && groupIndexOf.TryGetValue(p.ScreenId, out var g) ? g : (-1, 1);
             viewports.TryGetValue(p.ScreenId, out var vp);
-            tiles.Add(new Tile(p, info, rect, view, p == _vm.SelectedPlacement, gi, gs, p.Enabled ? vp : null, numberOf[p.ScreenId]));
+            tiles.Add(new Tile(p, info, rect, view, p == _vm.Screens.SelectedPlacement, gi, gs, p.Enabled ? vp : null, numberOf[p.ScreenId]));
         }
 
         var outlines = new List<(Rect, string, int)>();
@@ -360,7 +366,7 @@ public sealed class ScreenArrangeControl : Control
             }
 
             // Number badge + caption.
-            DrawBadge(c, tile.Number.ToString(), r.Left + 14, r.Top + 14, borderColor);
+            DrawBadge(c, tile.Number.ToString(CultureInfo.InvariantCulture), r.Left + 14, r.Top + 14, borderColor);
             var caption = $"{tile.Info.Label} · {tile.Arranged.Width}×{tile.Arranged.Height}";
             DrawCentered(c, caption, r.MidX, r.Bottom + 11, 11, new SKColor(0xC8, 0xD0, 0xDC));
         }
@@ -404,6 +410,9 @@ public sealed class ScreenArrangeControl : Control
 
     // ---- interaction --------------------------------------------------------
 
+    /// <summary>The screen drawn under a point, for the right-click menu; null over the floor.</summary>
+    private ScreenPlacement? PlacementAt(Point pos) => BuildView()?.Tiles.LastOrDefault(t => t.View.Contains(pos))?.Placement;
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -415,7 +424,13 @@ public sealed class ScreenArrangeControl : Control
         var hit = view.Tiles.LastOrDefault(t => t.View.Contains(pos));
         if (hit is null) return;
 
-        _vm.SelectedPlacement = hit.Placement;
+        _vm.Screens.SelectedPlacement = hit.Placement;
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            // The menu's press: the screen is selected for it, and nothing starts to move.
+            InvalidateVisual();
+            return;
+        }
         _dragPlacement = hit.Placement;
         _dragStartRect = hit.Arranged;
         _dragPreview = hit.Arranged;
@@ -449,12 +464,12 @@ public sealed class ScreenArrangeControl : Control
         {
             if (t.Placement == _dragPlacement) continue;
             others.Add(t.Arranged);
-            if (t.Placement.Enabled) enabledOthers.Add(new ArrangedScreen(t.Placement.ScreenId, t.Arranged, t.Placement.BlendAuto));
+            if (t.Placement.Enabled) enabledOthers.Add(new ArrangedScreen(t.Placement.ScreenId, t.Arranged.ToRaster(), t.Placement.BlendsOverlaps));
         }
 
         var threshold = Math.Max(12, (int)(18 / view.Scale));
-        _dragPreview = ScreenLayout.Snap(moving, others, threshold);
-        var preview = new ArrangedScreen(_dragPlacement.ScreenId, _dragPreview, _dragPlacement.BlendAuto);
+        _dragPreview = ScreenLayout.Snap(moving.ToRaster(), others.Select(r => r.ToRaster()).ToList(), threshold).ToSk();
+        var preview = new ArrangedScreen(_dragPlacement.ScreenId, _dragPreview.ToRaster(), _dragPlacement.BlendsOverlaps);
         _snapConnected = _dragPlacement.Enabled &&
                          enabledOthers.Any(o => ScreenLayout.Connected(preview, o));
         InvalidateVisual();
@@ -472,14 +487,19 @@ public sealed class ScreenArrangeControl : Control
             var tiles = view?.Tiles.Where(t => t.Placement != _dragPlacement).ToList() ?? new List<Tile>();
             // An overlap is a mistake — unless a blending projector is involved on both sides of
             // it: then the overlap is the blend zone, and the drop is exactly what was meant.
-            var overlapped = tiles.Where(t => ScreenLayout.OverlapsAny(_dragPreview, new[] { t.Arranged })).ToList();
+            var overlapped = tiles.Where(t => ScreenLayout.OverlapsAny(_dragPreview.ToRaster(), new[] { t.Arranged.ToRaster() })).ToList();
             var allowed = overlapped.Count == 0 ||
-                          _dragPlacement.BlendAuto ||
-                          overlapped.All(t => t.Placement.BlendAuto);
+                          _dragPlacement.BlendsOverlaps ||
+                          overlapped.All(t => t.Placement.BlendsOverlaps);
             if (allowed)
             {
-                _dragPlacement.X = _dragPreview.Left;
-                _dragPlacement.Y = _dragPreview.Top;
+                var placement = _dragPlacement;
+                var preview = _dragPreview;
+                _vm.Services.BulkEdit(() =>
+                {
+                    placement.X = preview.Left;
+                    placement.Y = preview.Top;
+                });
             }
         }
 

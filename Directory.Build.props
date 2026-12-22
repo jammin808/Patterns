@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
-    <!-- The runtime every project targets: .NET 10 (LTS). An older SDK still builds and tests the
-         tree with `-p:PatternsTfm=net8.0` until .NET 10 is installed; CI and the published exe
-         are .NET 10. -->
+    <!-- The runtime every project targets: .NET 10 (LTS). The SDK that builds it is the one
+         global.json names (patch updates only); `-p:PatternsTfm=net8.0` is meant to target .NET 8
+         from that SDK. CI and the published exe are .NET 10. -->
     <PatternsTfm Condition="'$(PatternsTfm)' == ''">net10.0</PatternsTfm>
     <LangVersion>12</LangVersion>
     <Nullable>enable</Nullable>
@@ -11,8 +11,31 @@
     <Version>1.0.0</Version>
     <Authors>jammin808</Authors>
     <Product>Patterns</Product>
-    <Copyright>© 2026 jammin808 — MIT License</Copyright>
+    <Copyright>© 2026 jammin808</Copyright>
     <InvariantGlobalization>false</InvariantGlobalization>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
   </PropertyGroup>
+
+  <!-- Round 70: the analyzers as fences. The SDK's rules, Sonar's, the threading analyzers and a banned-API
+       list run in every build; .editorconfig at the root names each rule that fails the build and why, and
+       BannedSymbols.txt the APIs the desk never calls. TreatWarningsAsErrors above makes a fence a stop. -->
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.34.0.3385" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.7.23" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Link="BannedSymbols.txt" Visible="false" Condition="!$(MSBuildProjectName.EndsWith('.Tests'))" />
+  </ItemGroup>
+
+  <!-- Every suite's temporary files are its run's own, and its last test fails on any a test left behind
+       (tests/Shared/TempRun.cs): the helper is compiled into each *.Tests project, and its collection orderer
+       runs that fence after every other test of the suite. An allocation fence reads its window through
+       tests/Shared/ThreadBytes.cs, compiled in beside it, so no other thread's collection moves the count. -->
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TempRun.cs" Link="TempRun.cs" Visible="false" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/ThreadBytes.cs" Link="ThreadBytes.cs" Visible="false" />
+    <AssemblyAttribute Include="Xunit.TestCollectionOrdererAttribute">
+      <_Parameter1>Patterns.Tests.TempFenceLast</_Parameter1>
+      <_Parameter2>$(MSBuildProjectName)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

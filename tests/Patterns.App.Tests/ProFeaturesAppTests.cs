@@ -107,11 +107,13 @@ public class ProFeaturesAppTests
             services.Store.Save(vm.State);
             vm.State.Name = "Show B";
             services.Store.Save(vm.State);
-            vm.RefreshBackups();
-            Assert.NotEmpty(vm.BackupChoices);
-            Assert.Contains("earlier version", vm.BackupsSummary);
-            vm.SelectedBackup = vm.BackupChoices.Last();   // the oldest timed version: the show as it was named A
-            vm.RestoreBackupCommand.Execute(null);
+            vm.Show.RefreshBackups();
+            Assert.NotEmpty(vm.Show.BackupChoices);
+            Assert.Contains("earlier version", vm.Show.BackupsSummary);
+            // The newest timed version is the show as it was named A whatever the autosave did meanwhile
+            // (an autosave that landed before the first save leaves an older, unnamed version behind it).
+            vm.Show.SelectedBackup = vm.Show.BackupChoices.First(c => !c.Label.StartsWith("The previous save", StringComparison.Ordinal));
+            vm.Show.RestoreBackupCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("Show A", vm.State.Name);
             Assert.StartsWith("Show restored", vm.StatusMessage);

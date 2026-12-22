@@ -1,17 +1,20 @@
+using Patterns.Core.Geometry;
 using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
-using Patterns.Core.Ndi;
-using Patterns.Core.Particles;
+using Patterns.Ndi;
+using Patterns.Rendering.Particles;
 using Patterns.Core.Media;
-using Patterns.Core.Rendering;
+using Patterns.Rendering.Media;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
 
@@ -285,8 +288,28 @@ public sealed partial class MainViewModel
         "beacon-on" => State.Watchdog.BeaconEnabled || State.Watchdog.BeaconListen,
         "multiview-present" => State.Multiviews.Count > 0 || State.Pattern.Kind == PatternKind.Multiview
             || State.Independent.Any(a => a.Pattern.Kind == PatternKind.Multiview),
+        // Round 65.10: the commissioning flow's stages — green in the report is done.
+        "commission-discover" => CommissionDone(CommissionStage.Discover),
+        "commission-assign" => CommissionDone(CommissionStage.Assign),
+        "commission-contract" => CommissionDone(CommissionStage.Contract),
+        "commission-capability" => CommissionDone(CommissionStage.Capability),
+        "commission-output" => CommissionDone(CommissionStage.OutputTest),
+        "commission-verify" => CommissionDone(CommissionStage.Verify),
+        "commission-known-good" => CommissionDone(CommissionStage.KnownGood),
         _ => null,
     };
+
+    private bool CommissionDone(CommissionStage stage)
+    {
+        try
+        {
+            return _services.Actions.CommissioningReport().Lines.FirstOrDefault(l => l.Stage == stage)?.Light == CheckLight.Green;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     public string GroupSummary
     {
@@ -322,40 +345,8 @@ public sealed partial class MainViewModel
     private void RaiseArrangement()
     {
         Raise(nameof(GroupSummary));
-        Raise(nameof(SelectedIsGrouped));
-        Raise(nameof(BlendReadback));
+        Screens.RaiseArrangement();
     }
 
-    private void RaiseSelection()
-    {
-        Raise(nameof(HasSelection));
-        Raise(nameof(SelectedScreenTitle));
-        Raise(nameof(SelectedEnabled));
-        Raise(nameof(SelectedUseCustom));
-        Raise(nameof(SelectedIsGrouped));
-        Raise(nameof(GroupSummary));
-        Raise(nameof(SelectedRotation));
-        Raise(nameof(SelectedBrightness));
-        Raise(nameof(SelectedGamma));
-        Raise(nameof(SelectedTrimR));
-        Raise(nameof(SelectedTrimG));
-        Raise(nameof(SelectedTrimB));
-        Raise(nameof(SelectedScreenLabel));
-        Raise(nameof(SelectedCanvasName));
-        Raise(nameof(SelectedIsInCanvas));
-        Raise(nameof(SelectedFpsOverride));
-        Raise(nameof(SelectedIsDisplay));
-        Raise(nameof(SelectedDirectOutput));
-        Raise(nameof(DirectOutputStatus));
-        Raise(nameof(SelectedRole));
-        Raise(nameof(SelectedFollowsCues));
-        Raise(nameof(SelectedMirrorOf));
-        RebuildMirrorSources();
-        RaiseBlend();
-        Raise(nameof(SelectedGaps));
-        Raise(nameof(SelectedSeamGapX));
-        Raise(nameof(SelectedSeamGapY));
-        Raise(nameof(GapSummary));
-        RefreshDisplayModes();
-    }
+    internal void RaiseGroupSummary() => Raise(nameof(GroupSummary));
 }

@@ -97,9 +97,25 @@ public static class CueSummary
             case ShowActionKind.ScreenPreset: return $"Screen '{ScreenLabel(state, a.Target)}' → preset '{(a.Value.Length > 0 ? a.Value : "?")}'";
             case ShowActionKind.ScreenLook: return $"Screen '{ScreenLabel(state, a.Target)}' → look '{LookService.Find(state, a.Value)?.Name ?? (a.Value.Length > 0 ? a.Value + " (not found)" : "?")}'";
             case ShowActionKind.ScreenProgram: return $"Screen '{ScreenLabel(state, a.Target)}' → the program";
+            case ShowActionKind.ScreenPattern: return $"Screen '{ScreenLabel(state, a.Target)}' → {(a.Value.Length > 0 ? a.Value : "?")}";
+            case ShowActionKind.ScreenStageLook: return $"PVW of {StageLabel(state, a.Target)} ← look '{LookService.Find(state, a.Value)?.Name ?? (a.Value.Length > 0 ? a.Value + " (not found)" : "?")}'";
+            case ShowActionKind.ScreenStagePreset: return $"PVW of {StageLabel(state, a.Target)} ← preset '{(a.Value.Length > 0 ? a.Value : "?")}'";
+            case ShowActionKind.ScreenStagePattern: return $"PVW of {StageLabel(state, a.Target)} ← {(a.Value.Length > 0 ? a.Value : "?")}";
+            case ShowActionKind.ScreenStageLibrary: return $"PVW of {StageLabel(state, a.Target)} ← library '{(a.Value.Length > 0 ? a.Value : "?")}'";
+            case ShowActionKind.ScreenStageWindow: return $"PVW of {StageLabel(state, a.Target)} ← Stagewatch window '{(a.Value.Length > 0 ? a.Value : "?")}'";
+            case ShowActionKind.ScreenWindow: return $"Screen '{ScreenLabel(state, a.Target)}' → Stagewatch window '{(a.Value.Length > 0 ? a.Value : "?")}'";
+            case ShowActionKind.NodesAskWindow: return $"Ask Stagewatch for window '{(a.Value.Length > 0 ? a.Value : "?")}'";
+            case ShowActionKind.ScreenStageProgram: return $"PVW of {StageLabel(state, a.Target)} ← the programme";
+            case ShowActionKind.ScreenStageReset: return $"PVW of {StageLabel(state, a.Target)} ← the look on air";
+            case ShowActionKind.RunMonitor: return $"RUN monitor: {MonitorLabel(state, a.Target)}";
+            case ShowActionKind.RunMonitorOff: return "RUN monitor off";
             case ShowActionKind.ScreenLock: return $"Screen '{ScreenLabel(state, a.Target)}' locked — keeps its picture";
             case ShowActionKind.ScreenUnlock: return $"Screen '{ScreenLabel(state, a.Target)}' follows cues again";
             case ShowActionKind.ScreenLockToggle: return $"Screen '{ScreenLabel(state, a.Target)}' lock toggle";
+            case ShowActionKind.ScreenRole:
+                return $"Screen '{ScreenLabel(state, a.Target)}' role → {(ScreenRoles.Parse(a.Value) is { } role ? ScreenRoles.Word(role) : a.Value.Length > 0 ? a.Value + " (not a role)" : "?")}";
+            case ShowActionKind.ScreenLabel:
+                return a.Value.Trim().Length > 0 ? $"Screen '{ScreenLabel(state, a.Target)}' named '{Shorten(a.Value.Trim())}'" : $"Screen '{ScreenLabel(state, a.Target)}' label cleared";
             case ShowActionKind.CanvasOn: return $"Canvas '{CanvasLabel(state, a.Target)}' on";
             case ShowActionKind.CanvasOff: return $"Canvas '{CanvasLabel(state, a.Target)}' off";
             case ShowActionKind.PatternKind:
@@ -110,6 +126,19 @@ public static class CueSummary
             case ShowActionKind.CountdownToggle: return "Countdown on / off";
             case ShowActionKind.CountdownLabel: return a.Value.Trim().Length > 0 ? $"Countdown label '{Shorten(a.Value.Trim())}'" : "Countdown label cleared";
             case ShowActionKind.AudioVolume: return $"Audio volume {a.Value}%";
+            case ShowActionKind.AudioRouting: return $"Audio routing {a.Value.ToLowerInvariant()}";
+            case ShowActionKind.AudioRoute:
+            {
+                var (to, db) = AudioRouting.ParseRouteValue(a.Value);
+                return $"Route {AudioRouting.SourceLabel(state, AudioRouting.FindSource(state, a.Target) ?? a.Target)} → {to}{(double.IsNaN(db) || Math.Abs(db) < 0.05 ? "" : " at " + Db.Text(db))}";
+            }
+            case ShowActionKind.AudioUnroute: return $"Unroute {AudioRouting.SourceLabel(state, AudioRouting.FindSource(state, a.Target) ?? a.Target)} from {a.Value}";
+            case ShowActionKind.AudioVogMode: return $"VOG on {a.Target}: {a.Value.ToLowerInvariant()}";
+            case ShowActionKind.AudioFollow: return $"Sound follows the picture {SwitchWords(a.Value)}";
+            case ShowActionKind.ScreenAudio:
+                return a.Value.Trim().Length == 0 || a.Value.Trim().Equals("off", StringComparison.OrdinalIgnoreCase) || a.Value.Trim().Equals("none", StringComparison.OrdinalIgnoreCase)
+                    ? $"Screen '{ScreenLabel(state, a.Target)}' sound out: none"
+                    : $"Screen '{ScreenLabel(state, a.Target)}' sound out → {a.Value.Trim()}";
             case ShowActionKind.SpotifyPlay:
             {
                 if (a.Target.Length == 0) return "Break music play";
@@ -152,17 +181,35 @@ public static class CueSummary
             case ShowActionKind.LowerThirdPreviewOff: return "Lower third preview off";
             case ShowActionKind.LowerThirdTake: return "Lower third take (preview to air)";
             case ShowActionKind.LowerThirdUpdate: return "Lower third update (edits to air)";
+            case ShowActionKind.LowerThirdShowFor:
+            case ShowActionKind.LowerThirdHold:
+            {
+                // Round 73: the timed forms — this run's hold, or the design's own.
+                var design = a.Target.Length == 0 ? "(the default)" : $"'{state.LowerThirds.Find(a.Target)?.Name ?? a.Target}'";
+                var stays = a.Value.Length == 0 || a.Value.Equals("STAY", StringComparison.OrdinalIgnoreCase) || a.Value.Trim() == "0";
+                return a.Kind == ShowActionKind.LowerThirdShowFor
+                    ? (stays ? $"Lower third {design} — until hidden" : $"Lower third {design} for {a.Value} s")
+                    : (stays ? $"Lower third {design} stays until hidden" : $"Lower third {design} holds {a.Value} s");
+            }
             case ShowActionKind.WebKey: return $"Page: {WebPresets.LabelFor(a.Value)}{PageSuffix(a)}";
             case ShowActionKind.WebClick: return $"Page: click at {a.Value}{PageSuffix(a)}";
             case ShowActionKind.WebType: return $"Page: type '{Shorten(a.Value)}'{PageSuffix(a)}";
             case ShowActionKind.WebReload: return $"Page: reload{PageSuffix(a)}";
+            case ShowActionKind.WebArm: return WebVt.IsOff(a.Value) ? $"Page: disarm the video{PageSuffix(a)}" : $"Page: arm the video{(WebVt.TryParseTime(a.Value, out var at) && a.Value.Trim().Length > 0 ? " at " + WebVt.TimeText(at) : " at the mark")}{PageSuffix(a)}";
+            case ShowActionKind.WebMark: return $"Page: mark{(WebVt.TryParseTime(a.Value, out var mark) && a.Value.Trim().Length > 0 ? " at " + WebVt.TimeText(mark) : " where the player is")}{PageSuffix(a)}";
             case ShowActionKind.WebOpen: return $"Page: open {(a.Value.Contains("://") ? WebAddress.ShortName(a.Value) : Shorten(a.Value))}{PageSuffix(a)}";
             case ShowActionKind.DeckNext: return "Deck: the next page";
             case ShowActionKind.DeckPrev: return "Deck: the previous page";
             case ShowActionKind.DeckPage: return $"Deck: {Decks.DescribePage(a.Value)}";
             case ShowActionKind.VideoToEnd:
-                return VideoClock.TryParseBeforeEnd(a.Value, out var before) ? $"Video: to its last {before:0.#} s" : $"Video: to its last '{a.Value}' (not seconds)";
-            case ShowActionKind.VideoRestart: return "Video: restart from the top";
+                return (VideoClock.TryParseBeforeEnd(a.Value, out var before) ? $"Video: to its last {before:0.#} s" : $"Video: to its last '{a.Value}' (not seconds)") + ClipSuffix(a);
+            case ShowActionKind.VideoRestart: return "Video: restart from the top" + ClipSuffix(a);
+            case ShowActionKind.VideoPlay: return "Video: play on" + ClipSuffix(a);
+            case ShowActionKind.VideoPause: return "Video: pause" + ClipSuffix(a);
+            case ShowActionKind.VideoStop: return "Video: stop (back to the top, held)" + ClipSuffix(a);
+            case ShowActionKind.VideoSeek:
+                return (!VideoClock.TryParseSeek(a.Value, out var point, out var fromEnd) ? $"Video: to '{a.Value}' (not a point)"
+                    : fromEnd ? $"Video: to {point:0.#} s before its end" : $"Video: to {VideoClock.Format(point)}") + ClipSuffix(a);
             case ShowActionKind.DeviceSend: return $"Device {(Interactive.Find(state.Interactive, a.Target)?.Name ?? (a.Target.Length > 0 ? a.Target : "?"))}: {a.Value}";
             case ShowActionKind.Announce:
             {
@@ -233,16 +280,26 @@ public static class CueSummary
         _ => "left to right",
     };
 
-    private static string SwitchWords(string value) => value.Trim().ToLowerInvariant() switch
-    {
-        "on" or "1" or "true" or "show" or "yes" => "on",
-        "off" or "0" or "false" or "hide" or "no" => "off",
-        _ => "toggle",
-    };
+    private static string SwitchWords(string value) => OverlayControl.SwitchWord(value);
+
+    /// <summary>" → b-roll.mp4" for a clip verb that names its clip by key; "" for the clip on air.</summary>
+    private static string ClipSuffix(CueActionConfig a) => a.Target.Length == 0 ? "" : $" → {VideoClock.NameOfKey(a.Target)}";
 
     /// <summary>" → the page" when a web action names one; "" for the page on air.</summary>
     private static string PageSuffix(CueActionConfig a)
         => a.Target.Length == 0 ? "" : $" → {(a.Target.Contains("://") ? WebAddress.ShortName(a.Target) : a.Target)}";
+
+    /// <summary>Where a staged picture lands, in words: "the programme", or "screen 'Stage left'".</summary>
+    /// <summary>What the RUN monitor shows, in words: the main screen, the programme, a canvas or a screen.</summary>
+    private static string MonitorLabel(ShowState state, string target)
+        => ContentTargets.IsMonitorMain(target) ? "the main screen"
+            : ContentTargets.IsProgramTarget(target) ? "the programme"
+            : StageLabel(state, target);
+
+    private static string StageLabel(ShowState state, string target)
+        => ContentTargets.IsProgramTarget(target) ? "the programme"
+            : ContentTargets.IsCanvasKey(target) ? $"canvas '{CanvasLabel(state, target)}'"
+            : $"screen '{ScreenLabel(state, target)}'";
 
     private static string ScreenLabel(ShowState state, string id)
     {

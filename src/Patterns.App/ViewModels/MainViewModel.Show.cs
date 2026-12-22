@@ -3,15 +3,17 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
-using Patterns.Core.Ndi;
-using Patterns.Core.Particles;
+using Patterns.Ndi;
+using Patterns.Rendering.Particles;
 using Patterns.Core.Media;
-using Patterns.Core.Rendering;
+using Patterns.Rendering.Media;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
 
@@ -21,6 +23,12 @@ public sealed partial class MainViewModel
 
     /// <summary>Advances the presenter steps and applies the step's look. False = no move.</summary>
     public bool PresenterAdvance(int delta) => _services.Actions.PresenterAdvance(delta, ActionOrigin.Desk);
+
+    internal void RaisePresenterWords()
+    {
+        Raise(nameof(PresenterStepText));
+        Raise(nameof(ProgressionText));
+    }
 
     public string PresenterStepText
     {
@@ -54,74 +62,18 @@ public sealed partial class MainViewModel
     {
         get
         {
-            var parts = new List<string>(3) { PresenterStepText };
+            var parts = new List<string>(4) { PresenterStepText };
             var follow = _services.CueStack.FollowText();
             if (follow.Length > 0) parts.Add(follow);
-            var playlist = PlaylistStatus;
+            var armed = _services.WebIn.ArmedWords(key => State.InputLabel(key, WebAddress.ShortName(key[4..])));
+            if (armed.Length > 0) parts.Add(armed);                                          // a page's video armed: where from, and which page
+            var playlist = Media.PlaylistStatus;
             if (playlist.Length > 0 && !playlist.StartsWith("Playlist idle", StringComparison.OrdinalIgnoreCase))
             {
                 parts.Add(playlist);                                                 // a part playing: where it is and what is left
             }
             return string.Join("  ·  ", parts);
         }
-    }
-
-    // ---- the caller's VT clock: the clip on air, what is left, the rehearsal's skip --------------
-
-    private string _videoClockTag = "";
-    private string _videoClockName = "";
-    private string _videoClockTimes = "";
-    private string _videoClockCall = "";
-    private double _videoClockFraction;
-    private bool _videoClockOut;
-    private bool _hasVideoClock;
-
-    /// <summary>"VT", "AUDIO", "STINGER CLIP", "PLAYLIST" — what kind of clip the clock reads.</summary>
-    public string VideoClockTag { get => _videoClockTag; private set => Set(ref _videoClockTag, value); }
-
-    /// <summary>The clip's file name.</summary>
-    public string VideoClockName { get => _videoClockName; private set => Set(ref _videoClockName, value); }
-
-    /// <summary>"1:02 / 3:30 · 2:28 left", "1:02 · loop", "ended".</summary>
-    public string VideoClockTimes { get => _videoClockTimes; private set => Set(ref _videoClockTimes, value); }
-
-    /// <summary>"OUT IN 7" in the clip's last ten seconds; empty before that.</summary>
-    public string VideoClockCall { get => _videoClockCall; private set => Set(ref _videoClockCall, value); }
-
-    /// <summary>How far through the clip is, 0–1 — the bar under the words.</summary>
-    public double VideoClockFraction { get => _videoClockFraction; private set => Set(ref _videoClockFraction, value); }
-
-    /// <summary>The clip is in its last ten seconds and will end: the row goes red.</summary>
-    public bool VideoClockOut { get => _videoClockOut; private set => Set(ref _videoClockOut, value); }
-
-    /// <summary>A clip is on air: the panel shows the clock.</summary>
-    public bool HasVideoClock { get => _hasVideoClock; private set => Set(ref _hasVideoClock, value); }
-
-    /// <summary>The one line: "VT sponsor.mp4 · 1:02 / 3:30 · 2:28 left".</summary>
-    public string VideoClockText => HasVideoClock ? $"{VideoClockTag} {VideoClockName} · {VideoClockTimes}" : "";
-
-    /// <summary>Every second: the reading, and only the words that changed are raised — the panel never flinches for a clip that is not moving.</summary>
-    private void RefreshVideoClock()
-    {
-        var r = _services.VideoOnAir();
-        if (r is null)
-        {
-            HasVideoClock = false;
-            VideoClockTag = "";
-            VideoClockName = "";
-            VideoClockTimes = "";
-            VideoClockCall = "";
-            VideoClockFraction = 0;
-            VideoClockOut = false;
-            return;
-        }
-        VideoClockTag = VideoClock.Tag(r);
-        VideoClockName = r.Name;
-        VideoClockTimes = VideoClock.Times(r);
-        VideoClockCall = VideoClock.Call(r);
-        VideoClockFraction = r.Fraction;
-        VideoClockOut = r.InLast(VideoClock.OutWarningSeconds);
-        HasVideoClock = true;
     }
 
     /// <summary>The clicker list's arm — a runtime chip, never saved: the app always opens disarmed.</summary>
@@ -142,10 +94,10 @@ public sealed partial class MainViewModel
     public ShellGroup SelectedGroup => _group;
 
     /// <summary>The group buttons on the rail.</summary>
-    public IReadOnlyList<GroupChip> GroupStrip => Shell.Groups.Select(g => new GroupChip(g.Group, g.Label, g.Hue, g.Hint, g.Group == _group)).ToList();
+    public IReadOnlyList<GroupChip> GroupStrip => Shell.GroupsFor(_services.Profile).Select(g => new GroupChip(g.Group, g.Label, g.Hue, g.Hint, g.Group == _group)).ToList();
 
     /// <summary>The pages of the current group, as the strip shows them.</summary>
-    public IReadOnlyList<PageChip> PageStrip => Shell.Pages.Where(p => p.Group == _group).Select(p => new PageChip(p.Index, p.Header, p.Hue, p.Index == _page)).ToList();
+    public IReadOnlyList<PageChip> PageStrip => Shell.PagesFor(_services.Profile).Where(p => p.Group == _group).Select(p => new PageChip(p.Index, p.Header, p.Hue, p.Index == _page)).ToList();
 
     public string GroupHint => Shell.Info(_group).Hint;
 
@@ -172,6 +124,9 @@ public sealed partial class MainViewModel
             return;
         }
         var page = Shell.Pages[index];
+        var stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        _services.Switches.Begin(page.Header, stamp);                   // the press: timed to the first frame the window draws after
+        RememberPage(_page, index);                                       // round 74: BACK walks the pages left
         _page = index;
         _lastPage[page.Group] = index;
         if (!run) _lastBuildPage = index;
@@ -186,13 +141,25 @@ public sealed partial class MainViewModel
             RaiseShell();
             Raise(nameof(PageWantsRoom));
             RefreshPopOut();   // the settings column follows the page: open for a selection here, closed elsewhere
-            // The Multiview page reads the rig and what every output is doing: level on arrival.
-            if (page.Header == "Multiview") RefreshWallDestinations();
-            // The presets are files beside the show, so the two pages that offer them read the
-            // folder as they come in: one saved a minute ago, or copied in by hand, is simply there.
-            if (page.Header is "Pattern" or "Panel" or "Run") RefreshPresetChips();
+            // The work a page wants on arrival runs below the frame, so the switch is the frame and
+            // nothing else: the Multiview page's read of the rig and what every output is doing, and
+            // the folder the presets live in — a stick, a share — read by the pages that offer them,
+            // so one saved a minute ago, or copied in by hand, is simply there a frame later.
+            if (page.Header == "Multiview") AfterTheFrame(RefreshWallDestinations, "the wall's destinations");
+            if (page.Header is "Pattern" or "Panel" or "Run") AfterTheFrame(RefreshPresetChips, "the preset chips");
         }, $"the switch to {page.Header}");
+        var handlerMs = System.Diagnostics.Stopwatch.GetElapsedTime(stamp).TotalMilliseconds;
+        _services.Switches.Handler(handlerMs);
+        if (handlerMs > SwitchBudget.StutterMs)
+        {
+            var build = _services.Switches.OpenBuildMs;
+            Log.Warn($"Page switch: {page.Header} took {handlerMs:0} ms on the UI thread before its frame{(build > 0 ? $" ({build:0} ms of it building the page)" : "")}.");
+        }
     }
+
+    /// <summary>Work a page wants on arrival, run below input and rendering so the switch itself is the frame and nothing else; guarded like the switch.</summary>
+    private static void AfterTheFrame(Action work, string what)
+        => Dispatcher.UIThread.Post(() => Patterns.App.Services.UiFaults.Guard(work, what), DispatcherPriority.Background);
 
     /// <summary>A group button: the group's last page, or its first; SHOW pressed while in Run goes to the panel.</summary>
     public void SelectGroup(ShellGroup group)
@@ -326,11 +293,40 @@ public sealed partial class MainViewModel
 
     public string TakeScopeText => HeldCount is var n && n > 0 ? $"{n} held" : "";
 
-    private void RefreshTakeScope()
+    /// <summary>The TAKE key's face: "TAKE", or "TAKE · WIPE LEFT 800 ms" while a one-shot waits (round 67.6).</summary>
+    public string TakeButtonText => _services.NextTake.Pending is { } next ? $"TAKE · {next.Words}" : "TAKE";
+
+    /// <summary>The one-shot in a sentence, "" with none.</summary>
+    public string NextTakeWords => _services.NextTake.Pending is { } next ? $"Next take: {next.Words} — one shot; the show's transition is unchanged." : "";
+
+    /// <summary>What the next CUT / TAKE with the picker's scope changes and holds — the one rule the verbs run (round 67).</summary>
+    public TakePlan CurrentTakePlan => _services.Actions.PlanTake(FadeScope.Parse(SelectedTakeScope.Words) ?? FadeScope.Everything);
+
+    /// <summary>The plan in words under the picker: "→ 1 · Main, A · Wall · held: 2 · Comfort (locked)", or why the press would be refused.</summary>
+    public string TakePlanText { get; private set; } = "";
+
+    /// <summary>The press would be refused: nothing the scope names can be taken.</summary>
+    public bool TakePlanIsRefusal { get; private set; }
+
+    private HashSet<string>? _takeHeldPushed;
+
+    internal void RefreshTakeScope()
     {
         Raise(nameof(HeldCount));
         Raise(nameof(AnyHeld));
         Raise(nameof(TakeScopeText));
+        var plan = CurrentTakePlan;
+        TakePlanText = plan.IsRefused ? plan.Refusal! : plan.Words;
+        TakePlanIsRefusal = plan.IsRefused;
+        Raise(nameof(TakePlanText));
+        Raise(nameof(TakePlanIsRefusal));
+        // The multiview's NEXT TAKE line reads the same plan through the snapshot — pushed only when it moved,
+        // so a poll that changed nothing publishes nothing.
+        var held = new HashSet<string>(plan.IsRefused ? Rig.Targets(State, _services.Screens.All) : plan.Kept, StringComparer.Ordinal);
+        if (_takeHeldPushed is not null && held.SetEquals(_takeHeldPushed)) return;
+        _takeHeldPushed = held;
+        _services.Bus.TakeHeld = held;
+        _services.PublishRuntime();
     }
 
     /// <summary>The desk's BLACKOUT toggles go through the action layer, so they are journaled like every other origin.</summary>
@@ -361,6 +357,26 @@ public sealed partial class MainViewModel
     public string RunWallToggleText => IsRunWallCollapsed ? "◂ EXPAND TILES" : "▸ COLLAPSE TILES";
 
     /// <summary>The page takes the room and the screens reduce to a strip on the right (the show remembers it).</summary>
+    /// <summary>
+    /// Round 79: the rate the desk's monitors present at — the wall's miniatures, the PROGRAM pane, the RUN
+    /// surface's monitor — so the monitors degrade before the outputs; 0 is every beat. A change rebuilds the
+    /// tiles and the RUN monitor here and the panes in the window, all at once.
+    /// </summary>
+    public int MonitorFps
+    {
+        get => State.Desk.MonitorFps;
+        set
+        {
+            if (State.Desk.MonitorFps == value) return;
+            State.Desk.MonitorFps = value;
+            Raise(nameof(MonitorFps));
+            RebuildSwitcherTiles();
+            RefreshRunMonitor();
+        }
+    }
+
+    public FpsOption[] MonitorFpsOptions => FpsOption.Monitor;
+
     public bool WideWorkArea
     {
         get => State.Desk.WideWorkArea;
@@ -422,7 +438,7 @@ public sealed partial class MainViewModel
     {
         var key = CanvasNameConfig.KeyFor(members.Select(m => m.ScreenId));
         var stored = State.Output.CanvasNames.FirstOrDefault(c => c.MemberKey == key)?.Name;
-        return string.IsNullOrWhiteSpace(stored) ? $"Canvas {letter}" : stored!;
+        return string.IsNullOrWhiteSpace(stored) ? $"Canvas {letter}" : stored;
     }
 
     /// <summary>Rebuilds the wall: PGM tile, then joined canvases, then single screens.</summary>
@@ -488,7 +504,7 @@ public sealed partial class MainViewModel
                 id,
                 new[] { id },
                 // The surface the content lays out on: the raster grown by the wall's dead strips, when it has any.
-                geo.GapsOf(id).IsEmpty ? OutputWindowManager.EffectiveSize(placement, info) : geo.SizeOf(id),
+                geo.GapsOf(id).IsEmpty ? OutputWindowManager.EffectiveSize(placement, info) : geo.SizeOf(id).ToSk(),
                 placement.Enabled,
                 isSelected: _selectedTargetId == id,
                 isOwn: placement.UseCustomPattern,
@@ -512,9 +528,11 @@ public sealed partial class MainViewModel
         SelectTarget(_selectedTargetId is { } selected && targets.Contains(selected) ? selected : null);
         Raise(nameof(EditTargetBanner));
         RefreshTakeScope();
+        RefreshRunMonitor();
         // A join creates and destroys canvases, so the tile picker's targets move with the wall.
         RebuildMultiviewTargets();
-        RebuildMirrorSources();
+        Screens.RebuildMirrorSources();
+        Screens.RebuildAudioOutputChoices();
     }
 
     /// <summary>
@@ -535,7 +553,7 @@ public sealed partial class MainViewModel
         var id = ContentTargets.IsCanvasKey(target) ? ContentTargets.Members(target).FirstOrDefault() ?? "" : target;
         var placement = State.Output.Placements.FirstOrDefault(p => p.ScreenId == id);
         if (placement is null) return;
-        SelectedPlacement = placement;
+        Screens.SelectedPlacement = placement;
         SelectPage(Shell.IndexOf("Screens"));
         StatusMessage = $"{tile.Title}: its group is set here — Role, whether it follows cues, and what it repeats.";
     }
@@ -561,8 +579,9 @@ public sealed partial class MainViewModel
             tile.RefreshExternal(enabled, target == _selectedTargetId,
                 ContentTargets.UsesOwnPattern(State, target), armed,
                 onAir: live && enabled && !black, held: building && (!armed || locked), locked: locked, black: black,
-                canSend: building);
+                canSend: building, staged: building && _services.Sandbox.IsStaged(target));   // round 78: PVW lit while a picture waits here
         }
+        RefreshTakeScope();
     }
 
     /// <summary>LOCK on a tile: the target keeps its picture through looks, cues, TAKE ALL and stingers; through the action layer, so it is journaled.</summary>
@@ -593,7 +612,26 @@ public sealed partial class MainViewModel
         Raise(nameof(IsSandboxActive));
         RebuildEditTargets(); // the target now shows its own pattern — OWN lights up
         SelectTarget(target); // the hand chose this tile: FOCUSED now means this one
-        StatusMessage = $"Staged on {tile.Title} — its PVW shows it and the audience does not. CUT or TAKE (FOCUSED) puts it up.";
+        StatusMessage = $"Staged on {tile.Title} — the programme's preview is on its PVW and the audience does not see it. CUT or TAKE on the tile, or FOCUSED, puts it up.";
+    }
+
+    /// <summary>
+    /// CUT / TAKE on a tile (round 63): the preview to this one screen alone as its own picture,
+    /// through the action layer — the same verb the wire's SCREEN n TAKE and a Companion key run.
+    /// OWN lights up on the tile, the programme and every other screen stay, the preview keeps the
+    /// picture, and the look tally says the screen has gone its own way: the Looks page reads
+    /// PROGRAM · EDITED, the tile's menu says so, and a Companion key lit for the look dims.
+    /// </summary>
+    internal void TakeToTile(SwitcherTile tile, bool cut)
+    {
+        if (tile.TargetId is not { } target) return;
+        var result = Report(_services.Actions.Execute(cut ? ShowActionKind.ScreenCut : ShowActionKind.ScreenTake, ActionOrigin.Desk, target));
+        if (!result.Ok) return;
+        Raise(nameof(IsSandboxActive));
+        RebuildEditTargets();   // OWN lights up on the tile and the editors see the new assignment
+        RefreshSwitcherTiles();
+        RefreshTallies();       // the look words: PROGRAM · EDITED, and the tile's amber
+        SelectTarget(target);   // the hand chose this tile: FOCUSED now means this one
     }
 
     /// <summary>
@@ -743,6 +781,7 @@ public sealed partial class MainViewModel
         }
         else
         {
+            EditTarget = EditTargets[0];                                                  // OWN off: the editors go to the programme it follows now
             SelectTarget(target);
             StatusMessage = $"{tile.Title} follows the program again.";
         }
@@ -754,6 +793,8 @@ public sealed partial class MainViewModel
         get
         {
             if (_editTarget.ScreenId is not { } id) return "EDITING: PROGRAM — every target without its own pattern";
+            // Round 67: a target that still follows the programme is edited all the same — its first edit makes it its own.
+            var own = ContentTargets.UsesOwnPattern(State, id) ? "(its own pattern)" : "— follows the programme; the first edit makes it its own";
             if (ContentTargets.IsCanvasKey(id))
             {
                 var groups = CanvasGroups();
@@ -761,7 +802,7 @@ public sealed partial class MainViewModel
                 {
                     if (CanvasNameConfig.KeyFor(groups[i].Select(m => m.ScreenId)) != id) continue;
                     var letter = ((char)('A' + i)).ToString();
-                    return $"EDITING: CANVAS {letter} · {CanvasNameFor(groups[i], letter)} (its own pattern)";
+                    return $"EDITING: CANVAS {letter} · {CanvasNameFor(groups[i], letter)} {own}";
                 }
                 return "EDITING: PROGRAM";
             }
@@ -769,7 +810,7 @@ public sealed partial class MainViewModel
             if (placement is null) return "EDITING: PROGRAM";
             var ordered = OrderedLivePlacements();
             var n = ordered.FindIndex(x => x.Placement.ScreenId == placement.ScreenId) + 1;
-            return $"EDITING: SCREEN {n} · {LabelFor(placement)} (its own pattern)";
+            return $"EDITING: SCREEN {n} · {LabelFor(placement)} {own}";
         }
     }
 
@@ -804,13 +845,16 @@ public sealed partial class MainViewModel
         public override string ToString() => Label;
     }
 
-    /// <summary>Every screen (the blackout with a fade), the focused tile, the ticked tiles, the ticked groups — in that order; the first is the default.</summary>
+    /// <summary>Every screen (the blackout with a fade), the focused tile, the ticked tiles, the ticked groups by kind, then each group by kind (round 81) — in that order; the first is the default.</summary>
     public IReadOnlyList<FadeScopeChoice> FadeScopes { get; } = new[]
     {
         new FadeScopeChoice("EVERY SCREEN", ""),
         new FadeScopeChoice("THE FOCUSED SCREEN", FadeScope.Focused.Words),
         new FadeScopeChoice("THE TICKED SCREENS", FadeScope.Ticked.Words),
         new FadeScopeChoice("THE TICKED GROUPS", FadeScope.Groups.Words),
+        new FadeScopeChoice("THE MAIN SCREENS", FadeScope.GroupOf(ScreenRole.Main).Words),
+        new FadeScopeChoice("THE CONFIDENCE SCREENS", FadeScope.GroupOf(ScreenRole.Confidence).Words),
+        new FadeScopeChoice("THE INFO SCREENS", FadeScope.GroupOf(ScreenRole.Info).Words),
     };
 
     private FadeScopeChoice? _selectedFadeScope;
@@ -824,8 +868,9 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// Where the wall's CUT and TAKE land: every armed screen (ARM and LOCK on the tiles decide), the
-    /// focused tile, the ticked tiles, or the ticked groups — everything outside the choice keeps
-    /// its picture like an un-armed tile, and the next full send lifts it. The first is the default.
+    /// focused tile, the ticked tiles, the ticked tiles' groups by kind, or a group by kind (round 81:
+    /// main, confidence, info — never a joined canvas). A scoped take lands on those targets alone, as
+    /// their own pictures; the programme and every other screen are untouched. The first is the default.
     /// </summary>
     public IReadOnlyList<FadeScopeChoice> TakeScopes { get; } = new[]
     {
@@ -833,6 +878,9 @@ public sealed partial class MainViewModel
         new FadeScopeChoice("FOCUSED", FadeScope.Focused.Words),
         new FadeScopeChoice("TICKED", FadeScope.Ticked.Words),
         new FadeScopeChoice("TICKED GROUPS", FadeScope.Groups.Words),
+        new FadeScopeChoice("MAIN SCREENS", FadeScope.GroupOf(ScreenRole.Main).Words),
+        new FadeScopeChoice("CONFIDENCE SCREENS", FadeScope.GroupOf(ScreenRole.Confidence).Words),
+        new FadeScopeChoice("INFO SCREENS", FadeScope.GroupOf(ScreenRole.Info).Words),
     };
 
     private FadeScopeChoice? _selectedTakeScope;
@@ -841,7 +889,10 @@ public sealed partial class MainViewModel
     public FadeScopeChoice SelectedTakeScope
     {
         get => _selectedTakeScope ?? TakeScopes[0];
-        set => Set(ref _selectedTakeScope, value ?? TakeScopes[0]);
+        set
+        {
+            if (Set(ref _selectedTakeScope, value ?? TakeScopes[0])) RefreshTakeScope();
+        }
     }
 
     /// <summary>The look LOOK BACK returns to, by name ("" = none yet).</summary>
@@ -849,129 +900,13 @@ public sealed partial class MainViewModel
 
     public string LookBackText => PreviousLookName.Length > 0 ? $"◀ BACK TO '{PreviousLookName}'" : "◀ PREVIOUS LOOK";
 
-    // ---- the show file's earlier versions ---------------------------------------------
-
-    /// <summary>One kept version of the show file, as the Machine page lists it.</summary>
-    public sealed record BackupChoice(string Label, string Path)
-    {
-        public override string ToString() => Label;
-    }
-
-    public System.Collections.ObjectModel.ObservableCollection<BackupChoice> BackupChoices { get; } = new();
-
-    private BackupChoice? _selectedBackup;
-
-    public BackupChoice? SelectedBackup { get => _selectedBackup; set => Set(ref _selectedBackup, value); }
-
-    private string _backupsSummary = "";
-
-    /// <summary>"The previous save and 12 earlier versions, the oldest from Tue 14:02, in …\backups".</summary>
-    public string BackupsSummary { get => _backupsSummary; private set => Set(ref _backupsSummary, value); }
-
-    /// <summary>Reads the kept versions: the previous save first, then the timed copies, newest first.</summary>
-    public void RefreshBackups()
-    {
-        var store = _services.Store;
-        var keep = _selectedBackup?.Path;
-        BackupChoices.Clear();
-        if (store.PreviousSavePath is { } bak)
-        {
-            BackupChoices.Add(new BackupChoice($"The previous save — {File.GetLastWriteTime(bak):ddd HH:mm:ss}", bak));
-        }
-        var kept = store.ListBackups();
-        foreach (var (when, path) in kept)
-        {
-            BackupChoices.Add(new BackupChoice($"{when:ddd d MMM HH:mm:ss}", path));
-        }
-        SelectedBackup = BackupChoices.FirstOrDefault(c => c.Path == keep) ?? BackupChoices.FirstOrDefault();
-        BackupsSummary = BackupChoices.Count == 0
-            ? "No earlier version yet — one is kept the first time the show file changes."
-            : $"{(store.PreviousSavePath is null ? "" : "The previous save and ")}{kept.Count} earlier version{(kept.Count == 1 ? "" : "s")}"
-              + (kept.Count > 0 ? $", the oldest from {kept[^1].When:ddd d MMM HH:mm}" : "")
-              + $", in {store.BackupsDirectory}";
-    }
-
-    /// <summary>The selected version becomes the show — every list starts over, exactly as Load show does.</summary>
-    private void RestoreBackup()
-    {
-        if (_selectedBackup is not { } choice) return;
-        var loaded = _services.Store.LoadFrom(choice.Path);
-        if (loaded is null)
-        {
-            StatusMessage = "That version could not be read.";
-            return;
-        }
-        ApplyLoadedShow(loaded, $"Show restored: {choice.Label}");
-        RefreshBackups();
-    }
-
-    private void OpenBackupsFolder()
-    {
-        try
-        {
-            Directory.CreateDirectory(_services.Store.BackupsDirectory);
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_services.Store.BackupsDirectory) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Could not open the folder: {ex.Message}";
-        }
-    }
-
-    private string _stingerStatus = "Ready.";
-    public string StingerStatus { get => _stingerStatus; private set => Set(ref _stingerStatus, value); }
-
     // ---- looks & cues -------------------------------------------------------
 
-    private string _newLookName = "";
-    public string NewLookName { get => _newLookName; set => Set(ref _newLookName, value); }
-
-    private int _newLookHotkey;
-    public int NewLookHotkey { get => _newLookHotkey; set => Set(ref _newLookHotkey, value); }
-
-    public int[] HotkeySlots { get; } = Enumerable.Range(0, 13).ToArray();
+    /// <summary>The Show page: looks, the caller's VT clock, the show file's versions.</summary>
+    public ShowPage Show { get; }
 
     private string _nextCueText = "No cues scheduled.";
     public string NextCueText { get => _nextCueText; private set => Set(ref _nextCueText, value); }
-
-    public List<string> LookNames => State.LooksAndCues.Looks.Select(l => l.Name).ToList();
-
-    private void SaveLook()
-    {
-        var name = string.IsNullOrWhiteSpace(NewLookName) ? $"Look {State.LooksAndCues.Looks.Count + 1}" : NewLookName.Trim();
-        // "Walk-in" and "walk-in" are the same look: the resolver is case-insensitive, so the save must be too.
-        var existing = LookService.Find(State, name);
-        var json = LookService.Capture(State);
-        if (existing is not null)
-        {
-            existing.Json = json;
-            if (NewLookHotkey > 0) existing.Hotkey = NewLookHotkey;
-        }
-        else
-        {
-            // A hotkey can only belong to one look.
-            if (NewLookHotkey > 0)
-            {
-                foreach (var l in State.LooksAndCues.Looks.Where(l => l.Hotkey == NewLookHotkey))
-                {
-                    l.Hotkey = 0;
-                }
-            }
-            State.LooksAndCues.Looks.Add(new LookConfig { Name = name, Hotkey = NewLookHotkey, Json = json });
-        }
-        NewLookName = "";
-        NewLookHotkey = 0;
-        StatusMessage = $"Look '{name}' saved.";
-        Raise(nameof(LookNames));
-    }
-
-    /// <summary>
-    /// Fires a look to air — F-keys, look buttons, scheduled cues, presenter steps and
-    /// remotes all land here. EDIT SAFE protects what you are <em>building</em>, not what you
-    /// <em>fire</em>: with the sandbox open the audience gets the look and the preview keeps
-    /// showing the operator's in-progress edit. Use "→ PVW" to load one into the editors.
-    /// </summary>
-    public void ApplyLook(LookConfig look) => _services.Actions.ApplyLook(look, ActionOrigin.Desk);
 
     /// <summary>
     /// Every action, from every origin, lands here once it has run: the status line and the
@@ -1002,14 +937,38 @@ public sealed partial class MainViewModel
             case ShowActionKind.DeckNext:
             case ShowActionKind.DeckPrev:
             case ShowActionKind.DeckPage:
-                RefreshDeck();
+                Media.RefreshDeck();
+                break;
+            // Round 74: the build verbs from a deck or the wire — the pages that list what they made follow at once.
+            case ShowActionKind.LookSave:
+            case ShowActionKind.LookUpdate:
+            case ShowActionKind.LookDelete:
+                if (result.Ok) Show.RaiseLookNames();
+                break;
+            case ShowActionKind.CueAdd:
+                if (result.Ok)
+                {
+                    Cues.Refresh();
+                    var added = CueStacks.Caller(State).Cues.FirstOrDefault(c => c.Id == _services.Actions.LastAddedCueId);
+                    if (added is not null) Cues.SelectedCue = added;   // the settings column opens for it when the desk is on the Cues page
+                }
+                break;
+            case ShowActionKind.CueDelete:
+                if (result.Ok) Cues.Refresh();
+                break;
+            case ShowActionKind.PresetSave:
+                if (result.Ok)
+                {
+                    RefreshPresetChips();
+                    BuildLibrary();
+                }
                 break;
             case ShowActionKind.PresenterNext:
             case ShowActionKind.PresenterPrev:
             case ShowActionKind.ListGo:
             case ShowActionKind.ListBack:
             case ShowActionKind.CueFire:
-                RefreshDeck();
+                Media.RefreshDeck();
                 Raise(nameof(PresenterStepText));
             Raise(nameof(ProgressionText));
                 if (result.Ok && !_services.Sandbox.Active)
@@ -1027,11 +986,36 @@ public sealed partial class MainViewModel
                 break;
             case ShowActionKind.Take:
             case ShowActionKind.Cut:
-                if (result.Ok)
+                // Done, not Requested: a take under a video sting lands when the clip ends and comes back
+                // through here then — the ticks it reads are spent as it lands, never at the press.
+                if (result.Status == ActionStatus.Done)
                 {
-                    ClearSendTargets();
+                    // The ticks were the scope only when the take read them: an ALL ARMED or FOCUSED take
+                    // leaves a tick set the operator prepared for a fade exactly as it was (round 67).
+                    if (FadeScope.Parse(action.Target) is { Kind: FadeScopeKind.Ticked or FadeScopeKind.Groups or FadeScopeKind.Canvases }) ClearSendTargets();
                     Raise(nameof(IsSandboxActive));
                     RebuildEditTargets(); // a scoped send pins / lifts own patterns — OWN follows
+                }
+                break;
+            case ShowActionKind.ScreenRole:
+                // Round 67.7: the group changed — from a tile's menu, the Screens page, the wire or a cue: the wall's
+                // badge and foot line, the editing targets, the take plan and the Screens page's picker read it at once.
+                if (result.Ok)
+                {
+                    RebuildEditTargets();
+                    RebuildSwitcherTiles();
+                    RefreshTakeScope();
+                    Screens.RaiseSelection();
+                }
+                break;
+            case ShowActionKind.ScreenAudio:
+            case ShowActionKind.AudioFollow:
+                // Round 69: a screen's sound output or the follow switch moved — from the Screens page, a tile's menu, the
+                // wire, a cue or the deck: the Screens page's picker and words and the Audio page's matrix read it at once.
+                if (result.Ok)
+                {
+                    Screens.RaiseSelection();
+                    Audio.RefreshRouting(force: true);
                 }
                 break;
             case ShowActionKind.OutputsOn:
@@ -1039,7 +1023,7 @@ public sealed partial class MainViewModel
                 RefreshOutputsStatus();
                 break;
             case ShowActionKind.PlaylistPart:
-                RaisePlaylistSection();
+                Media.RaisePlaylistSection();
                 break;
         }
     }
@@ -1050,10 +1034,6 @@ public sealed partial class MainViewModel
         RebuildEditTargets();
         Raise(nameof(ActivePattern));
     }
-
-    /// <summary>Loads a look into the editors (the sandboxed preview) instead of putting it on air.</summary>
-    public void ApplyLookToPreview(LookConfig look)
-        => _services.Actions.Execute(ShowActionKind.ApplyLookToPreview, ActionOrigin.Desk, look.Id);
 
     // ---- the tally: which look is in use, which VOG, stinger or sting is playing ----------------
 
@@ -1074,14 +1054,18 @@ public sealed partial class MainViewModel
         _services.DeskEdit(() =>
         {
             RefreshLookTallies();
-            live = RefreshStingerTallies() | RefreshLowerThirdTallies();
+            var stingers = RefreshStingerTallies();
+            var lowerThirds = RefreshLowerThirdTallies();                                              // both refresh; either keeps the timer
+            live = stingers || lowerThirds;
         });
         if (live && _tallyTimer is null)
         {
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            var timer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromMilliseconds(200));
             timer.Tick += (_, _) =>
             {
-                if (RefreshStingerTallies() | RefreshLowerThirdTallies()) return;
+                var stingersLive = RefreshStingerTallies();
+                var lowerThirdsLive = RefreshLowerThirdTallies();
+                if (stingersLive || lowerThirdsLive) return;
                 timer.Stop();
                 if (ReferenceEquals(_tallyTimer, timer)) _tallyTimer = null;
             };

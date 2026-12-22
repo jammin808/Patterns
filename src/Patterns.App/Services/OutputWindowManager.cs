@@ -1,7 +1,8 @@
+using Patterns.Core.Geometry;
 using Patterns.App.Rendering;
 using Patterns.App.Views;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 
@@ -16,6 +17,7 @@ public sealed class OutputWindowManager
 {
     private readonly AppServices _services;
     private readonly Dictionary<string, OutputWindow> _windows = new();
+    private string _masterWords = "";
 
     public OutputWindowManager(AppServices services)
     {
@@ -48,8 +50,26 @@ public sealed class OutputWindowManager
     /// <summary>Open (or retarget) output windows for the current arrangement.</summary>
     public void Apply()
     {
+        // A standby twin's screens stay closed however the ask arrives — a hot-plug, a retarget, a remote.
+        if (_services.OutputsHeldBy.Length > 0)
+        {
+            if (IsLive) CloseAll();
+            Log.Info($"Outputs held closed: {_services.OutputsHeldBy}.");
+            LiveChanged?.Invoke();
+            return;
+        }
+        // Round 80: the outputs pace to the master rate in force — the setting, or the slowest display it follows —
+        // and the operator is told once per change of the words, in the log, when a display leads or is over-asked.
+        var master = Rig.MasterRate(_services.State, _services.Screens.All);
+        if (master.Words != _masterWords)
+        {
+            _masterWords = master.Words;
+            if (master.Followed || master.Overasks) Log.Info($"Master rate {master.Words}.");
+        }
         var targets = BuildViewports(_services.State.Output.Placements, _services.Screens.All,
-            masterFps: _services.State.Output.MasterFps, canvases: _services.State.Output.CanvasNames);
+            masterFps: master.Effective, canvases: _services.State.Output.CanvasNames,
+            latticeOn: _services.RigEditor.LatticeOn, latticePoint: _services.RigEditor.LatticePoint, latticeTargets: _services.RigEditor.LatticeTargets,
+            celebration: _services.RigDay.Celebration);
         if (targets.Count == 0)
         {
             Log.Warn("No enabled screens to output to.");
@@ -57,27 +77,52 @@ public sealed class OutputWindowManager
             return;
         }
 
-        var wanted = new HashSet<string>();
+        var wanted = new HashSet<string>(targets.Select(t => t.Screen.Id));
+        // Round 76: a display Windows re-identified after a hot-plug (a new index, a shifted origin) carries its
+        // window over to the new id — the hot-plug pass says which old id became which (the same decision that
+        // moved the screen's placement) — so every output the unplugged display had nothing to do with keeps its
+        // window, its pipeline and its last frame. Only what no screen claims any more closes.
+        var hotPlug = _services.HotPlug;
+        var fresh = hotPlug is not null && hotPlug.Pass != _renamePassSeen;
+        var renames = fresh ? hotPlug!.RecentRenames : null;
+        if (fresh)
+        {
+            _renamePassSeen = hotPlug!.Pass;
+            // A screen that went lost may have carried the very id a re-indexed display now has: its window
+            // closes before any screen is matched to an id, or the stale window would answer for the new one —
+            // the screen that has the id now gets its own window by carry-over or afresh.
+            foreach (var id in hotPlug.RecentLost)
+            {
+                CloseWindow(id);
+            }
+        }
         foreach (var (screen, viewport) in targets)
         {
-            wanted.Add(screen.Id);
             if (_windows.TryGetValue(screen.Id, out var existing))
             {
                 existing.Pipeline.Viewport = viewport;
                 existing.ApplyOptions();
                 existing.NotifySnapshot();
+                continue;
             }
-            else
+            var was = renames is null ? null : renames.FirstOrDefault(kv => kv.Value == screen.Id && !wanted.Contains(kv.Key) && _windows.ContainsKey(kv.Key)).Key;
+            if (was is not null && _windows.Remove(was, out var carried))
             {
-                var window = new OutputWindow(_services, screen, viewport);
-                window.Closed += (_, _) =>
-                {
-                    _windows.Remove(screen.Id);
-                    LiveChanged?.Invoke();
-                };
-                _windows[screen.Id] = window;
-                window.Show();
+                carried.Retarget(screen, viewport);
+                _windows[screen.Id] = carried;
+                CarriedOver++;
+                Log.Info($"Output window carried over to the re-identified display: {was} → {screen.Id} ({screen.Label}).");
+                continue;
             }
+            var window = new OutputWindow(_services, screen, viewport);
+            window.Closed += (_, _) =>
+            {
+                // By the window's current id: a carry-over may have re-keyed it since it opened.
+                if (_windows.TryGetValue(window.TargetScreenId, out var open) && ReferenceEquals(open, window)) _windows.Remove(window.TargetScreenId);
+                LiveChanged?.Invoke();
+            };
+            _windows[screen.Id] = window;
+            window.Show();
         }
 
         foreach (var id in _windows.Keys.Where(id => !wanted.Contains(id)).ToList())
@@ -89,6 +134,11 @@ public sealed class OutputWindowManager
         Log.Info($"Outputs live: {_windows.Count}.");
     }
 
+    /// <summary>Round 76: how many windows were carried onto a re-identified display rather than opened afresh — the tests and STATE read it.</summary>
+    public int CarriedOver { get; private set; }
+
+    private int _renamePassSeen;
+
     /// <summary>
     /// Pure mapping from arrangement to per-screen viewports — grouped screens get a span
     /// viewport over the group union; singles reference their own size (with per-screen
@@ -96,7 +146,8 @@ public sealed class OutputWindowManager
     /// </summary>
     public static List<(ScreenInfo Screen, PipelineViewport Viewport)> BuildViewports(
         IEnumerable<ScreenPlacement> placements, IReadOnlyList<ScreenInfo> screens, bool includePlanned = false, int masterFps = 0,
-        IEnumerable<CanvasNameConfig>? canvases = null)
+        IEnumerable<CanvasNameConfig>? canvases = null, string latticeOn = "", int latticePoint = -1, IReadOnlyList<SKPoint>? latticeTargets = null,
+        Patterns.Core.RigDay.Celebration? celebration = null)
     {
         var byId = screens.ToDictionary(s => s.Id);
         var live = new List<(ScreenPlacement Placement, ScreenInfo Info)>();
@@ -117,8 +168,8 @@ public sealed class OutputWindowManager
                 var size = EffectiveSize(x.Placement, x.Info);
                 return new ArrangedScreen(
                     x.Placement.ScreenId,
-                    SKRectI.Create(x.Placement.X, x.Placement.Y, size.Width, size.Height),
-                    x.Placement.BlendAuto);
+                    RasterRect.Create(x.Placement.X, x.Placement.Y, size.Width, size.Height),
+                    x.Placement.BlendsOverlaps);
             })
             .ToList();
         var groups = ScreenLayout.Groups(arranged);
@@ -139,12 +190,12 @@ public sealed class OutputWindowManager
             var canvasCfg = canvasKey is null ? null : canvases?.FirstOrDefault(c => c.MemberKey == canvasKey);
             var gaps = group.Count > 1
                 ? GapMap.ForCanvas(
-                    new SKSizeI(union.Width, union.Height),
+                    new RasterSize(union.Width, union.Height),
                     group.Select(m => (
-                        SKRectI.Create(m.Rect.Left - union.Left, m.Rect.Top - union.Top, m.Rect.Width, m.Rect.Height),
+                        RasterRect.Create(m.Rect.Left - union.Left, m.Rect.Top - union.Top, m.Rect.Width, m.Rect.Height),
                         (IEnumerable<WallGap>)byPlacement[m.Id].Gaps)),
                     canvasCfg?.SeamGapX ?? 0, canvasCfg?.SeamGapY ?? 0)
-                : GapMap.ForScreen(new SKSizeI(group[0].Rect.Width, group[0].Rect.Height), byPlacement[group[0].Id].Gaps);
+                : GapMap.ForScreen(new RasterSize(group[0].Rect.Width, group[0].Rect.Height), byPlacement[group[0].Id].Gaps);
             foreach (var member in group)
             {
                 var info = byId[member.Id];
@@ -155,13 +206,13 @@ public sealed class OutputWindowManager
                 var viewport = group.Count > 1
                     ? new PipelineViewport(
                         SinkKind.Output,
-                        gaps.IsEmpty ? new SKSizeI(union.Width, union.Height) : gaps.Virtual,
-                        gaps.VirtualOrigin(new SKPointI(region.Left, region.Top)),
+                        gaps.IsEmpty ? new SKSizeI(union.Width, union.Height) : gaps.Virtual.ToSk(),
+                        gaps.VirtualOrigin(new RasterPoint(region.Left, region.Top)).ToSk(),
                         canvasKey,
                         indexOf[member.Id],
                         info.Label)
                     : new PipelineViewport(
-                        SinkKind.Output, gaps.IsEmpty ? SKSizeI.Empty : gaps.Virtual, default, member.Id, indexOf[member.Id], info.Label);
+                        SinkKind.Output, gaps.IsEmpty ? SKSizeI.Empty : gaps.Virtual.ToSk(), default, member.Id, indexOf[member.Id], info.Label);
                 viewport = viewport with { Gaps = gaps, RasterRegion = region };
                 // The blend zones: the overlaps this screen has with every other live screen
                 // (automatic), or the widths the operator typed. Only an output draws them.
@@ -179,12 +230,30 @@ public sealed class OutputWindowManager
                     WarpTrx = placement.WarpTrx, WarpTry = placement.WarpTry,
                     WarpBlx = placement.WarpBlx, WarpBly = placement.WarpBly,
                     WarpBrx = placement.WarpBrx, WarpBry = placement.WarpBry,
+                    WarpTopBow = placement.WarpTopBow, WarpRightBow = placement.WarpRightBow,
+                    WarpBottomBow = placement.WarpBottomBow, WarpLeftBow = placement.WarpLeftBow,
+                    WarpMeshColumns = placement.WarpMeshColumns, WarpMeshRows = placement.WarpMeshRows, WarpMesh = placement.WarpMesh,
+                    OutputId = placement.ScreenId,
+                    ShowLattice = latticeOn.Length > 0 && latticeOn == placement.ScreenId,
+                    LatticePoint = latticeOn.Length > 0 && latticeOn == placement.ScreenId ? latticePoint : -1,
+                    LatticeTargets = latticeOn.Length > 0 && latticeOn == placement.ScreenId ? latticeTargets : null,
+                    Celebration = latticeOn.Length > 0 && latticeOn == placement.ScreenId ? celebration : null,
                     BlendLeftPx = blend.Left, BlendTopPx = blend.Top,
                     BlendRightPx = blend.Right, BlendBottomPx = blend.Bottom,
                     BlendCurve = placement.BlendCurve,
                     BlendGamma = placement.BlendGamma,
+                    BlendBlackPct = placement.BlendBlackPct,
+                    BlendMaskPath = placement.BlendMaskPath,
                     // The screen's own rate wins; else the master; 0 leaves the display's refresh.
                     TargetFps = placement.FpsOverride > 0 ? placement.FpsOverride : masterFps,
+                    DisplayHz = info.Hz,   // the display's own refresh: the rate the output paces to when it is the slower (OutputRate)
+                    // Round 73: what Patterns is trying to push down this link — the contract's raster and rate when the
+                    // engineer named one, else the output's own pixels at the rate asked — for the tech info chip.
+                    PushSize = placement.EffectiveSignal is { Width: > 0, Height: > 0 } contract
+                        ? new SKSizeI(contract.Width, contract.Height)
+                        : new SKSizeI(member.Rect.Width, member.Rect.Height),
+                    PushHz = placement.EffectiveSignal.Rate.IsSet ? placement.EffectiveSignal.Rate.Hz : 0,
+                    MasterFps = masterFps,
                 };
                 result.Add((info, viewport));
             }
@@ -194,7 +263,7 @@ public sealed class OutputWindowManager
 
     /// <summary>The size a screen occupies in arrangement space (swapped for portrait rotations).</summary>
     public static SKSizeI EffectiveSize(ScreenPlacement placement, ScreenInfo info)
-        => RigGeometry.EffectiveSize(placement, new SKSizeI(info.Bounds.Width, info.Bounds.Height));
+        => RigGeometry.EffectiveSize(placement, new RasterSize(info.Bounds.Width, info.Bounds.Height)).ToSk();
 
     public void CloseAll()
     {

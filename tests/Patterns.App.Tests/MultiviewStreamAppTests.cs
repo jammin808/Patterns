@@ -15,19 +15,10 @@ namespace Patterns.App.Tests;
 /// <summary>The remote multiview endpoints and the stream service against the live app.</summary>
 public class MultiviewStreamAppTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
-    }
-
-    private static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     private static T Pump<T>(Task<T> task, int timeoutMs = 8000)
@@ -50,8 +41,7 @@ public class MultiviewStreamAppTests
         {
             vm.State.Pattern.Kind = PatternKind.FlatField;
             vm.State.Pattern.FlatField.Color = "#FF0000";
-            vm.State.Control.HttpPort = FreePort();
-            vm.State.Control.TcpPort = FreePort();
+            (vm.State.Control.HttpPort, vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
 
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{vm.State.Control.HttpPort}/") };
@@ -121,8 +111,7 @@ public class MultiviewStreamAppTests
                 Source = MultiviewSource.Screen,
                 ScreenId = key,
             });
-            vm.State.Control.HttpPort = FreePort();
-            vm.State.Control.TcpPort = FreePort();
+            (vm.State.Control.HttpPort, vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
 
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{vm.State.Control.HttpPort}/") };
@@ -154,8 +143,7 @@ public class MultiviewStreamAppTests
         try
         {
             vm.State.Pattern.Kind = PatternKind.FlatField;
-            vm.State.Control.HttpPort = FreePort();
-            vm.State.Control.TcpPort = FreePort();
+            (vm.State.Control.HttpPort, vm.State.Control.TcpPort) = TestPorts.Two();
             Dispatcher.UIThread.RunJobs();
 
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{vm.State.Control.HttpPort}/") };
@@ -220,13 +208,13 @@ public class MultiviewStreamAppTests
         {
             vm.State.Pattern.Kind = PatternKind.Multiview;
             vm.ActivePattern.Multiview.Tiles.Add(new MultiviewTileConfig { Source = MultiviewSource.Program });
-            vm.NewLookName = "MV look";
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "MV look";
+            vm.Show.SaveLookCommand.Execute(null);
 
             vm.State.Pattern.Kind = PatternKind.Grid;
             Assert.True(vm.ApplyLookHotkey(0) || true); // by-name apply below
             var look = vm.State.LooksAndCues.Looks.First(l => l.Name == "MV look");
-            vm.ApplyLook(look);
+            vm.Show.ApplyLook(look);
             Assert.Equal(PatternKind.Multiview, vm.State.Pattern.Kind);
             Assert.Single(vm.State.Pattern.Multiview.Tiles);
         }

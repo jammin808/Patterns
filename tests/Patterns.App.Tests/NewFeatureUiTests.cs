@@ -19,9 +19,9 @@ namespace Patterns.App.Tests;
 /// </summary>
 public class NewFeatureUiTests
 {
-    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot()
+    private static (AppServices Services, MainViewModel Vm, MainWindow Window) Boot([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var b = TestApp.Boot();
+        var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
     }
 
@@ -33,8 +33,8 @@ public class NewFeatureUiTests
         {
             // Put the state into the new-feature shapes first.
             vm.ActivePattern.Media.Source = MediaSource.Playlist;
-            vm.ActivePlaylistSection.Items.Add(new PlaylistItemConfig { Path = @"C:\media\a.png", ScheduledTime = "12:30" });
-            vm.ActivePlaylistSection.Folders.Add(@"C:\media\walkin");
+            vm.Media.ActivePlaylistSection.Items.Add(new PlaylistItemConfig { Path = @"C:\media\a.png", ScheduledTime = "12:30" });
+            vm.Media.ActivePlaylistSection.Folders.Add(@"C:\media\walkin");
             vm.ActivePattern.Kind = PatternKind.LedWall;
             vm.ActivePattern.LedWall.UseCustomMap = true;
             vm.ActivePattern.LedWall.CustomTiles.Add(new LedTileConfig { X = 0, Y = 0, Width = 128, Height = 128 });
@@ -68,6 +68,7 @@ public class NewFeatureUiTests
                 Dispatcher.UIThread.RunJobs();
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
+                Assert.Same(vm, section.DataContext);   // in the tree, over the live state
                 host.Hide();
             }
             host.Close();
@@ -87,9 +88,9 @@ public class NewFeatureUiTests
         {
             vm.ActivePattern.Kind = PatternKind.ColorBars;
             vm.State.Overlays.Message.Text = "WALK-IN";
-            vm.NewLookName = "Walk-in";
-            vm.NewLookHotkey = 3;
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Walk-in";
+            vm.Show.NewLookHotkey = 3;
+            vm.Show.SaveLookCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
 
             var look = Assert.Single(vm.State.LooksAndCues.Looks);
@@ -123,12 +124,12 @@ public class NewFeatureUiTests
         var (services, vm, window) = Boot();
         try
         {
-            vm.NewLookName = "One";
-            vm.NewLookHotkey = 5;
-            vm.SaveLookCommand.Execute(null);
-            vm.NewLookName = "Two";
-            vm.NewLookHotkey = 5;
-            vm.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "One";
+            vm.Show.NewLookHotkey = 5;
+            vm.Show.SaveLookCommand.Execute(null);
+            vm.Show.NewLookName = "Two";
+            vm.Show.NewLookHotkey = 5;
+            vm.Show.SaveLookCommand.Execute(null);
 
             Assert.Equal(0, vm.State.LooksAndCues.Looks.First(l => l.Name == "One").Hotkey);
             Assert.Equal(5, vm.State.LooksAndCues.Looks.First(l => l.Name == "Two").Hotkey);
@@ -146,26 +147,26 @@ public class NewFeatureUiTests
         var (services, vm, window) = Boot();
         try
         {
-            var items = vm.ActivePlaylistSection.Items;
+            var items = vm.Media.ActivePlaylistSection.Items;
             items.Add(new PlaylistItemConfig { Path = "a.png" });
             items.Add(new PlaylistItemConfig { Path = "b.png" });
             items.Add(new PlaylistItemConfig { Path = "c.png" });
 
-            vm.MovePlaylistItemDownCommand.Execute(items[0]);          // a b c → b a c
+            vm.Media.MovePlaylistItemDownCommand.Execute(items[0]);          // a b c → b a c
             Assert.Equal(new[] { "b.png", "a.png", "c.png" }, items.Select(i => i.Path));
 
-            vm.MovePlaylistItemUpCommand.Execute(items[2]);            // b a c → b c a
+            vm.Media.MovePlaylistItemUpCommand.Execute(items[2]);            // b a c → b c a
             Assert.Equal(new[] { "b.png", "c.png", "a.png" }, items.Select(i => i.Path));
 
-            vm.MovePlaylistItemUpCommand.Execute(items[0]);            // top stays put
+            vm.Media.MovePlaylistItemUpCommand.Execute(items[0]);            // top stays put
             Assert.Equal("b.png", items[0].Path);
 
-            vm.RemovePlaylistItemCommand.Execute(items[1]);
+            vm.Media.RemovePlaylistItemCommand.Execute(items[1]);
             Assert.Equal(new[] { "b.png", "a.png" }, items.Select(i => i.Path));
 
-            vm.ActivePlaylistSection.Folders.Add(@"C:\shows\loop");
-            vm.RemovePlaylistFolderCommand.Execute(@"C:\shows\loop");
-            Assert.Empty(vm.ActivePlaylistSection.Folders);
+            vm.Media.ActivePlaylistSection.Folders.Add(@"C:\shows\loop");
+            vm.Media.RemovePlaylistFolderCommand.Execute(@"C:\shows\loop");
+            Assert.Empty(vm.Media.ActivePlaylistSection.Folders);
         }
         finally
         {
@@ -212,13 +213,13 @@ public class NewFeatureUiTests
 
             if (vm.State.Output.Placements.Count > 0)
             {
-                vm.SelectedPlacement = vm.State.Output.Placements[0];
-                vm.SelectedBrightness = 60;
-                vm.SelectedGamma = 1.8;
-                vm.SelectedTrimB = 80;
+                vm.Screens.SelectedPlacement = vm.State.Output.Placements[0];
+                vm.Screens.SelectedBrightness = 60;
+                vm.Screens.SelectedGamma = 1.8;
+                vm.Screens.SelectedTrimB = 80;
                 Assert.True(vm.State.Output.Placements[0].HasTrims);
 
-                vm.ResetTrimsCommand.Execute(null);
+                vm.Screens.ResetTrimsCommand.Execute(null);
                 Assert.False(vm.State.Output.Placements[0].HasTrims);
             }
         }

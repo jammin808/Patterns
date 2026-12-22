@@ -1,4 +1,6 @@
+using Patterns.Rendering;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Services;
 using SkiaSharp;
 
@@ -14,7 +16,11 @@ namespace Patterns.App.Services;
 /// </summary>
 public sealed class DeckEngine : IDisposable
 {
-    private sealed record Mounted(IDeckSource Source, Task<DeckConverter.Result>? Conversion, int StartPage);
+    private sealed record Mounted(IDeckSource Source, Task<DeckConverter.Result>? Conversion, int StartPage)
+    {
+        /// <summary>Every picture the deck is on — the residency ledger reads its reason from them (round 69).</summary>
+        public IReadOnlyList<MediaBus> Buses { get; init; } = Array.Empty<MediaBus>();
+    }
 
     private readonly Dictionary<string, Mounted> _decks = new();
     private readonly List<(string Key, IDeckSource Source, DateTime RetiredUtc)> _retired = new();
@@ -36,6 +42,17 @@ public sealed class DeckEngine : IDisposable
 
     public int DeckCount => _decks.Count;
 
+    /// <summary>Bytes the mounted decks' decoded pages hold, for the memory ledger.</summary>
+    public long PageBytes
+    {
+        get
+        {
+            long b = 0;
+            foreach (var m in _decks.Values) if (m.Source is PdfDeckSource pdf) b += pdf.PageBytes;
+            return b;
+        }
+    }
+
     public bool IsDisposed => _disposed;
 
     /// <summary>The mounted deck for a key, or null.</summary>
@@ -44,6 +61,10 @@ public sealed class DeckEngine : IDisposable
     /// <summary>Mounted keys with a short status each — the Media page's active-inputs line.</summary>
     public IReadOnlyList<(string Key, string Status)> MountStatuses
         => _decks.Select(kv => (kv.Key, kv.Value.Source.StatusText)).ToList();
+
+    /// <summary>Round 69: every mounted deck with what holds it — the residency ledger's rows.</summary>
+    public IEnumerable<(string Key, IReadOnlyList<MediaBus> Buses, long Bytes, string Status)> Holds()
+        => _decks.Select(kv => (kv.Key, kv.Value.Buses, kv.Value.Source is PdfDeckSource pdf ? pdf.PageBytes : 0L, kv.Value.Source.StatusText));
 
     /// <summary>True while a mounted deck is still being converted.</summary>
     public bool Converting => _decks.Values.Any(m => m.Conversion is { IsCompleted: false });
@@ -90,12 +111,19 @@ public sealed class DeckEngine : IDisposable
         }
         if (wanted.Count == 0) return;
 
-        var ceiling = Decks.RasterCeiling(snap.Rig);
+        var ceiling = Decks.RasterCeiling(snap.Rig).ToSk();
         foreach (var w in wanted)
         {
             if (_decks.TryGetValue(w.Key, out var have))
             {
+                if (!ReferenceEquals(have.Buses, w.Buses))
+                {
+                    have = have with { Buses = w.Buses };
+                    _decks[w.Key] = have;
+                }
+                #pragma warning disable VSTHRD002 // the pattern match says the conversion is complete
                 if (have.Conversion is { IsCompleted: true } done) Land(w, have, done.Result, ceiling);
+                #pragma warning restore VSTHRD002
                 continue;
             }
             try
@@ -104,7 +132,7 @@ public sealed class DeckEngine : IDisposable
                 Task<DeckConverter.Result>? conversion = null;
                 var source = SourceFactory is { } open ? open(w, ceiling) : Open(w, start, ceiling, out conversion);
                 if (source is null) continue;
-                _decks[w.Key] = new Mounted(source, conversion, start);
+                _decks[w.Key] = new Mounted(source, conversion, start) { Buses = w.Buses };
                 InputBus.Mount(w.Key, source);
                 DeckInput.AvailabilityNote = "";
             }
@@ -166,7 +194,7 @@ public sealed class DeckEngine : IDisposable
         }
         var pending = new PendingDeckSource(w.Target, $"Converting {name} with LibreOffice Impress…");
         conversion = Converter.ConvertAsync(w.Target);
-        conversion.ContinueWith(_ => Changed?.Invoke(), TaskScheduler.Default);
+        _ = conversion.ContinueWith(_ => Changed?.Invoke(), TaskScheduler.Default);
         return pending;
     }
 
@@ -210,6 +238,7 @@ public sealed class DeckEngine : IDisposable
             Dispose(deck.Source);
         }
         _decks.Clear();
+        Converter.Dispose();
         foreach (var (key, source, _) in _retired)
         {
             InputBus.SetPrevious(key, null);

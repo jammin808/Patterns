@@ -8,6 +8,7 @@ using Patterns.App.Rendering;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using SkiaSharp;
@@ -30,6 +31,18 @@ public class DeckAppTests
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
+    }
+
+    /// <summary>A page outside the rendered window lands from a worker: the pane is read once it has.</summary>
+    private static void WaitShown(PdfDeckSource deck)
+    {
+        var deadline = Environment.TickCount64 + 10000;
+        while (!deck.PageShown && Environment.TickCount64 < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+        Assert.True(deck.PageShown, $"page {deck.Page} did not land");
     }
 
     private static SKBitmap RenderPane(RenderPipeline pipeline, int width, int height)
@@ -90,20 +103,23 @@ public class DeckAppTests
             Assert.Equal(1920, deck.Raster.Width);                      // the rig's raster, at the page's 16:9 shape
             Assert.Equal(new SKSize(800, 450), deck.PageShape);
             vm.PollNow();
-            Assert.True(vm.DeckOnAir);
-            Assert.StartsWith("Page 1 / 3", vm.DeckPageText);
+            Assert.True(vm.Media.DeckOnAir);
+            Assert.StartsWith("Page 1 / 3", vm.Media.DeckPageText);
             Assert.Contains("page 1 of 3", vm.PresenterStepText);
 
             // The page on the PREVIEW pane, full frame: red, then green after a NEXT from the desk.
             var pipeline = window.PreviewPipeline!;
+            WaitShown(deck);
             using (var page1 = RenderPane(pipeline, 800, 450)) AssertNear(SKColors.Red, page1.GetPixel(400, 225));
             Assert.True(services.Actions.PresenterAdvance(+1, ActionOrigin.Desk));
             Assert.Equal(2, deck.Page);
+            WaitShown(deck);
             using (var page2 = RenderPane(pipeline, 800, 450)) AssertNear(SKColors.Lime, page2.GetPixel(400, 225));
 
             // The wire, a cue and the desk's buttons turn it too; the first page stays put on PREV.
             Assert.Equal("OK", Send(router, "DECK PAGE 3"));
             Assert.Equal(3, deck.Page);
+            WaitShown(deck);
             using (var page3 = RenderPane(pipeline, 800, 450)) AssertNear(SKColors.Blue, page3.GetPixel(400, 225));
             Assert.Equal("OK", Send(router, "DECK PREV"));
             Assert.Equal(2, deck.Page);
@@ -112,13 +128,13 @@ public class DeckAppTests
             Assert.Equal(1, deck.Page);
             Assert.True(services.Actions.PresenterAdvance(-1, ActionOrigin.Clicker));
             Assert.Equal(1, deck.Page);
-            vm.DeckLastCommand.Execute(null);
+            vm.Media.DeckLastCommand.Execute(null);
             Assert.Equal(3, deck.Page);
-            vm.DeckFirstCommand.Execute(null);
+            vm.Media.DeckFirstCommand.Execute(null);
             Assert.Equal(1, deck.Page);
-            vm.DeckNextCommand.Execute(null);
+            vm.Media.DeckNextCommand.Execute(null);
             Assert.Equal(2, deck.Page);
-            vm.DeckPrevCommand.Execute(null);
+            vm.Media.DeckPrevCommand.Execute(null);
             Assert.Equal(1, deck.Page);
             Assert.StartsWith("ERR", Send(router, "DECK PAGE 0"));
 

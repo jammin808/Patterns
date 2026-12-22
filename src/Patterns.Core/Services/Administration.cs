@@ -1,3 +1,4 @@
+using System.Globalization;
 using Patterns.Core.Model;
 
 namespace Patterns.Core.Services;
@@ -164,13 +165,51 @@ public sealed record MetricSample
     public int OutputWindows { get; init; }
     public double WorstFrameMs { get; init; }
     public int SlowFrames { get; init; }
+    /// <summary>The worst output's 95th-percentile frame time over the last minute, ms; -1 unmeasured.</summary>
+    public double P95FrameMs { get; init; } = -1;
+    /// <summary>Presentation slots the outputs missed in the last minute — frames the room did not get.</summary>
+    public int MissedSlots { get; init; }
+    /// <summary>Frames of the last minute whose draw threw on an output; the last good picture was drawn in each one's place.</summary>
+    public int RenderFaults { get; init; }
+    /// <summary>The worst page switch of the last sixty, press to frame (ms; -1 unknown), and the switches past a desk frame this session.</summary>
+    public double SwitchWorstMs { get; init; } = -1;
+    public int SlowSwitches { get; init; }
+    /// <summary>The worst GO of the last sixty, press to frame (ms; -1 unknown), and the worst lag from a publish to the frame that showed it across the outputs in the last minute (ms; -1 unknown).</summary>
+    public double GoWorstMs { get; init; } = -1;
+    public double LagWorstMs { get; init; } = -1;
+    /// <summary>The oldest live picture (a camera, a feed) an output drew in the last minute, decoder to frame (ms; -1 none drawn): the IMAG number.</summary>
+    public double LiveAgeWorstMs { get; init; } = -1;
+    /// <summary>Memory retiring behind the render fence — frames, pictures and pools let go and waiting for the sinks that drew them (MB; -1 unknown).</summary>
+    public double RetiringMB { get; init; } = -1;
+    /// <summary>Frames that found every pooled buffer under a draw this session and went the old way: the pools' degraded path, visible.</summary>
+    public int PoolStarved { get; init; }
     public int Threads { get; init; }
     public int Handles { get; init; }
     public double GcPausePct { get; init; } = -1;
+    /// <summary>Round 69: the collector's facts — collections by generation, the large-object heap, the last pause.</summary>
+    public int GcGen0 { get; init; }
+    public int GcGen1 { get; init; }
+    public int GcGen2 { get; init; }
+    public double LohMB { get; init; } = -1;
+    public double GcLastPauseMs { get; init; } = -1;
+    /// <summary>Round 69: Skia's GPU resource cache as governed — its limit and its fill (MB; -1 without a GPU context).</summary>
+    public double GpuCacheLimitMB { get; init; } = -1;
+    public double GpuCacheUsedMB { get; init; } = -1;
+    public int GpuCachePurges { get; init; }
+    /// <summary>The process's private bytes (MB; -1 unknown): what it holds that nothing else shares — the number that climbs in a leak.</summary>
+    public double PrivateMB { get; init; } = -1;
+    /// <summary>The managed heap (MB; -1 unknown): objects, not pictures — pictures and frames are native.</summary>
+    public double ManagedMB { get; init; } = -1;
+    /// <summary>What the runtime has committed for the heap (MB; -1 unknown): the managed heap with its headroom.</summary>
+    public double GcCommittedMB { get; init; } = -1;
     public double DiskFreeGB { get; init; } = -1;
     public bool OnBattery { get; init; }
     public int BatteryPct { get; init; } = -1;
     public long Faults { get; init; }
+    /// <summary>The Eye's rebuilds of the last minute (<see cref="EyeCost.Read"/>): the slowest (ms; -1 none), how many, and the nodes of the newest (-1 before one) — measured, governed by nothing yet.</summary>
+    public double EyeBuildWorstMs { get; init; } = -1;
+    public int EyeBuilds { get; init; }
+    public int EyeNodes { get; init; } = -1;
 }
 
 /// <summary>
@@ -184,8 +223,10 @@ public sealed class MetricsHistory
     public const int LongTermCapacity = 2880; // 24 h at 1/30s
     public const int AggregateEvery = 30;
 
-    private readonly List<MetricSample> _recent = new();
-    private readonly List<MetricSample> _longTerm = new();
+    // Rings, not lists shifted down by one each second: a full list moved six hundred records
+    // every tick for the ten-minute window, and the day's every thirty.
+    private readonly Ring<MetricSample> _recent = new(RecentCapacity);
+    private readonly Ring<MetricSample> _longTerm = new(LongTermCapacity);
     private readonly List<MetricSample> _pending = new();
 
     public IReadOnlyList<MetricSample> Recent => _recent;
@@ -194,15 +235,56 @@ public sealed class MetricsHistory
     public void Add(MetricSample sample)
     {
         _recent.Add(sample);
-        if (_recent.Count > RecentCapacity) _recent.RemoveAt(0);
 
         _pending.Add(sample);
         if (_pending.Count >= AggregateEvery)
         {
             _longTerm.Add(Aggregate(_pending));
             _pending.Clear();
-            if (_longTerm.Count > LongTermCapacity) _longTerm.RemoveAt(0);
         }
+    }
+
+    /// <summary>A fixed window of the newest items, oldest first, that forgets by overwriting: nothing moves when it is full.</summary>
+    public sealed class Ring<T> : IReadOnlyList<T>
+    {
+        private readonly T[] _items;
+        private int _start;
+
+        public Ring(int capacity) => _items = new T[Math.Max(1, capacity)];
+
+        public int Count { get; private set; }
+
+        public int Capacity => _items.Length;
+
+        public T this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
+                return _items[(_start + index) % _items.Length];
+            }
+        }
+
+        public void Add(T item)
+        {
+            if (Count < _items.Length)
+            {
+                _items[(_start + Count) % _items.Length] = item;
+                Count++;
+            }
+            else
+            {
+                _items[_start] = item;
+                _start = (_start + 1) % _items.Length;
+            }
+        }
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++) yield return this[i];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     /// <summary>Averages the window (max for the worst frame, sum for slow-frame counts).</summary>
@@ -214,6 +296,9 @@ public sealed class MetricsHistory
             CpuAppPct = Avg(window, s => s.CpuAppPct),
             CpuSystemPct = Avg(window, s => s.CpuSystemPct),
             RamAppMB = Avg(window, s => s.RamAppMB),
+            PrivateMB = Avg(window, s => s.PrivateMB),
+            ManagedMB = Avg(window, s => s.ManagedMB),
+            GcCommittedMB = Avg(window, s => s.GcCommittedMB),
             RamSystemPct = Avg(window, s => s.RamSystemPct),
             VramUsedMB = Avg(window, s => s.VramUsedMB),
             GpuBusyPct = Avg(window, s => s.GpuBusyPct),
@@ -221,6 +306,16 @@ public sealed class MetricsHistory
             OutputFps = Avg(window, s => s.OutputFps),
             WorstFrameMs = window.Max(s => s.WorstFrameMs),
             SlowFrames = window.Sum(s => s.SlowFrames),
+            P95FrameMs = window.Max(s => s.P95FrameMs),
+            MissedSlots = window.Max(s => s.MissedSlots),       // each sample already reads the last minute: the window's worst minute, not a sum
+            RenderFaults = window.Max(s => s.RenderFaults),
+            SwitchWorstMs = window.Max(s => s.SwitchWorstMs),
+            SlowSwitches = window.Max(s => s.SlowSwitches),
+            GoWorstMs = window.Max(s => s.GoWorstMs),
+            LagWorstMs = window.Max(s => s.LagWorstMs),
+            LiveAgeWorstMs = window.Max(s => s.LiveAgeWorstMs),
+            RetiringMB = window.Max(s => s.RetiringMB),
+            PoolStarved = window.Max(s => s.PoolStarved),
         };
     }
 
@@ -284,8 +379,16 @@ public enum HealthSeverity
     Warning,
 }
 
-/// <summary>One line of operator guidance. Ids are stable so the UI list doesn't churn.</summary>
-public sealed record HealthSuggestion(string Id, HealthSeverity Severity, string Title, string Detail);
+/// <summary>
+/// One line of operator guidance. Ids are stable so the UI list doesn't churn; the title is a steady label that carries no reading
+/// (the Super Check's ADVICE row and the Eye's desk hash it), and the reading it was raised on — a percentage, a count, the free space —
+/// rides beside it in <see cref="Reading"/>, which every reader a person reads shows (<see cref="Said"/>) and nothing hashes.
+/// </summary>
+public sealed record HealthSuggestion(string Id, HealthSeverity Severity, string Title, string Detail, string Reading = "")
+{
+    /// <summary>The title with its reading, as a person reads it: "Patterns' CPU use is high: 72%".</summary>
+    public string Said => Reading.Length > 0 ? $"{Title}: {Reading}" : Title;
+}
 
 /// <summary>Facts the advisor needs that aren't in the metric samples themselves.</summary>
 public sealed class AdvisorContext
@@ -318,9 +421,10 @@ public static class HealthAdvisor
         if (cpuSys > 85)
         {
             list.Add(new HealthSuggestion("cpu-high", HealthSeverity.Warning,
-                $"The computer's CPU is at {cpuSys:0}%",
+                "The computer's CPU is very busy",
                 "Something on this machine is working very hard. Close background apps (browsers, sync clients, " +
-                "updates); if it's Patterns itself, lower particle counts, blur and the number of multiview tiles."));
+                "updates); if it's Patterns itself, lower particle counts, blur and the number of multiview tiles.",
+                string.Create(CultureInfo.InvariantCulture, $"{cpuSys:0}%")));
         }
         else
         {
@@ -328,18 +432,20 @@ public static class HealthAdvisor
             if (cpuApp > 60)
             {
                 list.Add(new HealthSuggestion("cpu-app-high", HealthSeverity.Advice,
-                    $"Patterns is using {cpuApp:0}% CPU",
+                    "Patterns' CPU use is high",
                     "Heavy content — fewer particles, less blur, fewer multiview tiles or a lower stream " +
-                    "resolution will bring it down."));
+                    "resolution will bring it down.",
+                    string.Create(CultureInfo.InvariantCulture, $"{cpuApp:0}%")));
             }
         }
 
         if (now is { RamSystemPct: > 90 })
         {
             list.Add(new HealthSuggestion("ram-high", HealthSeverity.Warning,
-                $"The computer's memory is {now.RamSystemPct:0}% full",
+                "The computer's memory is nearly full",
                 "Windows will start paging and everything stutters. Close other applications — browsers " +
-                "are the usual culprit."));
+                "are the usual culprit.",
+                string.Create(CultureInfo.InvariantCulture, $"{now.RamSystemPct:0}% full")));
         }
 
         // Leak check: compare the first and last 30-second aggregates once ≥10 minutes exist.
@@ -352,9 +458,10 @@ public static class HealthAdvisor
             {
                 var minutes = (lt.Count * MetricsHistory.AggregateEvery) / 60;
                 list.Add(new HealthSuggestion("ram-leak", HealthSeverity.Warning,
-                    $"Patterns' memory grew {late - early:0} MB in {minutes} min",
+                    "Patterns' memory keeps growing",
                     "That looks like a leak. At the next break, use Restart app below — the watchdog puts the " +
-                    "show straight back. Save the show file first, and mention what content was running."));
+                    "show straight back. Save the show file first, and mention what content was running.",
+                    string.Create(CultureInfo.InvariantCulture, $"grew {late - early:0} MB in {minutes} min")));
             }
 
             var earlyHandles = lt.Take(4).Average(s => (double)s.Handles);
@@ -363,17 +470,18 @@ public static class HealthAdvisor
             {
                 list.Add(new HealthSuggestion("handles-growth", HealthSeverity.Warning,
                     "Windows handle count keeps climbing",
-                    $"{earlyHandles:0} → {lateHandles:0} — a resource is not being released. Restart at the " +
-                    "next break and check patterns.log."));
+                    "A resource is not being released. Restart at the next break and check patterns.log.",
+                    string.Create(CultureInfo.InvariantCulture, $"{earlyHandles:0} → {lateHandles:0}")));
             }
         }
 
         if (now is { VramTotalMB: > 0, VramUsedMB: >= 0 } && now.VramUsedMB / now.VramTotalMB > 0.85)
         {
             list.Add(new HealthSuggestion("vram-high", HealthSeverity.Advice,
-                $"Graphics memory is {now.VramUsedMB / now.VramTotalMB * 100:0}% full",
+                "Graphics memory is nearly full",
                 "Close other GPU apps, or reduce output count, multiview tiles and stream resolution. A full " +
-                "GPU drops frames without warning."));
+                "GPU drops frames without warning.",
+                string.Create(CultureInfo.InvariantCulture, $"{now.VramUsedMB / now.VramTotalMB * 100:0}% full")));
         }
 
         if (ctx.OutputsLive && ctx.ContentContinuous)
@@ -392,9 +500,10 @@ public static class HealthAdvisor
             else if (fps > 0 && fps < ctx.TargetFps * 0.8)
             {
                 list.Add(new HealthSuggestion("fps-low", HealthSeverity.Advice,
-                    $"Outputs are averaging {fps:0} fps",
+                    "Outputs are below their frame rate",
                     $"Below the {ctx.TargetFps:0} fps this content wants. In order of effect: fewer particles, " +
-                    "lower blur, fewer multiview tiles, fewer NDI senders, and check the GPU choice under Graphics."));
+                    "lower blur, fewer multiview tiles, fewer NDI senders, and check the GPU choice under Graphics.",
+                    string.Create(CultureInfo.InvariantCulture, $"averaging {fps:0} fps")));
             }
             else if (history.SumRecent(60, s => s.SlowFrames) > 12)
             {
@@ -408,25 +517,27 @@ public static class HealthAdvisor
         if (ctx.StreamError.Length > 0)
         {
             list.Add(new HealthSuggestion("stream-stopped", HealthSeverity.Warning,
-                $"The stream stopped by itself: {ctx.StreamError}",
+                "The stream stopped by itself",
                 "It switched itself off so a dead encoder could not take the app down, and nothing else noticed. " +
-                "Check the destination URL, the key and the bandwidth on the Stream page, then start it again."));
+                "Check the destination URL, the key and the bandwidth on the Stream page, then start it again.",
+                ctx.StreamError));
         }
 
         if (now is { DiskFreeGB: >= 0 and < 2 })
         {
             list.Add(new HealthSuggestion("disk-low", HealthSeverity.Warning,
-                $"Only {now.DiskFreeGB:0.0} GB free on this drive",
-                "Logs, settings and recovery files live here. Free some space before the show."));
+                "Little free space on this drive",
+                "Logs, settings and recovery files live here. Free some space before the show.",
+                string.Create(CultureInfo.InvariantCulture, $"{now.DiskFreeGB:0.0} GB free")));
         }
 
         if (now is { OnBattery: true })
         {
-            var pct = now.BatteryPct >= 0 ? $" ({now.BatteryPct}%)" : "";
             list.Add(new HealthSuggestion("battery", HealthSeverity.Warning,
-                $"Running on battery{pct}",
+                "Running on battery",
                 "Plug the computer in. Laptops throttle the CPU and GPU on battery, and a mid-show sleep or " +
-                "flat battery takes every screen down."));
+                "flat battery takes every screen down.",
+                now.BatteryPct >= 0 ? string.Create(CultureInfo.InvariantCulture, $"{now.BatteryPct}%") : ""));
         }
 
         if (ctx.DiscreteGpuPresent && !ctx.UsingDiscreteGpu)
@@ -444,19 +555,23 @@ public static class HealthAdvisor
                 "For show days, turn it on (Stability below): a crash or freeze then self-recovers in seconds."));
         }
 
+        // The count is every error the log recorded (each Log.Error) and a failing desk poll once a minute per area, not frames alone.
         if (now is { Faults: > 0 })
         {
             list.Add(new HealthSuggestion("faults", now.Faults >= 5 ? HealthSeverity.Advice : HealthSeverity.Info,
-                $"{now.Faults} render fault{(now.Faults == 1 ? "" : "s")} caught and contained",
-                "The show kept running. If the count keeps climbing, check patterns.log and note which content " +
-                "was up when it moved."));
+                "Errors caught and contained",
+                "Every error the log recorded counts here — a frame whose draw threw, a device, link or wire handler that threw — " +
+                "and a failing desk poll once a minute. The show kept running. If the count keeps climbing, check patterns.log " +
+                "and note what was up when it moved.",
+                string.Create(CultureInfo.InvariantCulture, $"{now.Faults} this session")));
         }
 
         if (ctx.WatchdogRestarts > 0)
         {
             list.Add(new HealthSuggestion("restarts", HealthSeverity.Info,
-                $"The watchdog restarted the app {ctx.WatchdogRestarts} time{(ctx.WatchdogRestarts == 1 ? "" : "s")}",
-                "The show came back by itself. patterns.watchdog.log records when and why."));
+                "The watchdog restarted the app",
+                "The show came back by itself. patterns.watchdog.log records when and why.",
+                string.Create(CultureInfo.InvariantCulture, $"{ctx.WatchdogRestarts} time{(ctx.WatchdogRestarts == 1 ? "" : "s")}")));
         }
 
         if (list.Count == 0)
@@ -525,7 +640,7 @@ public static class SparklinePath
 public static class MetricsCsv
 {
     public const string Header =
-        "utc,cpuAppPct,cpuSysPct,ramAppMB,ramSysPct,vramUsedMB,gpuBusyPct,outputFps,worstFrameMs,slowFrames,threads,handles,onBattery,faults";
+        "utc,cpuAppPct,cpuSysPct,ramAppMB,ramSysPct,vramUsedMB,gpuBusyPct,outputFps,worstFrameMs,slowFrames,threads,handles,onBattery,faults,p95FrameMs,missedSlots,switchWorstMs,slowSwitches,goWorstMs,lagWorstMs,renderFaults,privateMB,managedMB,liveAgeWorstMs,retiringMB,poolStarved,eyeBuildWorstMs,eyeBuilds,eyeNodes";
 
     public static string Line(MetricSample s) => string.Join(',',
         s.Utc.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
@@ -535,10 +650,95 @@ public static class MetricsCsv
         s.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture),
         s.Handles.ToString(System.Globalization.CultureInfo.InvariantCulture),
         s.OnBattery ? "1" : "0",
-        s.Faults.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        s.Faults.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        R(s.P95FrameMs),
+        s.MissedSlots.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        R(s.SwitchWorstMs),
+        s.SlowSwitches.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        R(s.GoWorstMs),
+        R(s.LagWorstMs),
+        s.RenderFaults.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        s.PrivateMB < 0 ? "" : s.PrivateMB.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+        s.ManagedMB < 0 ? "" : s.ManagedMB.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+        R(s.LiveAgeWorstMs),
+        R(s.RetiringMB),
+        s.PoolStarved.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        // The Eye's rebuild in the last minute: the slowest to the hundredth of a ms (a rebuild is sub-millisecond on a small rig), how many, its size.
+        s.EyeBuildWorstMs < 0 ? "" : Math.Round(s.EyeBuildWorstMs, 2).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        s.EyeBuilds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        s.EyeNodes < 0 ? "" : s.EyeNodes.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     private static string R(double v)
         => v < 0 ? "" : Math.Round(v, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Round 84: the file read back for the Eye's replay. Columns are read by name from the header (the first
+    /// line, and any later line that is a header again), so a file an older build wrote with fewer columns
+    /// reads with those it has and the rest at their "not measured" values; a torn line, an unreadable stamp
+    /// or a line before any header is skipped. Samples come back in the file's order.
+    /// </summary>
+    public static IReadOnlyList<MetricSample> Parse(IEnumerable<string> lines)
+    {
+        var samples = new List<MetricSample>();
+        Dictionary<string, int>? columns = null;
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0) continue;
+            if (line.StartsWith("utc,", StringComparison.Ordinal))
+            {
+                columns = new Dictionary<string, int>(StringComparer.Ordinal);
+                var names = line.Split(',');
+                for (var i = 0; i < names.Length; i++) columns.TryAdd(names[i].Trim(), i);
+                continue;
+            }
+            if (columns is null) continue;
+            var fields = line.Split(',');
+            if (!columns.TryGetValue("utc", out var utcAt) || utcAt >= fields.Length
+                || !DateTime.TryParseExact(fields[utcAt].Trim(), "yyyy-MM-ddTHH:mm:ssK", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var utc))
+            {
+                continue;
+            }
+            var cols = columns;
+            double D(string name, double absent) => cols.TryGetValue(name, out var at) && at < fields.Length
+                && double.TryParse(fields[at], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : absent;
+            int I(string name) => (int)Math.Clamp(D(name, 0), int.MinValue, int.MaxValue);
+            samples.Add(new MetricSample
+            {
+                Utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc),
+                CpuAppPct = D("cpuAppPct", -1),
+                CpuSystemPct = D("cpuSysPct", -1),
+                RamAppMB = D("ramAppMB", -1),
+                RamSystemPct = D("ramSysPct", -1),
+                VramUsedMB = D("vramUsedMB", -1),
+                GpuBusyPct = D("gpuBusyPct", -1),
+                OutputFps = D("outputFps", 0),
+                WorstFrameMs = D("worstFrameMs", 0),
+                SlowFrames = I("slowFrames"),
+                Threads = I("threads"),
+                Handles = I("handles"),
+                OnBattery = I("onBattery") == 1,
+                Faults = (long)D("faults", 0),
+                P95FrameMs = D("p95FrameMs", -1),
+                MissedSlots = I("missedSlots"),
+                SwitchWorstMs = D("switchWorstMs", -1),
+                SlowSwitches = I("slowSwitches"),
+                GoWorstMs = D("goWorstMs", -1),
+                LagWorstMs = D("lagWorstMs", -1),
+                RenderFaults = I("renderFaults"),
+                PrivateMB = D("privateMB", -1),
+                ManagedMB = D("managedMB", -1),
+                LiveAgeWorstMs = D("liveAgeWorstMs", -1),
+                RetiringMB = D("retiringMB", -1),
+                PoolStarved = I("poolStarved"),
+                EyeBuildWorstMs = D("eyeBuildWorstMs", -1),
+                EyeBuilds = I("eyeBuilds"),
+                EyeNodes = (int)Math.Clamp(D("eyeNodes", -1), int.MinValue, int.MaxValue),
+            });
+        }
+        return samples;
+    }
 }
 
 /// <summary>

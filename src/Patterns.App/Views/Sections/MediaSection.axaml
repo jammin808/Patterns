@@ -3,6 +3,7 @@
              xmlns:vm="using:Patterns.App.ViewModels"
              xmlns:c="using:Patterns.App.Views.Controls"
              xmlns:m="using:Patterns.Core.Model"
+             xmlns:media="using:Patterns.Core.Media"
              x:Class="Patterns.App.Views.Sections.MediaSection"
              Classes="hue-media"
              x:DataType="vm:MainViewModel">
@@ -11,7 +12,9 @@
     <TextBlock Classes="h1 neon-media" Text="Media" />
     <TextBlock Classes="hint tip" Text="Shown when the pattern type is 'Media'. Media composites through the engine, so it reaches spans and NDI outputs too. Every input runs separately: give each screen its own source (pick the screen in the strip, then choose here) and the same feed can sit on several screens, the PiP and the multiview at once — one decode per source." />
 
-    <TextBlock Classes="label" Text="{Binding ActiveInputsText}" TextWrapping="Wrap" />
+    <TextBlock Classes="label" Text="{Binding Media.ActiveInputsText}" TextWrapping="Wrap" />
+    <TextBlock Classes="hint" Text="{Binding Media.ResidencyText}" TextWrapping="Wrap" IsVisible="{Binding Media.ResidencyText, Converter={StaticResource NotEmpty}}"
+               ToolTip.Tip="Round 69: every held thing has a reason — on air, in the preview, named by the show, armed at its mark, pre-rolled for the standby cue, retiring — or an idle clock: a picture nobody draws and nothing names is let go when its grace is up (shorter on a small machine, shorter still as the memory pressure ladder climbs), not only once the budget is passed" />
 
     <TextBlock Classes="h2" Text="SOURCE" />
     <ComboBox ItemsSource="{Binding MediaSources}"
@@ -23,7 +26,7 @@
       <TextBlock Classes="h2" Text="IMAGE" />
       <Grid ColumnDefinitions="*,8,Auto">
         <TextBox Grid.Column="0" Watermark="PNG, JPEG, BMP, WebP…" Text="{Binding ActivePattern.Media.ImagePath}" />
-        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding BrowseImageCommand}" />
+        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding Media.BrowseImageCommand}" />
       </Grid>
     </StackPanel>
 
@@ -32,7 +35,7 @@
       <TextBlock Classes="h2" Text="VIDEO / AUDIO FILE" />
       <Grid ColumnDefinitions="*,8,Auto">
         <TextBox Grid.Column="0" Watermark="MP4, MOV, MKV… or MP3, WAV, FLAC…" Text="{Binding ActivePattern.Media.VideoPath}" />
-        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding BrowseVideoCommand}" />
+        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding Media.BrowseVideoCommand}" />
       </Grid>
       <CheckBox Content="Loop" IsChecked="{Binding ActivePattern.Media.Loop}" />
     </StackPanel>
@@ -41,30 +44,38 @@
     <StackPanel IsVisible="{Binding ActivePattern.Media.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:MediaSource.NdiFeed}}">
       <TextBlock Classes="h2" Text="NDI FEED" />
       <Grid ColumnDefinitions="*,8,Auto">
-        <ComboBox Grid.Column="0" ItemsSource="{Binding NdiSourceOptions}"
+        <ComboBox Grid.Column="0" ItemsSource="{Binding Media.NdiSourceOptions}"
                   SelectedItem="{Binding ActivePattern.Media.NdiSourceName, Mode=TwoWay}"
                   PlaceholderText="NDI sources on the network…" />
-        <Button Grid.Column="2" Classes="chip" Content="Refresh" Command="{Binding RefreshNdiSourcesCommand}" />
+        <Button Grid.Column="2" Classes="chip" Content="Refresh" Command="{Binding Media.RefreshNdiSourcesCommand}" />
       </Grid>
       <TextBox Margin="0,4,0,0" Watermark="…or type the exact source name (pre-show, before the feed exists)"
                Text="{Binding ActivePattern.Media.NdiSourceName, Mode=TwoWay}" />
       <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Nickname" VerticalAlignment="Center" />
         <TextBox Grid.Column="1" Watermark="e.g. Camera 1 (shown in the multiview and status)"
-                 Text="{Binding InputNickname, Mode=TwoWay}" />
+                 Text="{Binding Media.InputNickname, Mode=TwoWay}" />
       </Grid>
       <TextBlock Classes="hint tip"
                  Text="Receives a live NDI® video feed and composites it like any pattern — it reaches spans, trims and NDI outputs. The list refreshes itself while this panel is active; senders appear a few seconds after they start. Needs the NDI runtime (see the NDI page). Video only — feed audio is not passed through." />
+    </StackPanel>
+
+    <!-- This machine's arcade -->
+    <StackPanel IsVisible="{Binding ActivePattern.Media.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:MediaSource.Arcade}}">
+      <TextBlock Classes="h2" Text="ARCADE" />
+      <TextBlock Classes="hint tip"
+                 Text="The game running on this machine — the Arcade page's picture — as the pattern, straight from the game loop's own buffers: no NDI, no network and no decode between the game and the wall, so a press is on the screen the next frame. The loop starts when this is picked and the picture is copied only while something shows it. Take it with a look or a cue like any pattern; ARCADE SIZE sets its shape (3840x1080 for a joined canvas). A game out front on an arcade node is that node's — put its NDI source on instead." />
+      <Button Classes="mini" Content="OPEN ARCADE" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding OpenPageCommand}" CommandParameter="Arcade" />
     </StackPanel>
 
     <!-- Capture device -->
     <StackPanel IsVisible="{Binding ActivePattern.Media.Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:MediaSource.Capture}}">
       <TextBlock Classes="h2" Text="CAPTURE DEVICE" />
       <Grid ColumnDefinitions="*,8,Auto">
-        <ComboBox Grid.Column="0" ItemsSource="{Binding CaptureDeviceOptions}"
+        <ComboBox Grid.Column="0" ItemsSource="{Binding Media.CaptureDeviceOptions}"
                   SelectedItem="{Binding ActivePattern.Media.CaptureDevice, Mode=TwoWay}"
                   PlaceholderText="Video capture devices…" />
-        <Button Grid.Column="2" Classes="chip" Content="Refresh" Command="{Binding RefreshCaptureDevicesCommand}" />
+        <Button Grid.Column="2" Classes="chip" Content="Refresh" Command="{Binding Media.RefreshCaptureDevicesCommand}" />
       </Grid>
       <TextBox Margin="0,4,0,0" Watermark="…or type the exact device name (pre-show, before the card is plugged in)"
                Text="{Binding ActivePattern.Media.CaptureDevice, Mode=TwoWay}" />
@@ -73,13 +84,15 @@
         <ComboBox Grid.Column="1" ItemsSource="{Binding CaptureFormat.Options}"
                   SelectedItem="{Binding CaptureFormat.Selected, Mode=TwoWay}" HorizontalAlignment="Stretch" />
       </Grid>
+      <CheckBox Margin="0,4,0,0" Content="Low latency (IMAG)" IsChecked="{Binding CaptureFormat.LowLatency, Mode=TwoWay}"
+                ToolTip.Tip="For a camera the room sees beside the speaker (IMAG): the decoder opens the device with no input buffer (the default keeps 80 ms) and no clock smoothing, so a frame reaches the screen as soon as it is decoded. The price: a hitch drops a frame rather than shows it late. Leave it off for a confidence monitor or a feed that must never skip. The Machine page's super-check and the glance line say how old the live picture on the screens is, decoder to frame. Changing it, or the Format, while this device is on air does not restart the picture: the change is staged and applies when the device leaves the air or the outputs go off — the live inputs line below says so." />
       <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Nickname" VerticalAlignment="Center" />
         <TextBox Grid.Column="1" Watermark="e.g. Podium cam (shown in the multiview and status)"
-                 Text="{Binding InputNickname, Mode=TwoWay}" />
+                 Text="{Binding Media.InputNickname, Mode=TwoWay}" />
       </Grid>
       <TextBlock Classes="hint tip"
-                 Text="HDMI/SDI capture cards (Elgato, Magewell, Blackmagic WDM, AVerMedia…) and webcams — anything with a DirectShow driver. Low-latency confidence video through libVLC; device audio is not passed through. Format lists the sizes and rates the card's driver offers (its EDID to the source decides what arrives): pick the one the source sends, or leave the device's default." />
+                 Text="HDMI/SDI capture cards (Elgato, Magewell, Blackmagic WDM, AVerMedia…) and webcams — anything with a DirectShow driver. Low-latency confidence video through libVLC; device audio is not passed through. Format lists the sizes and rates the card's driver offers (its EDID to the source decides what arrives): pick the one the source sends, or leave the device's default. Low latency (IMAG) takes the decoder's input buffer out for a camera the room sees beside the speaker." />
     </StackPanel>
 
     <!-- A deck: a PDF — or a PowerPoint through LibreOffice — a page at a time; the click-through turns it -->
@@ -87,15 +100,15 @@
       <TextBlock Classes="h2" Text="DECK — A PDF OR POWERPOINT PRESENTATION" />
       <Grid ColumnDefinitions="*,8,Auto,4,Auto">
         <TextBox Grid.Column="0" Watermark="A PDF, or a PowerPoint (.pptx) — Keynote and Impress files too; a PowerPoint converts through LibreOffice once" Text="{Binding ActivePattern.Media.DeckPath, Mode=TwoWay}" />
-        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding BrowseDeckCommand}" />
-        <Button Grid.Column="4" Classes="mini" Content="RELOAD" Command="{Binding ReloadDeckCommand}"
+        <Button Grid.Column="2" Classes="chip" Content="Browse…" Command="{Binding Media.BrowseDeckCommand}" />
+        <Button Grid.Column="4" Classes="mini" Content="RELOAD" Command="{Binding Media.ReloadDeckCommand}"
                 ToolTip.Tip="Read the file again — after you edit it, or to convert a PowerPoint afresh" />
       </Grid>
       <!-- A PowerPoint: where LibreOffice was found, or what to do (and a box for its path when it is nowhere Patterns looks) -->
-      <TextBlock Classes="label" Text="{Binding DeckToolText}" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding DeckToolText, Converter={StaticResource NotEmpty}}" />
-      <Grid ColumnDefinitions="130,*" Margin="0,4,0,0" IsVisible="{Binding DeckToolMissing}">
+      <TextBlock Classes="label" Text="{Binding Media.DeckToolText}" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding Media.DeckToolText, Converter={StaticResource NotEmpty}}" />
+      <Grid ColumnDefinitions="130,*" Margin="0,4,0,0" IsVisible="{Binding Media.DeckToolMissing}">
         <TextBlock Classes="label" Text="LibreOffice path" VerticalAlignment="Center" />
-        <TextBox Grid.Column="1" Watermark="C:\Program Files\LibreOffice\program\soffice.exe — or the LibreOffice folder" Text="{Binding LibreOfficePath, Mode=TwoWay}"
+        <TextBox Grid.Column="1" Watermark="C:\Program Files\LibreOffice\program\soffice.exe — or the LibreOffice folder" Text="{Binding Media.LibreOfficePath, Mode=TwoWay}"
                  ToolTip.Tip="Where LibreOffice is on this machine when Patterns cannot find it by itself; kept in Admin" />
       </Grid>
       <Grid ColumnDefinitions="130,90,16,*" Margin="0,4,0,0">
@@ -107,12 +120,12 @@
                   IsChecked="{Binding ActivePattern.Media.DeckEndsWithGo, Mode=TwoWay}" VerticalAlignment="Center"
                   ToolTip.Tip="Off: the deck holds its last page and the caller GOes by hand" />
       </Grid>
-      <TextBlock Classes="label" Text="{Binding DeckPageText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+      <TextBlock Classes="label" Text="{Binding Media.DeckPageText}" TextWrapping="Wrap" Margin="0,6,0,0" />
       <WrapPanel Margin="0,4,0,0">
-        <Button Classes="mini" Content="⏮ First" Command="{Binding DeckFirstCommand}" Margin="0,0,4,4" />
-        <Button Classes="mini" Content="◀ Previous" Command="{Binding DeckPrevCommand}" Margin="0,0,4,4" />
-        <Button Classes="chip" Content="NEXT PAGE ▶" Command="{Binding DeckNextCommand}" Margin="0,0,4,4" />
-        <Button Classes="mini" Content="Last ⏭" Command="{Binding DeckLastCommand}" Margin="0,0,12,4" />
+        <Button Classes="mini" Content="⏮ First" Command="{Binding Media.DeckFirstCommand}" Margin="0,0,4,4" />
+        <Button Classes="mini" Content="◀ Previous" Command="{Binding Media.DeckPrevCommand}" Margin="0,0,4,4" />
+        <Button Classes="chip" Content="NEXT PAGE ▶" Command="{Binding Media.DeckNextCommand}" Margin="0,0,4,4" />
+        <Button Classes="mini" Content="Last ⏭" Command="{Binding Media.DeckLastCommand}" Margin="0,0,12,4" />
       </WrapPanel>
       <TextBlock Classes="hint tip"
                  Text="The page shows full frame at its own shape — a 4:3 deck gets bars on a 16:9 screen, never a stretch — rendered as sharp as the largest screen needs, on every output, NDI send and the stream. A PowerPoint (.pptx, .ppt, .ppsx), a Keynote or an Impress file goes through LibreOffice Impress once — headless, in the background, the PDF kept under decks/ beside the show — and the card says Converting… until the pages arrive; an edited file converts again by itself, RELOAD forces it. Once the deck is on air (through a cue, a look, or by hand) it is the click-through: the clicker's keys, NEXT / BACK on the phone, Companion's presenter keys and NEXT on the wire turn its pages, and at the last page the next click GOes the standby cue, so the cue stack resumes. A cue can turn pages too (Deck — next page / go to page), and DECK NEXT / PREV / PAGE n on the wire, OSC and Companion. The area of interest, the flips and the turn apply to a page like any picture. Animations and transitions inside a PowerPoint are not kept — a slide is a page — and fonts the machine lacks are substituted, so check the pages once before the show." />
@@ -123,8 +136,9 @@
       <TextBlock Classes="h2" Text="WEB PAGE" />
       <Grid ColumnDefinitions="*,8,Auto">
         <TextBox Grid.Column="0" Watermark="https://example.com/schedule — or a local HTML file"
-                 Text="{Binding ActivePattern.Media.WebUrl, Mode=TwoWay}" />
-        <Button Grid.Column="2" Classes="chip" Content="Remember" Command="{Binding RememberWebUrlCommand}"
+                 Text="{Binding ActivePattern.Media.WebUrl, Mode=TwoWay, Converter={StaticResource KeptAddress}, UpdateSourceTrigger=LostFocus}"
+                 ToolTip.Tip="A private address — a Stagewatch window's, or one with a PIN, a key or a viewing code in it — is kept on this machine when you leave the box; the show holds kept://… and the pass never leaves this machine" />
+        <Button Grid.Column="2" Classes="chip" Content="Remember" Command="{Binding Media.RememberWebUrlCommand}"
                 ToolTip.Tip="Keep this address in the saved pages (shared with the Remote &amp; web page)" />
       </Grid>
       <!-- What the page is: read from the address, or named outright — then FULL FRAME for the
@@ -135,20 +149,22 @@
                   SelectedValue="{Binding ActivePattern.Media.WebService, Mode=TwoWay}"
                   SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
                   ToolTip.Tip="Auto reads the address, which is right almost always. Name the service when the address does not say — a short link, a corporate proxy, an embed served from the client's own hostname" />
-        <Button Grid.Column="3" Classes="chip" Content="FULL FRAME" Command="{Binding WebFullFrameCommand}" IsVisible="{Binding WebCanFullFrame}"
+        <Button Grid.Column="3" Classes="chip" Content="FULL FRAME" Command="{Binding Media.WebFullFrameCommand}" IsVisible="{Binding Media.WebCanFullFrame}"
                 ToolTip.Tip="Rewrite the address for the show: the player or the deck alone, no page furniture" />
       </Grid>
-      <TextBlock Classes="label" Text="{Binding WebPresetNote}" TextWrapping="Wrap" Margin="0,3,0,0"
-                 IsVisible="{Binding WebPresetNote, Converter={StaticResource NotEmpty}}" />
+      <TextBlock Classes="label" Text="{Binding Media.WebPresetNote}" TextWrapping="Wrap" Margin="0,3,0,0"
+                 IsVisible="{Binding Media.WebPresetNote, Converter={StaticResource NotEmpty}}" />
       <CheckBox Content="CLEAN — take the service's furniture off the picture" Margin="0,3,0,0"
                 IsChecked="{Binding ActivePattern.Media.WebClean}"
                 ToolTip.Tip="A style sheet put into the page before its own scripts run. It is the site's own class names, so a service that renames one lets a piece of furniture back — never a broken page" />
-      <TextBlock Classes="hint tip" Text="{Binding WebCleanNote}" IsVisible="{Binding ActivePattern.Media.WebClean}" />
+      <TextBlock Classes="hint tip" Text="{Binding Media.WebCleanNote}" IsVisible="{Binding ActivePattern.Media.WebClean}" />
       <Grid ColumnDefinitions="130,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Saved pages" VerticalAlignment="Center" />
-        <ComboBox Grid.Column="1" ItemsSource="{Binding State.Web.SavedUrls}" SelectedItem="{Binding SavedWebPick, Mode=TwoWay}"
+        <ComboBox Grid.Column="1" ItemsSource="{Binding State.Web.SavedUrls}" SelectedItem="{Binding Media.SavedWebPick, Mode=TwoWay}"
                   PlaceholderText="Pick a remembered address…" HorizontalAlignment="Stretch" />
       </Grid>
+      <Button Classes="mini" Content="OPEN LIBRARY" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding OpenPageCommand}" CommandParameter="Library"
+              ToolTip.Tip="Every saved page as a tile of the Library page, beside the show's media, decks and presets" />
       <Grid ColumnDefinitions="130,*,8,Auto,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Page size (px)" VerticalAlignment="Center"
                    ToolTip.Tip="The page's own viewport — what it lays itself out for; the picture is then fitted like any other" />
@@ -164,12 +180,45 @@
         <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" HorizontalAlignment="Right"
                    Text="{Binding ActivePattern.Media.WebZoomPct, StringFormat={}{0:0}%}" />
       </Grid>
-      <CheckBox Content="Show the pointer and clicks on the page (every output)" IsChecked="{Binding ActivePattern.Media.WebShowPointer, Mode=TwoWay}"
-                ToolTip.Tip="Off for a page nobody drives — a kiosk schedule, a dashboard" />
+      <CheckBox Content="Show the pointer and clicks on the page (every output, every page)" IsChecked="{Binding State.Web.ShowPointer, Mode=TwoWay}"
+                ToolTip.Tip="The desk's own switch, off by default: the room sees the page, not your hand. Kept with the show; no look, preset, target or TAKE re-arms it — a pattern's page and a layer's page follow it alike" />
+      <!-- The armed web VT carried by the look: the video plays from the point when the page goes to air, and a cue
+           ahead that carries it has the page opened early, prepared at the mark. -->
+      <Grid ColumnDefinitions="Auto,8,72,8,*" Margin="0,4,0,0">
+        <CheckBox Content="Play the video from" IsChecked="{Binding ActivePattern.Media.WebAutoPlay, Mode=TwoWay}" VerticalAlignment="Center"
+                  ToolTip.Tip="When this page goes to air — a TAKE, a cue, the clicker's NEXT — its video plays from the point beside (0:00 = the top). The caller's standby cue and the clicker's next step open the page early and hold it there, so the take lands on the right frame. Arm by hand instead under PAGE CONTROLS" />
+        <TextBox Grid.Column="2" Watermark="0:00" Text="{Binding Media.WebStartText, Mode=TwoWay}" VerticalAlignment="Center"
+                 IsEnabled="{Binding ActivePattern.Media.WebAutoPlay}" ToolTip.Tip="1:23, 83 or 1m23s; empty for the top" />
+        <TextBlock Grid.Column="4" Classes="label" Text="when it goes to air — the armed VT, carried by the look" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </Grid>
+      <!-- Round 68: how the page's frames reach the glass — a small buffer for a regular picture, or the newest frame at once -->
+      <Grid ColumnDefinitions="130,*" Margin="0,4,0,0">
+        <TextBlock Classes="label" Text="Frames" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:Lists.WebSmoothings}" HorizontalAlignment="Stretch"
+                  SelectedValue="{Binding ActivePattern.Media.WebSmoothing, Mode=TwoWay}"
+                  SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
+                  ToolTip.Tip="How the page's frames reach the glass. Auto smooths a video (24 fps or more) through a small buffer sized for this machine — a couple of frames of delay the room never sees, a regular picture — and shows a slower, live page at once. Smooth and Low latency choose outright. The choice rides the look; the PAGE CONTROLS line reads what the buffer is doing" />
+      </Grid>
+      <!-- Round 68.6: the page's video through the native player — its stream (found by yt-dlp) played by libVLC, no browser in the chain -->
+      <Grid ColumnDefinitions="130,*" Margin="0,4,0,0">
+        <TextBlock Classes="label" Text="Play via" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:Lists.WebPlayVias}" HorizontalAlignment="Stretch"
+                  SelectedValue="{Binding ActivePattern.Media.WebPlayVia, Mode=TwoWay}"
+                  SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
+                  ToolTip.Tip="Browser: the page as the site drew it, its picture smoothed on the way. Native player: a YouTube or Vimeo page's stream is found by yt-dlp (a tool you put on the machine — Patterns never bundles it) and played by libVLC, decoding on the GPU: no browser, no screencast — the smoothest and cheapest path. The browser stands in until the stream is found and whenever it cannot be. The native player fetches the stream outside the site's own player: the site's terms and the content owner's permission for the show are your call" />
+      </Grid>
+      <StackPanel Spacing="4" IsVisible="{Binding ActivePattern.Media.WebPlayVia, Converter={StaticResource EnumEq}, ConverterParameter={x:Static media:WebPlayVia.NativePlayer}}">
+        <TextBlock Classes="label" Text="{Binding Media.WebNativeText}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="130,*">
+          <TextBlock Classes="label" Text="yt-dlp path" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Watermark="beside Patterns.exe or on PATH — or name yt-dlp.exe (or its folder) here" Text="{Binding Media.YtDlpPath, Mode=TwoWay}"
+                   ToolTip.Tip="Where yt-dlp is on this machine when Patterns cannot find it by itself; kept in Admin" />
+        </Grid>
+      </StackPanel>
       <Grid ColumnDefinitions="130,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Nickname" VerticalAlignment="Center" />
         <TextBox Grid.Column="1" Watermark="e.g. Schedule (shown in the multiview and status)"
-                 Text="{Binding InputNickname, Mode=TwoWay}" />
+                 Text="{Binding Media.InputNickname, Mode=TwoWay}" />
       </Grid>
       <TextBlock Classes="hint tip"
                  Text="The page renders inside the engine through WebView2 (the browser engine Windows 10 and 11 ship), so it joins spans and trims, reaches NDI and the stream, and travels with looks and cues like any pattern; nothing opens outside Patterns. Drive it on the PREVIEW pane: clicks, drags and the wheel land on the page as real events; type and press keys with the PAGE CONTROLS below, or hand it the whole keyboard with KEYS → PAGE. Paste a YouTube, Vimeo, Google Slides or PowerPoint link and the line above names the service: FULL FRAME shows the player or the deck alone, and the service's own actions (NEXT, PRESENT, PLAY…) come to the PAGE CONTROLS, the phone, cues and Companion. Its sound follows Mute (SOUND, below). The same address on several targets costs one browser; up to four pages run at once." />
@@ -191,7 +240,7 @@
                 <Border Classes="tile" Classes.tileActive="{Binding IsOnAir}">
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Background="Transparent" BorderThickness="0" Padding="2,3" Cursor="Hand"
-                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SetPlaylistSectionCommand}"
+                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.SetPlaylistSectionCommand}"
                             CommandParameter="{Binding}" ToolTip.Tip="Put this part on air (and edit it below)">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="▶" FontSize="10" Foreground="#2EE68A" VerticalAlignment="Center"
@@ -202,36 +251,36 @@
                       </StackPanel>
                     </Button>
                     <Button Classes="mini" Content="✕" ToolTip.Tip="Delete this part (its files stay on disk)"
-                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemovePlaylistSectionCommand}"
+                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RemovePlaylistSectionCommand}"
                             CommandParameter="{Binding}" />
                   </StackPanel>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button Classes="chip" Content="+ Part" Command="{Binding AddPlaylistSectionCommand}"
+          <Button Classes="chip" Content="+ Part" Command="{Binding Media.AddPlaylistSectionCommand}"
                   VerticalAlignment="Center" />
         </StackPanel>
       </ScrollViewer>
       <Grid ColumnDefinitions="86,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Part name" VerticalAlignment="Center" />
-        <TextBox Grid.Column="1" Text="{Binding ActivePlaylistSection.Name, Mode=TwoWay}" />
+        <TextBox Grid.Column="1" Text="{Binding Media.ActivePlaylistSection.Name, Mode=TwoWay}" />
       </Grid>
       <Grid ColumnDefinitions="86,90,8,*" Margin="0,4,0,0">
         <TextBlock Classes="label" Text="Starts daily" VerticalAlignment="Center" />
-        <TextBox Grid.Column="1" Watermark="HH:mm" Text="{Binding ActivePlaylistSection.StartTime, Mode=TwoWay}" />
+        <TextBox Grid.Column="1" Watermark="HH:mm" Text="{Binding Media.ActivePlaylistSection.StartTime, Mode=TwoWay}" />
         <TextBlock Grid.Column="3" Classes="hint tip" VerticalAlignment="Center"
                    Text="optional — takes over at this time (24 h)" />
       </Grid>
 
       <TextBlock Classes="h2" Text="FILES IN THIS PART" />
       <Grid ColumnDefinitions="Auto,8,Auto,*">
-        <Button Grid.Column="0" Classes="chip" Content="+ Add files…" Command="{Binding AddPlaylistFilesCommand}" />
-        <Button Grid.Column="2" Classes="chip" Content="+ Add folder…" Command="{Binding AddPlaylistFolderCommand}" />
+        <Button Grid.Column="0" Classes="chip" Content="+ Add files…" Command="{Binding Media.AddPlaylistFilesCommand}" />
+        <Button Grid.Column="2" Classes="chip" Content="+ Add folder…" Command="{Binding Media.AddPlaylistFolderCommand}" />
       </Grid>
-      <TextBlock Classes="label" Text="{Binding PlaylistStatus}" Margin="0,4,0,2" TextWrapping="Wrap" />
+      <TextBlock Classes="label" Text="{Binding Media.PlaylistStatus}" Margin="0,4,0,2" TextWrapping="Wrap" />
 
-      <ItemsControl x:Name="PlaylistList" ItemsSource="{Binding ActivePlaylistSection.Items}">
+      <ItemsControl x:Name="PlaylistList" ItemsSource="{Binding Media.ActivePlaylistSection.Items}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:PlaylistItemConfig">
             <Border Classes="plrow" Background="{StaticResource PanelBg2Brush}" CornerRadius="8"
@@ -259,7 +308,7 @@
                   <TextBlock FontSize="10" Foreground="#C8D0DC" Text="{Binding ScheduledTime, StringFormat='⏱ {0}'}" />
                 </Border>
                 <Button Grid.Column="10" Classes="mini" Content="✕" ToolTip.Tip="Remove from playlist"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemovePlaylistItemCommand}"
+                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RemovePlaylistItemCommand}"
                         CommandParameter="{Binding}" />
               </Grid>
             </Border>
@@ -271,35 +320,35 @@
 
       <!-- Selected item timing -->
       <Border Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8"
-              IsVisible="{Binding HasPlaylistItemSelection}" Margin="0,4,0,0">
+              IsVisible="{Binding Media.HasPlaylistItemSelection}" Margin="0,4,0,0">
         <StackPanel>
           <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                     Text="{Binding SelectedPlaylistItem.Path, Converter={StaticResource FileName}, FallbackValue=''}" />
+                     Text="{Binding Media.SelectedPlaylistItem.Path, Converter={StaticResource FileName}, FallbackValue=''}" />
           <Grid ColumnDefinitions="Auto,6,58,12,Auto,6,58,6,Auto,6,*" Margin="0,6,0,0">
             <TextBlock Grid.Column="0" Classes="label" Text="Hold s" VerticalAlignment="Center"
                        ToolTip.Tip="Seconds on screen; 0 = default (image dwell / full video or audio length)" />
             <NumericUpDown Grid.Column="2" Minimum="0" Maximum="86400" Increment="5" FormatString="0" ShowButtonSpinner="False"
-                           Value="{Binding SelectedPlaylistItem.DurationSeconds, Mode=TwoWay, Converter={StaticResource Num}, FallbackValue=0}" />
+                           Value="{Binding Media.SelectedPlaylistItem.DurationSeconds, Mode=TwoWay, Converter={StaticResource Num}, FallbackValue=0}" />
             <TextBlock Grid.Column="4" Classes="label" Text="At" VerticalAlignment="Center"
                        ToolTip.Tip="Daily play time (24 h HH:mm) — interrupts the cycle; blank = plays in turn" />
-            <TextBox Grid.Column="6" Watermark="HH:mm" Text="{Binding SelectedPlaylistItem.ScheduledTime, FallbackValue=''}" />
+            <TextBox Grid.Column="6" Watermark="HH:mm" Text="{Binding Media.SelectedPlaylistItem.ScheduledTime, FallbackValue=''}" />
             <TextBlock Grid.Column="8" Classes="label" Text="for s" VerticalAlignment="Center"
                        ToolTip.Tip="How long the timed interruption holds before the cycle resumes" />
             <NumericUpDown Grid.Column="10" Minimum="1" Maximum="86400" Increment="10" FormatString="0" ShowButtonSpinner="False"
-                           Value="{Binding SelectedPlaylistItem.ScheduledDurationSeconds, Mode=TwoWay, Converter={StaticResource Num}, FallbackValue=60}" />
+                           Value="{Binding Media.SelectedPlaylistItem.ScheduledDurationSeconds, Mode=TwoWay, Converter={StaticResource Num}, FallbackValue=60}" />
           </Grid>
         </StackPanel>
       </Border>
 
       <TextBlock Classes="h2" Text="PLAYLIST — FOLDERS" />
-      <ItemsControl ItemsSource="{Binding ActivePlaylistSection.Folders}">
+      <ItemsControl ItemsSource="{Binding Media.ActivePlaylistSection.Folders}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="x:String">
             <Grid ColumnDefinitions="*,6,Auto" Margin="0,2">
               <TextBlock Grid.Column="0" Text="{Binding}" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
               <Button Grid.Column="2" Classes="mini" Content="✕"
-                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemovePlaylistFolderCommand}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RemovePlaylistFolderCommand}"
                       CommandParameter="{Binding}" />
             </Grid>
           </DataTemplate>
@@ -330,17 +379,17 @@
     <!-- The area of interest: crop, flip, turn — any source -->
     <TextBlock Classes="h2" Text="AREA OF INTEREST — CROP, FLIP, TURN" />
     <Grid ColumnDefinitions="Auto,8,Auto,8,*">
-      <ToggleButton Classes="chip" Content="PICK ON PREVIEW" IsChecked="{Binding CropPickActive, Mode=TwoWay}"
+      <ToggleButton Classes="chip" Content="PICK ON PREVIEW" IsChecked="{Binding Media.CropPickActive, Mode=TwoWay}"
                     ToolTip.Tip="Then drag a box on the PREVIEW pane around the part of the picture to keep — the slide, the shared screen, the caller — and the rest is cut away; a second pick refines the first" />
-      <Button Grid.Column="2" Classes="mini" Content="Clear" Command="{Binding ClearCropCommand}" ToolTip.Tip="The whole picture again" />
-      <TextBlock Grid.Column="4" Classes="label" Text="{Binding CropSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="2" Classes="mini" Content="Clear" Command="{Binding Media.ClearCropCommand}" ToolTip.Tip="The whole picture again" />
+      <TextBlock Grid.Column="4" Classes="label" Text="{Binding Media.CropSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
     </Grid>
     <WrapPanel Margin="0,4,0,0">
       <TextBlock Classes="hint" Text="Start from: " VerticalAlignment="Center" Margin="0,0,6,6" />
-      <Button Classes="mini" Content="Top bar off" Margin="0,0,4,6" Command="{Binding CropPresetCommand}" CommandParameter="top:8" ToolTip.Tip="Cut 8% from the top — a title bar, a tab strip" />
-      <Button Classes="mini" Content="Side panel off" Margin="0,0,4,6" Command="{Binding CropPresetCommand}" CommandParameter="right:25" ToolTip.Tip="Cut 25% from the right — a participants strip, a chat panel" />
-      <Button Classes="mini" Content="Bottom strip off" Margin="0,0,4,6" Command="{Binding CropPresetCommand}" CommandParameter="bottom:12" ToolTip.Tip="Cut 12% from the bottom — a toolbar, presenter notes" />
-      <Button Classes="mini" Content="Centre 80%" Margin="0,0,4,6" Command="{Binding CropPresetCommand}" CommandParameter="centre:80" ToolTip.Tip="Keep the middle 80% — a light zoom that loses every edge" />
+      <Button Classes="mini" Content="Top bar off" Margin="0,0,4,6" Command="{Binding Media.CropPresetCommand}" CommandParameter="top:8" ToolTip.Tip="Cut 8% from the top — a title bar, a tab strip" />
+      <Button Classes="mini" Content="Side panel off" Margin="0,0,4,6" Command="{Binding Media.CropPresetCommand}" CommandParameter="right:25" ToolTip.Tip="Cut 25% from the right — a participants strip, a chat panel" />
+      <Button Classes="mini" Content="Bottom strip off" Margin="0,0,4,6" Command="{Binding Media.CropPresetCommand}" CommandParameter="bottom:12" ToolTip.Tip="Cut 12% from the bottom — a toolbar, presenter notes" />
+      <Button Classes="mini" Content="Centre 80%" Margin="0,0,4,6" Command="{Binding Media.CropPresetCommand}" CommandParameter="centre:80" ToolTip.Tip="Keep the middle 80% — a light zoom that loses every edge" />
     </WrapPanel>
     <Grid ColumnDefinitions="130,*,44" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,4,0,0">
       <TextBlock Grid.Row="0" Classes="label" Text="Cut left" VerticalAlignment="Center" />
@@ -356,7 +405,7 @@
       <Slider Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="90" Value="{Binding ActivePattern.Media.CropBottomPct, Mode=TwoWay}" />
       <TextBlock Grid.Row="3" Grid.Column="2" Classes="label" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding ActivePattern.Media.CropBottomPct, StringFormat={}{0:0}%}" />
     </Grid>
-    <Grid ColumnDefinitions="130,*,8,Auto,8,Auto" Margin="0,4,0,0">
+    <Grid ColumnDefinitions="130,*,8,Auto,8,Auto,8,Auto" Margin="0,4,0,0">
       <TextBlock Classes="label" Text="Turn" VerticalAlignment="Center" />
       <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding ActivePattern.Media.RotateQuarters, Mode=TwoWay}"
                 ToolTip.Tip="A portrait feed on a landscape screen, a camera on its side">
@@ -369,6 +418,8 @@
                 ToolTip.Tip="Left and right swapped — a confidence monitor read in a mirror, a camera that flips" />
       <CheckBox Grid.Column="5" Content="Upside down" IsChecked="{Binding ActivePattern.Media.FlipVertical, Mode=TwoWay}"
                 ToolTip.Tip="Top and bottom swapped — a camera mounted the wrong way up" />
+      <Button Grid.Column="7" Classes="mini" Content="RESET ADJUSTMENTS" VerticalAlignment="Center" Command="{Binding Media.ResetAdjustmentsCommand}"
+              ToolTip.Tip="The picture as it came: no crop, no mirror, the right way up, upright — one press, whatever was done to it" />
     </Grid>
     <TextBlock Classes="hint tip"
                Text="An input rarely arrives clean: a Teams call keeps its participants strip beside the shared screen, Google Slides in a browser keeps its filmstrip and notes, a presenter view keeps its toolbar. The area of interest cuts all of that away before the picture is fitted, so the room sees the slide alone, edge to edge — on every screen, NDI send and the stream, and in every look and cue that carries this pattern. PICK ON PREVIEW is the quick way: drag a box on the PREVIEW pane around the part to keep; a second pick refines it, and the sliders fine-tune to the percent (each side up to 90%; a twentieth of the picture always survives). Turn and the flips put a sideways or mirrored feed the right way up. The same crop sits on the PiP inset and on a layer in their own settings; a web page keeps its clicks through the crop while it is upright." />

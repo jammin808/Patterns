@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using SkiaSharp;
@@ -21,9 +22,9 @@ public class VogStingerAppTests
 {
     private static readonly DateTime T0 = new(2026, 9, 4, 20, 0, 0, DateTimeKind.Utc);
 
-    private static string TempClip(string name)
+    private static string TempClip(string name, [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-{name}");
+        var path = TempRun.FilePath(name, file, member);
         File.WriteAllBytes(path, new byte[] { 0, 0, 0, 1 });
         return path;
     }
@@ -49,8 +50,8 @@ public class VogStingerAppTests
     private static LookConfig SaveLook(MainViewModel vm, string name, PatternKind kind)
     {
         vm.ActivePattern.Kind = kind;
-        vm.NewLookName = name;
-        vm.SaveLookCommand.Execute(null);
+        vm.Show.NewLookName = name;
+        vm.Show.SaveLookCommand.Execute(null);
         return LookService.Find(vm.State, name)!;
     }
 
@@ -136,8 +137,8 @@ public class VogStingerAppTests
         }
         finally
         {
-            File.Delete(vogClip);
-            File.Delete(stingClip);
+            TempRun.Remove(vogClip);
+            TempRun.Remove(stingClip);
             b.Dispose();
         }
     }
@@ -176,8 +177,8 @@ public class VogStingerAppTests
         }
         finally
         {
-            File.Delete(vogClip);
-            File.Delete(stingClip);
+            TempRun.Remove(vogClip);
+            TempRun.Remove(stingClip);
             b.Dispose();
         }
     }
@@ -231,7 +232,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -280,7 +281,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -322,7 +323,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -353,8 +354,8 @@ public class VogStingerAppTests
             Assert.Contains("Holding", services.Stingers.Status);
             Assert.Equal(0.0, services.Stingers.MusicGainAt(T0.AddSeconds(3)));
             vm.PollNow();
-            Assert.True(vm.StingerHolding);
-            Assert.Contains("Whoosh", vm.StingerHoldText);
+            Assert.True(vm.Audio.StingerHolding);
+            Assert.Contains("Whoosh", vm.Audio.StingerHoldText);
             Assert.True(vm.Run.IsStingHolding);
             Assert.Equal("STING HOLD: Whoosh", vm.Run.StingHoldText);
             services.Stingers.Poll(T0.AddSeconds(30));
@@ -372,12 +373,12 @@ public class VogStingerAppTests
             services.Stingers.Poll(T0.AddSeconds(32));
             Assert.Equal(PatternKind.ColorBars, vm.State.Pattern.Kind); // no zombie revert
             vm.PollNow();
-            Assert.False(vm.StingerHolding);
+            Assert.False(vm.Audio.StingerHolding);
         }
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -422,7 +423,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -462,7 +463,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -496,7 +497,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -532,7 +533,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -564,7 +565,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -606,7 +607,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            foreach (var c in clips) File.Delete(c);
+            foreach (var c in clips) TempRun.Remove(c);
             b.Dispose();
         }
     }
@@ -648,8 +649,8 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clipA);
-            File.Delete(clipB);
+            TempRun.Remove(clipA);
+            TempRun.Remove(clipB);
             b.Dispose();
         }
     }
@@ -676,7 +677,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -740,8 +741,8 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clipA);
-            File.Delete(clipB);
+            TempRun.Remove(clipA);
+            TempRun.Remove(clipB);
             b.Dispose();
         }
     }
@@ -778,7 +779,7 @@ public class VogStingerAppTests
         }
         finally
         {
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -816,8 +817,8 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clipA);
-            File.Delete(clipB);
+            TempRun.Remove(clipA);
+            TempRun.Remove(clipB);
             b.Dispose();
         }
     }
@@ -839,6 +840,7 @@ public class VogStingerAppTests
 
             Assert.True(services.Stingers.Fire(item, T0));
             Dispatcher.UIThread.RunJobs();
+            TestApp.FlushFiles(services);
             var during = services.Recovery.Read();
             Assert.NotNull(during);
             Assert.NotNull(during!.Air);
@@ -846,16 +848,18 @@ public class VogStingerAppTests
 
             End(services, clip, T0.AddSeconds(3));
             Assert.True(services.Stingers.Holding);
+            TestApp.FlushFiles(services);
             var held = services.Recovery.Read();
             Assert.Equal(PatternKind.Grid, held!.Air!.Pattern.Kind);
 
             services.Stingers.Stop(T0.AddSeconds(5));
+            TestApp.FlushFiles(services);
             Assert.Null(services.Recovery.Read()?.Air);                  // unsandboxed, the settings file is the air again
         }
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -894,7 +898,7 @@ public class VogStingerAppTests
         finally
         {
             InputBus.Clear();
-            File.Delete(clip);
+            TempRun.Remove(clip);
             b.Dispose();
         }
     }
@@ -913,10 +917,10 @@ public class VogStingerAppTests
             var sting = new StingerItemConfig { Path = "C:/show/whoosh.mp4", Name = "Whoosh", Kind = StingerKind.Sting, After = StingerAfter.Custom, AfterTarget = look.Id };
             vm.State.Stingers.Items.Add(sting);
             vm.PollNow();
-            Assert.Single(vm.VogChips);
-            Assert.Single(vm.StingChips);
-            Assert.Contains(vm.AfterLookOrCueChoices, p => p.Id == look.Id);
-            Assert.Equal("", vm.AfterListChoices[0].Id);   // the caller's list
+            Assert.Single(vm.Audio.VogChips);
+            Assert.Single(vm.Audio.StingChips);
+            Assert.Contains(vm.Audio.AfterLookOrCueChoices, p => p.Id == look.Id);
+            Assert.Equal("", vm.Audio.AfterListChoices[0].Id);   // the caller's list
 
             foreach (var page in new[] { "Panel", "Audio" })
             {
@@ -929,11 +933,11 @@ public class VogStingerAppTests
             // A re-kind regroups the chips; a renamed look keeps the picker in step.
             sting.Kind = StingerKind.Vog;
             vm.PollNow();
-            Assert.Equal(2, vm.VogChips.Count);
-            Assert.Empty(vm.StingChips);
+            Assert.Equal(2, vm.Audio.VogChips.Count);
+            Assert.Empty(vm.Audio.StingChips);
             look.Name = "Awards 2";
             vm.PollNow();
-            Assert.Contains(vm.AfterLookOrCueChoices, p => p.Id == look.Id && p.Label.Contains("Awards 2"));
+            Assert.Contains(vm.Audio.AfterLookOrCueChoices, p => p.Id == look.Id && p.Label.Contains("Awards 2"));
         }
         finally
         {

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Patterns.Core.Model;
-using SkiaSharp;
+using Patterns.Core.Geometry;
 
 namespace Patterns.Core.Services;
 
@@ -10,7 +10,7 @@ namespace Patterns.Core.Services;
 /// </summary>
 public sealed class ShowSnapshot
 {
-    private readonly ConcurrentDictionary<string, SKColor> _colorCache = new();
+    private readonly ConcurrentDictionary<string, Rgba> _colorCache = new();
 
     public required ShowState State { get; init; }
     public required long Version { get; init; }
@@ -40,16 +40,12 @@ public sealed class ShowSnapshot
     /// <summary>Runtime-only: the show clock (seconds) at which this snapshot was published.</summary>
     public double PublishedClock { get; init; }
 
-    /// <summary>Runtime-only: the sims leading each particle field drawn under this snapshot, so a sink that starts a field late shows the same particles (see <see cref="Particles.ParticleLeaders"/>).</summary>
-    public Particles.ParticleLeaders ParticleLeaders { get; } = new();
-
     /// <summary>
-    /// Runtime-only: the way to the sandboxed preview as it is right now (null result = no
-    /// sandbox). An accessor rather than the snapshot itself: the preview republishes on every
-    /// edit while the program stays frozen, so a copy taken at the program's publish would
-    /// show the desk a stale picture.
+    /// Runtime-only state a drawing side hangs on this snapshot and no other — the sims leading
+    /// each particle field drawn under it, so a sink that starts a field late shows the same
+    /// particles. The core holds the bag and never the types: the render side asks for its own.
     /// </summary>
-    public Func<ShowSnapshot?>? PreviewSource { get; init; }
+    public SnapshotAttachments Attachments { get; } = new();
 
     /// <summary>Runtime-only: every multiview draws the preview full-frame instead of its tiles — a review before the TAKE.</summary>
     public bool ReviewOnMultiview { get; init; }
@@ -69,12 +65,21 @@ public sealed class ShowSnapshot
     public IReadOnlyCollection<string> UnarmedTargets { get; init; } = Array.Empty<string>();
 
     /// <summary>
+    /// Runtime-only (round 67): every content target the next CUT / TAKE leaves alone under the wall's
+    /// chosen scope — held by LOCK or ARM, a repeater, or outside the scope — as the desk's TakePlan
+    /// resolved it. Null until the desk has said; then the multiview's NEXT TAKE line reads this rather
+    /// than working the rule out again from the arming alone.
+    /// </summary>
+    public IReadOnlyCollection<string>? TakeHeld { get; init; }
+
+    /// <summary>
     /// Runtime-only: the content targets faded to black on their own — FADE with a scope — by
     /// target id (a canvas key or a screen id). Blackout is the whole rig and lives in the show
     /// state; this is the per-screen version and, like FREEZE, never in the show file. Assigned
     /// whole, never mutated.
     /// </summary>
     public IReadOnlyCollection<string> BlackTargets { get; init; } = Array.Empty<string>();
+
 
     /// <summary>This sink's target is faded to black on its own; the program (null) never is. Hot path: a plain loop over a short list.</summary>
     public bool IsBlack(string? targetId)
@@ -92,13 +97,15 @@ public sealed class ShowSnapshot
     /// sender and a late-opened output all draw the same train. Null for a snapshot built
     /// outside the bus (thumbnails, tests): the renderer then runs the plain line from clock 0.
     /// </summary>
-    public Rendering.TickerLine? Ticker { get; init; }
+    public TickerLine? Ticker { get; init; }
 
     /// <summary>
     /// Runtime-only: the rig's pixel geometry for the placements in <see cref="State"/> — every
-    /// content target's size and name, and each screen's slice of the canvas it joined. Derived
-    /// here on every publish (never cached across them) so it can never disagree with this
-    /// snapshot's own placements, including the frozen program clone while the sandbox is open.
+    /// content target's size and name, and each screen's slice of the canvas it joined. Resolved
+    /// from this snapshot's own placements: built afresh whenever they or the display table
+    /// moved, and otherwise the previous snapshot's, whose placements are then the very same
+    /// frozen objects — so it can never disagree with them, including the frozen program clone
+    /// while the sandbox is open.
     /// </summary>
     public RigGeometry Rig { get; init; } = RigGeometry.Empty;
 
@@ -179,13 +186,22 @@ public sealed class ShowSnapshot
         || (FadeOverrideMs > 0 && FadeOverrideVersion == Version)
         || (TransitionOverride is not null && TransitionOverrideVersion == Version);
 
-    public SKColor Color(string? hex, SKColor fallback)
+    /// <summary>A colour of the show by its hex word, parsed once per snapshot and cached; the fallback for a word that is not one.</summary>
+    public Rgba Colour(string? hex, Rgba fallback)
     {
         if (string.IsNullOrWhiteSpace(hex)) return fallback;
-        return _colorCache.GetOrAdd(hex, static (h, fb) => ColorUtil.TryParse(h, out var c) ? c : fb, fallback);
+        return _colorCache.GetOrAdd(hex, static (h, fb) => Rgba.TryParse(h, out var c) ? c : fb, fallback);
     }
 
-    private readonly ConcurrentDictionary<string, int> _transitionKeys = new();
+    private ConcurrentDictionary<string, int> _transitionKeys = new();
+
+    /// <summary>
+    /// Takes over the memo of a snapshot whose inputs to <see cref="TransitionKeyFor"/> are this
+    /// one's — the same pattern, per-screen and rig sections, the same blackout, the same
+    /// per-target blacks and playlist item — so a drag of an overlay does not serialise every
+    /// target's picture again on every sink's next frame. The bus decides when that holds.
+    /// </summary>
+    internal void ShareTransitionKeysWith(ShowSnapshot previous) => _transitionKeys = previous._transitionKeys;
 
     /// <summary>
     /// Identity of the content a sink shows — changes when a crossfade should run (pattern
@@ -194,7 +210,11 @@ public sealed class ShowSnapshot
     /// </summary>
     public int TransitionKeyFor(string? screenId)
     {
-        return _transitionKeys.GetOrAdd(screenId ?? "", _ =>
+        // The steady frame finds its key without a closure: GetOrAdd alone allocated the lambda
+        // and its capture on every frame of every sink, hit or miss.
+        var target = screenId ?? "";
+        if (_transitionKeys.TryGetValue(target, out var known)) return known;
+        return _transitionKeys.GetOrAdd(target, _ =>
         {
             var cfg = PatternFor(screenId);
             var json = JsonUtil.SerializeIdentity(cfg); // a layer's box is not identity: a drag never fades
@@ -219,85 +239,45 @@ public sealed class ShowSnapshot
     public PatternConfig PatternFor(string? targetId) => LookService.Shown(State, targetId);
 }
 
-public static class ColorUtil
-{
-    public static bool TryParse(string? hex, out SKColor color)
-    {
-        color = SKColors.Black;
-        if (string.IsNullOrWhiteSpace(hex)) return false;
-        var s = hex.Trim();
-        if (s.StartsWith('#')) s = s[1..];
-        // Accept RGB, RRGGBB, AARRGGBB.
-        if (s.Length == 3)
-        {
-            s = new string(new[] { s[0], s[0], s[1], s[1], s[2], s[2] });
-        }
-        if (s.Length == 6)
-        {
-            if (!uint.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var rgb)) return false;
-            color = new SKColor((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-            return true;
-        }
-        if (s.Length == 8)
-        {
-            if (!uint.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var argb)) return false;
-            color = new SKColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)(argb >> 24));
-            return true;
-        }
-        return false;
-    }
-
-    public static SKColor Parse(string? hex, SKColor fallback) => TryParse(hex, out var c) ? c : fallback;
-
-    /// <summary>Splits a comma/space separated hex list; guarantees at least one colour.</summary>
-    public static SKColor[] ParseList(string? csv, SKColor fallback)
-    {
-        if (string.IsNullOrWhiteSpace(csv)) return new[] { fallback };
-        var parts = csv.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var list = new List<SKColor>(parts.Length);
-        foreach (var p in parts)
-        {
-            if (TryParse(p, out var c)) list.Add(c);
-        }
-        if (list.Count == 0) list.Add(fallback);
-        return list.ToArray();
-    }
-}
-
 /// <summary>
 /// Publishes show-state snapshots to render sinks. The UI thread mutates <see cref="ShowState"/>;
-/// every change publishes a fresh deep-cloned snapshot that render threads pick up via
-/// a single volatile read — no locks anywhere on the render path.
+/// every change publishes a fresh snapshot that render threads pick up via a single volatile
+/// read — no locks anywhere on the render path. The snapshot's copy of the show is marked
+/// published (no setter may touch it again), and built by <see cref="SnapshotClone"/>: with a <see cref="ChangeTracker"/> that tracks sections
+/// handed in, only the sections written since the last publish from that root are copied and the
+/// rest are shared with the snapshot before; without one, the whole show is copied as it always was.
 /// </summary>
 public sealed class SnapshotBus
 {
-    private volatile ShowSnapshot _current;
+    private volatile SnapshotPair _pair;
     private long _version;
     private readonly Func<double> _clock;
-    private Rendering.TickerLine _ticker;
-    private Rendering.TickerLine _sandboxTicker;
+    private TickerLine _ticker;
+    private TickerLine _sandboxTicker;
 
     /// <param name="clock">The show clock the bus stamps on every publish; tests inject a fixed one.</param>
     public SnapshotBus(ShowState initial, Func<double>? clock = null)
     {
         _clock = clock ?? (static () => ShowClock.Seconds);
-        _ticker = Rendering.TickerLine.From(initial.Overlays.Message.ScrollPxPerSec);
+        _ticker = TickerLine.From(initial.Overlays.Message.ScrollPxPerSec);
         _sandboxTicker = _ticker;
-        _previewSource = () => _sandbox;
         var now = _clock();
-        _current = new ShowSnapshot
+        _pair = new SnapshotPair(new ShowSnapshot
         {
-            State = JsonUtil.Clone(initial),
+            State = SnapshotClone.Clone(initial),
             Version = 0,
             PublishedClock = now,
             Ticker = _ticker,
-            PreviewSource = _previewSource,
-        };
+        }, null);
     }
 
-    private readonly Func<ShowSnapshot?> _previewSource;
+    public ShowSnapshot Current => _pair.Current;
 
-    public ShowSnapshot Current => _current;
+    /// <summary>
+    /// Round 79: the programme and the sandbox as one immutable pair — a frame's capture reads it once and draws
+    /// one generation of both. <see cref="PublishBoth"/> replaces it in one assignment.
+    /// </summary>
+    public SnapshotPair Pair => _pair;
 
     /// <summary>Set by the publisher before <see cref="Publish"/> to flash screen badges.</summary>
     public DateTime? IdentifyUntilUtc { get; set; }
@@ -310,6 +290,9 @@ public sealed class SnapshotBus
 
     /// <summary>Set by the wall's arming; carried on every snapshot (the multiview's NEXT / HELD badges). Assigned whole, never mutated.</summary>
     public IReadOnlyCollection<string> UnarmedTargets { get; set; } = Array.Empty<string>();
+
+    /// <summary>Set by the wall from its TakePlan (round 67); carried on every snapshot. Assigned whole, never mutated.</summary>
+    public IReadOnlyCollection<string>? TakeHeld { get; set; }
 
     /// <summary>Set by FADE with a scope; carried on every snapshot (the targets black on their own). Assigned whole, never mutated.</summary>
     public IReadOnlyCollection<string> BlackTargets { get; set; } = Array.Empty<string>();
@@ -395,7 +378,7 @@ public sealed class SnapshotBus
     public bool InTake => _takeDepth > 0;
 
     /// <summary>The lifetime of a take. See <see cref="Take"/>.</summary>
-    public readonly struct TakeScope : IDisposable
+    public readonly record struct TakeScope : IDisposable
     {
         private readonly SnapshotBus? _bus;
 
@@ -415,32 +398,76 @@ public sealed class SnapshotBus
     /// <summary>Raised on the publisher's (UI) thread after a new snapshot is available.</summary>
     public event Action? Changed;
 
-    public void Publish(ShowState state)
+    /// <summary>
+    /// Raised on the publisher's thread once the snapshot built from a root is published — <see cref="Current"/>
+    /// or <see cref="Sandbox"/> already reads it (round 79: it used to fire from inside the build, before the
+    /// assignment) — with the root's sections the tracker named dirty: null when everything moved, or could not
+    /// be named. The twin link mirrors exactly those sections to a standby; nothing else need walk the show to find out.
+    /// </summary>
+    public event Action<ShowState, HashSet<string>?>? SectionsPublished;
+
+    /// <param name="changes">The tracker watching <paramref name="state"/>, when one tracks its sections: the publish then copies only what moved.</param>
+    public void Publish(ShowState state, ChangeTracker? changes = null)
     {
-        _current = Build(state, ref _ticker);
+        var snapshot = Build(state, ref _ticker, changes, out var dirty);
+        _pair = new SnapshotPair(snapshot, _pair.Sandbox);
+        SectionsPublished?.Invoke(state, dirty);
         Changed?.Invoke();
     }
-
-    private volatile ShowSnapshot? _sandbox;
 
     /// <summary>
     /// While look programming is sandboxed, the preview renders this snapshot and every
     /// other sink stays on <see cref="Current"/> (the frozen program). Null = no sandbox.
     /// </summary>
-    public ShowSnapshot? Sandbox => _sandbox;
+    public ShowSnapshot? Sandbox => _pair.Sandbox;
 
-    public void PublishSandbox(ShowState state)
+    public void PublishSandbox(ShowState state, ChangeTracker? changes = null)
     {
         // The sandbox keeps a ticker line of its own, seeded from the program's when it opens:
         // a speed tried in the sandbox must never re-anchor the train that is on air.
-        if (_sandbox is null) _sandboxTicker = _ticker;
-        _sandbox = Build(state, ref _sandboxTicker);
+        var pair = _pair;
+        if (pair.Sandbox is null) _sandboxTicker = _ticker;
+        var snapshot = Build(state, ref _sandboxTicker, changes, out var dirty);
+        _pair = new SnapshotPair(pair.Current, snapshot);
+        SectionsPublished?.Invoke(state, dirty);
         Changed?.Invoke();
     }
 
-    public void ClearSandbox() => _sandbox = null;
+    /// <summary>
+    /// Round 79: the programme and its sandbox published together. Published one after the other, a frame captured
+    /// between the two writes read the new programme beside the old sandbox — for that one frame a picture just
+    /// sent to the air was still staged in its PVW, and a tally read a generation the outputs had left. One
+    /// assignment: every sink's capture (<c>FrameInput.Capture</c>) reads one generation of both.
+    /// <see cref="SectionsPublished"/> fires for each root, the programme first, once the pair is readable.
+    /// </summary>
+    public void PublishBoth(ShowState program, ChangeTracker? programChanges, ShowState sandbox, ChangeTracker? sandboxChanges)
+    {
+        var current = Build(program, ref _ticker, programChanges, out var programDirty);
+        if (_pair.Sandbox is null) _sandboxTicker = _ticker;
+        var preview = Build(sandbox, ref _sandboxTicker, sandboxChanges, out var sandboxDirty);
+        _pair = new SnapshotPair(current, preview);
+        SectionsPublished?.Invoke(program, programDirty);
+        SectionsPublished?.Invoke(sandbox, sandboxDirty);
+        Changed?.Invoke();
+    }
 
-    private ShowSnapshot Build(ShowState state, ref Rendering.TickerLine ticker)
+    public void ClearSandbox() => _pair = new SnapshotPair(_pair.Current, null);
+
+    /// <summary>What the last snapshot built from a root carried: the copy, its rig, and the display table the rig was resolved against.</summary>
+    private sealed record Built(ShowSnapshot Snapshot, IReadOnlyDictionary<string, ScreenGeometry> Displays);
+
+    /// <summary>
+    /// The last snapshot built from each root the bus has published — the live show, the frozen
+    /// program — so the next one can share what did not move. Weak on the root: a program clone
+    /// dropped when EDIT SAFE closes takes its record with it.
+    /// </summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ShowState, Built> _lastBuilt = new();
+
+    /// <summary>The sections <see cref="ShowSnapshot.TransitionKeyFor"/> reads; a change to any of them starts the memo afresh.</summary>
+    private static readonly string[] TransitionKeySections = { nameof(ShowState.Pattern), nameof(ShowState.Independent), nameof(ShowState.Output) };
+
+    /// <param name="dirty">The sections <paramref name="changes"/> named for this root — for <see cref="SectionsPublished"/>, raised by the caller once the snapshot is readable.</param>
+    private ShowSnapshot Build(ShowState state, ref TickerLine ticker, ChangeTracker? changes, out HashSet<string>? dirty)
     {
         var version = ++_version;
         var now = _clock();
@@ -467,8 +494,26 @@ public sealed class SnapshotBus
             _wayPending = null;
             _kindPendingSet = false;
         }
-        var clone = JsonUtil.Clone(state);
-        return new ShowSnapshot
+        // Only what moved is copied; the rest is the previous snapshot's own frozen objects. A
+        // tracker for another root, or none, or a first publish from this root, copies everything.
+        var previous = _lastBuilt.TryGetValue(state, out var last) ? last : null;
+        dirty = changes is not null && ReferenceEquals(changes.Root, state) ? changes.TakeDirty() : null;
+        ShowState clone;
+        RigGeometry rig;
+        var displays = Displays;
+        if (previous is null || dirty is null)
+        {
+            clone = SnapshotClone.Clone(state);
+            rig = RigGeometry.Build(clone, displays);
+        }
+        else
+        {
+            clone = SnapshotClone.Compose(state, previous.Snapshot.State, dirty);
+            rig = dirty.Contains(nameof(ShowState.Output)) || !ReferenceEquals(previous.Displays, displays)
+                ? RigGeometry.Build(clone, displays)
+                : previous.Snapshot.Rig;
+        }
+        var snapshot = new ShowSnapshot
         {
             State = clone,
             Version = version,
@@ -488,15 +533,48 @@ public sealed class SnapshotBus
             TransitionSceneOverride = _sceneOverride,
             TransitionDirectionOverride = _wayOverride,
             TransitionOverrideVersion = _kindVersion,
-            Rig = RigGeometry.Build(clone, Displays),
-            PreviewSource = _previewSource,
+            Rig = rig,
             ReviewOnMultiview = ReviewOnMultiview,
             Frozen = Frozen,
             UnarmedTargets = UnarmedTargets,
+            TakeHeld = TakeHeld,
             BlackTargets = BlackTargets,
         };
+        if (previous is not null && dirty is not null
+            && !dirty.Overlaps(TransitionKeySections)
+            && previous.Snapshot.State.Blackout == clone.Blackout
+            && ReferenceEquals(previous.Snapshot.BlackTargets, snapshot.BlackTargets)
+            && ReferenceEquals(previous.Snapshot.PlaylistNow, snapshot.PlaylistNow))
+        {
+            snapshot.ShareTransitionKeysWith(previous.Snapshot);
+        }
+        _lastBuilt.AddOrUpdate(state, new Built(snapshot, displays));
+        return snapshot;
     }
 }
 
+/// <summary>
+/// Round 79: what the bus holds — the programme every output draws and the sandbox the preview side draws while
+/// look programming is sandboxed (null otherwise) — as one immutable pair, replaced in one assignment, so a frame
+/// that captures it draws one generation of both. See <see cref="SnapshotBus.PublishBoth"/>.
+/// </summary>
+public sealed record SnapshotPair(ShowSnapshot Current, ShowSnapshot? Sandbox);
+
 /// <summary>The playlist item currently on screen (immutable; carried on snapshots).</summary>
 public sealed record PlaylistNow(string Path, bool IsVideo, int Index, int Count, DateTime StartedUtc, double DurationSeconds);
+
+/// <summary>
+/// A bag of runtime-only objects that belong to one snapshot — created on first ask, one per
+/// type, shared by every sink that draws the snapshot, gone with it. The core offers the bag so
+/// that a drawing side can keep per-snapshot state (which sim leads a particle field) without
+/// the core naming a drawing type; a type is its own key.
+/// </summary>
+public sealed class SnapshotAttachments
+{
+    private readonly ConcurrentDictionary<Type, object> _items = new();
+
+    /// <summary>The snapshot's one instance of the type, made on the first ask.</summary>
+    public T Get<T>() where T : class, new() => (T)_items.GetOrAdd(typeof(T), static _ => new T());
+
+    public int Count => _items.Count;
+}

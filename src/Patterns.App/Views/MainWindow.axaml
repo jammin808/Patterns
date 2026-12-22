@@ -6,7 +6,7 @@
         xmlns:ctl="using:Patterns.App.Views.Controls"
         x:Class="Patterns.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="Patterns — show test pattern suite"
+        Title="{Binding WindowTitle}"
         Icon="/Assets/patterns-256.png"
         Width="1420" Height="900" MinWidth="1180" MinHeight="720"
         WindowStartupLocation="CenterScreen"
@@ -94,7 +94,7 @@
       <Border Grid.Column="0" Classes="rail">
         <!-- The five groups, and at the foot the one thing the desk cannot see from its own
              windows: whether what is going out to the internet is keeping up. -->
-        <Grid RowDefinitions="*,Auto">
+        <Grid RowDefinitions="*,Auto,Auto,Auto">
           <ItemsControl Grid.Row="0" ItemsSource="{Binding GroupStrip}" VerticalAlignment="Top">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
@@ -114,9 +114,35 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
+          <!-- EYE (round 66): the God's Eye — the whole show as one picture; the foot wears the worst
+               light in it, its colour and its mark, and says how many things are red or amber. Click opens it. -->
+          <Button Grid.Row="1" Name="RailEye" Classes="navGroup railFoot" Focusable="False" Margin="0,10,0,0"
+                  Command="{Binding SelectPageByNameCommand}" CommandParameter="Eye"
+                  ToolTip.Tip="{Binding EyeLine}" IsVisible="{Binding IsDesk}">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+              <Border Classes="railRule" Background="{Binding EyeHue}" Height="2" CornerRadius="1" Margin="10,0,10,2" />
+              <TextBlock Name="RailEyeMark" Text="{Binding EyeMark}" Foreground="{Binding EyeHue}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" />
+              <TextBlock Classes="navlabel" Text="EYE" HorizontalAlignment="Center" />
+              <TextBlock Classes="navlabel railFootWord" Text="{Binding EyeWord}" Foreground="{Binding EyeHue}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- NODES above the stream: every other Patterns on the network — a caller node, the desk
+               a caller follows, an arcade — counted here, listed on its page. Click opens it. -->
+          <Button Grid.Row="2" Name="RailNodes" Classes="navGroup railFoot" Focusable="False" Margin="0,10,0,0"
+                  Command="{Binding SelectPageByNameCommand}" CommandParameter="Nodes"
+                  ToolTip.Tip="{Binding NodesLine}">
+            <StackPanel Spacing="5" HorizontalAlignment="Center">
+              <Border Classes="railRule" Background="{Binding NodesHue}" Height="2" CornerRadius="1" Margin="10,0,10,2" />
+              <Ellipse Classes="dot" Fill="{Binding NodesHue}" Width="10" Height="10" HorizontalAlignment="Center" />
+              <TextBlock Classes="navlabel" Text="NODES" HorizontalAlignment="Center" />
+              <TextBlock Classes="navlabel railFootWord" Text="{Binding NodesWord}" Foreground="{Binding NodesHue}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
           <!-- STREAM at the foot of the rail: dark while nothing is going out, lit while it is,
                and the one place a slow encoder shows up without opening a page. Click opens it. -->
-          <Button Grid.Row="1" Name="RailStream" Classes="navGroup railFoot" Focusable="False" Margin="0,10,0,2"
+          <Button Grid.Row="3" Name="RailStream" Classes="navGroup railFoot" Focusable="False" Margin="0,10,0,2"
                   Command="{Binding SelectPageByNameCommand}" CommandParameter="Stream"
                   ToolTip.Tip="{Binding StreamLine}">
             <StackPanel Spacing="5" HorizontalAlignment="Center">
@@ -205,6 +231,7 @@
                   <TextBlock Classes="hint tip" Text="The Run surface takes the whole window: the LIVE strip, the wall beside the cue stack, GO." />
                 </StackPanel>
               </TabItem>
+              <TabItem Header="Eye"><ctl:LazyPage Page="Eye" /></TabItem>
               <TabItem Header="Cues"><ctl:LazyPage Page="Cues" /></TabItem>
               <TabItem Header="Looks"><ctl:LazyPage Page="Looks" /></TabItem>
               <TabItem Header="Install"><ctl:LazyPage Page="Install" /></TabItem>
@@ -227,6 +254,8 @@
               <TabItem Header="Stream"><ctl:LazyPage Page="Stream" /></TabItem>
               <TabItem Header="Remote"><ctl:LazyPage Page="Remote" /></TabItem>
               <TabItem Header="Interactive"><ctl:LazyPage Page="Interactive" /></TabItem>
+              <TabItem Header="Arcade"><ctl:LazyPage Page="Arcade" /></TabItem>
+              <TabItem Header="Nodes"><ctl:LazyPage Page="Nodes" /></TabItem>
               <TabItem Header="Machine"><ctl:LazyPage Page="Machine" /></TabItem>
               <TabItem Header="Help"><ctl:LazyPage Page="Help" /></TabItem>
             </TabControl>
@@ -250,7 +279,7 @@
               <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,8,*,Auto" Margin="2,0,2,4">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,8,*,Auto" Margin="2,0,2,4" ctl:Menus.Kind="program">
               <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                 <Ellipse Classes="dot" Fill="#FF5C7A" />
                 <TextBlock Text="PROGRAM" FontWeight="Bold" FontSize="13" LetterSpacing="1.5" Foreground="#FF9EB0" />
@@ -262,7 +291,7 @@
               <TextBlock Grid.Column="3" Classes="label" Text="{Binding OutputsStatus}" VerticalAlignment="Center" TextWrapping="NoWrap" />
             </Grid>
             <Border Grid.Row="1" Classes="panel" Padding="4" ClipToBounds="True"
-                    BorderBrush="#59FF5C7A" BorderThickness="1">
+                    BorderBrush="#59FF5C7A" BorderThickness="1" ctl:Menus.Kind="program">
               <!-- The pane takes the selected target's shape: a true miniature, letterboxed. -->
               <ctl:AspectBox Ratio="{Binding SelectedTargetRatio}">
                 <r:SkiaCanvasControl x:Name="PgmCanvas" />
@@ -364,7 +393,7 @@
               </Grid>
             </Expander>
 
-            <Grid Grid.Row="5" ColumnDefinitions="Auto,8,Auto,8,*,Auto,Auto,Auto" Margin="2,0,2,4">
+            <Grid Grid.Row="5" ColumnDefinitions="Auto,8,Auto,8,*,Auto,Auto,Auto" Margin="2,0,2,4" ctl:Menus.Kind="preview">
               <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                 <Ellipse Classes="dot" Fill="#2EE68A" />
                 <TextBlock Text="PREVIEW" FontWeight="Bold" FontSize="13" LetterSpacing="1.5" Foreground="#8FE8B8" />
@@ -376,7 +405,7 @@
                          TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                          Text="{Binding IsSandboxActive, Converter={StaticResource BoolText}, ConverterParameter='sandboxed — edits stay off air until you CUT or TAKE|LIVE — every edit goes straight to the screens'}" />
               <ToggleButton Grid.Column="5" Classes="mini" Content="⌨ KEYS → PAGE" Margin="0,0,6,0"
-                            IsChecked="{Binding KeysToPage, Mode=TwoWay}" IsVisible="{Binding HasWebPage}"
+                            IsChecked="{Binding Media.KeysToPage, Mode=TwoWay}" IsVisible="{Binding Media.HasWebPage}"
                             ToolTip.Tip="The keyboard belongs to the web page the desk drives — F5 starts a PowerPoint, the arrows move a deck, k plays a YouTube video, a search box takes typing. The desk's own keys wait until you press this again or Ctrl+Alt+K" />
               <Button Grid.Column="6" Classes="mini" Content="SEND TO TICKED" Margin="0,0,6,0"
                       Command="{Binding SandboxSendSelectedCommand}" IsVisible="{Binding IsSandboxActive}"
@@ -388,7 +417,8 @@
                     BorderThickness="{Binding IsSandboxActive, Converter={StaticResource SandboxBorder}}">
               <ctl:AspectBox Ratio="{Binding SelectedTargetRatio}">
                 <Panel>
-                  <r:SkiaCanvasControl x:Name="PreviewCanvas" />
+                  <!-- Right-click (round 63): the thing under the pointer — an overlay, the countdown, a layer, the PiP — gets its menu; the picture gets the preview's, SOURCE first -->
+                  <r:SkiaCanvasControl x:Name="PreviewCanvas" ctl:Menus.Kind="preview" />
                   <!-- The area-of-interest pick: the box being drawn over the picture -->
                   <Canvas IsHitTestVisible="False">
                     <Rectangle x:Name="CropBand" IsVisible="False" Stroke="#FFC24D" StrokeThickness="2" StrokeDashArray="4,3" Fill="#22FFC24D" />

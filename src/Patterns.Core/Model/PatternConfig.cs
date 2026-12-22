@@ -190,7 +190,7 @@ public sealed class LedWallOptions : Observable
     /// <summary>Irregular wall: use <see cref="CustomTiles"/> (mixed sizes, offsets, gaps) instead of the grid.</summary>
     public bool UseCustomMap { get => _useCustomMap; set => Set(ref _useCustomMap, value); }
 
-    public ObservableCollection<LedTileConfig> CustomTiles { get; init; } = new();
+    public ShowCollection<LedTileConfig> CustomTiles { get; init; } = new();
 
     /// <summary>Pixel width of one LED panel/cabinet (free input; presets offered by the UI).</summary>
     public int TileWidth { get => _tileWidth; set => Set(ref _tileWidth, Math.Clamp(value, 8, 1024)); }
@@ -365,8 +365,8 @@ public sealed class PlaylistSectionConfig : Observable
     [JsonIgnore]
     public bool IsOnAir { get => _isOnAir; set => Set(ref _isOnAir, value); }
 
-    public ObservableCollection<PlaylistItemConfig> Items { get; init; } = new();
-    public ObservableCollection<string> Folders { get; init; } = new();
+    public ShowCollection<PlaylistItemConfig> Items { get; init; } = new();
+    public ShowCollection<string> Folders { get; init; } = new();
 }
 
 /// <summary>Media playlist: named sections for parts of the show; the active one loops.</summary>
@@ -381,15 +381,15 @@ public sealed class PlaylistOptions : Observable
     private int _activeSection;
 
     /// <summary>The show's parts; exactly one plays at a time (see <see cref="ActiveSection"/>).</summary>
-    public ObservableCollection<PlaylistSectionConfig> Sections { get; init; } = new();
+    public ShowCollection<PlaylistSectionConfig> Sections { get; init; } = new();
 
     /// <summary>Index of the section on air (clamped by readers; persists across restarts).</summary>
     public int ActiveSection { get => _activeSection; set => Set(ref _activeSection, Math.Max(0, value)); }
 
     /// <summary>Legacy flat list (pre-sections) — migrated into the first section on load.</summary>
-    public ObservableCollection<PlaylistItemConfig> Items { get; init; } = new();
+    public ShowCollection<PlaylistItemConfig> Items { get; init; } = new();
     /// <summary>Legacy folder list (pre-sections) — migrated into the first section on load.</summary>
-    public ObservableCollection<string> Folders { get; init; } = new();
+    public ShowCollection<string> Folders { get; init; } = new();
 
     public double ImageDwellSeconds { get => _imageDwellSeconds; set => Set(ref _imageDwellSeconds, Math.Clamp(value, 1, 3600)); }
     /// <summary>Play videos to their end (needs libVLC); off = videos get the image dwell time.</summary>
@@ -416,9 +416,12 @@ public sealed class MediaOptions : Observable
     private int _webWidth = 1920;
     private int _webHeight = 1080;
     private double _webZoomPct = 100;
-    private bool _webShowPointer = true;
     private Services.PageServicePick _webService;
     private bool _webClean;
+    private bool _webAutoPlay;
+    private Media.WebSmoothing _webSmoothing;
+    private Media.WebPlayVia _webPlayVia;
+    private double _webStartSeconds;
     private double _cropLeftPct;
     private double _cropTopPct;
     private double _cropRightPct;
@@ -459,8 +462,6 @@ public sealed class MediaOptions : Observable
     public int WebHeight { get => _webHeight; set => Set(ref _webHeight, Math.Clamp(value, 240, 4320)); }
     /// <summary>The browser's zoom (25–400 %): larger type for a schedule on a big screen without touching the page. Applied live.</summary>
     [TransitionNeutral] public double WebZoomPct { get => _webZoomPct; set => Set(ref _webZoomPct, Math.Clamp(value, 25, 400)); }
-    /// <summary>Draw the desk's pointer and its clicks on the page wherever it is shown — off for a page nobody drives.</summary>
-    [TransitionNeutral] public bool WebShowPointer { get => _webShowPointer; set => Set(ref _webShowPointer, value); }
     /// <summary>
     /// What this page is treated as: Auto reads the address, which is right almost always. Naming
     /// the service outright is for an address that does not say — a short link, a corporate proxy,
@@ -474,6 +475,29 @@ public sealed class MediaOptions : Observable
     /// the site's own class names, so it is a tick the operator turns on and reads on the wall.
     /// </summary>
     [TransitionNeutral] public bool WebClean { get => _webClean; set => Set(ref _webClean, value); }
+    /// <summary>
+    /// The armed web VT, carried by the look: when this page goes to air its video plays from
+    /// <see cref="WebStartSeconds"/> — and a cue ahead that carries it has the page opened early,
+    /// prepared at the mark. Off for a page that is not a video, or one the operator arms by hand.
+    /// </summary>
+    [TransitionNeutral] public bool WebAutoPlay { get => _webAutoPlay; set => Set(ref _webAutoPlay, value); }
+    /// <summary>Where the video starts from when it goes to air, in seconds from its top (0 = the beginning).</summary>
+    [TransitionNeutral] public double WebStartSeconds { get => _webStartSeconds; set => Set(ref _webStartSeconds, double.IsFinite(value) ? Math.Clamp(value, 0, 86400) : 0); }
+    /// <summary>
+    /// How the page's frames reach the glass (round 68): Smooth buffers a few frames so a video's
+    /// uneven arrivals come out even (a little delay the room never sees); Low latency shows the
+    /// newest frame at once (a dashboard, a scoreboard, a clock); Auto picks Smooth for a page
+    /// running at 24 fps or more and Low latency below.
+    /// </summary>
+    [TransitionNeutral] public Media.WebSmoothing WebSmoothing { get => _webSmoothing; set => Set(ref _webSmoothing, value); }
+
+    /// <summary>
+    /// How the page's video is played (round 68.6): in the browser as the site drew it (the default),
+    /// or — for a YouTube or Vimeo page, when yt-dlp is on the machine — its stream handed to the
+    /// native player, decoding on the GPU, with no browser in the chain; the browser stands in until
+    /// the stream is found and whenever it cannot be.
+    /// </summary>
+    [TransitionNeutral] public Media.WebPlayVia WebPlayVia { get => _webPlayVia; set => Set(ref _webPlayVia, value); }
 
     /// <summary>
     /// The area of interest: what to cut away on each side of the input's picture (0–90 % each;
@@ -503,6 +527,39 @@ public sealed class MediaOptions : Observable
     /// <summary>Anything about the picture changed: a crop, a flip or a turn.</summary>
     [JsonIgnore]
     public bool HasAdjustments => Crop.Any || _flipHorizontal || _flipVertical || _rotateQuarters != 0;
+
+    /// <summary>
+    /// Round 77: what has been done to the picture, in a phrase — "mirrored", "upside down",
+    /// "turned 90°", "cropped: keeps 60% × 70% of the picture" — joined with commas; "" when
+    /// nothing. A mirror ticked on a preset months ago reads backwards on the wall with no other
+    /// trace, so every recall, every take and STATE say it.
+    /// </summary>
+    public string AdjustmentWords()
+    {
+        if (!HasAdjustments) return "";
+        var parts = new List<string>(4);
+        if (_flipHorizontal) parts.Add("mirrored");
+        if (_flipVertical) parts.Add("upside down");
+        if (_rotateQuarters != 0) parts.Add($"turned {_rotateQuarters * 90}°");
+        if (Crop.Any)
+        {
+            var summary = Crop.Summary().TrimEnd('.');
+            parts.Add("cropped: " + char.ToLowerInvariant(summary[0]) + summary[1..]);
+        }
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>Round 77: the picture as it came — no crop, no mirror, the right way up, upright.</summary>
+    public void ResetAdjustments()
+    {
+        CropLeftPct = 0;
+        CropTopPct = 0;
+        CropRightPct = 0;
+        CropBottomPct = 0;
+        FlipHorizontal = false;
+        FlipVertical = false;
+        RotateQuarters = 0;
+    }
 
     public PlaylistOptions Playlist { get; init; } = new();
 }
@@ -614,7 +671,7 @@ public sealed class MultiviewOptions : Observable
     [TransitionNeutral]
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
 
-    public ObservableCollection<MultiviewTileConfig> Tiles { get; init; } = new();
+    public ShowCollection<MultiviewTileConfig> Tiles { get; init; } = new();
 
     /// <summary>How the tiles are arranged; the large ones are the first one or two in the list.</summary>
     public MultiviewLayout Layout { get => _layout; set => Set(ref _layout, value); }
@@ -637,6 +694,8 @@ public enum LayerSource
     Screen,
     /// <summary>A web page rendered inside the engine (WebView2), driven from the desk's PREVIEW pane.</summary>
     Web,
+    /// <summary>This machine's own arcade — the game its loop draws — in the layer's box.</summary>
+    Arcade,
 }
 
 /// <summary>
@@ -659,9 +718,12 @@ public sealed class LayerConfig : Observable
     private int _webWidth = 1280;
     private int _webHeight = 720;
     private double _webZoomPct = 100;
-    private bool _webShowPointer = true;
     private Services.PageServicePick _webService;
     private bool _webClean;
+    private bool _webAutoPlay;
+    private Media.WebSmoothing _webSmoothing;
+    private Media.WebPlayVia _webPlayVia;
+    private double _webStartSeconds;
     private double _xPct = 5;
     private double _yPct = 5;
     private double _wPct = 40;
@@ -677,6 +739,9 @@ public sealed class LayerConfig : Observable
     private double _volumePct = 100;
 
     public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
+
+    /// <summary>How this layer arrives and leaves — switched on or off, or showing a new picture (round 63); not identity: choosing it never starts a crossfade.</summary>
+    [TransitionNeutral] public AppearanceConfig Appear { get; init; } = new();
     public LayerSource Source { get => _source; set => Set(ref _source, value); }
     public string ImagePath { get => _imagePath; set => Set(ref _imagePath, value ?? ""); }
     public string VideoPath { get => _videoPath; set => Set(ref _videoPath, value ?? ""); }
@@ -691,12 +756,18 @@ public sealed class LayerConfig : Observable
     public int WebWidth { get => _webWidth; set => Set(ref _webWidth, Math.Clamp(value, 320, 7680)); }
     public int WebHeight { get => _webHeight; set => Set(ref _webHeight, Math.Clamp(value, 240, 4320)); }
     [TransitionNeutral] public double WebZoomPct { get => _webZoomPct; set => Set(ref _webZoomPct, Math.Clamp(value, 25, 400)); }
-    /// <summary>Draw the desk's pointer and its clicks on the page wherever the layer is shown.</summary>
-    [TransitionNeutral] public bool WebShowPointer { get => _webShowPointer; set => Set(ref _webShowPointer, value); }
     /// <summary>What this page is treated as; Auto reads the address. See <see cref="MediaConfig.WebService"/>.</summary>
     [TransitionNeutral] public Services.PageServicePick WebService { get => _webService; set => Set(ref _webService, value); }
     /// <summary>Take the service's furniture off the picture. See <see cref="MediaConfig.WebClean"/>.</summary>
     [TransitionNeutral] public bool WebClean { get => _webClean; set => Set(ref _webClean, value); }
+    /// <summary>The armed web VT carried by the look. See <see cref="MediaConfig.WebAutoPlay"/>.</summary>
+    [TransitionNeutral] public bool WebAutoPlay { get => _webAutoPlay; set => Set(ref _webAutoPlay, value); }
+    /// <summary>Where the video starts from when the layer goes to air, in seconds (0 = the beginning).</summary>
+    [TransitionNeutral] public double WebStartSeconds { get => _webStartSeconds; set => Set(ref _webStartSeconds, double.IsFinite(value) ? Math.Clamp(value, 0, 86400) : 0); }
+    /// <summary>How the page's frames reach the glass. See <see cref="MediaConfig.WebSmoothing"/>.</summary>
+    [TransitionNeutral] public Media.WebSmoothing WebSmoothing { get => _webSmoothing; set => Set(ref _webSmoothing, value); }
+    /// <summary>How the page's video is played. See <see cref="MediaConfig.WebPlayVia"/>.</summary>
+    [TransitionNeutral] public Media.WebPlayVia WebPlayVia { get => _webPlayVia; set => Set(ref _webPlayVia, value); }
 
     /// <summary>The box, as a share of the canvas: its top-left (may sit partly off the canvas) and its size.</summary>
     [TransitionNeutral] public double XPct { get => _xPct; set => Set(ref _xPct, Math.Clamp(value, -100, 100)); }
@@ -724,17 +795,6 @@ public sealed class LayerConfig : Observable
     public bool Mute { get => _mute; set => Set(ref _mute, value); }
     public double VolumePct { get => _volumePct; set => Set(ref _volumePct, Math.Clamp(value, 0, 125)); }
 
-    /// <summary>Something is chosen for the source (a path, a name, a target).</summary>
-    [JsonIgnore]
-    public bool HasSource => _source switch
-    {
-        LayerSource.Image => _imagePath.Length > 0,
-        LayerSource.Video => _videoPath.Length > 0,
-        LayerSource.NdiFeed => _ndiSourceName.Length > 0,
-        LayerSource.Capture => _captureDevice.Length > 0,
-        LayerSource.Web => _webUrl.Length > 0,
-        _ => _targetId.Length > 0,
-    };
 }
 
 /// <summary>Everything that describes what is drawn on the canvas (minus overlays).</summary>

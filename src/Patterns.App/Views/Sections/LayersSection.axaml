@@ -40,26 +40,32 @@
           </Grid>
         </StackPanel>
         <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.NdiFeed}}">
-          <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NdiSourceOptions}"
+          <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.NdiSourceOptions}"
                     SelectedItem="{Binding NdiSourceName, Mode=TwoWay}" PlaceholderText="NDI sources on the network…" />
           <Button Grid.Column="2" Classes="chip" Content="Refresh"
-                  Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RefreshNdiSourcesCommand}" />
+                  Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RefreshNdiSourcesCommand}" />
         </Grid>
         <TextBox IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.NdiFeed}}"
                  Watermark="…or type the exact source name" Text="{Binding NdiSourceName, Mode=TwoWay}" />
         <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.Capture}}">
-          <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).CaptureDeviceOptions}"
+          <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.CaptureDeviceOptions}"
                     SelectedItem="{Binding CaptureDevice, Mode=TwoWay}" PlaceholderText="Capture devices…" />
           <Button Grid.Column="2" Classes="chip" Content="Refresh"
-                  Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RefreshCaptureDevicesCommand}" />
+                  Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Media.RefreshCaptureDevicesCommand}" />
         </Grid>
+        <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.Arcade}}"
+                   Text="This machine's game in the box, straight from the game loop — the Arcade page runs it, ARCADE SIZE shapes it." />
+        <Button Classes="mini" Content="OPEN ARCADE" HorizontalAlignment="Left" Margin="0,4,0,0" IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.Arcade}}"
+                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenPageCommand}" CommandParameter="Arcade" />
         <ComboBox IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.Screen}}"
                   ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).MultiviewTargets}"
                   SelectedValue="{Binding TargetId, Mode=TwoWay}"
                   SelectedValueBinding="{Binding ScreenId, x:DataType=vm:EditTarget}"
                   PlaceholderText="Which screen or canvas…" />
         <StackPanel Spacing="4" IsVisible="{Binding Source, Converter={StaticResource EnumEq}, ConverterParameter={x:Static m:LayerSource.Web}}">
-          <TextBox Watermark="https://example.com/live — or a local HTML file" Text="{Binding WebUrl, Mode=TwoWay}" />
+          <TextBox Watermark="https://example.com/live — or a local HTML file"
+                   Text="{Binding WebUrl, Mode=TwoWay, Converter={StaticResource KeptAddress}, UpdateSourceTrigger=LostFocus}"
+                   ToolTip.Tip="A private address — a Stagewatch window's, or one with a PIN, a key or a viewing code in it — is kept on this machine when you leave the box; the show holds kept://… and the pass never leaves this machine" />
           <Grid ColumnDefinitions="86,*,8,Auto,*">
             <TextBlock Classes="label" Text="Page (px)" VerticalAlignment="Center" ToolTip.Tip="The page's own viewport — what it lays itself out for; the picture is then fitted into the box" />
             <NumericUpDown Grid.Column="1" Minimum="320" Maximum="7680" Increment="10" FormatString="0" Value="{Binding WebWidth, Mode=TwoWay, Converter={StaticResource Num}}" />
@@ -72,9 +78,29 @@
             <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding WebZoomPct, StringFormat={}{0:0}%}" />
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <CheckBox Content="Show the pointer" IsChecked="{Binding WebShowPointer, Mode=TwoWay}" ToolTip.Tip="Draw the desk's pointer and its clicks on the page wherever this layer is shown" />
+            <CheckBox Content="Show the pointer" IsChecked="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).State.Web.ShowPointer, Mode=TwoWay}"
+                      ToolTip.Tip="The desk's own switch, the same as the Media page's: the pointer and its clicks on every web page, off by default, kept with the show" />
             <CheckBox Content="Mute" IsChecked="{Binding Mute, Mode=TwoWay}" />
           </StackPanel>
+          <Grid ColumnDefinitions="Auto,8,90,8,Auto">
+            <CheckBox Content="Play the video from" IsChecked="{Binding WebAutoPlay, Mode=TwoWay}" VerticalAlignment="Center"
+                      ToolTip.Tip="The armed web VT carried by the look: when this layer goes to air its video plays from the point beside (seconds; 0 = the top), and a cue ahead opens the page early, held there" />
+            <NumericUpDown Grid.Column="2" Minimum="0" Maximum="86400" Increment="1" FormatString="0" IsEnabled="{Binding WebAutoPlay}"
+                           Value="{Binding WebStartSeconds, Mode=TwoWay, Converter={StaticResource Num}}" />
+            <TextBlock Grid.Column="4" Classes="label" Text="s when it goes to air" VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,8,*">
+            <TextBlock Classes="label" Text="Frames" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:Lists.WebSmoothings}" HorizontalAlignment="Stretch"
+                      SelectedValue="{Binding WebSmoothing, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
+                      ToolTip.Tip="How this layer's page reaches the glass: Auto smooths a video and shows a live page at once; Smooth and Low latency choose outright (round 68)" />
+          </Grid>
+          <Grid ColumnDefinitions="Auto,8,*">
+            <TextBlock Classes="label" Text="Play via" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:Lists.WebPlayVias}" HorizontalAlignment="Stretch"
+                      SelectedValue="{Binding WebPlayVia, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
+                      ToolTip.Tip="Browser: the page as the site drew it. Native player: a YouTube or Vimeo page's stream found by yt-dlp (a tool you put on the machine) and played by libVLC — no browser in the chain; the browser stands in until the stream is found. The Media page has the tool's path and the words (round 68.6)" />
+          </Grid>
         </StackPanel>
 
         <TextBlock Classes="label" Text="Box (% of the canvas — or drag it on the PREVIEW pane)" Margin="0,6,0,0" />
@@ -102,6 +128,17 @@
           <TextBlock Classes="label" Text="Opacity" VerticalAlignment="Center" />
           <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Opacity, Mode=TwoWay}" />
           <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Opacity, StringFormat={}{0:0.00}}" />
+        </Grid>
+        <!-- Round 63: how the layer arrives and leaves — switched on or off, or showing a new picture -->
+        <Grid ColumnDefinitions="86,*,8,Auto,96">
+          <TextBlock Classes="label" Text="Appears" VerticalAlignment="Center"
+                     ToolTip.Tip="How this layer arrives and leaves when it is switched on or off, or shows a new picture: a fade, a cut, or a slide in from the nearest edge. 0 ms is the show's transition time" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).AppearKinds}"
+                    SelectedValue="{Binding Appear.Kind, Mode=TwoWay}"
+                    SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
+          <TextBlock Grid.Column="3" Classes="label" Text="ms" VerticalAlignment="Center" Margin="8,0,4,0" />
+          <NumericUpDown Grid.Column="4" Minimum="0" Maximum="3000" Increment="50" FormatString="0"
+                         Value="{Binding Appear.DurationMs, Mode=TwoWay, Converter={StaticResource Num}}" />
         </Grid>
         <Grid ColumnDefinitions="86,*,8,86,*">
           <TextBlock Classes="label" Text="Corners (px)" VerticalAlignment="Center" />
@@ -147,11 +184,11 @@
     <TextBlock Classes="label" Text="{Binding EditTargetBanner}" TextWrapping="Wrap" />
 
     <TextBlock Classes="h2" Text="LAYER 1" />
-    <Border Classes="panel" Padding="10">
+    <Border Classes="panel" Padding="10" c:Menus.Kind="layer" c:Menus.Subject="layer1">
       <ContentControl Content="{Binding ActivePattern.Layer1}" ContentTemplate="{StaticResource LayerEditor}" />
     </Border>
     <TextBlock Classes="h2" Text="LAYER 2" />
-    <Border Classes="panel" Padding="10">
+    <Border Classes="panel" Padding="10" c:Menus.Kind="layer" c:Menus.Subject="layer2">
       <ContentControl Content="{Binding ActivePattern.Layer2}" ContentTemplate="{StaticResource LayerEditor}" />
     </Border>
 

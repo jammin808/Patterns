@@ -1,3 +1,4 @@
+using Patterns.Devices;
 using System.Collections.ObjectModel;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -8,27 +9,38 @@ namespace Patterns.App.Services;
 /// The caller's stack at show time: standby, GO through the one gate, HOLD, confirm, history,
 /// asynchronous settling, the sidecar's place and the automation it holds while armed. Runs on
 /// the UI thread like every other model edit; the executor is synchronous with a re-entrancy
-/// guard, so a GO that arrives while a cue executes is dropped and recorded, never queued.
+/// guard, so a GO that arrives while a cue executes is dropped and recorded, never queued. Built
+/// on the kernel and a host (<see cref="ICueHost"/>): the desk's, which runs a cue's steps for
+/// real; a node's, which rehearses them on paper.
 /// </summary>
-public sealed class CueStackService
+public sealed class CueStackService : ICueStackEvents
 {
     public const int HistoryRows = 50;
     private static readonly TimeSpan SettleWindow = TimeSpan.FromSeconds(12);
 
-    private readonly AppServices _s;
+    /// <summary>The clock every poll and GO without a time of its own reads — the desk's, or a test's, so a row stamped by a test's clock is never settled by the desk's own poll reading the wall's.</summary>
+    public Func<DateTime> NowUtc { get; set; } = () => DateTime.UtcNow;
 
-    public CueStackService(AppServices services)
+    private readonly ServiceKernel _kernel;
+    private readonly ICueHost _host;
+
+    public CueStackService(ServiceKernel kernel, ICueHost host)
     {
-        _s = services;
-        _s.Cues.Changed += () => Changed?.Invoke();
+        _kernel = kernel;
+        _host = host;
+        NowUtc = () => kernel.Clock.UtcNow;    // the desk's frame: a caller's plan is read on the desk's clock, not its own
+        _kernel.Cues.Changed += () => Changed?.Invoke();
     }
 
     /// <summary>Raised on the UI thread after anything a caller can see changes.</summary>
     public event Action? Changed;
 
-    public CueStackConfig Stack => CueStacks.Caller(_s.State);
+    /// <summary>The GO on the clock: from the press, through the publish the cue's steps made, to the first frame every output drew with it. A desk's; a node's stack runs on paper and stamps nothing.</summary>
+    public GoLatency GoClock { get; } = new();
 
-    public StackRuntime Runtime => _s.Cues.For(Stack);
+    public CueStackConfig Stack => CueStacks.Caller(_kernel.State);
+
+    public StackRuntime Runtime => _kernel.Cues.For(Stack);
 
     /// <summary>Newest first, bounded; the journal file is the durable copy.</summary>
     public ObservableCollection<CueExecutionRecord> History { get; } = new();
@@ -122,7 +134,7 @@ public sealed class CueStackService
     public string FollowText(DateTime? nowUtc = null)
     {
         if (FollowCue is not { } cue || Runtime.FollowDueUtc is not { } due) return "";
-        var left = due - (nowUtc ?? DateTime.UtcNow);
+        var left = due - (nowUtc ?? NowUtc());
         if (left < TimeSpan.Zero) left = TimeSpan.Zero;
         return $"AUTO {cue.Number} in {(int)left.TotalMinutes}:{left.Seconds:00}";
     }
@@ -167,13 +179,13 @@ public sealed class CueStackService
     /// </summary>
     public ActionResult Go(ActionOrigin origin, string? seenStandbyId = null, DateTime? nowUtc = null)
     {
-        var now = nowUtc ?? DateTime.UtcNow;
+        var now = nowUtc ?? NowUtc();
         var rt = Runtime;
         var standby = StandbyCue;
         // The double-press lockout is for fingers; a follow is the cue's own doing and may land on the same tick.
         var lastGo = origin.Kind == OriginKind.Follow ? null : rt.LastGoUtc;
         var (decision, reason) = GoGate.Check(new GoGate.Inputs(
-            rt.Armed, rt.Hold, _s.State.Blackout, rt.Executing,
+            rt.Armed, rt.Hold, _kernel.State.Blackout, rt.Executing,
             standby?.Id, seenStandbyId, lastGo, now,
             standby?.RequireConfirm ?? false, rt.ConfirmPendingCueId, rt.ConfirmDeadlineUtc));
 
@@ -197,15 +209,20 @@ public sealed class CueStackService
         rt.ConfirmDeadlineUtc = null;
         rt.LastGoUtc = now;
         rt.Executing = true;
+        var versionBefore = _kernel.Bus.Current.Version;
+        var pressClock = ShowClock.Seconds;
+        var pressStamp = System.Diagnostics.Stopwatch.GetTimestamp();
         ActionResult result;
         try
         {
-            result = _s.Actions.RunCue(Stack, standby!, origin);
+            result = _host.RunCue(Stack, standby!, origin);
         }
         finally
         {
             rt.Executing = false;
         }
+        // The press on the clock: the publish it made (the bus's version after the steps ran) and how long the steps took; the sinks say the rest on the poll.
+        if (_kernel.IsDesk && result.Ok) GoClock.Pressed(standby!.Number, versionBefore, _kernel.Bus.Current.Version, pressClock, System.Diagnostics.Stopwatch.GetElapsedTime(pressStamp).TotalMilliseconds);
 
         var outcome = result.Status switch
         {
@@ -221,11 +238,13 @@ public sealed class CueStackService
             // The place moves first, so the sidecar the record writes already points past this cue.
             rt.LastCueId = standby!.Id;
             rt.CurrentIndex = Stack.Cues.IndexOf(standby);
-            if (result.Ok) _s.AirLabel = $"{standby.Number} {standby.Name}";
+            if (result.Ok) _host.AirLabel = $"{standby.Number} {standby.Name}";
             AdvanceStandbyAfter(standby);
             if (result.Ok) ArmFollow(standby, now);
         }
-        Record(standby, outcome, origin, done, standby!.Actions.Count, result.Message, now);
+        Record(standby, outcome, origin, done, standby!.Actions.Count, result.Message, now, result.Execution);
+        // Rig day's streak: this GO against the running order — only a person's GO; the host says whether the games are on.
+        if (outcome is not CueOutcome.Refused && origin.Kind != OriginKind.Follow) _host.RecordGo(Timing(now.ToLocalTime()).Offset);
         Bump();
         // A zero-second follow fires the next cue now, through the same gate, as its own GO.
         if (rt.FollowDueUtc is { } due && due <= now) FireDueFollow(now);
@@ -257,13 +276,14 @@ public sealed class CueStackService
         Runtime.StandbyCueId = Stack.LoopAtEnd ? cues.FirstOrDefault(c => c.Enabled)?.Id : null;
     }
 
-    private void Record(RunCueConfig? cue, CueOutcome outcome, ActionOrigin origin, int done, int total, string detail, DateTime now)
+    private void Record(RunCueConfig? cue, CueOutcome outcome, ActionOrigin origin, int done, int total, string detail, DateTime now, CueExecution? execution = null)
     {
-        var record = new CueExecutionRecord(now, cue?.Id ?? "", cue?.Number ?? "", cue?.Name ?? "", outcome, origin.Label, done, total, detail);
+        var record = new CueExecutionRecord(now, cue?.Id ?? "", cue?.Number ?? "", cue?.Name ?? "", outcome, origin.Label, done, total, detail,
+            execution?.Id ?? "", execution?.DevicePending ?? 0, execution?.Settling ?? false);
         History.Insert(0, record);
         while (History.Count > HistoryRows) History.RemoveAt(History.Count - 1);
-        _s.Journal.Record(origin.Label, "CueGo", record.Label, outcome.ToString(), detail);
-        _s.WriteRunPlace();
+        _kernel.Journal.Record(origin.Label, "CueGo", record.Label, outcome.ToString(), detail);
+        _host.WriteRunPlace();
     }
 
     /// <summary>The caller's place for the sidecar, written on every GO.</summary>
@@ -312,7 +332,8 @@ public sealed class CueStackService
     /// </summary>
     public void Poll(DateTime? nowUtc = null)
     {
-        var now = nowUtc ?? DateTime.UtcNow;
+        if (GoClock.IsOpen) GoClock.Resolve(FrameBudgets.FirstFrames(GoClock.PendingVersion, ShowClock.Seconds, _kernel.Bus), ShowClock.Seconds);
+        var now = nowUtc ?? NowUtc();
         var rt = Runtime;
         if (rt.ConfirmPendingCueId is not null && rt.ConfirmDeadlineUtc is { } deadline && now > deadline)
         {
@@ -323,11 +344,12 @@ public sealed class CueStackService
         {
             var row = History[i];
             if (row.Outcome != CueOutcome.Requested) continue;
+            if (row.Pending > 0) continue;                       // a box still owes this cue an answer: its receipt — or its timeout — settles the row, never the clock
             var failure = LateFailure();
             if (failure is not null)
             {
                 History[i] = row with { Outcome = CueOutcome.FailedLate, Detail = $"{row.Detail} — later: {failure}" };
-                _s.Journal.Record(row.Origin, "CueSettled", row.Label, CueOutcome.FailedLate.ToString(), failure);
+                _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, CueOutcome.FailedLate.ToString(), failure);
                 Bump();
             }
             else if (now - row.AtUtc > SettleWindow)
@@ -339,13 +361,121 @@ public sealed class CueStackService
     }
 
     /// <summary>
+    /// A box answered — or ran out of time — for a line one cue sent: that cue's row, found by
+    /// the execution the line carried, settles on it and no other row does. A no (rejected, no
+    /// answer, an observation that disagrees) is FailedLate with the box's own words, journaled
+    /// as a settlement and never re-fired; a yes takes one receipt off the row's count, and the
+    /// last yes makes the row Done unless something else is still settling. A line that
+    /// belonged to no cue, or to a run the history has forgotten, settles nothing.
+    /// </summary>
+    public void OnDeviceReceipt(DeviceReceipt receipt)
+    {
+        if (receipt.Execution.Length == 0) return;
+        for (var i = 0; i < History.Count; i++)
+        {
+            var row = History[i];
+            if (row.ExecutionId != receipt.Execution) continue;
+            if (!receipt.Ok)
+            {
+                if (row.Outcome is CueOutcome.FailedLate or CueOutcome.Failed or CueOutcome.Refused) return;
+                History[i] = row with { Outcome = CueOutcome.FailedLate, Pending = Math.Max(0, row.Pending - 1), Detail = $"{row.Detail} — later: {receipt.Line}" };
+                _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, CueOutcome.FailedLate.ToString(), receipt.Line);
+            }
+            else
+            {
+                var pending = Math.Max(0, row.Pending - 1);
+                var outcome = row.Outcome == CueOutcome.Requested && pending == 0 && !row.Settling ? CueOutcome.Done : row.Outcome;
+                History[i] = row with { Outcome = outcome, Pending = pending };
+                if (outcome != row.Outcome) _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, outcome.ToString(), receipt.Line);
+            }
+            _host.WriteRunPlace();
+            Bump();
+            return;
+        }
+    }
+
+    /// <summary>
+    /// A speaker's message one cue sent through a Stagewatch — or the clear it asked of one — came to something: that cue's row,
+    /// found by the execution the call carried, is owed its receipt as a device's line is. A yes (applied, or a frame that
+    /// says so) takes one receipt off the row's count, and the last makes the row Done unless something else still settles —
+    /// with <paramref name="words"/>, when the yes is not the plain one (cleared on this desk before the Stagewatch confirmed
+    /// it), on the row and in the journal; a no (refused, or never sent) is FailedLate with the words, journalled as a
+    /// settlement and never fired again — the stack is not stopped. Neither (<paramref name="ok"/> null: accepted, or
+    /// unconfirmed) settles nothing: the row stays Requested and says those words in place of its count, never Done by the
+    /// clock and never read as failed.
+    /// </summary>
+    public void OnSpeakerReceipt(string execution, bool? ok, string words)
+    {
+        if (execution.Length == 0) return;
+        for (var i = 0; i < History.Count; i++)
+        {
+            var row = History[i];
+            if (row.ExecutionId != execution) continue;
+            if (ok is null)
+            {
+                if (row.Outcome != CueOutcome.Requested || row.Waiting == words) return;
+                History[i] = row with { Waiting = words };
+            }
+            else if (ok == false)
+            {
+                if (row.Outcome is CueOutcome.FailedLate or CueOutcome.Failed or CueOutcome.Refused) return;
+                History[i] = row with { Outcome = CueOutcome.FailedLate, Pending = Math.Max(0, row.Pending - 1), Waiting = "", Detail = $"{row.Detail} — later: {words}" };
+                _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, CueOutcome.FailedLate.ToString(), words);
+            }
+            else
+            {
+                var pending = Math.Max(0, row.Pending - 1);
+                var outcome = row.Outcome == CueOutcome.Requested && pending == 0 && !row.Settling ? CueOutcome.Done : row.Outcome;
+                History[i] = row with { Outcome = outcome, Pending = pending, Waiting = "", Detail = words.Length > 0 ? $"{row.Detail} — later: {words}" : row.Detail };
+                if (outcome != row.Outcome) _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, outcome.ToString(), words.Length > 0 ? words : "the speaker's message is on Stagewatch's screen");
+            }
+            _host.WriteRunPlace();
+            Bump();
+            return;
+        }
+    }
+
+    /// <summary>
+    /// A step of a cue's tail ran, later: a device line it sent is one more receipt its row
+    /// waits for (the row goes back to Requested from Done), and a step that failed makes the
+    /// row FailedLate with the step named — the cue did not finish as written.
+    /// </summary>
+    public void TailStep(string executionId, int number, int of, ActionResult result, bool isDevice)
+    {
+        if (executionId.Length == 0) return;
+        for (var i = 0; i < History.Count; i++)
+        {
+            var row = History[i];
+            if (row.ExecutionId != executionId) continue;
+            if (!result.Ok)
+            {
+                if (row.Outcome is CueOutcome.FailedLate or CueOutcome.Failed or CueOutcome.Refused) return;
+                var words = $"step {number} of {of} failed: {result.Message}";
+                History[i] = row with { Outcome = CueOutcome.FailedLate, Detail = $"{row.Detail} — later: {words}" };
+                _kernel.Journal.Record(row.Origin, "CueSettled", row.Label, CueOutcome.FailedLate.ToString(), words);
+            }
+            else if (result.Status == ActionStatus.Requested && isDevice)
+            {
+                History[i] = row with { Outcome = row.Outcome == CueOutcome.Done ? CueOutcome.Requested : row.Outcome, Pending = row.Pending + 1 };
+            }
+            else
+            {
+                return;
+            }
+            _host.WriteRunPlace();
+            Bump();
+            return;
+        }
+    }
+
+    /// <summary>
     /// A watched service saying it failed. Break music contributes <see cref="SpotifyService.CommandFailure"/>
     /// and never its Status: that line legitimately says "No Spotify device…" for minutes while
     /// nothing is being asked of it, and feeding it in would poison every asynchronous cue in the show.
     /// </summary>
     private string? LateFailure()
     {
-        foreach (var status in new[] { _s.Stream.Status, _s.AudioPlayer.Status, _s.Stingers.Status, _s.Spotify.CommandFailure })
+        foreach (var status in _host.WatchedStatuses())
         {
             if (StatusWords.ReadsAsFailure(status)) return status;
         }
@@ -382,11 +512,11 @@ public sealed class CueStackService
     public string ShiftPlan(TimeSpan delta, ActionOrigin origin)
     {
         var moved = 0;
-        _s.BulkEdit(() => moved = CueTiming.Shift(Stack.Cues, EditFromIndex(), delta));
+        _host.BulkEdit(() => moved = CueTiming.Shift(Stack.Cues, EditFromIndex(), delta));
         var text = moved == 0
             ? "No planned start times from the standby cue on — set them on the Cues page or import a running order."
             : $"{moved} planned start{(moved == 1 ? "" : "s")} moved {CueTiming.FormatDelta(delta)} from the standby cue on.";
-        _s.Journal.Record(origin.Label, "PlanShift", Stack.Name, ActionStatus.Done.ToString(), text);
+        _kernel.Journal.Record(origin.Label, "PlanShift", Stack.Name, ActionStatus.Done.ToString(), text);
         Bump();
         return text;
     }
@@ -400,11 +530,11 @@ public sealed class CueStackService
         var before = cue.PlannedStart;
         var now = (nowLocal ?? DateTime.Now).TimeOfDay;
         var changed = 0;
-        _s.BulkEdit(() => changed = CueTiming.Rebase(Stack.Cues, from, now));
+        _host.BulkEdit(() => changed = CueTiming.Rebase(Stack.Cues, from, now));
         var text = before.Length > 0
             ? $"{cue.Number} now planned for {CueTiming.FormatClock(now)} (was {before}); {Math.Max(0, changed - 1)} later start{(changed - 1 == 1 ? "" : "s")} moved with it."
             : $"{cue.Number} now planned for {CueTiming.FormatClock(now)}.";
-        _s.Journal.Record(origin.Label, "PlanResume", Stack.Name, ActionStatus.Done.ToString(), text);
+        _kernel.Journal.Record(origin.Label, "PlanResume", Stack.Name, ActionStatus.Done.ToString(), text);
         Bump();
         return text;
     }
@@ -415,13 +545,13 @@ public sealed class CueStackService
         var timing = Timing(nowLocal);
         if (timing.Offset is not { } offset || offset <= CueTiming.Tolerance) return "Not behind the plan — nothing to catch up.";
         var recovered = 0;
-        _s.BulkEdit(() => recovered = CueTiming.CatchUp(Stack.Cues, EditFromIndex(), offset));
+        _host.BulkEdit(() => recovered = CueTiming.CatchUp(Stack.Cues, EditFromIndex(), offset));
         var text = recovered == 0
             ? "Nothing to squeeze before the next mark — the cues there have no planned lengths above 30 s."
             : recovered >= (int)offset.TotalSeconds - 1
                 ? $"Caught up: {CueTiming.FormatDuration(recovered)} taken off the planned lengths before the next mark."
                 : $"{CueTiming.FormatDuration(recovered)} found before the next mark — still {CueTiming.FormatDuration((int)offset.TotalSeconds - recovered)} behind.";
-        _s.Journal.Record(origin.Label, "PlanCatchUp", Stack.Name, ActionStatus.Done.ToString(), text);
+        _kernel.Journal.Record(origin.Label, "PlanCatchUp", Stack.Name, ActionStatus.Done.ToString(), text);
         Bump();
         return text;
     }
@@ -429,7 +559,7 @@ public sealed class CueStackService
     /// <summary>"no auto" or "HELD: next auto 19:45 'Break'" — whether anything else can move the picture.</summary>
     public string NextAutoText(DateTime localNow)
     {
-        var next = LookService.NextCue(_s.State.LooksAndCues.Cues, localNow);
+        var next = LookService.NextCue(_kernel.State.LooksAndCues.Cues, localNow);
         if (next is not { } n) return SuspendsAutomation ? "AUTO HELD" : "no auto";
         var when = $"{n.At:HH:mm} '{n.Cue.LookName}'";
         return SuspendsAutomation ? $"HELD: next auto {when}" : $"NEXT AUTO {when}";

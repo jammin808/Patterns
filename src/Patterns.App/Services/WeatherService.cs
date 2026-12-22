@@ -26,7 +26,7 @@ public sealed class WeatherService : IDisposable
     public WeatherService(AppServices services)
     {
         _services = services;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _timer = global::Patterns.App.Services.DeskTimers.Make(TimeSpan.FromSeconds(5));
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
     }
@@ -123,7 +123,7 @@ public sealed class WeatherService : IDisposable
                 status = $"Weather error ({name}): {ex.Message} — the last forecast stays.";
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await UiThread.InvokeAsync(() =>
             {
                 _fetching = false;
                 _status = status;

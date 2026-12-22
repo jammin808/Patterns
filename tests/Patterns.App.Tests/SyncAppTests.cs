@@ -1,3 +1,4 @@
+using Patterns.Audio;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -6,8 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NAudio.Wave;
 using Patterns.App.Services;
+using Patterns.App.Views.Panels;
 using Patterns.App.Views.Sections;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Xunit;
@@ -118,13 +120,13 @@ public class SyncAppTests
             Assert.All(fakes.Sources, s => Assert.Equal(80, s.AudioDelayMs));
             Assert.Equal(80, b.Services.Video.AudioDelayMs);
 
-            // The Audio page shows the master-clock block; the check toggles the channel and the sinks flash.
+            // The Audio page's settings column (round 73) shows the master-clock block; the check toggles the channel and the sinks flash.
             vm.PollNow();
-            Assert.StartsWith("Locked to the master clock.", vm.SyncStatus);
+            Assert.StartsWith("Locked to the master clock.", vm.Audio.SyncStatus);
             vm.State.AudioPlayer.SyncLock = false;
             vm.PollNow();
-            Assert.StartsWith("Outputs free-run", vm.SyncStatus);
-            var host = new Window { DataContext = vm, Width = 900, Height = 1800, Content = new ScrollViewer { Content = new AudioSection() } };
+            Assert.StartsWith("Outputs free-run", vm.Audio.SyncStatus);
+            var host = new Window { DataContext = vm, Width = 900, Height = 1800, Content = new ScrollViewer { Content = new StackPanel { Children = { new AudioSection(), new AudioSettingsPanel() } } } };
             host.Show();
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -133,7 +135,7 @@ public class SyncAppTests
             Assert.False(SyncMarks.Enabled);
             toggle.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.True(vm.SyncCheck);
+            Assert.True(vm.Audio.SyncCheck);
             Assert.True(SyncMarks.Enabled);
             Assert.Contains("Sync check on", vm.StatusMessage);
             toggle.IsChecked = false;
@@ -143,18 +145,18 @@ public class SyncAppTests
             host.Close();
 
             // A device's delay lives on the show and the page's row (filled on refresh) reads and writes it.
-            vm.RefreshAudioDevicesCommand.Execute(null);
+            vm.Audio.RefreshDevicesCommand.Execute(null);
             vm.State.AudioPlayer.SetDelay(AudioPlayerService.DefaultDeviceKey, 150);
             Assert.Equal(150, vm.State.AudioPlayer.DelayFor(AudioPlayerService.DefaultDeviceKey));
-            Assert.Equal(150, vm.AudioDevices.First(d => d.Name == AudioPlayerService.DefaultDeviceKey).DelayMs);
-            vm.AudioDevices.First(d => d.Name == AudioPlayerService.DefaultDeviceKey).DelayMs = 0;
+            Assert.Equal(150, vm.Audio.Devices.First(d => d.Name == AudioPlayerService.DefaultDeviceKey).DelayMs);
+            vm.Audio.Devices.First(d => d.Name == AudioPlayerService.DefaultDeviceKey).DelayMs = 0;
             Assert.Empty(vm.State.AudioPlayer.OutputDelays);
         }
         finally
         {
             SyncMarks.Enabled = false;
             b.Dispose();
-            try { File.Delete(clip); } catch { }
+            TempRun.Remove(clip);
         }
     }
 }

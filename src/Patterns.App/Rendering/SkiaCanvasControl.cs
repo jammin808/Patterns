@@ -5,7 +5,7 @@ using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Threading;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 
 namespace Patterns.App.Rendering;
@@ -23,19 +23,29 @@ public class SkiaCanvasControl : Control
 
     public SkiaCanvasControl()
     {
-        _secondTimer = new DispatcherTimer(DispatcherPriority.Render)
+        _secondTimer = global::Patterns.App.Services.DeskTimers.Make(UntilNextSecond(DateTime.Now), DispatcherPriority.Render);
+        _secondTimer.Tick += (_, _) =>
         {
-            Interval = TimeSpan.FromMilliseconds(250),
+            // Wake just after each wall-clock second turns, so a clock or a countdown changes its
+            // digits within a few milliseconds of the true second — and draws once for it. A fixed
+            // quarter-second timer drew every sink with a clock on it four times a second, three of
+            // them for nothing, and still changed the digits up to a quarter of a second late.
+            _secondTimer.Interval = UntilNextSecond(DateTime.Now);
+            InvalidateVisual();
         };
-        _secondTimer.Tick += (_, _) => InvalidateVisual();
         ClipToBounds = true;
     }
+
+    /// <summary>How long until the next second turns, plus a little so the frame lands after it — never less than a few milliseconds.</summary>
+    public static TimeSpan UntilNextSecond(DateTime now)
+        => TimeSpan.FromMilliseconds(Math.Max(5, 1000 - now.Millisecond + 5));
 
     public RenderPipeline? Pipeline
     {
         get => _pipeline;
         set
         {
+            if (!ReferenceEquals(_pipeline, value)) _pacer.Leave();   // another pipeline: another epoch
             _pipeline = value;
             InvalidateVisual();
         }
@@ -55,7 +65,8 @@ public class SkiaCanvasControl : Control
         ScheduleNext(pipeline);
     }
 
-    private long _pacerSlot = -1;
+    /// <summary>This canvas's pacing epoch: a continuous run at one rate; left when the cadence leaves Continuous, the canvas leaves the tree or the pipeline changes (round 64).</summary>
+    private readonly FramePacerState _pacer = new();
 
     private void ScheduleNext(RenderPipeline pipeline)
     {
@@ -67,10 +78,16 @@ public class SkiaCanvasControl : Control
                 break;
 
             case RedrawCadence.PerSecond:
-                if (!_secondTimer.IsEnabled) _secondTimer.Start();
+                _pacer.Leave();
+                if (!_secondTimer.IsEnabled)
+                {
+                    _secondTimer.Interval = UntilNextSecond(DateTime.Now);
+                    _secondTimer.Start();
+                }
                 break;
 
             default:
+                _pacer.Leave();
                 _secondTimer.Stop();
                 break;
         }
@@ -85,25 +102,63 @@ public class SkiaCanvasControl : Control
     private void RequestFrame()
     {
         if (_frameRequested) return;
+        var top = TopLevel.GetTopLevel(this);
+        if (top is null) return;                              // not in a window: nothing to ask, and nothing left marked as asked
         _frameRequested = true;
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ =>
+        top.RequestAnimationFrame(_ =>
         {
             _frameRequested = false;
-            var target = _pipeline?.Viewport.TargetFps ?? 0;
-            if (target > 0 && _pipeline?.Cadence == RedrawCadence.Continuous &&
-                !FramePacer.ShouldPresent(ShowClock.Seconds, target, ref _pacerSlot))
+            _pipeline?.NoteVsync(ShowClock.Seconds);          // a beat of the render clock: measured, so a slower display gets paced (round 63)
+            var target = _pipeline?.PresentFps ?? 0;
+            if (target > 0 && _pipeline?.Cadence == RedrawCadence.Continuous)
             {
-                RequestFrame();
-                return;
+                // The slots that went by unpresented are the frames the room did not get: counted on
+                // this sink's budget, so the glance line and the metrics say "slots missed" from the
+                // pacer's own arithmetic, not from a guess at the frame time.
+                var present = FramePacer.ShouldPresent(ShowClock.Seconds, target, _pacer, out var missed);
+                if (missed > 0) _pipeline.Budget.RecordMissed(missed, ShowClock.Seconds);
+                if (!present)
+                {
+                    RequestFrame();
+                    return;
+                }
+            }
+            else
+            {
+                _pacer.Leave();                                       // unpaced, or not continuous: no run to count against
             }
             InvalidateVisual();
         });
     }
 
+    /// <summary>Whether a vsync callback is outstanding (tests read it).</summary>
+    public bool FrameRequested => _frameRequested;
+
+    /// <summary>The pacer's last presented slot, -1 when none (tests read it).</summary>
+    public long PacerSlot => _pacer.LastSlot;
+
+    /// <summary>The pacing epoch this canvas is in (tests read it).</summary>
+    public FramePacerState Pacer => _pacer;
+
+    /// <summary>
+    /// Leaving the tree: the clock timer stops, an outstanding request is forgotten (its callback
+    /// finds no control to draw and asks for nothing more) and the pacer starts afresh — so a
+    /// canvas put back later asks for its frames again rather than waiting on a callback that
+    /// was never coming.
+    /// </summary>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _secondTimer.Stop();
+        _frameRequested = false;
+        _pacer.Leave();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>Back in the tree (a pop-out closed, a pane re-docked): one frame now, and the cadence carries on from it.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        InvalidateVisual();
     }
 
     private sealed class PipelineDrawOp : ICustomDrawOperation
@@ -133,6 +188,7 @@ public class SkiaCanvasControl : Control
             var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
             if (leaseFeature is null) return;
             using var lease = leaseFeature.Lease();
+            GpuCacheGovernor.Apply(lease.GrContext);                                                    // round 69: the GPU cache's limit, purge and fill, once a second, through the one lease the process holds
             _pipeline.Render(lease.SkCanvas, Bounds.Width, Bounds.Height, _scaling);
         }
     }

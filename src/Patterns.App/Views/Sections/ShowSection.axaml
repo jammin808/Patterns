@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Patterns.App.Views.Controls"
              xmlns:vm="using:Patterns.App.ViewModels"
              xmlns:m="using:Patterns.Core.Model"
              xmlns:lt="using:Patterns.Core.LowerThirds"
@@ -58,13 +59,13 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="m:LookConfig">
-          <!-- Lit red while it is the picture on air, green while it is loaded in the preview; PVW loads it into the preview for a sign-off. -->
-          <Grid ColumnDefinitions="*,Auto" Margin="0,0,6,6">
+          <!-- Lit red while it is the picture on air, green while it is loaded in the preview; PVW loads it into the preview for a sign-off. Right-click: its menu. -->
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,6,6" ctl:Menus.Kind="look">
             <Button Classes="chip" Classes.pvw="{Binding IsInPreview}" Classes.air="{Binding IsOnAir}"
                     Height="56" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     ToolTip.Tip="{Binding TallyText}"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ApplyLookCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.ApplyLookCommand}"
                     CommandParameter="{Binding}">
               <StackPanel>
                 <TextBlock Text="{Binding Hotkey, Converter={StaticResource HotkeyLabel}}" FontSize="10"
@@ -76,7 +77,7 @@
             </Button>
             <Button Grid.Column="1" Classes="mini" Content="PVW" Height="56" Margin="2,0,0,0" VerticalAlignment="Stretch"
                     ToolTip.Tip="Load this look into the sandboxed preview (EDIT SAFE) for a sign-off — TAKE then puts it on air"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ApplyLookToPreviewCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Show.ApplyLookToPreviewCommand}"
                     CommandParameter="{Binding}" />
           </Grid>
         </DataTemplate>
@@ -89,7 +90,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:SwitcherTile">
           <!-- One row per screen and canvas (the program tile has the LOOKS grid above): a look on this screen alone, or the program back. -->
-          <Border Classes="runRow" IsVisible="{Binding !IsProgramTile}">
+          <Border Classes="runRow" IsVisible="{Binding !IsProgramTile}" ctl:Menus.Kind="tile">
             <StackPanel Spacing="6">
               <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
                 <TextBlock Classes="label" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -130,23 +131,27 @@
 
     <TextBlock Classes="h2" Text="PROGRESSION" />
     <!-- The caller's VT clock: the clip on air, where it is, what is left — red in its last ten seconds — with the rehearsal's skip and the top. -->
-    <Border Classes="runRow vtRow" Classes.out="{Binding VideoClockOut}" IsVisible="{Binding HasVideoClock}">
+    <Border Classes="runRow vtRow" Classes.out="{Binding Show.VideoClockOut}" IsVisible="{Binding Show.HasVideoClock}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="Auto,10,*,8,Auto,8,Auto">
-          <TextBlock Classes="runTag" Text="{Binding VideoClockTag}" VerticalAlignment="Center" />
+          <TextBlock Classes="runTag" Text="{Binding Show.VideoClockTag}" VerticalAlignment="Center" />
           <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-            <TextBlock Classes="label" FontWeight="SemiBold" Text="{Binding VideoClockName}" TextTrimming="CharacterEllipsis" />
-            <TextBlock Classes="label" Text="{Binding VideoClockTimes}" />
+            <TextBlock Classes="label" FontWeight="SemiBold" Text="{Binding Show.VideoClockName}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="label" Text="{Binding Show.VideoClockTimes}" />
           </StackPanel>
-          <TextBlock Grid.Column="4" Classes="runTag vtCall" Text="{Binding VideoClockCall}" IsVisible="{Binding VideoClockOut}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="4" Classes="runTag vtCall" Text="{Binding Show.VideoClockCall}" IsVisible="{Binding Show.VideoClockOut}" VerticalAlignment="Center" />
           <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
             <Button Classes="mini" Content="⟲ RESTART" Command="{Binding VideoRestartCommand}"
                     ToolTip.Tip="The clip plays again from its start (VIDEO RESTART on the wire)" />
+            <Button Classes="mini" Content="⏯" Command="{Binding VideoPlayPauseCommand}" IsEnabled="{Binding Show.VideoPausable}" ToolTip.ShowOnDisabled="True"
+                    ToolTip.Tip="The clip on air holds where it is, silent — press again to play on (VIDEO PAUSE / VIDEO PLAY on the wire). A playlist item holds the playlist's clock with it and a stinger's clip holds the stinger's ending; play runs both on. Off for a live source or a clip whose decoder is not open yet." />
+            <Button Classes="mini" Content="⏹" Command="{Binding VideoStopCommand}" IsEnabled="{Binding Show.VideoStoppable}" ToolTip.ShowOnDisabled="True"
+                    ToolTip.Tip="The clip goes back to its top and holds there until ⏯ — the outputs stay on (VIDEO STOP on the wire; bare STOP is still OUTPUTS OFF). A playlist item's clock goes back with it, held. Off for a stinger's clip: STINGER STOP puts the show back." />
             <Button Classes="chip" Content="⏭ LAST 10 s" Command="{Binding VideoToEndCommand}"
                     ToolTip.Tip="Rehearsal: the clip jumps to its last ten seconds — its end still plays, the out is still heard, and whatever follows it (the next playlist item, a stinger's ending) happens for real (VIDEO END on the wire; VIDEO END 30 for the last thirty)" />
           </StackPanel>
         </Grid>
-        <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding VideoClockFraction}"
+        <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Show.VideoClockFraction}"
                      Foreground="{StaticResource AccentBrush}" Background="#30000000" />
       </StackPanel>
     </Border>
@@ -163,9 +168,9 @@
     </Grid>
     <TextBlock Classes="hint tip" Text="Where the show goes next, by itself or by a click, in one line: the clicker list's place (NEXT / BACK here, Page Down / Page Up from a USB clicker while Clicker armed is ticked), a deck's page while a PDF is on air, an auto-follow counting down in the cue stack, and the playlist's part with what is left of it. While a clip plays — the program's video, a playlist's, a stinger's — the VT clock above reads its name, where it is, how long it is and what is left, and goes red for the last ten seconds with the caller's word (OUT IN 7); ⏭ LAST 10 s jumps a rehearsal to the end of the clip so the out and whatever follows it are seen for real, ⟲ RESTART plays it from the top. The same clock is on the Run strip, the phone, Companion and OSC; on the wire VIDEO END, VIDEO END 30, VIDEO RESTART." />
 
-    <StackPanel IsVisible="{Binding VogChips.Count, Converter={StaticResource Positive}}">
+    <StackPanel IsVisible="{Binding Audio.VogChips.Count, Converter={StaticResource Positive}}">
       <TextBlock Classes="h2" Text="VOG" />
-      <ItemsControl ItemsSource="{Binding VogChips}">
+      <ItemsControl ItemsSource="{Binding Audio.VogChips}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="3" />
@@ -175,7 +180,7 @@
           <DataTemplate x:DataType="m:StingerItemConfig">
             <Button Classes="chip" Classes.air="{Binding IsOnAir}" Margin="0,0,6,6" Height="48" Padding="8,4" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding OnAirText}"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).FireVogCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Audio.FireVogCommand}"
                     CommandParameter="{Binding}">
               <StackPanel Spacing="1">
                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
@@ -188,9 +193,9 @@
       </ItemsControl>
     </StackPanel>
 
-    <StackPanel IsVisible="{Binding StingChips.Count, Converter={StaticResource Positive}}">
+    <StackPanel IsVisible="{Binding Audio.StingChips.Count, Converter={StaticResource Positive}}">
       <TextBlock Classes="h2" Text="STINGERS" />
-      <ItemsControl ItemsSource="{Binding StingChips}">
+      <ItemsControl ItemsSource="{Binding Audio.StingChips}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="3" />
@@ -200,7 +205,7 @@
           <DataTemplate x:DataType="m:StingerItemConfig">
             <Button Classes="chip" Classes.air="{Binding IsOnAir}" Margin="0,0,6,6" Height="48" Padding="8,4" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding OnAirText}"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).FireStingCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Audio.FireStingCommand}"
                     CommandParameter="{Binding}">
               <StackPanel Spacing="1">
                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
@@ -215,19 +220,19 @@
     </StackPanel>
 
     <!-- The stop for what the VOG and STINGER chips fire sits right under them (round 15), never below the lower thirds -->
-    <Border Classes="runBanner" IsVisible="{Binding StingerHolding}">
+    <Border Classes="runBanner" IsVisible="{Binding Audio.StingerHolding}">
       <Grid ColumnDefinitions="*,8,Auto">
         <StackPanel Spacing="2">
           <TextBlock Classes="runTag" Text="STING HOLD" />
-          <TextBlock Classes="label" Text="{Binding StingerHoldText}" TextWrapping="Wrap" />
+          <TextBlock Classes="label" Text="{Binding Audio.StingerHoldText}" TextWrapping="Wrap" />
           <TextBlock Classes="hint tip" Text="TAKE the preview, GO the next cue — or put it back." />
         </StackPanel>
-        <Button Grid.Column="2" Classes="stop" Content="PUT IT BACK" Command="{Binding StopStingerCommand}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Classes="stop" Content="PUT IT BACK" Command="{Binding Audio.StopStingerCommand}" VerticalAlignment="Center" />
       </Grid>
     </Border>
     <Grid ColumnDefinitions="*,8,Auto" Name="StingerStopRow">
-      <TextBlock Classes="label" Text="{Binding StingerStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
-      <Button Grid.Column="2" Classes="mini" Content="■ Stop" Command="{Binding StopStingerCommand}"
+      <TextBlock Classes="label" Text="{Binding Audio.StingerStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="2" Classes="mini" Content="■ Stop" Command="{Binding Audio.StopStingerCommand}"
               ToolTip.Tip="Stops the VOG, stinger or surge that is playing and puts the show back" />
     </Grid>
     <TextBlock Classes="hint tip"
@@ -247,7 +252,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="lt:LowerThirdDesign">
-            <Button Classes="chip" Classes.pvw="{Binding IsInPreview}" Classes.air="{Binding IsOnAir}" Margin="0,0,6,6" Height="48" Padding="8,4" HorizontalAlignment="Stretch"
+            <Button Classes="chip" Classes.pvw="{Binding IsInPreview}" Classes.air="{Binding IsOnAir}" ctl:Menus.Kind="lowerthird" Margin="0,0,6,6" Height="48" Padding="8,4" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding OnAirText}"
                     Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ChipLowerThirdCommand}"
                     CommandParameter="{Binding}">
@@ -304,11 +309,11 @@
     <TextBlock Classes="h2" Text="AUDIO PLAYLIST" />
     <Grid ColumnDefinitions="*,8,Auto,Auto,Auto,Auto">
       <TextBlock Grid.Column="0" Classes="label" VerticalAlignment="Center" TextWrapping="Wrap"
-                 Text="{Binding AudioPlayerStatus}" />
-      <Button Grid.Column="2" Classes="mini" Content="⏮" Command="{Binding AudioPrevCommand}" ToolTip.Tip="The previous track" />
-      <Button Grid.Column="3" Classes="mini" Content="▶ Play" Command="{Binding PlayAudioCommand}" ToolTip.Tip="The list from where it stopped, or its first track" />
-      <Button Grid.Column="4" Classes="mini" Content="■ Stop" Command="{Binding StopAudioCommand}" />
-      <Button Grid.Column="5" Classes="mini" Content="⏭" Command="{Binding AudioNextCommand}" ToolTip.Tip="The next track" />
+                 Text="{Binding Audio.PlayerStatus}" />
+      <Button Grid.Column="2" Classes="mini" Content="⏮" Command="{Binding Audio.PrevCommand}" ToolTip.Tip="The previous track" />
+      <Button Grid.Column="3" Classes="mini" Content="▶ Play" Command="{Binding Audio.PlayCommand}" ToolTip.Tip="The list from where it stopped, or its first track" />
+      <Button Grid.Column="4" Classes="mini" Content="■ Stop" Command="{Binding Audio.StopCommand}" />
+      <Button Grid.Column="5" Classes="mini" Content="⏭" Command="{Binding Audio.NextCommand}" ToolTip.Tip="The next track" />
     </Grid>
     <TextBlock Classes="hint tip" Text="The bed of tracks and folders built on the Audio page (SETUP): what is on, where it is and what comes next; ⏮ ⏭ step it, a cue can play a track by name. The message, clock, countdown and the list's volume are in the SHOW CONTROLS drawer under the wall." />
 
@@ -324,7 +329,7 @@
           <DataTemplate x:DataType="m:SpotifyItemConfig">
             <Button Classes="chip" Margin="0,0,6,6" Height="46" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
-                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).PlayMusicItemCommand}"
+                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Music.PlayCommand}"
                     CommandParameter="{Binding}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{Binding KindLabel}" FontSize="10"
@@ -337,10 +342,10 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Grid ColumnDefinitions="*,8,Auto,Auto,Auto">
-        <TextBlock Classes="label" Text="{Binding SpotifyStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
-        <Button Grid.Column="2" Classes="mini" Content="▶ Play" Command="{Binding ResumeMusicCommand}" />
-        <Button Grid.Column="3" Classes="mini" Content="❚❚ Pause" Command="{Binding PauseMusicCommand}" />
-        <Button Grid.Column="4" Classes="mini" Content="⏭ Skip" Command="{Binding SkipMusicCommand}" />
+        <TextBlock Classes="label" Text="{Binding Music.Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button Grid.Column="2" Classes="mini" Content="▶ Play" Command="{Binding Music.ResumeCommand}" />
+        <Button Grid.Column="3" Classes="mini" Content="❚❚ Pause" Command="{Binding Music.PauseCommand}" />
+        <Button Grid.Column="4" Classes="mini" Content="⏭ Skip" Command="{Binding Music.SkipCommand}" />
       </Grid>
       <Grid ColumnDefinitions="Auto,8,*,8,44">
         <TextBlock Classes="label" Text="Level" VerticalAlignment="Center" />
@@ -360,7 +365,7 @@
       <Button Classes="chip" Content="FADE TO BLACK" Command="{Binding FadeToBlackCommand}"
               ToolTip.Tip="Fade to black over the seconds beside it, where the picker says: every screen (a blackout of its own time, whatever the transition setting), the focused wall tile, the ticked tiles, or the ticked groups — the rest of the rig keeps its picture" />
       <ComboBox Name="FadeScopePicker" Width="190" ItemsSource="{Binding FadeScopes}" SelectedItem="{Binding SelectedFadeScope, Mode=TwoWay}"
-                ToolTip.Tip="Where the fade lands. EVERY SCREEN is the blackout, faded; THE FOCUSED SCREEN is the wall tile you clicked (the PGM tile means every screen); THE TICKED SCREENS and THE TICKED GROUPS are the tiles ticked on the wall — a group is a joined canvas" />
+                ToolTip.Tip="Where the fade lands. EVERY SCREEN is the blackout, faded; THE FOCUSED SCREEN is the wall tile you clicked (the PGM tile means every screen); THE TICKED SCREENS are the tiles ticked on the wall; THE TICKED GROUPS every screen of the ticked tiles' groups (Main, Confidence, Info); THE MAIN / CONFIDENCE / INFO SCREENS a group by name — a joined canvas is one tile, not a group" />
       <NumericUpDown Width="86" Minimum="0.1" Maximum="60" Increment="0.5" FormatString="0.#" ShowButtonSpinner="False"
                      Value="{Binding FadeSeconds, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="Seconds for FADE TO BLACK and FADE UP" />
       <Button Classes="chip" Content="FADE UP" Command="{Binding FadeUpCommand}"
@@ -371,7 +376,7 @@
               ToolTip.Tip="The look that was on air before the current one, back on air with the show's transition — press again to swap back" />
     </StackPanel>
     <TextBlock Classes="hint tip"
-               Text="FREEZE holds every output's picture while you change anything behind it (a wall processor's freeze, on the whole rig); FADE TO BLACK and FADE UP take the seconds you type and land where the picker says — every screen is a blackout with a fade of its own, so a two-second fade to black needs no change to the transition setting; the focused tile, the ticked tiles or the ticked groups fade on their own while the rest of the rig keeps its picture (the ticks are on every wall tile, with or without EDIT SAFE). WITH THE SOUND fades the music and a clip's soundtrack with a fade that darkens the whole rig, and back with the fade up; BLACKOUT covers everything and leaves the sound alone. The previous look comes back on air with LOOK BACK, and pressing it again swaps the two. On the wire: FREEZE, FADE 2, FADE UP 2, FADE 2 SCREEN 2, FADE GROUP A, FADE FOCUSED, FADE TICKED, LOOKBACK; a cue's Fade to black / Fade up carry the same places; the phone remote and Companion have them; the journal writes every press." />
+               Text="FREEZE holds every output's picture while you change anything behind it (a wall processor's freeze, on the whole rig); FADE TO BLACK and FADE UP take the seconds you type and land where the picker says — every screen is a blackout with a fade of its own, so a two-second fade to black needs no change to the transition setting; the focused tile, the ticked tiles or the ticked groups fade on their own while the rest of the rig keeps its picture (the ticks are on every wall tile, with or without EDIT SAFE). WITH THE SOUND fades the music and a clip's soundtrack with a fade that darkens the whole rig, and back with the fade up; BLACKOUT covers everything and leaves the sound alone. The previous look comes back on air with LOOK BACK, and pressing it again swaps the two. On the wire: FREEZE, FADE 2, FADE UP 2, FADE 2 SCREEN 2, FADE CANVAS A, FADE GROUP CONFIDENCE, FADE FOCUSED, FADE TICKED, LOOKBACK; a cue's Fade to black / Fade up carry the same places; the phone remote and Companion have them; the journal writes every press." />
 
     <TextBlock Classes="h2" Text="REVIEW" />
     <ToggleButton Classes="chip" Content="THE PREVIEW ON EVERY MULTIVIEW" IsChecked="{Binding ReviewOnMultiview, Mode=TwoWay}" HorizontalAlignment="Left"
@@ -382,7 +387,7 @@
     <TextBlock Classes="h2" Text="STATUS" />
     <TextBlock Classes="label" Text="{Binding OutputsStatus}" TextWrapping="Wrap" />
     <TextBlock Classes="label" Text="{Binding NextCueText}" TextWrapping="Wrap" />
-    <TextBlock Classes="label" Text="{Binding PlaylistStatus}" TextWrapping="Wrap" />
+    <TextBlock Classes="label" Text="{Binding Media.PlaylistStatus}" TextWrapping="Wrap" />
     <TextBlock Classes="label" Text="{Binding RemoteStatus}" TextWrapping="Wrap" />
     <TextBlock Classes="label" Text="{Binding HealthText}" TextWrapping="Wrap" />
     <TextBlock Classes="hint tip"

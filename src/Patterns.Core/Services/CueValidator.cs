@@ -31,6 +31,14 @@ public sealed class CueValidationContext
     /// cannot tell", and a cue naming a preset is then left alone rather than warned about wrongly.
     /// </summary>
     public IReadOnlyCollection<string>? Presets { get; init; }
+
+    /// <summary>
+    /// Round 89: what a held page address (<c>kept://…</c>, <c>unkept://…</c>) opens on this machine — the desk's book of
+    /// kept addresses, handed in as the presets are. The checks ask only whether it opens and, when it does not, the
+    /// book's words; they never hold the real address. Null means "this build cannot tell", and a page step naming a
+    /// held address is left alone.
+    /// </summary>
+    public Func<string, WebPassResolution>? ResolveHeld { get; init; }
 }
 
 /// <summary>The result of validating one list.</summary>
@@ -114,6 +122,10 @@ public static class CueValidator
                 Hard($"{where}: {ActionSpec.Label(a.Kind)} is {deskOnly} — not a step a cue can carry.");
                 continue;
             }
+            // The one table of the verbs that change the picture (ActionSpec.ChangesContent): a video
+            // stinger cannot share a cue with any of them. The cases below add what the table cannot
+            // know, and the two used to disagree — a preset on a screen slipped past this rule.
+            if (ActionSpec.ChangesContent(a.Kind)) hasContent = true;
             switch (a.Kind)
             {
                 case ShowActionKind.Unknown:
@@ -212,12 +224,16 @@ public static class CueValidator
                 case ShowActionKind.ScreenUnlock:
                     if (!ContentTargets.IsInRig(state, a.Target)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
                     break;
+                case ShowActionKind.ScreenRole:
+                    if (state.Output.Placements.All(p => p.ScreenId != a.Target)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
+                    if (ScreenRoles.Parse(a.Value) is null) Hard($"{where}: a role is main, confidence, info or repeater — not '{a.Value}'.");
+                    break;
                 case ShowActionKind.FadeToBlack:
                 case ShowActionKind.FadeUp:
                 {
-                    // Where: nothing (the rig), FOCUSED, TICKED, GROUPS, SCREEN n, GROUP A, or a target in the rig; how long: seconds, or the show's.
+                    // Where: nothing (the rig), FOCUSED, TICKED, GROUPS, GROUP <kind>, SCREEN n, CANVAS A, CANVASES, or a target in the rig; how long: seconds, or the show's.
                     var scope = FadeScope.Parse(a.Target);
-                    if (scope is null) Hard($"{where}: '{a.Target}' is not a place to fade — leave it empty for every screen, or SCREEN 2, GROUP A, FOCUSED, TICKED, GROUPS, ID <screen id>.");
+                    if (scope is null) Hard($"{where}: '{a.Target}' is not a place to fade — leave it empty for every screen, or SCREEN 2, CANVAS A, GROUP CONFIDENCE, FOCUSED, TICKED, GROUPS, ID <screen id>.");
                     else if (scope.Value.Kind == FadeScopeKind.Target && !ContentTargets.IsInRig(state, scope.Value.Arg)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
                     if (a.Value.Trim().Length > 0 && !(double.TryParse(a.Value.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var secs) && secs >= 0 && secs <= 600))
                         Hard($"{where}: '{a.Value}' is not a number of seconds for the fade.");
@@ -236,6 +252,59 @@ public static class CueValidator
                         Soft($"{where}: preset '{a.Value}' is not in the presets folder on this machine — the picture stays as it is.");
                     }
                     if (a.Kind == ShowActionKind.ScreenPreset && a.Target.Length == 0) Hard($"{where}: which screen?");
+                    break;
+                }
+                case ShowActionKind.ScreenWindow:
+                    // Round 96: live only once the window's page is ready here — the run refuses it otherwise, nothing changed.
+                    hasContent = true;
+                    if (!ContentTargets.IsInRig(state, a.Target)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
+                    if (a.Value.Length == 0) Hard($"{where}: which Stagewatch window? Name one granted to this desk.");
+                    else Soft($"{where}: the window goes on air only when its page is ready here — stage it on the PVW in the cue before.");
+                    break;
+                case ShowActionKind.ScreenPattern:
+                    hasContent = true;
+                    if (!ContentTargets.IsInRig(state, a.Target)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
+                    if (ActionSpec.ParsePatternKind(a.Value) is null) Hard($"{where}: '{a.Value}' is not a kind of picture — Grid, ColorBars, LedWall, Media, Particles, Fractal…");
+                    break;
+                case ShowActionKind.RunMonitor:
+                    // The desk's own eye, never the air: the main screen, the programme, or a target in the rig.
+                    if (!ContentTargets.IsMonitorMain(a.Target) && !ContentTargets.IsProgramTarget(a.Target) && !ContentTargets.IsInRig(state, a.Target))
+                        Hard($"{where}: screen '{a.Target}' is not in the rig.");
+                    break;
+                case ShowActionKind.ScreenStageLook:
+                case ShowActionKind.ScreenStagePreset:
+                case ShowActionKind.ScreenStagePattern:
+                case ShowActionKind.ScreenStageProgram:
+                case ShowActionKind.ScreenStageReset:
+                case ShowActionKind.ScreenStageLibrary:
+                case ShowActionKind.ScreenStageWindow:
+                {
+                    // Staged on the preview, never on air: not content for the stinger rule. The
+                    // target is a screen, a canvas, or blank / PGM for the programme.
+                    if (!ContentTargets.IsProgramTarget(a.Target) && !ContentTargets.IsInRig(state, a.Target)) Hard($"{where}: screen '{a.Target}' is not in the rig.");
+                    switch (a.Kind)
+                    {
+                        case ShowActionKind.ScreenStageLook:
+                            if (a.Value.Length == 0) Hard($"{where}: which look? Choose the look to stage on the preview.");
+                            else if (LookService.Find(state, a.Value) is null) Hard($"{where}: look '{a.Value}' not found — the cue reads as broken until it exists.");
+                            break;
+                        case ShowActionKind.ScreenStagePreset:
+                            if (a.Value.Length == 0) Hard($"{where}: which preset? Choose one saved on the Pattern page.");
+                            else if (ctx.Presets is { } stagePresets && !stagePresets.Any(p => string.Equals(p, a.Value, StringComparison.OrdinalIgnoreCase)))
+                                Soft($"{where}: preset '{a.Value}' is not in the presets folder on this machine — the preview stays as it is.");
+                            break;
+                        case ShowActionKind.ScreenStagePattern:
+                            if (ActionSpec.ParsePatternKind(a.Value) is null) Hard($"{where}: '{a.Value}' is not a kind of picture — Grid, ColorBars, LedWall, Media, Particles, Fractal…");
+                            break;
+                        case ShowActionKind.ScreenStageLibrary:
+                            // Round 73: the tile is found when the cue runs (files come and go); a blank name never can be.
+                            if (a.Value.Length == 0) Hard($"{where}: which Library tile? Name one as the Library page lists it.");
+                            break;
+                        case ShowActionKind.ScreenStageWindow:
+                            // Round 96: a grant comes and goes on Stagewatch's word, so the window is found when the cue runs.
+                            if (a.Value.Length == 0) Hard($"{where}: which Stagewatch window? Name one granted to this desk.");
+                            break;
+                    }
                     break;
                 }
                 case ShowActionKind.ScreenLook:
@@ -281,6 +350,8 @@ public static class CueValidator
                 case ShowActionKind.WebClick:
                 case ShowActionKind.WebType:
                 case ShowActionKind.WebReload:
+                case ShowActionKind.WebArm:
+                case ShowActionKind.WebMark:
                 {
                     // The page is looked for in what the preceding cues leave on air (the look a cue recalls is simulated first).
                     var pages = WebPresets.PagesIn(sim);
@@ -305,6 +376,10 @@ public static class CueValidator
                         Hard($"{where}: a web page click needs 'x y' in percent of the page, e.g. 50 50.");
                     }
                     if (a.Kind == ShowActionKind.WebType && a.Value.Length == 0) Soft($"{where}: nothing to type.");
+                    if (a.Kind is ShowActionKind.WebArm or ShowActionKind.WebMark && !WebVt.IsValidValue(a.Value))
+                    {
+                        Hard($"{where}: '{a.Value}' is not a point in a video — 1:23, 83 or 1m23s (empty for the mark, off to disarm).");
+                    }
                     break;
                 }
                 case ShowActionKind.DeckNext:
@@ -323,12 +398,25 @@ public static class CueValidator
                 }
                 case ShowActionKind.VideoToEnd:
                 case ShowActionKind.VideoRestart:
+                case ShowActionKind.VideoPlay:
+                case ShowActionKind.VideoPause:
+                case ShowActionKind.VideoSeek:
+                case ShowActionKind.VideoStop:
                 {
                     if (a.Kind == ShowActionKind.VideoToEnd && !VideoClock.TryParseBeforeEnd(a.Value, out _))
                     {
                         Hard($"{where}: the seconds before the end must be a number (blank = 10) — not '{a.Value}'.");
                     }
-                    if (MediaLocator.FindActiveMedia(sim, MediaSource.Video) is null && MediaLocator.FindActivePlaylist(sim) is null)
+                    if (a.Kind == ShowActionKind.VideoSeek && !VideoClock.TryParseSeek(a.Value, out _, out _))
+                    {
+                        Hard($"{where}: the point must be a time from the top (1:23, 83) or from the end (END, END 5) — not '{a.Value}'.");
+                    }
+                    if (a.Target.Length > 0)
+                    {
+                        // A clip named by its key is refused when it fires unless the programme holds that clip then; the checks cannot see the mounts.
+                        if (!a.Target.StartsWith("vid:", StringComparison.Ordinal)) Hard($"{where}: '{a.Target}' is not a clip's key — a key is vid: and the file, as STATE videos[] lists it (blank = the clip on air).");
+                    }
+                    else if (MediaLocator.FindActiveMedia(sim, MediaSource.Video) is null && MediaLocator.FindActivePlaylist(sim) is null)
                     {
                         Soft($"{where}: no video is on air at this cue as far as the checks can see — the action reaches whatever clip is on when it fires.");
                     }
@@ -394,11 +482,33 @@ public static class CueValidator
                     }
                     break;
                 }
+                case ShowActionKind.LowerThirdShowFor:
+                case ShowActionKind.LowerThirdHold:
+                {
+                    // Round 73: the timed forms name a design and a number of seconds (or STAY).
+                    var design = a.Target.Length == 0 ? state.LowerThirds.DefaultDesign : state.LowerThirds.Find(a.Target);
+                    if (design is null) Hard(a.Target.Length == 0 ? $"{where}: no lower third design in the show." : $"{where}: lower third '{a.Target}' not found.");
+                    if (!LowerThirds.LowerThirdHolds.TryParse(a.Value, out _)) Hard($"{where}: '{a.Value}' is not a number of seconds (or STAY).");
+                    break;
+                }
                 case ShowActionKind.AudioVolume:
                     if (!ActionSpec.TryParsePercent(a.Value, out _))
                     {
                         Hard($"{where}: audio volume '{a.Value}' is not a number from 0 to 125.");
                     }
+                    break;
+                case ShowActionKind.AudioRoute:
+                case ShowActionKind.AudioUnroute:
+                {
+                    if (AudioRouting.FindSource(state, a.Target) is null) Hard($"{where}: '{a.Target}' is not a sound the show has — programme, a screen with its own picture, preview, music, vog, sting or tone.");
+                    var (to, db) = AudioRouting.ParseRouteValue(a.Value);
+                    if (to.Length == 0) Hard($"{where}: the route needs a destination — an output's name or an NDI send.");
+                    else if (a.Kind == ShowActionKind.AudioRoute && double.IsNaN(db)) Hard($"{where}: the level after AT is not a number in dB.");
+                    else if (AudioRouting.FindDestination(state, Array.Empty<string>(), to) is null) Soft($"{where}: '{to}' is not a destination the show names yet — it is looked up among this machine's outputs when the cue fires.");
+                    break;
+                }
+                case ShowActionKind.AudioVogMode:
+                    if (!AudioRouting.TryParseVogMode(a.Value, out _)) Hard($"{where}: '{a.Value}' is not what a VOG does — duck, replace or leave.");
                     break;
                 case ShowActionKind.SpotifyPlay:
                 case ShowActionKind.SpotifyPause:
@@ -468,6 +578,7 @@ public static class CueValidator
                 case ShowActionKind.ClockSeconds:
                 case ShowActionKind.ClockDate:
                 case ShowActionKind.MessageScroll:
+                case ShowActionKind.AudioFollow:
                     if (!ActionSpec.IsSwitchWord(a.Value)) Hard($"{where}: on, off or toggle — not '{a.Value}'.");
                     break;
                 case ShowActionKind.CountdownTo:
@@ -482,6 +593,12 @@ public static class CueValidator
                     break;
                 case ShowActionKind.WebOpen:
                     if (string.IsNullOrWhiteSpace(a.Value)) Hard($"{where}: which address? A web page to open — https://… or a local HTML file.");
+                    // A held address this machine's book cannot open is refused at GO: worth a look before then, not a
+                    // refusal now — the address may be pasted here (and kept) before the cue is reached.
+                    else if (ctx.ResolveHeld is { } resolveHeld && WindowAddresses.IsHeld(a.Value) && resolveHeld(a.Value) is { Resolved: false } nowhere)
+                    {
+                        Soft($"{where}: {WindowAddresses.HostOf(a.Value)}'s private address does not open on this machine — {nowhere.Why}.");
+                    }
                     break;
                 case ShowActionKind.LogoOn:
                 case ShowActionKind.LogoToggle:

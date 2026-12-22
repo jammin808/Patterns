@@ -8,9 +8,11 @@ using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Patterns.App.Rendering;
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
 using Patterns.Core.Media;
+using Patterns.Rendering.Media;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 
@@ -22,6 +24,7 @@ namespace Patterns.App.Views.Controls;
 /// at 0 on the timeline and hidden after its hold (its own, or 1.5 s when it waits to be told),
 /// so the scrubber runs the way in, the hold and the way out.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "An Avalonia control: the guard opens on attach and closes on detach; the visual tree owns the lifetime.")]
 public sealed class LowerThirdPreview : Control
 {
     public static readonly StyledProperty<LowerThirdDesign?> DesignProperty =
@@ -245,7 +248,8 @@ public sealed class LowerThirdPreview : Control
             Canvas = new SKSizeI(1920, 1080),
             Palette = Palette.Resolve(snap),
         };
-        double? hiddenAt = design.HoldMs > 0 ? null : (design.InMs + WaitingHoldMs) / 1000.0;
+        // Round 73: the hold the clock would use — a design that is not timed previews with the waiting hold.
+        double? hiddenAt = design.EffectiveHoldMs > 0 ? null : (design.InMs + WaitingHoldMs) / 1000.0;
         LowerThirdRenderer.Render(c, in frame, design, shownAt: 0, hiddenAt, timeMs / 1000.0);
         DrawClipNotes(c, sink, design);
         c.Restore();

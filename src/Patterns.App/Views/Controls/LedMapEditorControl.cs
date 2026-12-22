@@ -1,3 +1,5 @@
+using System.Globalization;
+using Patterns.Core.Geometry;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,7 +10,7 @@ using Avalonia.Skia;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 
@@ -207,7 +209,7 @@ public sealed class LedMapEditorControl : Control
                 c.DrawRect(r, border);
             }
 
-            var label = string.IsNullOrWhiteSpace(tile.Tile.Label) ? tile.Number.ToString() : tile.Tile.Label;
+            var label = string.IsNullOrWhiteSpace(tile.Tile.Label) ? tile.Number.ToString(CultureInfo.InvariantCulture) : tile.Tile.Label;
             if (r.Height > 26 && r.Width > 26)
             {
                 DrawCentered(c, label, r.MidX, r.MidY - (r.Height > 44 ? 7 : 0), Math.Min(15, r.Height * 0.3f), SKColors.White);
@@ -282,7 +284,7 @@ public sealed class LedMapEditorControl : Control
 
         var others = view.Tiles.Where(t => t.Tile != _dragTile).Select(t => t.Arranged).ToList();
         var threshold = Math.Max(6, (int)(14 / view.Scale));
-        _dragPreview = ScreenLayout.Snap(moving, others, threshold);
+        _dragPreview = ScreenLayout.Snap(moving.ToRaster(), others.Select(r => r.ToRaster()).ToList(), threshold).ToSk();
         InvalidateVisual();
     }
 
@@ -296,7 +298,7 @@ public sealed class LedMapEditorControl : Control
         {
             var view = BuildView();
             var others = view?.Tiles.Where(t => t.Tile != _dragTile).Select(t => t.Arranged).ToList() ?? new List<SKRectI>();
-            if (!ScreenLayout.OverlapsAny(_dragPreview, others))
+            if (!ScreenLayout.OverlapsAny(_dragPreview.ToRaster(), others.Select(r => r.ToRaster()).ToList()))
             {
                 // Re-anchor the whole map at the origin: the wall canvas is the bounding box
                 // of the panels, so panels keep their relative gaps but never drift (or go
@@ -309,16 +311,22 @@ public sealed class LedMapEditorControl : Control
                     minX = Math.Min(minX, t.X);
                     minY = Math.Min(minY, t.Y);
                 }
-                _dragTile.X = Math.Max(0, _dragPreview.Left - minX);
-                _dragTile.Y = Math.Max(0, _dragPreview.Top - minY);
-                if (minX != 0 || minY != 0)
+                // One drop, one publish: every panel that shifts is part of the same movement.
+                var dragged = _dragTile;
+                var preview = _dragPreview;
+                _vm.Services.BulkEdit(() =>
                 {
-                    foreach (var t in tiles.Where(t => t != _dragTile))
+                    dragged.X = Math.Max(0, preview.Left - minX);
+                    dragged.Y = Math.Max(0, preview.Top - minY);
+                    if (minX != 0 || minY != 0)
                     {
-                        t.X = Math.Max(0, t.X - minX);
-                        t.Y = Math.Max(0, t.Y - minY);
+                        foreach (var t in tiles.Where(t => t != dragged))
+                        {
+                            t.X = Math.Max(0, t.X - minX);
+                            t.Y = Math.Max(0, t.Y - minY);
+                        }
                     }
-                }
+                });
             }
         }
 

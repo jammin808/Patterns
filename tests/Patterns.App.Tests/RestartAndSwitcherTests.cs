@@ -7,7 +7,7 @@ using Patterns.App.ViewModels;
 using Patterns.App.Views;
 using Patterns.App.Views.Controls;
 using Patterns.Core.Model;
-using Patterns.Core.Rendering;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Xunit;
@@ -20,8 +20,8 @@ namespace Patterns.App.Tests;
 /// </summary>
 public class RestartAndSwitcherTests
 {
-    private static TestApp.Booted Boot(Action<string>? prepare = null)
-        => TestApp.Boot("patterns-restart-", prepare);
+    private static TestApp.Booted Boot(Action<string>? prepare = null, [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
+        => TestApp.Boot("patterns-restart-", prepare, callerFile: file, callerMember: member);
 
     private static void GoLive(MainViewModel vm)
     {
@@ -49,6 +49,7 @@ public class RestartAndSwitcherTests
             vm.ActivePattern.Kind = PatternKind.ColorBars;
             Dispatcher.UIThread.RunJobs();
 
+            TestApp.FlushFiles(services);
             var saved = services.Recovery.Read();
             Assert.NotNull(saved);
             Assert.True(saved!.Sandboxed);
@@ -79,6 +80,7 @@ public class RestartAndSwitcherTests
             vm.SandboxSendAllCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.True(vm.IsSandboxActive); // EDIT SAFE re-arms
+            TestApp.FlushFiles(services);
             var afterTake = services.Recovery.Read();
             Assert.Equal(PatternKind.LedWall, afterTake!.Air!.Pattern.Kind);
 
@@ -90,6 +92,7 @@ public class RestartAndSwitcherTests
             tile.IsSendTarget = true;
             vm.SandboxSendSelectedCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
+            TestApp.FlushFiles(services);
             var afterSend = services.Recovery.Read();
             var sent = afterSend!.Air!.Independent.FirstOrDefault(a => a.ScreenId == tile.TargetId);
             Assert.NotNull(sent);
@@ -100,6 +103,7 @@ public class RestartAndSwitcherTests
             // leaving a look behind that a later crash would restore over live content.
             vm.IsSandboxActive = false;
             Dispatcher.UIThread.RunJobs();
+            TestApp.FlushFiles(services);
             var unsplit = services.Recovery.Read();
             Assert.Equal(false, unsplit!.Sandboxed);
             Assert.Null(unsplit.Air);
@@ -123,6 +127,7 @@ public class RestartAndSwitcherTests
             vm.ActivePattern.Kind = PatternKind.ColorBars;
             Dispatcher.UIThread.RunJobs();
 
+            TestApp.FlushFiles(services);
             var before = services.Recovery.Read();
             Assert.Equal(PatternKind.LedWall, before!.Air!.Pattern.Kind);
 
@@ -309,6 +314,7 @@ public class RestartAndSwitcherTests
             // failure the record exists for.
             vm.State.Pattern.Kind = PatternKind.Focus;
             Dispatcher.UIThread.RunJobs();
+            TestApp.FlushFiles(services);
             Assert.NotNull(services.Recovery.Read());
 
             services.RecoverWhenReady(vm);

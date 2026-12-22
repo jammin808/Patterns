@@ -79,17 +79,52 @@ public static class SupportBundle
         SuperCheck.FileName, "patterns.metrics.csv", "patterns.recovery.json", WatchdogMarker.FileName, CrashMarker.FileName,
         // Who had the screens when this run started, and any ask left unanswered: the first thing to
         // read when a rig reports windows playing with nobody at the controls.
-        "patterns.outputs.json", "patterns.handover.json",
+        "patterns.outputs.json", "patterns.handover.json", "patterns.knowngood.json",
+        // Round 79: where every clip was when the desk last wrote it, and the quality ladder's settled level — the two
+        // sidecars a "the video came back from the wrong place" or "the effects looked coarse" report is read with.
+        PlayheadStore.FileName, QualityProfileStore.FileName,
+        // Round 87: this install's id on the show network — what another app's logs name this desk by.
+        ShowBusIdentity.FileName,
+        // A refused key's holds by link target and kid, with their ends — why a link did not present its key after a restart.
+        LinkHolds.FileName,
+    };
+
+    /// <summary>
+    /// Round 79: the sidecars the bundle never carries, each with its reason — the fence
+    /// (SupportBundleTests) holds that every other file-name constant beside the settings is in <see cref="Files"/>.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> NeverBundled = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [SpotifyCredentialStore.FileName] = "the operator's Spotify credentials",
+        [DirectOutput.FuseFileName] = "a fuse that exists only while a direct output is starting",
+        [UpdatePackage.ManifestName] = "an update's manifest, not this desk's own record",
+        // Round 89: the kept page addresses are the passes themselves — the bundle masks them wherever else they appear.
+        [WebPassBook.FileName] = "private page addresses and their passes",
+        // Round 89: it holds a keyed hash of the pairing token with its salt; the journal's TokenSeenInClear rows and the
+        // Super Check report, both bundled, say the same addresses and times.
+        [TokenClearSightings.FileName] = "a keyed hash of the pairing token beside its salt",
+        // Show Bus 1.3 §13.5.4: the app keys' K, sealed to this Windows user — never in a backup or a bundle; the Super Check's
+        // "App keys" row and the journal's Key rows, both bundled, say each key's kid, binding and scope.
+        [AppKeys.FileName] = "the app keys' K and their bindings, sealed",
     };
 
     /// <summary>The bundle's file name for a moment: patterns-support-20260905-1130.zip.</summary>
     public static string FileNameFor(DateTime localNow) => $"patterns-support-{localNow:yyyyMMdd-HHmm}.zip";
 
-    /// <summary>Builds the zip; returns the entries it holds. A file that cannot be read is noted, never fatal.</summary>
-    public static IReadOnlyList<string> Build(string baseDirectory, string zipPath, string info)
+    /// <summary>
+    /// Builds the zip; returns the entries it holds. A file that cannot be read is noted, never fatal.
+    /// <paramref name="secretValues"/> (round 76, <see cref="Secrets.ValuesOf"/>) are the show's own
+    /// secret values, masked wherever they appear in a text entry — the log and the journal have no
+    /// property names to redact by, and an older build may have written a passcode into either.
+    /// Round 89: every text entry also says each private page address in public
+    /// (<see cref="WindowAddresses.RedactText"/>), and the addresses this machine keeps
+    /// (<see cref="WebPassBook.FileName"/>, read here) join the masked values, whoever calls.
+    /// </summary>
+    public static IReadOnlyList<string> Build(string baseDirectory, string zipPath, string info, IReadOnlyCollection<string>? secretValues = null)
     {
         var included = new List<string>();
         var notes = new StringBuilder(info).AppendLine().AppendLine();
+        secretValues = WithKeptAddresses(baseDirectory, secretValues, notes);
         if (File.Exists(zipPath)) File.Delete(zipPath);
         using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
         {
@@ -99,27 +134,28 @@ public static class SupportBundle
                 if (!File.Exists(path)) continue;
                 try
                 {
-                    // The recovery record now holds a whole show state — the same secrets the
-                    // settings file holds, so it leaves by the same redacted door.
-                    if (name == "patterns.settings.json" || name == "patterns.recovery.json")
+                    // The app appends to its logs between opens: a shared read is enough. Every
+                    // entry on the list is text, and every one leaves with the known secret values
+                    // masked; the settings and the recovery record (a whole show state, the same
+                    // secrets the settings hold) go through the redaction by property name as well.
+                    string text;
+                    using (var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (var reader = new StreamReader(source, Encoding.UTF8))
                     {
-                        var entry = zip.CreateEntry(name);
-                        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
-                        writer.Write(Redact(File.ReadAllText(path)));
+                        text = reader.ReadToEnd();
                     }
-                    else
+                    if (name == "patterns.settings.json" || name == "patterns.recovery.json") text = Redact(text);
+                    text = Secrets.Scrub(WindowAddresses.RedactText(text), secretValues);
+                    var entry = zip.CreateEntry(name);
+                    using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false)))
                     {
-                        // The app appends to its logs between opens: a shared read is enough.
-                        using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                        var entry = zip.CreateEntry(name);
-                        using var target = entry.Open();
-                        source.CopyTo(target);
+                        writer.Write(text);
                     }
                     included.Add(name);
                 }
                 catch (Exception ex)
                 {
-                    notes.AppendLine($"{name}: could not be read — {ex.Message}");
+                    notes.AppendLine(CultureInfo.InvariantCulture, $"{name}: could not be read — {ex.Message}");
                 }
             }
             var last = Path.Combine(UpdatePackage.Folder(baseDirectory), UpdateApply.NoteName);
@@ -127,23 +163,53 @@ public static class SupportBundle
             {
                 try
                 {
-                    zip.CreateEntryFromFile(last, "updates/" + UpdateApply.NoteName);
+                    var entry = zip.CreateEntry("updates/" + UpdateApply.NoteName);
+                    using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false)))
+                    {
+                        writer.Write(Secrets.Scrub(WindowAddresses.RedactText(File.ReadAllText(last)), secretValues));
+                    }
                     included.Add("updates/" + UpdateApply.NoteName);
                 }
                 catch (Exception ex)
                 {
-                    notes.AppendLine($"{UpdateApply.NoteName}: could not be read — {ex.Message}");
+                    notes.AppendLine(CultureInfo.InvariantCulture, $"{UpdateApply.NoteName}: could not be read — {ex.Message}");
                 }
             }
             AddCrashDumps(zip, baseDirectory, included, notes);
             var infoEntry = zip.CreateEntry("bundle-info.txt");
             using (var writer = new StreamWriter(infoEntry.Open(), new UTF8Encoding(false)))
             {
-                writer.Write(notes.ToString());
+                writer.Write(Secrets.Scrub(WindowAddresses.RedactText(notes.ToString()), secretValues));
             }
             included.Add("bundle-info.txt");
         }
         return included;
+    }
+
+    /// <summary>
+    /// The caller's secret values and the addresses this machine's book keeps, longest first (a value that contains
+    /// another is masked whole). A book that cannot be read is noted; the redaction of private addresses still runs.
+    /// </summary>
+    private static IReadOnlyCollection<string>? WithKeptAddresses(string baseDirectory, IReadOnlyCollection<string>? secretValues, StringBuilder notes)
+    {
+        var path = Path.Combine(baseDirectory, WebPassBook.FileName);
+        if (!File.Exists(path)) return secretValues;
+        try
+        {
+            if (!WebPassBook.TryParse(File.ReadAllText(path), out var book))
+            {
+                notes.AppendLine(CultureInfo.InvariantCulture, $"{WebPassBook.FileName}: not read — its kept addresses are masked only where they read as private.");
+                return secretValues;
+            }
+            if (book.Count == 0) return secretValues;
+            return (secretValues ?? Array.Empty<string>()).Concat(book.SecretValues).Distinct(StringComparer.Ordinal)
+                .OrderByDescending(v => v.Length).ThenBy(v => v, StringComparer.Ordinal).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            notes.AppendLine(CultureInfo.InvariantCulture, $"{WebPassBook.FileName}: could not be read — {ex.Message}");
+            return secretValues;
+        }
     }
 
     /// <summary>
@@ -163,11 +229,11 @@ public static class SupportBundle
         }
         catch (Exception ex)
         {
-            notes.AppendLine($"crashes: could not be listed — {ex.Message}");
+            notes.AppendLine(CultureInfo.InvariantCulture, $"crashes: could not be listed — {ex.Message}");
             return;
         }
         if (dumps.Count == 0) return;
-        notes.AppendLine($"Mini-dumps of native crashes on disk ({dumps.Count}):");
+        notes.AppendLine(CultureInfo.InvariantCulture, $"Mini-dumps of native crashes on disk ({dumps.Count}):");
         foreach (var dump in dumps)
         {
             long size;
@@ -179,7 +245,7 @@ public static class SupportBundle
             {
                 size = -1;
             }
-            notes.AppendLine($"  {Path.GetFileName(dump)} ({(size < 0 ? "size unknown" : $"{size / 1024.0 / 1024.0:0.#} MB")})");
+            notes.AppendLine(CultureInfo.InvariantCulture, $"  {Path.GetFileName(dump)} ({(size < 0 ? "size unknown" : $"{size / 1024.0 / 1024.0:0.#} MB")})");
         }
         var newest = dumps[0];
         try
@@ -187,25 +253,27 @@ public static class SupportBundle
             var length = new FileInfo(newest).Length;
             if (length > CrashDumps.BundleMaxBytes)
             {
-                notes.AppendLine($"The newest dump is larger than {CrashDumps.BundleMaxBytes / 1024 / 1024} MB and is not in this zip: copy {newest} by hand.");
+                notes.AppendLine(CultureInfo.InvariantCulture, $"The newest dump is larger than {CrashDumps.BundleMaxBytes / 1024 / 1024} MB and is not in this zip: copy {newest} by hand.");
                 return;
             }
             var entryName = CrashDumps.Folder + "/" + Path.GetFileName(newest);
             zip.CreateEntryFromFile(newest, entryName);
             included.Add(entryName);
-            notes.AppendLine($"The newest dump is in the zip as {entryName}.");
+            notes.AppendLine(CultureInfo.InvariantCulture, $"The newest dump is in the zip as {entryName}.");
         }
         catch (Exception ex)
         {
-            notes.AppendLine($"{Path.GetFileName(newest)}: could not be added — {ex.Message}");
+            notes.AppendLine(CultureInfo.InvariantCulture, $"{Path.GetFileName(newest)}: could not be added — {ex.Message}");
         }
     }
 
-    /// <summary>The passcode, the management token and any stored credential become ••• in the settings text; an empty value stays empty.</summary>
-    public static string Redact(string settingsJson)
-        => Regex.Replace(settingsJson,
-            "(\"(AdminPasscode|ManagementToken|ClientSecret|ClientId|RefreshToken|AccessToken|Password|Passcode|Token|Key)\"\\s*:\\s*\")([^\"]*)(\")",
-            m => m.Groups[1].Value + (m.Groups[3].Value.Length == 0 ? "" : "•••") + m.Groups[4].Value);
+    /// <summary>
+    /// The passcode, the management token and any stored credential become ••• in the settings
+    /// text; an empty value stays empty. Named secrets only: a bare "Key" used to match every
+    /// input label's key ("ndi:…", "cap:…"), so the bundle no longer said which input each
+    /// nickname belonged to — the one thing a bundle is read for.
+    /// </summary>
+    public static string Redact(string settingsJson) => Secrets.Redact(settingsJson);   // round 65.12: one list of secrets, walked as JSON — a box's password and the twin's key included
 }
 
 /// <summary>What a staged update package holds, and whether it can be used.</summary>
@@ -321,10 +389,7 @@ public static class UpdateApply
 
     public static void WriteRequest(string updatesDir, UpdateRequest request)
     {
-        Directory.CreateDirectory(updatesDir);
-        var path = Path.Combine(updatesDir, RequestName);
-        File.WriteAllText(path + ".tmp", JsonUtil.Serialize(request));
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllText(Path.Combine(updatesDir, RequestName), JsonUtil.Serialize(request));
     }
 
     public static UpdateRequest? ReadRequest(string updatesDir)
@@ -542,8 +607,8 @@ public static class CheckIn
         if (uri.Scheme != Uri.UriSchemeHttp) return "only https:// (or http:// on this machine or a private network)";
         var host = uri.Host.ToLowerInvariant();
         if (host is "localhost" or "127.0.0.1" or "::1" or "[::1]") return null;
-        if (host.StartsWith("10.") || host.StartsWith("192.168.") || host.EndsWith(".local")) return null;
-        if (host.StartsWith("172.") && host.Split('.') is { Length: 4 } parts && int.TryParse(parts[1], out var second) && second is >= 16 and <= 31) return null;
+        if (host.StartsWith("10.", StringComparison.Ordinal) || host.StartsWith("192.168.", StringComparison.Ordinal) || host.EndsWith(".local", StringComparison.Ordinal)) return null;
+        if (host.StartsWith("172.", StringComparison.Ordinal) && host.Split('.') is { Length: 4 } parts && int.TryParse(parts[1], out var second) && second is >= 16 and <= 31) return null;
         return "http:// is only for this machine or a private network — use https:// across the internet";
     }
 

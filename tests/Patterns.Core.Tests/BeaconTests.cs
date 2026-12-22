@@ -100,15 +100,14 @@ public class BeaconTests
         var stopped = Advise(History(90, 60), new AdvisorContext { StreamError = "the encoder reported an error" });
         var stream = Assert.Single(stopped, s => s.Id == "stream-stopped");
         Assert.Equal(HealthSeverity.Warning, stream.Severity);
-        Assert.Contains("the encoder reported an error", stream.Title);
+        Assert.Contains("the encoder reported an error", stream.Said);
         Assert.DoesNotContain(Advise(History(90, 60), new AdvisorContext()), s => s.Id == "stream-stopped");
     }
 
     [Fact]
     public void TheStandDownNoteIsReadOnceAndReachesTheHealthLine()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "patterns-beacon-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = TempRun.Folder("patterns-beacon-").Path;
         try
         {
             Assert.Equal("", WatchdogMarker.ReadAndClear(dir));
@@ -132,7 +131,7 @@ public class BeaconTests
         }
         finally
         {
-            try { Directory.Delete(dir, true); } catch { }
+            TempRun.Remove(dir);
         }
     }
 

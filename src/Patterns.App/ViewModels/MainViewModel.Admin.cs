@@ -1,17 +1,21 @@
+using Patterns.Devices;
 using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
-using Patterns.Core.Effects;
+using Patterns.Rendering.Effects;
 using Patterns.Core.Model;
-using Patterns.Core.Ndi;
-using Patterns.Core.Particles;
+using Patterns.Ndi;
+using Patterns.Rendering.Particles;
 using Patterns.Core.Media;
-using Patterns.Core.Rendering;
+using Patterns.Rendering.Media;
+using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Patterns.Core.LowerThirds;
+using Patterns.Rendering.LowerThirds;
+using Patterns.Platform.Windows;
 
 namespace Patterns.App.ViewModels;
 
@@ -28,6 +32,47 @@ public sealed partial class MainViewModel
 
     /// <summary>"Interactive on · 2 devices, 1 open" — the page's status line.</summary>
     public string InteractiveStatus { get => _interactiveStatus; private set => Set(ref _interactiveStatus, value); }
+
+    private RelayCommand<string>? _addEndpoint;
+
+    /// <summary>The page's chips for the boxes a show talks to: a projector, Disguise, Pixera, an OSC box, an HTTP endpoint — each added as the profile's preset.</summary>
+    public RelayCommand<string> AddEndpointCommand => _addEndpoint ??= new RelayCommand<string>(AddEndpoint);
+
+    private void AddEndpoint(string? profileName)
+    {
+        if (!Enum.TryParse<DeviceProfile>(profileName ?? "", ignoreCase: true, out var profile)) return;
+        var device = Core.Services.DeviceProfiles.Preset(profile, State.Interactive.Devices.Count + 1);
+        // A Companion heard announcing itself on the network is the one meant: its address goes in, and the words say so.
+        var companions = _services.Kernel.Mdns.Companions;
+        var heard = profile == DeviceProfile.Companion && companions.Count > 0 ? companions[0] : null;
+        if (heard?.Address is not null) device.Port = heard.Address.ToString();
+        State.Interactive.Devices.Add(device);
+        StatusMessage = heard is not null
+            ? $"{device.Name} added with {heard.Instance}'s address ({heard.Address}) — type the surface id from its Surfaces page for PAGE; its words: {device.Words}"
+            : $"{device.Name} added — type its address; its words: {device.Words}";
+    }
+
+    /// <summary>
+    /// Round 97: a heard PlayMap added as a Show Bus node device — the Nodes card's and the Eye card's <i>Add as a device…</i>. Its
+    /// address is the one its hello came from and its port the wire port the hello names (9941 when it names none); never what a
+    /// hello says of its own host. Its Secret box waits for the node's pairing token: nothing is sent to it but HELLO until then.
+    /// </summary>
+    internal string AddShowBusDevice(string appId)
+    {
+        var heard = _services.Beacon.ShowBus.Snapshot(DateTime.UtcNow).FirstOrDefault(p => p.Id == appId && p.Kind == "playmap");
+        if (heard is null) return "That PlayMap is not heard on the show network now — add a Show Bus node device on the Interactive page and type its address.";
+        var taken = State.Interactive.Devices.FirstOrDefault(d => d.Profile == DeviceProfile.ShowBusNode && DeviceAddress.TryParseHost(d.Port, d.NetPort, out var h, out var p)
+            && heard.HeardAt(h) && p == (heard.Ports.Wire > 0 ? heard.Ports.Wire : ShowBusNodeSession.WirePort));
+        if (taken is not null) return $"{taken.Name} already drives that PlayMap — its card is on the Interactive page.";
+        var device = Core.Services.DeviceProfiles.Preset(DeviceProfile.ShowBusNode, State.Interactive.Devices.Count + 1);
+        // One word, so a DEVICE line on the wire, a cue and the assistant name it as the page does.
+        var word = new string(heard.Name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-');
+        device.Name = word.Length > 0 ? "PlayMap-" + word : device.Name;
+        device.Port = heard.Address;
+        device.NetPort = heard.Ports.Wire > 0 ? heard.Ports.Wire : ShowBusNodeSession.WirePort;
+        BulkEdit(() => State.Interactive.Devices.Add(device));
+        return $"{device.Name} added as a Show Bus node device at {device.Port}:{device.NetPort.ToString(System.Globalization.CultureInfo.InvariantCulture)} — type the node's pairing token in its Secret box (PlayMap: its Network drawer); it pairs by proof before anything is taken from it.";
+    }
 
     private void AddDevice(DeviceLink link)
     {
@@ -50,7 +95,8 @@ public sealed partial class MainViewModel
             // trigger for NOTE 1 53 127" into a port with nowhere to put the sentence.
             device.SpeaksProtocol = false;
             device.EchoReplies = false;
-            device.Port = MidiSurfaceLink.Inputs().FirstOrDefault() ?? "";
+            var inputs = MidiSurfaceLink.Inputs();
+            device.Port = inputs.Count > 0 ? inputs[0] : "";
             var starter = Core.Services.MidiSurfaces.For(device.Port);
             if (starter is not null) Core.Services.MidiSurfaces.Seed(device, starter);
             BulkEdit(() => State.Interactive.Devices.Add(device));
@@ -78,10 +124,47 @@ public sealed partial class MainViewModel
 
     private string _midiLearnFor = "";
 
-    /// <summary>"Press a control on Surface…" while a row is waiting to be learned, else empty.</summary>
-    public string MidiLearnText => _midiLearnFor.Length == 0
-        ? ""
+    /// <summary>"Press a control on Surface…" while a row is waiting to be learned — the page's own LEARN, or the desk's learn from a right-click (round 73) — else empty.</summary>
+    public string MidiLearnText => _services.MidiLearn.Armed ? _services.MidiLearn.Words
+        : _midiLearnFor.Length == 0 ? ""
         : $"Press a control on {_midiLearnFor} — the next thing it sends fills the row in.";
+
+    /// <summary>Round 73: a learn waits for a control — the page's banner shows, with CANCEL.</summary>
+    public bool IsMidiLearning => _services.MidiLearn.Armed || _midiLearnFor.Length > 0;
+
+    /// <summary>Round 73: every control bound on every surface — the Interactive page's MAPPED CONTROLS, each with a FORGET.</summary>
+    public IReadOnlyList<MidiBinding> MidiBindingRows => _services.MidiLearn.Bindings;
+
+    public bool HasMidiBindings => _services.MidiLearn.Bindings.Count > 0;
+
+    /// <summary>Round 73: the last thing learn bound, for the page ("⌁ NOTE 1 53 on APC40 → LOOK Walk-in").</summary>
+    public string MidiLastLearned => _services.MidiLearn.LastLearned;
+
+    private void RefreshMidi()
+    {
+        Raise(nameof(MidiLearnText));
+        Raise(nameof(IsMidiLearning));
+        Raise(nameof(MidiBindingRows));
+        Raise(nameof(HasMidiBindings));
+        Raise(nameof(MidiLastLearned));
+    }
+
+    /// <summary>The banner's CANCEL: the desk's learn and the page's alike, nothing bound.</summary>
+    private void CancelMidiLearn()
+    {
+        _midiLearnFor = "";
+        StatusMessage = _services.MidiLearn.Cancel().Message;
+        _services.Devices.CancelLearn();
+        RefreshMidi();
+    }
+
+    /// <summary>The ✕ beside a mapped control: that one row forgotten.</summary>
+    private void ForgetMidiBinding(MidiBinding? binding)
+    {
+        if (binding is null) return;
+        StatusMessage = _services.MidiLearn.ForgetRow(binding);
+        RefreshMidi();
+    }
 
     /// <summary>
     /// LEARN: the next line this surface sends becomes a row. Nobody can state a controller's note
@@ -93,14 +176,21 @@ public sealed partial class MainViewModel
     {
         if (device is null) return;
         _midiLearnFor = device.Name;
-        Raise(nameof(MidiLearnText));
+        RefreshMidi();
         _services.Devices.Learn(device.Name, line =>
         {
             _midiLearnFor = "";
-            Raise(nameof(MidiLearnText));
-            if (line.Length == 0) return;
-            BulkEdit(() => device.Triggers.Add(new DeviceTriggerConfig { Match = line, Command = "" }));
-            StatusMessage = $"Learned {line} — now choose what it does.";
+            if (line.Length == 0)
+            {
+                RefreshMidi();
+                return;
+            }
+            // Round 73: the row in its trigger form — the pad at any velocity, the fader anywhere in
+            // its travel — not the one line at the one velocity it was pressed at.
+            var match = MidiLines.TriggerOf(line);
+            BulkEdit(() => device.Triggers.Add(new DeviceTriggerConfig { Match = match, Command = "" }));
+            StatusMessage = $"Learned {match} — now choose what it does.";
+            RefreshMidi();
         });
         StatusMessage = MidiLearnText;
     }
@@ -293,7 +383,7 @@ public sealed partial class MainViewModel
                 $"Install: {_services.Install.Status}",
                 $"Update: {_services.Updates.Status}",
                 $"Management: {_services.Management.Status}");
-            var entries = SupportBundle.Build(dir, path, info);
+            var entries = SupportBundle.Build(dir, path, info, _services.Kernel.SecretValues());   // round 89: the kept addresses join the show's secret values
             SupportBundleText = $"Written: {path} ({entries.Count} entries — {string.Join(", ", entries)}).";
             StatusMessage = $"Support bundle written beside the settings: {System.IO.Path.GetFileName(path)}.";
             Log.Info($"Support bundle written: {path}");
@@ -312,9 +402,12 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The 1 s poll: the clock ticks, the folders and the check-in follow, the page's words refresh.</summary>
+    /// <summary>The install schedule's clock: a programme or an advert going up on time is the install's GO, so it ticks in the critical lane.</summary>
+    private void PollInstallSchedule() => _services.Install.Tick();
+
+    /// <summary>The Install page's own second — the update folder scanned, the update window, the management check-in, the lines and the day's rows — in the housekeeping lane.</summary>
     private void PollInstall()
     {
-        _services.Install.Tick();
         if (_statusTicks % 5 == 0) _services.Updates.Scan();
         _services.Updates.TickWindow(DateTime.Now);
         _services.Management.Tick(DateTime.UtcNow);
@@ -360,17 +453,6 @@ public sealed partial class MainViewModel
             InstallLookChoices = State.LooksAndCues.Looks.Select(l => l.Name).ToList();
             InstallSoundChoices = State.Stingers.Items.Where(i => i.Kind == StingerKind.Vog).Select(i => i.DisplayName).ToList();
         }
-    }
-
-    private void ResetBlend()
-    {
-        if (_selectedPlacement is not { } p) return;
-        p.BlendAuto = false;
-        p.BlendLeftPx = p.BlendTopPx = p.BlendRightPx = p.BlendBottomPx = 0;
-        p.BlendCurve = BlendCurve.SCurve;
-        p.BlendGamma = 1.0;
-        ReconcilePlacements();
-        RaiseSelection();
     }
 
     // ---- admin ---------------------------------------------------------------
@@ -480,6 +562,59 @@ public sealed partial class MainViewModel
 
     public RelayCommand RunSuperCheckCommand => _runSuperCheck ??= new RelayCommand(RunSuperCheck);
 
+    private RelayCommand? _newPairingToken;
+
+    /// <summary>Round 65: a fresh pairing token — the show's, saved with it; every remote paired with the old one is cut off until the new one is typed into it.</summary>
+    public RelayCommand NewPairingTokenCommand => _newPairingToken ??= new RelayCommand(() => _services.BulkEdit(() => State.Control.Token = PairingToken.New()));
+
+    private string? _tokenTyped;
+    private string _tokenEntryWords = "";
+
+    /// <summary>
+    /// The Remote page's pairing token box. The box hands its text here when it is left (its binding updates on lost focus), so
+    /// a token half typed is never the one in use and never cuts a paired remote off. What it hands reaches the show's token
+    /// only when this desk takes it — empty (open), or a token whose Show Bus 1.3 §13.5.1 canonical form is letters and digits
+    /// and is the key the legacy proof compares (<see cref="PairingToken.EntryRefusal"/>); a token it refuses stays in the box,
+    /// with the contract's words below it (<see cref="TokenEntryWords"/>), and the token in use is unchanged. NEW TOKEN's
+    /// tokens are always taken.
+    /// </summary>
+    public string PairingTokenEntry
+    {
+        get => _tokenTyped ?? State.Control.Token;
+        set
+        {
+            var typed = value ?? "";
+            if (PairingToken.EntryRefusal(typed.Trim()) is { } why)
+            {
+                _tokenTyped = typed;
+                TokenEntryWords = why + " — not taken: the pairing token stays as it was";
+                return;
+            }
+            _tokenTyped = null;
+            TokenEntryWords = "";
+            State.Control.Token = typed;
+        }
+    }
+
+    /// <summary>Why the token typed in the box was not taken; "" when it was.</summary>
+    public string TokenEntryWords { get => _tokenEntryWords; private set => Set(ref _tokenEntryWords, value); }
+
+    /// <summary>
+    /// A token the show already holds that this desk would not take now (saved by an older build) is kept — the legacy proof and
+    /// the web header still take it — and the Remote page says so beside it, in Show Bus 1.3 §13.5.1's or §13.6.8's words; ""
+    /// otherwise.
+    /// </summary>
+    public string PairingTokenShapeWords => PairingToken.LinkWords(State.Control.Token);
+
+    /// <summary>The show's token changed — typed, NEW TOKEN, a show loaded: the box shows it, and a refused entry's words go.</summary>
+    private void PairingTokenChanged()
+    {
+        _tokenTyped = null;
+        TokenEntryWords = "";
+        Raise(nameof(PairingTokenEntry));
+        Raise(nameof(PairingTokenShapeWords));
+    }
+
     public ObservableCollection<CheckRowView> SuperCheckRows { get; } = new();
 
     public string SuperCheckHeadline { get => _superCheckHeadline; private set => Set(ref _superCheckHeadline, value); }
@@ -576,6 +711,15 @@ public sealed partial class MainViewModel
             StatusMessage = "Restart in place needs the watchdog (see Stability below) — with it off, close and reopen Patterns instead.";
             return;
         }
+        // Round 76: with the outputs live the restart is a handover — the replacement boots beside this
+        // desk and takes the screens once its own picture is over them; nothing goes dark.
+        var handover = _services.TryHandoverRestart();
+        if (handover.Length > 0)
+        {
+            StatusMessage = handover;
+            Log.Info("Handover restart requested from the Machine page.");
+            return;
+        }
         var code = _services.PrepareRestart();
         StatusMessage = "Restarting — the show comes straight back…";
         Log.Info("Restart requested from the Machine page.");
@@ -590,7 +734,7 @@ public sealed partial class MainViewModel
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"")
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{dir}\"")
             {
                 UseShellExecute = true,
             });
@@ -608,12 +752,14 @@ public sealed partial class MainViewModel
         if (metrics.Current is not { } s) return;
 
         AdminCpuText = $"this app {Pct(s.CpuAppPct)} · whole computer {Pct(s.CpuSystemPct)}";
-        AdminMemText = $"this app {Mb(s.RamAppMB)} · computer {Pct(s.RamSystemPct)}" +
+        AdminMemText = $"this app {Mb(s.RamAppMB)}" +
+                       (s.PrivateMB >= 0 ? $" (private {Mb(s.PrivateMB)}, managed heap {Mb(s.ManagedMB)})" : "") +
+                       $" · computer {Pct(s.RamSystemPct)}" +
                        (s.RamTotalMB > 0 ? $" of {s.RamTotalMB / 1024.0:0.0} GB" : "");
         AdminGpuText = s.GpuBusyPct >= 0 ? $"busy {Pct(s.GpuBusyPct)} — the card's share of its time" : "busy n/a — no reading from this card";
-        AdminVramText = s.VramTotalMB > 0
+        AdminVramText = (s.VramTotalMB > 0
             ? $"in use {Mb(s.VramUsedMB)} of {Mb(s.VramTotalMB)}{(s.VramUsedMB >= 0 ? $" ({s.VramUsedMB / s.VramTotalMB * 100:0}%)" : "")}"
-            : "in use n/a — no reading from this card";
+            : "in use n/a — no reading from this card") + " · " + Patterns.App.Rendering.GpuCacheGovernor.Words;   // round 69: the GPU cache as governed
         AdminRenderText = s.OutputWindows > 0
             ? $"outputs {s.OutputFps:0} fps × {s.OutputWindows} window{(s.OutputWindows == 1 ? "" : "s")} · " +
               $"preview {s.PreviewFps:0} fps · worst frame {s.WorstFrameMs:0.0} ms" +
@@ -621,6 +767,7 @@ public sealed partial class MainViewModel
             : $"preview {s.PreviewFps:0} fps — outputs closed";
         AdminExtrasText = $"threads {s.Threads} · handles {s.Handles}" +
                           (s.GcPausePct >= 0 ? $" · GC pause {s.GcPausePct:0.0}%" : "") +
+                          (s.LohMB >= 0 ? $" · gen 2 × {s.GcGen2} · large objects {Mb(s.LohMB)} · last pause {s.GcLastPauseMs:0.0} ms" : "") +   // round 69: the collector's facts
                           (s.DiskFreeGB >= 0 ? $" · disk free {s.DiskFreeGB:0.0} GB" : "") +
                           $" · {(s.OnBattery ? $"ON BATTERY{(s.BatteryPct >= 0 ? $" {s.BatteryPct}%" : "")}" : "mains power")}";
 
@@ -632,6 +779,8 @@ public sealed partial class MainViewModel
         AdminGpuSpark = Spark(metrics.History.Tail(180, x => Math.Max(0, x.GpuBusyPct)), 100);
         AdminVramSpark = Spark(metrics.History.Tail(180, x => Math.Max(0, x.VramUsedMB)), s.VramTotalMB > 0 ? s.VramTotalMB : null);
 
+        // The list is rebuilt when a suggestion comes, goes or changes its light; a reading that moves within one light (the
+        // count, the percentage, the free space) replaces its own row in place, so the person reads it live and the list never churns.
         var key = string.Join("|", metrics.Suggestions.Select(x => x.Id + (int)x.Severity));
         if (key != _suggestionsKey)
         {
@@ -639,13 +788,26 @@ public sealed partial class MainViewModel
             AdminSuggestions.Clear();
             foreach (var advice in metrics.Suggestions)
             {
-                AdminSuggestions.Add(new SuggestionRow(advice.Title, advice.Detail, SeverityBrush(advice)));
+                AdminSuggestions.Add(new SuggestionRow(advice.Said, advice.Detail, SeverityBrush(advice)));
+            }
+        }
+        else
+        {
+            for (var i = 0; i < metrics.Suggestions.Count && i < AdminSuggestions.Count; i++)
+            {
+                var advice = metrics.Suggestions[i];
+                var shown = AdminSuggestions[i];
+                if (shown.Title != advice.Said || shown.Detail != advice.Detail)
+                    AdminSuggestions[i] = shown with { Title = advice.Said, Detail = advice.Detail };
             }
         }
 
-        if (MachineOverview.Length == 0 || _statusTicks % 30 == 0)
+        // The overview every half minute — and as soon as the probe's first reading lands, so the desk's
+        // own lines give way to Windows' words within a tick of them arriving (round 65.9), never a minute later.
+        if (MachineOverview.Length == 0 || _statusTicks % 30 == 0 || (!_machineOverviewFromProbe && !MachineProbe.Read().IsEmpty))
         {
             MachineOverview = BuildMachineOverview(s);
+            RefreshRig();
         }
 
         static string Pct(double v) => v < 0 ? "n/a" : $"{v:0}%";
@@ -707,10 +869,86 @@ public sealed partial class MainViewModel
         return points;
     }
 
+    // ---- the known-good rig (round 65.9) ---------------------------------------------------
+
+    private string _rigText = "";
+    private bool _machineOverviewFromProbe;
+    private RelayCommand? _saveKnownGood, _forgetKnownGood;
+
+    /// <summary>KNOWN GOOD RIG: not saved, or the drift's headline with every line that moved.</summary>
+    public string RigText { get => _rigText; private set => Set(ref _rigText, value); }
+
+    private string _commissioningText = "";
+
+    /// <summary>COMMISSIONING (round 65.10): the seven stages with their marks and the next step, from the flow's evidence.</summary>
+    public string CommissioningText { get => _commissioningText; private set => Set(ref _commissioningText, value); }
+
+    /// <summary>The rig of the moment saved as the commissioned one — the executor's words on the status line.</summary>
+    public RelayCommand SaveKnownGoodCommand => _saveKnownGood ??= new RelayCommand(() =>
+    {
+        var result = _services.Actions.Execute(new ShowAction(ShowActionKind.RigSaveKnownGood), ActionOrigin.Desk);
+        StatusMessage = result.Message;
+        RefreshRig();
+    });
+
+    /// <summary>Drops the commissioned rig; the comparison stops until the next save.</summary>
+    public RelayCommand ForgetKnownGoodCommand => _forgetKnownGood ??= new RelayCommand(() =>
+    {
+        _services.Kernel.KnownGood.Forget();
+        StatusMessage = "The known-good rig was forgotten — SAVE KNOWN GOOD once the rig is right again.";
+        RefreshRig();
+    });
+
+    /// <summary>The block's words from the kernel's known-good rig and the comparison of the moment.</summary>
+    public void RefreshRig()
+    {
+        try
+        {
+            var flow = _services.Actions.CommissioningReport();
+            CommissioningText = string.Join(Environment.NewLine, new[] { char.ToUpperInvariant(flow.Headline[0]) + flow.Headline[1..] }.Concat(flow.Words));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("The commissioning block could not be read.", ex);
+        }
+        try
+        {
+            var known = _services.Kernel.KnownGood;
+            if (known.Known is null)
+            {
+                RigText = "Not saved. Once the rig is right — every display on its contract, the driver you commissioned, the audio devices in place — press SAVE KNOWN GOOD; every boot then compares the machine against it and says what moved.";
+                return;
+            }
+            var drift = _services.Actions.RigDriftNow();
+            var saved = $"Saved {known.Known.TakenUtc.ToLocalTime():yyyy-MM-dd HH:mm}{(known.Known.Note.Length > 0 ? $" ({known.Known.Note})" : "")}";
+            if (drift is null)
+            {
+                RigText = saved + " — the machine is still being read.";
+                return;
+            }
+            var lines = new List<string> { (drift.Same ? "✓ " : "! ") + char.ToUpperInvariant(drift.Headline[0]) + drift.Headline[1..] };
+            lines.AddRange(drift.Lines.Where(l => !l.Same).Select(l => (l.Severe ? "!! " : "! ") + l.Words));
+            RigText = string.Join(Environment.NewLine, lines);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("The known-good block could not be read.", ex);
+        }
+    }
+
     private string BuildMachineOverview(MetricSample s)
     {
         try
         {
+            // Round 65.9: the machine as Windows describes it — build, Windows, CPU, every GPU with its
+            // driver, every display with its mode and EDID, every audio endpoint, power, GPU scheduling.
+            var facts = MachineProbe.Read();
+            _machineOverviewFromProbe = !facts.IsEmpty;
+            if (!facts.IsEmpty)
+            {
+                var full = new List<string>(facts.Lines) { $"Folder: {_services.Store.BaseDirectory}" };
+                return string.Join(Environment.NewLine, full);
+            }
             _cpuNameCache ??= WinRegistry.ReadCpuName();
             var parts = new List<string>
             {

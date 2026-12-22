@@ -44,8 +44,177 @@ public sealed class SandboxService
     {
         if (_program is null) return;
         _program.Blackout = _services.State.Blackout; // transport is never sandboxed
-        _services.Bus.Publish(_program);
-        _services.Bus.PublishSandbox(_services.State);
+        // Round 79: one pair — no frame reads the new programme beside the old sandbox.
+        _services.Bus.PublishBoth(_program, _services.AirWatch, _services.State, _services.StateWatch);
+    }
+
+    // ---- what a tile's PVW holds (round 78, round 81) ----------------------------------------------
+
+    /// <summary>
+    /// The picture a tile's PVW holds, and so what its own CUT / TAKE and a scoped wall take land — one rule,
+    /// read by the snapshot the miniatures draw (<see cref="ShowSnapshot.PatternFor"/>), by the take
+    /// (<see cref="PvwPicture"/>), by the menus, STATE and the Eye (<see cref="IsStaged"/>):
+    ///
+    ///   its own   — a target on its own picture (OWN) holds its own edited picture, whether the audience has
+    ///               seen it or not and whether the editors are on it or not. The programme's preview never
+    ///               reaches it: SEND on its tile copies the programme's preview onto its PVW; an edit with the
+    ///               tile selected changes it in place; PROGRAM puts it back on the programme.
+    ///   programme — a target that follows the programme holds the programme's preview; its first edit with
+    ///               the tile selected makes it its own (round 67.5).
+    ///   pending   — a light, not a picture: an own picture the audience has not seen (SEND staged it, an
+    ///               edit changed it) — the tile's PVW badge, STATE's pending row, the Eye's "not taken yet".
+    ///
+    /// Round 78 had a settled OWN tile's PVW follow the programme's preview, so a take there put the
+    /// programme's preview up; the maintainer's rule (round 81) is the mixer's — an OWN tile is its own until
+    /// SEND or PROGRAM says otherwise. A take lands what the PVW shows, and a take that would change nothing
+    /// is refused with the reason and the way out (<see cref="EffectOf"/>).
+    /// </summary>
+    public bool IsStaged(string targetId)
+        => Active && _program is not null && Pending(_services.State, _program, ScreenRoles.ResolveMirror(_services.State, targetId));
+
+    /// <summary>The picture this target's PVW shows — what a CUT / TAKE on its tile or a scoped wall take lands: its own picture while it is OWN, else the programme's preview (<see cref="LookService.Shown"/> on the edited state, the rule the miniatures draw too).</summary>
+    public PatternConfig PvwPicture(string targetId)
+    {
+        var state = _services.State;
+        return LookService.Shown(state, ScreenRoles.ResolveMirror(state, targetId));
+    }
+
+    /// <summary>What a CUT / TAKE on a tile would do to what the audience sees on its target.</summary>
+    public enum TakeEffect
+    {
+        /// <summary>The picture changes.</summary>
+        Picture,
+        /// <summary>The same picture, but the target goes its own way (OWN): it keeps it when the programme changes.</summary>
+        OwnOnly,
+        /// <summary>Nothing: the target already shows this picture as its own.</summary>
+        Nothing,
+    }
+
+    public TakeEffect EffectOf(string targetId)
+    {
+        if (!Active || _program is null) return TakeEffect.Nothing;
+        var resolved = ScreenRoles.ResolveMirror(_services.State, targetId);
+        if (!Same(PvwPicture(resolved), LookService.Shown(_program, resolved))) return TakeEffect.Picture;
+        return ContentTargets.UsesOwnPattern(_program, resolved) ? TakeEffect.Nothing : TakeEffect.OwnOnly;
+    }
+
+    /// <summary>Of the targets a wall TAKE changes, how many the audience already sees with the picture it would land — the picture the take lands on them (<see cref="Landing"/>) is the air's.</summary>
+    public int AlreadyOnAir(IReadOnlyList<string> taken)
+    {
+        if (!Active || _program is null) return 0;
+        var n = 0;
+        foreach (var t in taken)
+        {
+            if (Same(Landing(_services.State, t), LookService.Shown(_program, t))) n++;
+        }
+        return n;
+    }
+
+    /// <summary>
+    /// Round 79: whether a wall TAKE with this plan would change what the audience sees. Every screen of the rig is
+    /// read through the edited state's mirror map (a take carries the rig too: a screen made a repeater shows its
+    /// source's picture the moment the take lands), and the picture the take puts there — a taken target's landing
+    /// picture, a kept target's pin of the air's (<see cref="MergeScope"/>) — is compared with the air's; then the
+    /// rig-wide layers a take carries (the overlays, the countdown). The look tally and the pins themselves are not
+    /// what the audience sees, and do not count: the field pressed TAKE eleven times over an air that already was
+    /// the preview and read "fades up" each time.
+    /// </summary>
+    public bool WouldChange(IReadOnlyList<string> taken, IReadOnlyList<string> kept)
+    {
+        if (!Active || _program is null) return false;
+        var state = _services.State;
+        var program = _program;
+        var keptSet = new HashSet<string>(kept, StringComparer.Ordinal);
+        var takenSet = new HashSet<string>(taken, StringComparer.Ordinal);
+        foreach (var t in Rig.Targets(state, _services.Screens.All).Concat(state.Output.Placements.Select(p => p.ScreenId)).Distinct(StringComparer.Ordinal))
+        {
+            var resolved = ScreenRoles.ResolveMirror(state, t);
+            var after = keptSet.Contains(resolved) && !takenSet.Contains(resolved) ? PinSource(program, resolved) : Landing(state, resolved);
+            if (!Same(after, LookService.Shown(program, t))) return true;
+        }
+        return JsonUtil.SerializeCompact(state.Overlays) != JsonUtil.SerializeCompact(program.Overlays)
+            || JsonUtil.SerializeCompact(state.Countdown) != JsonUtil.SerializeCompact(program.Countdown);
+    }
+
+    /// <summary>The picture a scoped take pins on a kept target: the air's own picture for it, else the air's programme — <see cref="MergeScope"/>'s rule.</summary>
+    private static PatternConfig PinSource(ShowState program, string target)
+        => ContentTargets.UsesOwnPattern(program, target)
+            ? program.Independent.FirstOrDefault(a => a.ScreenId == target)?.Pattern ?? program.Pattern
+            : program.Pattern;
+
+    /// <summary>
+    /// The picture a wall take lands on a taken target: the edited state's, except that a pin the take lifts — an armed
+    /// target whose own picture is only the copy a scoped take kept for it (<see cref="MergeScope"/>) — follows the
+    /// programme's preview, which is what the send makes it show.
+    /// </summary>
+    private static PatternConfig Landing(ShowState state, string targetId)
+    {
+        var resolved = ScreenRoles.ResolveMirror(state, targetId);
+        if (ContentTargets.UsesOwnPattern(state, resolved))
+        {
+            foreach (var a in state.Independent)
+            {
+                if (a.ScreenId == resolved && a.PinnedByTake) return state.Pattern;
+            }
+        }
+        return LookService.Shown(state, resolved);
+    }
+
+    private bool Pending(ShowState state, ShowState program, string targetId)
+    {
+        if (!ContentTargets.UsesOwnPattern(state, targetId)) return false;
+        if (!ContentTargets.UsesOwnPattern(program, targetId)) return true;
+        var mine = OwnPicture(state, targetId);
+        var air = OwnPicture(program, targetId);
+        return mine is null || air is null || !Same(mine, air);
+    }
+
+    private static PatternConfig? OwnPicture(ShowState s, string targetId)
+    {
+        foreach (var a in s.Independent)
+        {
+            if (a.ScreenId == targetId) return a.Pattern;
+        }
+        return null;
+    }
+
+    /// <summary>The same picture in every property the show file keeps — the identity a take compares, as the recovery record would see it. The service's own asks go through <see cref="Same"/>, which memoises it.</summary>
+    public static bool SamePicture(PatternConfig a, PatternConfig b)
+        => ReferenceEquals(a, b) || JsonUtil.SerializeCompact(a) == JsonUtil.SerializeCompact(b);
+
+    // ---- picture identity, memoised on the change counters (round 79) ------------------------------
+
+    private readonly Dictionary<PatternConfig, string> _pictureKeys = new(ReferenceEqualityComparer.Instance);
+    private long _keysState = -1;
+    private long _keysAir = -1;
+    private ShowState? _keysProgram;
+
+    /// <summary>
+    /// <see cref="SamePicture"/> for the service's own asks. Every wall refresh asks each tile (<see cref="IsStaged"/>,
+    /// <see cref="PvwPicture"/>), the menus and the take ask again (<see cref="EffectOf"/>, <see cref="WouldChange"/>):
+    /// each picture is serialised once per change of either root, not once per ask. The two trackers' change counters
+    /// (<see cref="ChangeTracker.Version"/>) say when an identity can have moved — a frozen programme replaced counts
+    /// too — and the memo starts afresh then, so a picture edited a moment ago reads as changed before any publish.
+    /// </summary>
+    private bool Same(PatternConfig a, PatternConfig b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        var stateVersion = _services.StateWatch.Version;
+        var airVersion = _services.AirWatch?.Version ?? -1;
+        if (stateVersion != _keysState || airVersion != _keysAir || !ReferenceEquals(_program, _keysProgram))
+        {
+            _pictureKeys.Clear();
+            _keysState = stateVersion;
+            _keysAir = airVersion;
+            _keysProgram = _program;
+        }
+        return Key(a) == Key(b);
+    }
+
+    private string Key(PatternConfig picture)
+    {
+        if (!_pictureKeys.TryGetValue(picture, out var key)) _pictureKeys[picture] = key = JsonUtil.SerializeCompact(picture);
+        return key;
     }
 
     /// <summary>
@@ -143,19 +312,28 @@ public sealed class SandboxService
     ///   toAir: true  — LIVE. It lands in the frozen program too, so it is on the screens now. SEND
     ///                  TO TICKED and a look sent to one screen both go this way.
     /// </summary>
-    public void SendToTargets(IReadOnlyList<string> targetIds, bool toAir = true)
+    /// <param name="ownPicture">
+    /// Round 67: take what the tile's own PVW shows — <see cref="PvwPicture"/>, the one rule: its own picture
+    /// while the target is OWN, else the programme's preview — rather than the programme's preview whatever the
+    /// tile holds. The tile's own CUT / TAKE and a scoped wall take (round 81) go this way; SEND and SEND TO
+    /// TICKED carry the programme's preview.
+    /// </param>
+    public void SendToTargets(IReadOnlyList<string> targetIds, bool toAir = true, bool cut = false, bool ownPicture = false)
     {
         if (!Active || _program is null || targetIds.Count == 0) return;
         using var take = toAir ? _services.Bus.Take() : default;
+        // A tile's CUT (round 63): the target switches instead of fading — a property of the publish,
+        // exactly as SendAll marks it, so the sink that draws this target sees a cut and no other does.
+        if (toAir && cut) _services.Bus.CutOnNextPublish();
         var state = _services.State;
         var program = _program;
-        var pattern = JsonUtil.ClonePattern(state.Pattern);
+        var pictures = targetIds.ToDictionary(id => id, id => JsonUtil.ClonePattern(ownPicture ? PvwPicture(id) : state.Pattern), StringComparer.Ordinal);
         void Land(ShowState s)
         {
             foreach (var id in targetIds)
             {
                 var assignment = ContentTargets.EnsureAssignment(s, id);
-                ModelCopier.Copy(JsonUtil.ClonePattern(pattern), assignment.Pattern);
+                ModelCopier.Copy(JsonUtil.ClonePattern(pictures[id]), assignment.Pattern);
                 assignment.PinnedByTake = false; // the operator chose this picture — it stays
                 ContentTargets.SetOwnPattern(s, id, true);
             }
@@ -168,18 +346,9 @@ public sealed class SandboxService
         });
         if (toAir) _services.AirLabel = Modified(_services.AirLabel);
         Log.Info(toAir
-            ? $"Sandbox sent live to {targetIds.Count} target(s); the preview keeps the picture."
+            ? $"Sandbox {(cut ? "cut" : "sent")} live to {targetIds.Count} target(s); the preview keeps the picture."
             : $"Sandbox staged on {targetIds.Count} target(s); the air is untouched until a CUT or TAKE.");
     }
-
-    /// <summary>
-    /// This target is holding a picture the preview put there that the audience has not seen — the
-    /// edited state has its own pattern for it and the frozen program does not.
-    /// </summary>
-    public bool IsStaged(string targetId)
-        => Active && _program is not null
-           && ContentTargets.UsesOwnPattern(_services.State, targetId)
-           && !ContentTargets.UsesOwnPattern(_program, targetId);
 
     /// <summary>
     /// The lower third across a TAKE. A design showing in the preview (a PVW for a sign-off) goes

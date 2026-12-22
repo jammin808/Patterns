@@ -19,8 +19,8 @@ public class RunTests
     private static LookConfig SaveLook(MainViewModel vm, string name, PatternKind kind)
     {
         vm.ActivePattern.Kind = kind;
-        vm.NewLookName = name;
-        vm.SaveLookCommand.Execute(null);
+        vm.Show.NewLookName = name;
+        vm.Show.SaveLookCommand.Execute(null);
         return LookService.Find(vm.State, name)!;
     }
 
@@ -81,7 +81,8 @@ public class RunTests
             Assert.Equal("CueGo", journal.Kind);
             Assert.Equal("Done", journal.Outcome);
 
-            // The sidecar carries the place, written on the GO itself.
+            // The sidecar carries the place, written on the GO itself — on the file lane, so the test waits for the lane.
+            TestApp.FlushFiles(b.Services);
             var sidecar = new RecoveryStore(b.Dir).Read();
             Assert.NotNull(sidecar?.Run);
             Assert.Equal(built.CueA.Id, sidecar!.Run!.LastCueId);
@@ -355,7 +356,8 @@ public class RunTests
     [AvaloniaFact]
     public void ARelaunchRestoresTheCallersPlaceDisarmedAndFiresNothing()
     {
-        var first = TestApp.Boot();
+        using var home = TempRun.Folder("patterns-tests-");                                    // the relaunch boots in the folder the first desk left
+        var first = TestApp.Boot(dir: home);
         var dir = first.Dir;
         string cueAId, cueBId;
         RunPlace place;
