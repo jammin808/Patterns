@@ -137,7 +137,7 @@ public sealed class WebFrameSource : IWebSource, IDisposable
     private int _screencastFailures;
     private int _screencastRefusals;                         // round 77: how many times the browser refused every rung of the start (per document)
     private long _screencastRefusedTicks;                    // when it last did (UTC ticks); the retry clock
-    private int _screencastStarting;                         // one start in flight at a time
+    private readonly ScreencastStarter _starter = new();     // one ask at a time, each stopping what runs first
 
     /// <summary>A frame as it arrived: the browser's event JSON and the show clock it landed on (the buffer's timestamp).</summary>
     private sealed record PendingFrame(string Json, double Clock);
@@ -281,7 +281,7 @@ public sealed class WebFrameSource : IWebSource, IDisposable
                 HeldMoved();
                 _currentUrl = _held.IsHeld ? _held.Address : WindowAddresses.PublicForm(_core.Source);   // a held page is named by its held address, never by what it resolved to; a page that went to a private address by itself, by its host
                 _status = e.IsSuccess ? "Showing" : $"The page failed: {e.WebErrorStatus}";
-                // A new document is a new compositor: asked again so a page that arrived by a link keeps its rate.
+                // A new document is a new compositor: asked again, from a stop, so a page that arrived by a link keeps its rate.
                 _screencastRestarts = 0;
                 Interlocked.Exchange(ref _screencastRefusals, 0);
                 Interlocked.Exchange(ref _screencastRefusedTicks, 0);
@@ -436,15 +436,6 @@ public sealed class WebFrameSource : IWebSource, IDisposable
             }
             _screencastRestarts++;
             Log.Warn($"The page's screencast stalled (no frame while media plays, or the acks failed) — restarted ({_screencastRestarts}).");
-            try
-            {
-                await _core.CallDevToolsProtocolMethodAsync("Page.stopScreencast", "{}");
-            }
-            catch (Exception)
-            {
-                // A session that is gone cannot be stopped; the start below makes a new one.
-            }
-            if (_disposed || _core is null) return;
             await StartScreencastAsync();
         }
         finally
@@ -455,7 +446,8 @@ public sealed class WebFrameSource : IWebSource, IDisposable
 
     /// <summary>
     /// Asks the browser for its screencast: the Page domain on, the frame event subscribed once,
-    /// then the start call. A browser that refuses leaves the screenshot poll in charge and says
+    /// then a stop and a start (<see cref="ScreencastStarter"/>: a start beside a running screencast
+    /// is refused). A browser that refuses leaves the screenshot poll in charge and says
     /// so once in the log — the page still shows, at the old rate.
     /// </summary>
     private async Task StartScreencastAsync()
@@ -482,34 +474,27 @@ public sealed class WebFrameSource : IWebSource, IDisposable
                     }
                 };
             }
-            Interlocked.Exchange(ref _screencastStartTicks, DateTime.UtcNow.Ticks);
-            Interlocked.Increment(ref _screencastGeneration);
-            Interlocked.Exchange(ref _screencastFrames, 0);
-            Interlocked.Exchange(ref _lastFrameTicks, 0);
-            Volatile.Write(ref _ackFailures, 0);
             var plan = _plan;
-            // Round 77: the field saw the full ask refused (E_INVALIDARG) a few seconds after every YouTube page
-            // opened, and never asked again — the screenshot poll's 20 fps ceiling for the page's whole life. The
-            // ask climbs down a ladder (the size dropped, then the quality), and a browser that refuses every rung
-            // is asked again on a backoff from the capture tick (RetryScreencastAsync).
-            var ladder = ScreencastFrame.StartLadder(plan.MaxWidth, plan.MaxHeight, plan.JpegQuality, plan.EveryNthFrame);
-            Exception? refusal = null;
-            var started = false;
-            for (var rung = 0; rung < ladder.Count && !started; rung++)
-            {
-                try
+            // Round 77: a browser may refuse the full ask and take a lesser one — the ask climbs down a ladder (the size
+            // dropped, then the quality), and one that refuses every rung is asked again on a backoff from the capture
+            // tick (RetryScreencastAsync).
+            IReadOnlyList<string> ladder = Array.Empty<string>();
+            var answer = await _starter.AskAsync(
+                (method, json) => _core is { } core ? core.CallDevToolsProtocolMethodAsync(method, json) : Task.CompletedTask,
+                () =>
                 {
-                    await _core.CallDevToolsProtocolMethodAsync("Page.startScreencast", ladder[rung]);
-                    started = true;
-                    if (rung > 0) Log.Info($"The page's screencast started on rung {rung + 1} of the ask ({ladder[rung]}) after the fuller ask was refused.");
-                }
-                catch (Exception ex)
-                {
-                    refusal = ex;
-                    if (_disposed || _core is null) return;
-                }
-            }
-            if (!started)
+                    plan = _plan;
+                    Interlocked.Exchange(ref _screencastStartTicks, DateTime.UtcNow.Ticks);
+                    Interlocked.Increment(ref _screencastGeneration);
+                    Interlocked.Exchange(ref _screencastFrames, 0);
+                    Interlocked.Exchange(ref _lastFrameTicks, 0);
+                    Volatile.Write(ref _ackFailures, 0);
+                    return ladder = ScreencastFrame.StartLadder(plan.MaxWidth, plan.MaxHeight, plan.JpegQuality, plan.EveryNthFrame);
+                },
+                () => _disposed || _core is null);
+            if (answer.Folded || _disposed || _core is null) return;   // the ask that is running makes this one too, and says what came of it
+            if (answer.Rung > 0) Log.Info($"The page's screencast started on rung {answer.Rung + 1} of the ask ({ladder[answer.Rung]}) after the fuller ask was refused.");
+            if (!answer.Started)
             {
                 _screencastOn = false;
                 _liveness = ScreencastLiveness.Off;
@@ -517,7 +502,7 @@ public sealed class WebFrameSource : IWebSource, IDisposable
                 Interlocked.Exchange(ref _screencastRefusedTicks, DateTime.UtcNow.Ticks);
                 if (refusals <= 3 || refusals % 10 == 0)
                 {
-                    Log.Warn($"The page's screencast would not start (refused {refusals}×, every rung of the ask) — the screenshot poll stands in; asked again in {ScreencastRetry.DelayMs(refusals) / 1000.0:0.#} s.", refusal);
+                    Log.Warn($"The page's screencast would not start (refused {refusals}×, every rung of the ask) — the screenshot poll stands in; asked again in {ScreencastRetry.DelayMs(refusals) / 1000.0:0.#} s.", answer.Refusal);
                 }
                 return;
             }
@@ -535,20 +520,13 @@ public sealed class WebFrameSource : IWebSource, IDisposable
         }
     }
 
-    /// <summary>Round 77: a refused screencast is asked for again on the backoff, from the capture tick — one ask in flight at a time, none while the page is leaving.</summary>
+    /// <summary>Round 77: a refused screencast is asked for again on the backoff, from the capture tick — none while the page is leaving, and none beside an ask still running.</summary>
     private async Task RetryScreencastAsync()
     {
         if (_disposed || _core is null || _screencastOn || _leaving) return;
         if (!ScreencastRetry.Due(Volatile.Read(ref _screencastRefusals), Interlocked.Read(ref _screencastRefusedTicks), DateTime.UtcNow.Ticks)) return;
-        if (Interlocked.CompareExchange(ref _screencastStarting, 1, 0) != 0) return;
-        try
-        {
-            await StartScreencastAsync();
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _screencastStarting, 0);
-        }
+        if (_starter.Asking) return;
+        await StartScreencastAsync();
     }
 
     /// <summary>How many times this document's screencast was refused outright (STATE, the Media page's line).</summary>
@@ -696,15 +674,6 @@ public sealed class WebFrameSource : IWebSource, IDisposable
     /// <summary>The screencast stopped and started again with the plan of the moment.</summary>
     private async Task RestartScreencastAsync(string why)
     {
-        if (_disposed || _core is null || _leaving) return;
-        try
-        {
-            await _core.CallDevToolsProtocolMethodAsync("Page.stopScreencast", "{}");
-        }
-        catch (Exception)
-        {
-            // A session that is gone cannot be stopped; the start below makes a new one.
-        }
         if (_disposed || _core is null || _leaving) return;
         Log.Info($"Web page screencast restarted: {why}.");
         await StartScreencastAsync();

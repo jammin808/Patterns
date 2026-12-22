@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Web.WebView2.Core;
+using Patterns.Core.Media;
 using Patterns.Core.Services;
 
 namespace Patterns.App.Services;
@@ -38,7 +39,8 @@ internal static class WebView2Probe
     }
 
     /// <summary>The page the probe opens: no address, nothing fetched.</summary>
-    private const string Page = "<!doctype html><html><head><title>Patterns probe</title></head><body>probe</body></html>";
+    private const string Page = "<!doctype html><html><head><title>Patterns probe</title></head><body>probe<canvas id=\"c\" width=\"320\" height=\"180\"></canvas>" +
+        "<script>var x=document.getElementById('c').getContext('2d'),n=0;(function f(){x.fillStyle='hsl('+(n++%360)+' 80% 50%)';x.fillRect(0,0,320,180);requestAnimationFrame(f)})()</script></body></html>";
 
     /// <summary>Put into every document before its first script, as the observer is: says the document's title once it is read.</summary>
     private const string DocumentScript =
@@ -115,6 +117,19 @@ internal static class WebView2Probe
                 }
             };
             core.NavigationCompleted += (_, e) => landed.TrySetResult(e.IsSuccess ? "" : e.WebErrorStatus.ToString());
+            // The picture's own path, asked for as a page asks (WebFrameSource): once before the first document and once after it.
+            Pump(core.CallDevToolsProtocolMethodAsync("Page.enable", "{}"), clock, "the page's events");
+            var frames = 0;
+            var receiver = core.GetDevToolsProtocolEventReceiver(ScreencastFrame.EventName);
+            receiver.DevToolsProtocolEventReceived += (sender, e) =>
+            {
+                if (!ScreencastFrame.TryParse(e.ParameterObjectAsJson, out var id, out _)) return;
+                frames++;
+                _ = core.CallDevToolsProtocolMethodAsync("Page.screencastFrameAck", ScreencastFrame.AckParameters(id));
+            };
+            var starter = new ScreencastStarter();
+            ScreencastStarter.Answer Ask() => Pump(starter.AskAsync(core.CallDevToolsProtocolMethodAsync, () => ScreencastFrame.StartLadder(320, 180), () => false), clock, "the screencast");
+            var before = Ask();
             core.NavigateToString(Page);
 
             var failed = Pump(landed.Task, clock, "the page");
@@ -123,7 +138,24 @@ internal static class WebView2Probe
             if (!string.Equals(said, Spoken, StringComparison.Ordinal)) return (Outcome.Failed, $"runtime {version}, but the document script said '{said}', not '{Spoken}'");
             var answer = Pump(core.ExecuteScriptAsync("6 * 7"), clock, "a script");
             if (!string.Equals(answer, "42", StringComparison.Ordinal)) return (Outcome.Failed, $"runtime {version}, but a script answered '{answer}', not 42");
-            return (Outcome.Ok, $"runtime {version} — a page opened, its document script spoke and a script answered, in {clock.Elapsed.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} ms");
+            var after = Ask();
+            if (!before.Started || !after.Started) return (Outcome.Failed, $"runtime {version}, but its screencast would not start ({(before.Started ? "after" : "before")} the page): {(before.Started ? after : before).Refusal?.Message}");
+            var beside = "refused";
+            try
+            {
+                Pump(core.CallDevToolsProtocolMethodAsync(ScreencastStarter.StartMethod, ScreencastFrame.BareParameters), clock, "a second screencast");
+                beside = "taken";
+            }
+            catch (Exception ex) when (ex is ArgumentException or COMException)
+            {
+                beside += $" ({ex.GetType().Name})";                                                    // the browser's rule, on record beside the frames it goes on sending
+            }
+            frames = 0;
+            var watched = Stopwatch.StartNew();
+            Pump(Task.Delay(TimeSpan.FromSeconds(2)), clock, "the frames");
+            var rate = frames / watched.Elapsed.TotalSeconds;
+            var picture = $"its screencast started before the page and again after it and gave {rate.ToString("0", CultureInfo.InvariantCulture)} frames a second; a start beside a running one was {beside}";
+            return (Outcome.Ok, $"runtime {version} — a page opened, its document script spoke and a script answered, {picture}, in {clock.Elapsed.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} ms");
         }
         catch (TimeoutException ex)
         {
@@ -161,6 +193,14 @@ internal static class WebView2Probe
     /// </summary>
     private static T Pump<T>(Task<T> task, Stopwatch clock, string what)
     {
+        Pump((Task)task, clock, what);
+        #pragma warning disable VSTHRD002 // the task has completed: this reads its answer (or its fault), it never waits
+        return task.GetAwaiter().GetResult();
+        #pragma warning restore VSTHRD002
+    }
+
+    private static void Pump(Task task, Stopwatch clock, string what)
+    {
         while (!task.IsCompleted)
         {
             var left = Deadline - clock.Elapsed;
@@ -177,7 +217,7 @@ internal static class WebView2Probe
             }
         }
         #pragma warning disable VSTHRD002 // the task has completed: this reads its answer (or its fault), it never waits
-        return task.GetAwaiter().GetResult();
+        task.GetAwaiter().GetResult();
         #pragma warning restore VSTHRD002
     }
 
