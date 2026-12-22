@@ -228,7 +228,9 @@ public sealed class LowerThirdDesigner
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled).
+    /// (a name already there is updated, never doubled). A person who is in both the replaced list and
+    /// the new one keeps the id, so a cue that names them still finds them; everything else about them
+    /// is what the sheet says.
     /// </summary>
     public PeopleImport ImportPeople(string path, bool append)
     {
@@ -247,11 +249,26 @@ public sealed class LowerThirdDesigner
         var report = LowerThirdLibrary.Import(table);
         var entries = _lowers.Entries;
         var replaced = !append && report.Entries.Count > 0;
-        if (replaced) entries.Clear();
+        if (replaced)
+        {
+            KeepIds(entries, report.Entries);
+            entries.Clear();
+        }
         var (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries);
         var words = $"{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)})";
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
         return new PeopleImport(words, Ok: true, Replaced: replaced);
+    }
+
+    /// <summary>Gives each incoming entry the id its name has in the list it replaces; the first of a name has it, and an id is given once.</summary>
+    private static void KeepIds(IEnumerable<LowerThirdEntry> was, IEnumerable<LowerThirdEntry> now)
+    {
+        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in was) ids.TryAdd(e.Name.Trim(), e.Id);
+        foreach (var e in now)
+        {
+            if (ids.Remove(e.Name.Trim(), out var id)) e.Id = id;
+        }
     }
 
     public string ExportPeopleCsv() => LowerThirdLibrary.Export(_lowers.Entries);
