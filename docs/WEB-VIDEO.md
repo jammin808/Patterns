@@ -249,3 +249,42 @@ the page's own document — a video inside a cross-origin frame fades only by th
 end. The cue-ahead pre-roll opens the browser for a native-player page; the stream begins when the
 page is wanted on air or in the preview. The numbers in §1 are the platform's documentation and the
 round-55 measurements, not this desk's.
+
+## 7. The next step, weighed (round 102)
+
+Asked by the maintainer: whether to replace the way web video works, how OBS and vMix do it, and what PlayMap's player could lend. Read from
+sources and the two trees; nothing in this section is built.
+
+### 7.1 First, what was wrong with the present way
+Two faults (PLAN §120). Read the show laptop with them mended before choosing: the present path gave 60 fps on the bench once it was asked
+for properly.
+
+### 7.2 The stream as a clip (recommended next)
+*Play via* the media engine is the smoothest path and needs no new engine. What it asks:
+- The page's address is resolved by yt-dlp, which now also wants the Deno runtime (2.3 or newer) beside it or on `PATH` for YouTube. The desk's
+  tool check and words do not name it.
+- YouTube's web client gives streams only through its own protocol; the clients yt-dlp can still use change with time, so the tool must be
+  easy to update and its failure said plainly, with the page as the fallback.
+- YouTube's terms allow its embedded player and restrict other access without permission. The route stays the operator's choice, never the
+  default for a link.
+
+### 7.3 The page's picture straight from the card (a trial, if a page is still not smooth)
+OBS embeds Chromium (CEF) and takes each picture as a shared texture; nothing is encoded. Two ways here:
+- **WebView2 through its composition controller, captured by Windows.Graphics.Capture.** Keeps H.264 and AAC and the installed runtime.
+  Published reports disagree on its rate, so it starts as a trial on a Windows machine with a GPU, with a pass mark: 60 fps at 1080p for ten
+  minutes, no picture older than two refreshes. A protected video captures black. The page's sound needs a route of its own.
+- **CEF.** Proved by OBS, but the stock builds have no H.264 or AAC, so many sites would not play without a build of our own to maintain. Not
+  first choice.
+
+### 7.4 What PlayMap's player lends
+PlayMap refuses YouTube and streams over https, and its clip preparation does nothing for a live page, so it is not a web answer. For clips and
+resolved streams, in this order:
+1. **Late, dropped and repeated frames counted for each clip** (small): a number to choose by.
+2. **Each frame chosen by the show clock,** where a clip today shows the newest that arrived (small to medium; the smoother pages use is here
+   already).
+3. **The next playlist item opened early** (small).
+4. **One upload to the card shared by every output** (medium), which 102.1 makes worth more.
+5. **FFmpeg beside libVLC** (large, four to six weeks), only if the counts of step 1 say libVLC is the limit.
+
+Patterns is ahead already on smoothing for pages, https streams, formats, and memory bounds; PlayMap's live-stream path has no buffer against
+uneven arrival and is not taken.

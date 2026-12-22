@@ -5412,3 +5412,31 @@ needed and the fence could sit on the product's reader. Where a reader joins two
   when a link drops with a message queued (PLAN §119.16). Not read on a rig: no Stagewatch was lost mid-message on a rig this round.
 - Walk: none asked — no unit moved display topology, hot-plug, audio endpoints, WebView2, the process or watchdog, the twin, the registry
   or CUT/TAKE; 101.5's pin is the toolchain, whose reading on the maintainer's PC is QUALIFICATION §29's row (L121), not a walk.
+
+## Round 102 review — web video: the picture on the card and the browser's screencast, each read against a measurement
+
+### What was found, and fixed
+
+- **A pool's buffer drawn from its old texture (102.1, high for every video picture on a GPU output).** Present since the pools; every suite
+  draws in software, where it cannot show.
+- **A second screencast asked beside the first (102.2, high for web pages).** Read since round 77 as a browser that refuses; rounds 77 and 78
+  governed the refusal (a ladder, a backoff) without its cause. The cause was the desk's own second ask.
+
+### The round's lesson
+
+A refusal that never changes with what is asked is about the asker's state, not the ask. Three rungs refused alike, for seven minutes, was that
+sign; the ladder and the backoff made the symptom gentler and hid it. And a picture path proved in software only is not proved: the card keeps
+copies the processor never sees.
+
+### The review's items, answered
+
+- **"YouTube playback is still poor":** two causes mended; whether they are the whole of it on the show laptop is the walk's.
+- **"Maybe time to fully upgrade the way it works?" and how other programs do it:** WEB-VIDEO §7.
+- **"Could anything be learnt from PlayMap for Patterns video playback?":** WEB-VIDEO §7.4.
+- **"Could iMag be possible?":** PLAYER-RESEARCH §9: yes for a corporate stage with the low-latency and direct-output ticks, unmeasured.
+
+### The ledger, and the suites
+
+- **Amended:** L10 (the cause; the field's row is left). **Added, closed:** none. Open: eighty-one; closed: fifty-four.
+- Core 1,878, Rendering 731, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,101: 3,808; the module 3.25.0, 52 tests.
+- Walk: unwalked — WebView2 and every video picture on an output.
