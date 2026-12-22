@@ -2261,5 +2261,5 @@ are §16.3; the weather source's choice is §16.2.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Third-party components: [THIRDPARTY-NOTICES.md](THIRDPARTY-NOTICES.md).
+Third-party components: [THIRDPARTY-NOTICES.md](THIRDPARTY-NOTICES.md).
 NDI® is a registered trademark of Vizrt NDI AB.
