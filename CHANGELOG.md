@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
 
-`round-103` · PLAN §121 · REVIEW round 103 · 4,314 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a planned stop with a standby: DRILL 24)
+`round-103` · PLAN §121 · REVIEW round 103 · 4,346 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, the online run of `834014f` (red, on Linux and Windows), no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a MIDI surface: §31; a planned stop with a standby: DRILL 24)
 
 - **The air draws every script (103.2 to 103.4).** A name in Arabic, Hebrew, Hindi or Thai was drawn one letter after another: unjoined, or
   backwards, or as boxes. Every free text the audience sees now goes through one helper that lays it out. The fonts for those four scripts
@@ -37,7 +37,12 @@ is the Bitfocus Companion module, where its version moved.
   before its goodbye was out, and its standby then counted the silence of a main that had died, which is what a takeover starts from. The
   goodbye is now the link's last line, and the link closes only once the other end has closed or a short bound has passed. The same holds for
   a standby or a node that leaves. A peer that takes nothing for half a second is still not told, and the log says so.
-- **Not reached, said:** the show laptop, a graphics card and a native reader's eye. The Run strip, the Companion module, a node and the
+- **Closing a MIDI surface can no longer end the desk (103.11),** however slow its driver is. A surface switched while the driver is busy waits and says
+  what it waits for, and a surface the driver has not answered says so after a second. A serial, TCP, UDP, remote or twin link closed as it
+  began leaves no error on the health line.
+- **On the Lower thirds page the box being typed into keeps its place (103.12)** while words above it change, as long as the page has something to
+  scroll. The page's line about the air, the Remote page's lines and the Nodes page's identity and network line turn with their switches.
+- **Not reached, said:** the show laptop, a graphics card, a real MIDI surface and a native reader's eye. The Run strip, the Companion module, a node and the
   context to Stagewatch do not carry the names (PLAN §121.6 says why).
 
 ## Round 102 — 2026-12-22 — web video: a frame drawn from the card is the frame that arrived, and a page keeps its screencast when it opens the next document

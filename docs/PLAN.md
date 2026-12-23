@@ -18256,6 +18256,8 @@ name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
 - **Suites on the tree of 103.10** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by
   twelfths: 4,314. One test was red in the first run and none in the next: `TwinAppTests`' standby that takes over by itself, where the box has 0.3 s
   of the machine's own time to answer. It ran out of time in round 97 as well (§115.2), passed five times alone and in its part, and nothing of 103.10 reaches it.
+- **Suites with 103.11 to 103.13 in** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by
+  twelfths: 4,346, the count `--list-tests` gives too. One test was red in the first run and is mended in 103.13 (§121.12). The module's 52 tests are green.
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
   App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
   That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
@@ -18266,8 +18268,8 @@ name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
   seconds for its last tick and then lets go of the handle that tick still signals (`MidiSurfaceLink`), and three waits ran out on a runner whose
   threads were held. App's tests of that job, the twin's goodbye among them, and `--verify-runtime` did not run. On Ubuntu App passed 1,141 of 1,143:
   a housekeeping test measured the runner's load, and closing EDIT SAFE left one line of the Lower thirds page as it was until the next tick. Each is
-  older than these two units and is mended in a unit of its own. So the tests of 103.9 and of
-  103.10 have not run on Windows.
+  older than these two units and is mended in 103.11 and 103.12 (§121.10, §121.11). Nothing from 103.9 on had passed on Windows when
+  these papers were written.
 - **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
   103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
   OpenGL.
@@ -18429,3 +18431,60 @@ change of role took 6 ms on the desk's thread and closing the desk 502 ms.
 **Not done.** A peer whose link takes nothing for 500 ms is still not told and counts the silence. A process that is killed says nothing, which is right. The
 twin's ordinary lines have no bound of their own (L149, found on the way). Not run on Windows or on two machines (`docs/DRILL.md` 24); the case of a
 port opened again there while a goodbye still waits is among them.
+
+### 121.10 Closing a MIDI surface never ends the program (103.11)
+
+**What was found.** The online Windows run of `834014f` ended the Devices suite's program. A surface was opened on a timer's thread and closed on
+the desk's. A close that met an open still in the driver disposed the signal that open was about to set, and the open ended in an exception nothing
+catches. The fault is older than the round. With a driver that answers after the close it ends the old code five times in five, on Linux too.
+
+**The mend.**
+
+- **The close waits for nothing.** Whatever the driver hands over afterwards is closed by the worker that asked for it.
+- **One worker at a time is in the driver,** for the whole machine (`MidiMachine`): a surface that finds another inside waits outside and asks again at
+  its next look. Without that, a surface switched off and on under a slow driver left a worker behind at each press.
+- **Who waits says so.** A waiting surface names the surface the driver has not finished with, in place of older words once it has waited a second;
+  the surface in the driver says after a second that it has not been answered; each is in the log once. A refusal while the desk's own last port
+  is still closing says that, and no longer blames another application.
+- **A port of its own.** A link never asks for the port it is itself still closing, and no lamp is sent to a port once its close has begun.
+- **The same shape elsewhere.** A deck conversion, a twin and a wire peer closed as they began no longer report their own ending as a fault. A
+  conversion still waiting its turn when the desk closes is told so; it could be left waiting for good.
+- **The list of inputs** on the Interactive page is read off the desk's thread. It was asked of Windows there every five seconds.
+
+**The proof.** The Devices suite goes from 42 tests to 63, against a driver the tests hold and a clock they turn, one test at a time. Each mend taken
+out fails a test. It passed ten times in ten with six busy loops beside it. Two reviews, one of them of the finished commits, found eight faults in the
+unit itself; all are mended.
+
+**Not done.** No real MIDI surface and no Windows machine has run this; the guard between a lamp and a close is tested through its gate alone. What
+held the runner's driver is not proved (L153), and why a serial start took longer than five seconds in that run is not known: its limit stays at five
+seconds (L155). A driver that never answers one surface keeps the others waiting until the desk is restarted (L151).
+
+### 121.11 The desk's lines turn with their switch, and the Lower thirds page holds the box being typed into (103.12)
+
+**What was found.** Two desk tests were red online on `834014f`. The Lower thirds page's line about the air kept its boot words until the desk's first look
+and then became three lines, and the box being typed into moved 30 pixels; closing EDIT SAFE moved it again, by one line of text at some widths. The
+other test measured real time against a budget of 4 ms, on a runner that was busy: a fault of the test.
+
+**The mend.**
+
+- **In the step that publishes the change** now turn that line, the Remote page's lines (OSC's among them) and the Nodes page's identity and network
+  line. This is the desk's; a node's own window still turns its lines at its once-a-second look (L161).
+- **On the Lower thirds page `TypingHold` holds the box being typed into** while text above it comes, goes or wraps, at the top of the page too, as long
+  as the page has something to scroll. It lets go when the box is left.
+- **The desk's tick reads its budget on a clock that can be given,** and its test turns that clock. It also holds now that what a tick left over runs first
+  at the next. A Stagewatch link test that looked for a saying before the link had said it waits for it.
+
+**The proof.** The page's tests fail with each mend taken out, at two widths and at the top of the page, and passed under six busy loops.
+
+**Not done.** At the very top of the page a box still rises when a line above it goes, and on a page that fits its view it moves either way. The desk's
+other pages do not ask for the hold (L157).
+
+### 121.12 A still desk's test is not the machine's load (103.13)
+
+**What was found.** With other suites running beside it on this bench, `StillDeskTests` was red once: the Eye rebuilt on a desk where nothing moved. The advisor
+averages the processor's use over a minute, and a desk a second old has one or two readings of the machine it runs on. The bench was busy as that desk
+came up and less so a second later, so the row "Patterns' CPU use is high" went inside the counted window. The desk did what it should; the
+test judged the machine.
+
+**The mend,** in the tests alone: the still desk's baseline stands a calm minute behind the desk's own readings, as it already pins the *Desk tick* light. A
+new test takes a desk from a busy machine to an idle one and back the other way; both cases fail without the calm minute.

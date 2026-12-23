@@ -5473,6 +5473,16 @@ copies the processor never sees.
 
 - **A main that was stopped could be taken for one that died (103.9, medium for a planned stop with a standby; older than the round).** The goodbye
   was written after the readers were cancelled, over a link they might have closed. It is now the last line of a link that is still whole.
+- **A MIDI surface closed while its driver was still opening it ended the program (103.11, high; older than the round).** Found by the online Windows run.
+- **MIDI, on the way (103.11, medium and low).** A surface switched off and on under a slow driver left a worker behind at each press. A surface refused
+  because the desk's own last port was still closing blamed another application. While the driver was held a waiting surface kept its older words, the
+  surface in the driver said nothing, and neither was in the log. A link could ask for its own port while that port was still closing, and a lamp could
+  be sent to a port that was closing. The list of inputs was read on the desk's thread every five seconds.
+- **A deck conversion waiting its turn was never told that the desk had closed (103.11, low).** Disposed twice, the converter threw in the unit's first form.
+- **The box being typed into moved under the hand (103.12, medium).** The Lower thirds page's line, the Remote page's lines (OSC's among them) and the Nodes
+  page's identity and network line followed their switch up to a second late, and the first moved the box.
+- **Three tests judged the machine, not the desk (103.12, 103.13).** A poll test measured real time against a budget of milliseconds; a Stagewatch link test read the
+  link's sayings between the record turning live and the link saying so; a still desk's test counted a row that follows the bench's own processor.
 
 ### The round's lesson
 
@@ -5488,14 +5498,16 @@ is of use only where it can be mended and only while it is true: hence whose wor
 
 ### The ledger, and the suites
 
-- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L150. **Closed:** L145 (103.9), L146 (103.8). Open:
-  ninety-four; closed: fifty-six.
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L161. **Closed:** L145 (103.9), L146 (103.8). Open:
+  one hundred and five; closed: fifty-six.
 - Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
 - 103.8: 72 tests more, Core 2,033 and App 1,135: 4,201 listed. Core whole and the classes of App it touches ran on its own tree.
 - On the tree of 103.9, 8 tests more: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts: 4,209, all
   green, the count `--list-tests` gives too. The module's tests were not run again: nothing of it changed.
 - On the tree of 103.10, 105 tests more: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by twelfths: 4,314;
   green, one older test of the twin in its part's second run (PLAN §121.6).
-- **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows; what it found is in PLAN §121.6, and the
-  mends are units of their own.
-- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a planned stop with a standby on two machines (`docs/DRILL.md` 24).
+- With 103.11 to 103.13 in, 32 tests more: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by twelfths: 4,346,
+  the count `--list-tests` gives too; green, one of App's parts after 103.13. The module's 52 are green.
+- **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows. What it found is in PLAN §121.6; the mends are
+  103.11 and 103.12.
+- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a real MIDI surface switched, pulled and closed (§31); a planned stop with a standby on two machines (`docs/DRILL.md` 24).

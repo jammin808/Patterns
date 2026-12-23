@@ -943,6 +943,22 @@ in a script comes up. Write which font drew the Chinese name and whether the kan
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | | | | not read |
 
+## 31. A MIDI surface switched, pulled and closed (round 103)
+
+What the suites cannot say: how a real driver answers when it is hurried. The tests hold a stand-in.
+
+**Set up.** The show laptop, a MIDI surface on USB, in SETUP → Interactive as a MIDI CONTROL SURFACE with one pad learned. Nothing else holds the surface.
+
+**Do.** Switch the surface's device off and on six times quickly. Pull the cable, wait five seconds and put it back. Press the learned pad. Then close
+the desk with the surface open, and start it again.
+
+**Pass.** The desk does not pause and stays up, or closes cleanly. The surface comes back each time and the pad works. While it waits, its status names
+what it waits for. Copy any "took N s in the driver", "has not answered for" or "is waiting for the MIDI driver" line from `patterns.log`.
+
+| Date | Commit | Surface | Off and on, six times | Cable out and in | Pad after | Closed with it open | Lines from the log | Result |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute
