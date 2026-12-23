@@ -5449,7 +5449,8 @@ copies the processor never sees.
   canvas one character after another, from some thirty places.
 - **Figures turned round beside a right-to-left name (103.4, medium).** Found on the way: "1920×1080" read "1080×1920" beside an Arabic screen name.
   A line's direction alone does not mend it; the name has to be held apart.
-- **The same sheet imported twice broke the cues (103.1, high).** Every person had a new id, and GO refused.
+- **The same sheet imported twice broke the cues (103.1, high).** Every person had a new id, and GO refused. Mended by the name, so a name that
+  comes back spelt another way still does it: found when these papers were read against the code, not mended (L146).
 - **A name that does not draw or fit was first seen by the room (103.5, 103.6, medium).**
 - **A finding put on the wrong person (103.6, medium, in the unit's first form).** A design's old words were read as the library person's own, so a
   mended row stayed amber and the band asked for the import again.
@@ -5468,7 +5469,7 @@ is of use only where it can be mended and only while it is true: hence whose wor
 
 ### The ledger, and the suites
 
-- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L145. **Closed:** none. Open: ninety-one;
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L146. **Closed:** none. Open: ninety-two;
   closed: fifty-four.
 - Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
 - Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30).

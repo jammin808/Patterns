@@ -24,7 +24,8 @@ is the Bitfocus Companion module, where its version moved.
   the desk, words past their box at their smallest size, a font that is not installed: said on the cue, in the Super Check's *Names* row, in
   a band on the Lower thirds page that a press follows, on the person's row, under the Font box, in the menus and in STATE's `names`. No GO
   waits or is refused, and nothing is cut.
-- **An imported list keeps its people's ids (103.1).** Importing the same sheet again broke every cue that names somebody.
+- **An imported list keeps its people's ids (103.1).** Importing the same sheet again broke every cue that names somebody. A name spelt
+  another way, one whose lost letters were mended among them, is still a new person to the cues (OPEN L146).
 - **Not reached, said:** the show laptop, a graphics card and a native reader's eye. The Run strip, the Companion module, a node and the
   context to Stagewatch do not carry the names (PLAN §121.6 says why).
 

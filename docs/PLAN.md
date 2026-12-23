@@ -18201,7 +18201,8 @@ Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test sta
 
 The import emptied the library and gave everybody a new id, and a cue stores the person's id: the same sheet imported twice broke every cue that
 names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once. Only the id carries; a
-person taken off the sheet is gone, and the cue that names them is still broken.
+person taken off the sheet is gone, and the cue that names them is still broken. So is the cue of a person whose name is spelt another way: the
+desk's own word on lost letters asks for the import again, and "Dvo?ák" come back as "Dvořák" is a new person (L146).
 
 ### 121.3 One helper, then every script (103.2 to 103.4)
 
@@ -18224,8 +18225,8 @@ person taken off the sheet is gone, and the cue that names them is still broken.
 
 - **One rule, two askers.** `TextFit` fits words to their box; the air draws by it and the check measures by it. The 40 % floor stays, nothing is
   clipped, and no GO waits or is refused.
-- **What is read.** Everybody in the library through the default design; those the cues name; the words each design holds itself; the selected
-  design and the one on air; and the audience's copy while EDIT SAFE is open.
+- **What is read.** Everybody in the library, in the default design, in those the cues name, in the selected one and in the one on air; then the
+  name, role and company each design holds itself; and, while EDIT SAFE is open, those of the audience's copy.
 - **What is said.** Letters no font here draws; letters lost before they reached the desk (the `?` a wrong code page leaves); words past the box
   at their smallest size, with by how much; a font that is not on this machine; a line that could not be laid out.
 - **Off the desk's thread.** A read starts 120 ms after the last edit, on one worker; an overtaken read is never shown. Until an edit has been
@@ -18244,23 +18245,26 @@ person taken off the sheet is gone, and the cue that names them is still broken.
 
 - **Suites** on the tree of 103.6 (Linux): Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133 by parts: 4,129,
   the count `--list-tests` gives too. The module 3.25.0, 52 tests. One App test failed in the first run, the twin's goodbye, and its part passed in
-  the next: a race older than the round, L145. 103.7 moves words only and ran
-  Core's suite, Assistant's, and the tests of the other suites that read the papers and the help.
+  the next: a race older than the round, L145. 103.7 moves words only and ran Core's suite, Assistant's, and the tests of the other suites that
+  read the papers and the help.
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
-  App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100. That is a runner with no graphics card. 103.6
-  and these papers had no Windows run when this was written.
-- **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ. 103.4: 2,224 stills
-  and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software OpenGL.
+  App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
+  That is a runner with no graphics card. 103.6 and these papers had no Windows run when this was written.
+- **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
+  103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
+  OpenGL.
 - **Unicode's own files:** 282,021 cases of its bidirectional test right, every one without an embedding or override code.
 - **Faults put in on purpose, each caught by a test:** 18 in 103.4, 15 in 103.5, 11 in 103.6.
-- **Readers:** the cue's row, the Super Check (SHOW / *Names*: green or amber, never red), the Lower thirds page, the element's Font box, the
-  right-click menus, MENU on the wire, STATE's `names`, the desk's Eye and EYE.
+- **Readers:** the cue's row on the Cues page, the Super Check (SHOW / *Names*: green, amber, or grey while it is not known; never red), the
+  Lower thirds page, the element's Font box, the right-click menus, MENU on the wire, STATE's `names`, the desk's Eye and EYE.
 - **With AI offline:** nothing here needs a key. What the assistant is given of this check is counts, never a list of people. The name on the
   lower third that is on air still goes into an Eye question, as before the round (L144).
-- **Not reached:** the Run strip (a name is mended before doors, not during the show); the Companion module (a deck cannot mend a name; STATE's block
-  is there for a script); a node, which reads no names; the context to Stagewatch. A twin checks its own fonts.
-- **Not done:** a choice of Han forms (L136); right-to-left motion (L137); the play board's Chinese wrapping (L138); a check on messages, tickers,
-  countdown labels and screen names (L139); colour emoji and the rest of L140. No native reader has looked (L142).
+- **Not reached:** the Run strip (a name is mended before doors, not during the show); a cue's own menu and CUE LIST, which carry what stops a
+  GO; the Companion module (a deck cannot mend a name; STATE's block is there for a script); a node, which reads no names; the context to
+  Stagewatch. A twin checks its own fonts.
+- **Not done:** a choice of Han forms (L136); right-to-left motion (L137); the play board's Chinese wrapping (L138); a check on messages,
+  tickers, countdown labels, screen names and a design's own text element (L139); a mended name's place in the cues (L146); colour emoji and the
+  rest of L140. No native reader has looked (L142).
 - **The owner's to say,** with the default taken: a name too long at 40 % stays there and is named; Chinese, Japanese and Korean fonts stay out of
   the exe; Han with nothing to say otherwise takes Simplified forms; no list of names in trouble goes to the off-machine assistant.
 

@@ -27,7 +27,7 @@ fault containment, and settings that can never brick startup.
 - **Every name draws, or the desk says so (round 103)** — a name, a message or a label in Arabic, Hebrew, Hindi or Thai is laid out as it is read,
   with fonts that travel with Patterns; Chinese, Japanese and Korean use the fonts of the machine that draws. Before doors the Lower thirds page,
   the cues and the Super Check's *Names* row name each person whose name lost its letters, has a letter no font here draws or runs out of its box.
-  Importing a speaker list again keeps the cues that name its people.
+  Importing a speaker list again keeps the cues of everybody whose name is spelt as before.
 - **Smoother video and web pages (round 102)** — a video, an NDI source or a web page drawn by the graphics card shows each frame as it
   arrives, where a reused buffer could show an older picture; and a web page keeps the browser's full-rate frames when it moves to the
   next page, where the desk used to fall back to 20 screenshots a second. `--verify-runtime` says the rate this machine's WebView2 gives.
@@ -1804,8 +1804,8 @@ fault containment, and settings that can never brick startup.
   gradient, corners, a border, a shadow, a glow, a chaser running round its edge, and its own
   way in and out: a motion chip (fade, the four slides, pop, wipe, drop, rise, spin) writes
   keyframes you can then edit (offset, opacity, scale, rotation, a wipe, an ease), staggered
-  one after another. Words may be in any script; those too long for their box shrink, to 40 % at
-  the least, and past that the desk names them and cuts nothing.
+  one after another. Words may be in any script. Too long for their box, they shrink to 40 % of
+  their size and no further; a name that still runs past it is not cut, and the page says which.
   Designed once at 1080 lines, it draws on every sink — displays, a joined
   canvas, NDI, the stream, the thumbnails — on the same frame of the master clock, and reacts
   to effect stings like the full-screen studio. Fire it from the Show panel, a cue (Lower third

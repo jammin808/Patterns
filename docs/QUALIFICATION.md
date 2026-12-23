@@ -928,9 +928,10 @@ fail is the refusal's words, or a warning the band reports that CI's run on the 
 What the suites cannot say: which of the show laptop's fonts answer, how the card draws them, and whether the line is right to somebody who
 reads it. The pictures to compare with are `docs/images/line-*.png`.
 
-**Set up.** The show laptop, the TV on its HDMI, the outputs on. `Patterns.exe --verify-runtime --report runtime.txt` first; copy its `Text:` line,
-which names the font that answered for 中. On BUILD → Lower thirds import a list with one person for each script (an Arabic, a Hebrew, a Hindi, a
-Thai, a Chinese, a Japanese in kanji alone and a Korean name), one with a `?` where a letter was, and one of about eighty letters. Read the band.
+**Set up.** The show laptop, the TV on its HDMI, the outputs on. `Patterns.exe --verify-runtime --report runtime.txt` first; copy its `Text:`
+line, which names the font that answered for 中. On BUILD → Lower thirds import a list with one person for each script (an Arabic, a Hebrew, a
+Hindi, a Thai, a Chinese, a Japanese in kanji alone and a Korean name), one with a `?` inside the name, as in "Dvo?ák", and one of about eighty
+letters. Read the band.
 
 **Do.** SHOW each of the first seven in the *Clean* design and read it on the TV, in motion and at rest. Then run the Super Check.
 
