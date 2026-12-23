@@ -2,7 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
 using Patterns.App.Views;
@@ -14,6 +17,7 @@ using Xunit;
 
 namespace Patterns.App.Tests;
 
+/// <summary>The desk under test draws its words in the font the program carries, as <c>Program</c> does: a width a test measures is the product's, never that of a font the machine happens to have.</summary>
 public class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
@@ -21,7 +25,8 @@ public class TestAppBuilder
         {
             UseHeadlessDrawing = false, // real Skia rendering, headless framebuffer
         })
-        .UseSkia();
+        .UseSkia()
+        .WithInterFont();
 }
 
 public class HeadlessUiTests
@@ -30,6 +35,31 @@ public class HeadlessUiTests
     {
         var b = TestApp.Boot(callerFile: file, callerMember: member);
         return (b.Services, b.Vm, b.Window);
+    }
+
+    /// <summary>The desk's words are drawn from the very font file the program carries, whether or not the machine has a font of that name: the face's own header is found in the carried file.</summary>
+    [AvaloniaFact]
+    public void TheDeskUnderTestDrawsInTheFontTheProgramCarries()
+    {
+        var (services, vm, window) = Boot();
+        try
+        {
+            vm.StatusMessage = "Loaded";
+            Dispatcher.UIThread.RunJobs();
+            var status = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "StatusLine");
+            var face = status.TextLayout.TextLines[0].TextRuns.OfType<ShapedTextRun>().First().GlyphRun.GlyphTypeface;
+            Assert.Equal("Inter", face.FamilyName);
+            Assert.True(face.TryGetTable(0x68656164, out var head));                    // 'head', which holds the file's own checksum
+            using var asset = AssetLoader.Open(new Uri("avares://Avalonia.Fonts.Inter/Assets/Inter-Regular.ttf"));
+            using var carried = new MemoryStream();
+            asset.CopyTo(carried);
+            Assert.True(carried.ToArray().AsSpan().IndexOf(head) >= 0, "the desk is drawn in this machine's Inter, not in the program's");
+        }
+        finally
+        {
+            window.Close();
+            services.Shutdown();
+        }
     }
 
     [AvaloniaFact]
