@@ -66,16 +66,28 @@ public sealed class FontBook
 
     /// <summary>
     /// Whether a named family is on this machine. A font manager may answer a name it does not have with another family, so the
-    /// answer counts only under its own name or when the machine lists the name asked for. No name is the built-in face, always here.
+    /// answer counts only under its own name or when the machine lists the name asked for. No name is the built-in face, always here, and so
+    /// is its own name where the machine has no family of it: the air draws the very font asked for. A font manager that throws has not
+    /// got the family for the air either (<see cref="Family"/>), and is asked again.
     /// </summary>
     public bool Has(string family)
     {
         if (string.IsNullOrWhiteSpace(family)) return true;
         if (_here.TryGetValue(family, out var kept)) return kept;
-        using var style = StyleOf((int)SKFontStyleWeight.Normal);
-        var found = _family(family, style);
-        var here = found is not null
-            && (string.Equals(found.FamilyName, family, StringComparison.OrdinalIgnoreCase) || _listed().Contains(family, StringComparer.OrdinalIgnoreCase));
+        var builtIn = string.Equals(family, Typefaces.Regular.FamilyName, StringComparison.OrdinalIgnoreCase);
+        bool here;
+        try
+        {
+            using var style = StyleOf((int)SKFontStyleWeight.Normal);
+            var found = _family(family, style);
+            here = found is null
+                ? builtIn
+                : string.Equals(found.FamilyName, family, StringComparison.OrdinalIgnoreCase) || _listed().Contains(family, StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return builtIn;                                                            // the air draws the built-in face for it: said, and not kept
+        }
         return Keep(_here, family, here, FamiliesKept);
     }
 

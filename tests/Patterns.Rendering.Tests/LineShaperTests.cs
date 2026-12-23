@@ -349,6 +349,24 @@ public class LineShaperTests
     }
 
     [Fact]
+    public void TheBuiltInFaceIsHereByItsOwnNameAndAManagerThatThrowsHasNothing()
+    {
+        var bare = new FontBook((_, _) => null, families: () => Array.Empty<string>());
+        Assert.True(bare.Has("Inter"));                                                            // drawn in the font asked for, carried
+        Assert.True(bare.Has("inter"));
+        Assert.Equal("Inter", bare.Family("Inter", bold: false).FamilyName);
+        Assert.False(bare.Has("Inter Tight"));
+        var substitutes = new FontBook((_, _) => Chinese, families: () => Array.Empty<string>());
+        Assert.False(substitutes.Has("Inter"));                                                    // the air draws the substitute then
+        var asks = 0;
+        var broken = new FontBook((_, _) => { asks++; throw new InvalidOperationException("fell over"); });
+        Assert.False(broken.Has("Gotham"));
+        Assert.True(broken.Has("Inter"));
+        Assert.False(broken.Has("Gotham"));
+        Assert.Equal(3, asks);
+    }
+
+    [Fact]
     public void AFamilyTheMachineDoesNotAnswerIsTheBuiltInFace()
     {
         var asks = 0;

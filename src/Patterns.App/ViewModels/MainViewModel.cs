@@ -403,6 +403,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
             RefreshTakeScope();
         };
         Cues = new CueEditor(_services, message => StatusMessage = message);
+        _services.Names.Changed += OnNamesRead;
         Cues.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CueEditor.SelectedCue)) RefreshPopOut();   // the settings column follows the selected cue

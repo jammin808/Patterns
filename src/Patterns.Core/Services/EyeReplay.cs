@@ -295,7 +295,7 @@ public static class EyeReplay
         }
         // The record holds lights, not information: a relit thing's mark is its replayed light's (EyeNode.Mark derives it), never
         // the i it wore now, so no mark of now is left on a picture of then.
-        return n with { Light = light, Sub = sub, Words = words, Info = false };
+        return n with { Light = light, Sub = sub, Words = words, AskedWords = words, Info = false };
     }
 
     private static long Rose(long now, long? before) => before is { } b ? Math.Max(0, now - b) : now;

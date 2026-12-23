@@ -255,9 +255,7 @@ public static class LowerThirdRenderer
         // frame the lower third is on air, and a name has no date in it.
         return e.TextKind switch
         {
-            LowerThirdTextKind.Name => d.PersonName,
-            LowerThirdTextKind.Role => d.PersonRole,
-            LowerThirdTextKind.Company => d.Company.Length > 0 ? d.Company : brandCompany,
+            LowerThirdTextKind.Name or LowerThirdTextKind.Role or LowerThirdTextKind.Company => LowerThirdWords.Of(e.TextKind, d.PersonName, d.PersonRole, d.Company, brandCompany),
             LowerThirdTextKind.Date => DateOf(d, now),
             LowerThirdTextKind.Time => TimeOf(d, now),
             LowerThirdTextKind.DateAndTime => $"{DateOf(d, now)} · {TimeOf(d, now)}",
@@ -455,17 +453,7 @@ public static class LowerThirdRenderer
         var pc = f.Paints;
         var family = e.FontFamily.Length > 0 ? e.FontFamily : f.Snapshot.State.Brand.FontFamily;
         var font = pc.FontFor(family, e.Bold);
-        var size = (float)e.FontSizePx;
-        font.Size = size;
-        var padX = MathF.Min(rect.Width * 0.1f, size * 0.35f);
-        var avail = MathF.Max(1, rect.Width - 2 * padX);
-        var line = pc.Line(text, font);
-        if (e.Shrink && line.Width > avail)
-        {
-            size = MathF.Max(size * 0.4f, size * avail / line.Width);
-            font.Size = size;
-            line = pc.Line(text, font);
-        }
+        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)e.FontSizePx, rect.Width, e.Shrink, e.Align);
         var m = font.Metrics;
         var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
         float x;

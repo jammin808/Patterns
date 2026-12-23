@@ -93,7 +93,7 @@ public static class EyeMenus
             });
         }
 
-        var facts = string.Join("; ", n.Words);
+        var facts = string.Join("; ", n.AskedWords);                                                   // the question leaves this machine
         var linkedWords = string.Join(", ", g.Neighbours(n.Id).Select(id => g.Find(id)).Where(c => c is not null).Select(c => $"{c!.Label} ({EyeGraph.Light(c.Light)})"));
         var ask = new List<MenuEntry>
         {

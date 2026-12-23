@@ -113,6 +113,16 @@ public sealed partial class MainViewModel
         ? $"{d.Name} — {d.Elements.Count} element{(d.Elements.Count == 1 ? "" : "s")}{(d.IsOnAir ? " · ON AIR" : d.IsInPreview ? " · IN PREVIEW" : "")}"
         : "no design selected";
 
+    private bool _namesFaulted;
+
+    /// <summary>A read of the names has finished: what it found, or no longer finds, reaches the cues' rows without waiting for an edit. Two clean reads say nothing new.</summary>
+    private void OnNamesRead()
+    {
+        var faulted = _services.Names.Report is { Findings.Count: > 0 };
+        if (faulted || _namesFaulted) Cues.Recheck();
+        _namesFaulted = faulted;
+    }
+
     public LowerThirdDesign? SelectedLowerThird
     {
         get => _selectedLowerThird;
@@ -122,6 +132,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _selectedLowerThird, value)) return;
             if (old is not null) old.PropertyChanged -= OnSelectedLowerThirdChanged;
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
+            _services.Names.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
             PreviewTimeMs = value?.InMs ?? 0;
             Raise(nameof(HasLowerThird));

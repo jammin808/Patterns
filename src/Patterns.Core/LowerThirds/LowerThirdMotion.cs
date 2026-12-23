@@ -175,6 +175,16 @@ public static class LowerThirdClock
         return Math.Max(0, at.ShownAt + design.InMs / 1000.0 + hold / 1000.0 - now);
     }
 
+    /// <summary>When the last of the design on screen will be gone, by its hold or by a hide already given; null when nothing is on or it stays until hidden.</summary>
+    public static DateTime? GoneAt(LowerThirdsConfig cfg, DateTime utcNow)
+    {
+        if (cfg.Active is not { } design || Instants(cfg) is not { } at || !IsLive(cfg, utcNow)) return null;
+        var hold = HoldMsOf(design, cfg.RunHoldMs);
+        double? leaves = hold > 0 ? at.ShownAt + (design.InMs + hold) / 1000.0 : null;
+        if (at.HiddenAt is { } hidden && hidden >= at.ShownAt && !(leaves < hidden)) leaves = hidden;
+        return leaves is { } from ? ShowClock.UtcAt(from + design.OutMs / 1000.0) : null;
+    }
+
     /// <summary>The pose of one element at this timing, its stagger applied.</summary>
     public static ElementPose PoseOf(LowerThirdElement e, LowerThirdDesign d, in LowerThirdTiming timing)
     {

@@ -39,6 +39,14 @@ public sealed class CueValidationContext
     /// held address is left alone.
     /// </summary>
     public Func<string, WebPassResolution>? ResolveHeld { get; init; }
+
+    /// <summary>
+    /// What is wrong with a name on this machine, by the design's id and the person's ("" for the design's own words):
+    /// the desk's last read of the names, looked up and never measured here. "" is nothing wrong; null means "this build
+    /// cannot tell". Asked only while a whole list is checked: GO's own check of one cue never waits for it, and a name
+    /// that does not draw never stops a GO.
+    /// </summary>
+    public Func<string, string, string>? NameTrouble { get; init; }
 }
 
 /// <summary>The result of validating one list.</summary>
@@ -52,6 +60,8 @@ public sealed class CueValidationReport
     /// <summary>Cue id → the first soft note.</summary>
     public Dictionary<string, string> Warnings { get; } = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, List<string>> _soft = new(StringComparer.Ordinal);
+
     /// <summary>List-level notes: numbering that repeats or runs backwards.</summary>
     public List<string> StackNotes { get; } = new();
 
@@ -59,13 +69,22 @@ public sealed class CueValidationReport
 
     public string? ReasonFor(string cueId) => Broken.TryGetValue(cueId, out var r) ? r : null;
 
+    /// <summary>Every soft note of a cue, in the order found; "" with none. <see cref="Warnings"/> holds the first alone, and a missing photo must not hide a name that does not draw. One look-up: the desk asks it for every row of a list.</summary>
+    public string SoftFor(string cueId) => _soft.TryGetValue(cueId, out var notes) ? string.Join("  ", notes) : "";
+
     public int BrokenCount => Broken.Count;
 
     internal void Add(CueIssue issue)
     {
         Issues.Add(issue);
-        if (issue.Severity == IssueSeverity.Hard) Broken.TryAdd(issue.CueId, issue.Text);
-        else Warnings.TryAdd(issue.CueId, issue.Text);
+        if (issue.Severity == IssueSeverity.Hard)
+        {
+            Broken.TryAdd(issue.CueId, issue.Text);
+            return;
+        }
+        Warnings.TryAdd(issue.CueId, issue.Text);
+        if (!_soft.TryGetValue(issue.CueId, out var notes)) _soft[issue.CueId] = notes = new List<string>(1);
+        notes.Add(issue.Text);
     }
 }
 
@@ -103,6 +122,11 @@ public static class CueValidator
     {
         void Hard(string text) => report.Add(new CueIssue(cue.Id, IssueSeverity.Hard, text));
         void Soft(string text) => report.Add(new CueIssue(cue.Id, IssueSeverity.Soft, text));
+        void SoftName(string where, string designId, string personId)
+        {
+            if (!simulate || ctx.NameTrouble is not { } trouble) return;
+            if (trouble(designId, personId) is { Length: > 0 } words) Soft($"{where}: {words}");
+        }
 
         if (cue.PlannedStart.Length > 0 && CueTiming.ParseClock(cue.PlannedStart) is null)
         {
@@ -478,7 +502,15 @@ public static class CueValidator
                     {
                         var who = state.LowerThirds.FindEntry(a.Value);
                         if (who is null) Hard($"{where}: '{a.Value}' is not in the lower-thirds library — a wrong name must never reach the screen.");
-                        else if (who.Photo.Length > 0 && !ctx.FileExists(who.Photo)) Soft($"{where}: {who.Name}'s photo '{who.Photo}' is missing — the design's picture stays.");
+                        else
+                        {
+                            if (who.Photo.Length > 0 && !ctx.FileExists(who.Photo)) Soft($"{where}: {who.Name}'s photo '{who.Photo}' is missing — the design's picture stays.");
+                            if (design is not null) SoftName(where, design.Id, who.Id);
+                        }
+                    }
+                    else if (design is not null)
+                    {
+                        SoftName(where, design.Id, "");
                     }
                     break;
                 }
@@ -488,6 +520,7 @@ public static class CueValidator
                     // Round 73: the timed forms name a design and a number of seconds (or STAY).
                     var design = a.Target.Length == 0 ? state.LowerThirds.DefaultDesign : state.LowerThirds.Find(a.Target);
                     if (design is null) Hard(a.Target.Length == 0 ? $"{where}: no lower third design in the show." : $"{where}: lower third '{a.Target}' not found.");
+                    else SoftName(where, design.Id, "");
                     if (!LowerThirds.LowerThirdHolds.TryParse(a.Value, out _)) Hard($"{where}: '{a.Value}' is not a number of seconds (or STAY).");
                     break;
                 }

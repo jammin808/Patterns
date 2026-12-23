@@ -728,6 +728,8 @@ public sealed class SystemMetricsService : IDisposable
             VideoNote = Patterns.Rendering.Media.VideoService.AvailabilityNote,
             PrivatePages = privatePages,
             PassBookProblem = _services.WebPasses.Frozen,
+            Names = _services.Names.Report,
+            NamesStanding = _services.Names.Standing,
             Advice = Suggestions,
         };
     }
