@@ -15,11 +15,20 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
+    <!-- The shaper's package brings its Windows and macOS natives only. -->
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.1" />
     <ProjectReference Include="..\..\src\Patterns.Core\Patterns.Core.csproj" />
     <ProjectReference Include="..\..\src\Patterns.Rendering\Patterns.Rendering.csproj" />
     <ProjectReference Include="..\..\src\Patterns.Ndi\Patterns.Ndi.csproj" />
     <ProjectReference Include="..\..\src\Patterns.Arcade\Patterns.Arcade.csproj" />
     <ProjectReference Include="..\..\src\Patterns.Audio\Patterns.Audio.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The text tests' own files, each with its licence beside it: none of them ships. -->
+    <EmbeddedResource Include="Assets\NotoSansSC-Test.otf" LogicalName="NotoSansSC-Test.otf" />
+    <EmbeddedResource Include="Assets\BidiCharacterTest-Sample.txt" LogicalName="BidiCharacterTest-Sample.txt" />
+    <EmbeddedResource Include="Assets\LaidLines.txt" LogicalName="LaidLines.txt" />
   </ItemGroup>
 
 </Project>

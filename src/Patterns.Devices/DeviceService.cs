@@ -217,6 +217,9 @@ public sealed class DeviceService : IDisposable
     /// <summary>Tests stand in for the wires: a device → a link, or null to leave it unopened.</summary>
     public Func<DeviceConfig, IDeviceLink?>? LinkFactory { get; set; }
 
+    /// <summary>The clock a box's answer is timed by: the system's, or a test's own.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>Every receipt as it lands, on the UI thread — the journal's and the page's.</summary>
     public event Action<DeviceReceipt>? Receipt;
 
@@ -705,7 +708,7 @@ public sealed class DeviceService : IDisposable
                 Observe(pending);
             }
             // Else the box answers on its own time: the session reads the reply in Handle, and the timeout is the fence.
-            await Task.Delay(timeout);
+            await Task.Delay(timeout, Time);
             if (pending.Open.Session.KeysEveryAnswer)
             {
                 // A session that keys its answers may still hold a step of this line (a Pixera look-up): it is let go on the desk's
@@ -1267,7 +1270,8 @@ public sealed class SerialDeviceLink : IDeviceLink, IConnectionLink
     public void Start()
     {
         if (_disposed || Interlocked.Exchange(ref _started, 1) != 0) return;
-        _ = Task.Run(LoopAsync, _cts.Token);
+        var ct = _cts.Token;   // read here, on the closer's own thread: a closed source gives no token, and the loop may begin after the close
+        _ = Task.Run(() => LoopAsync(ct), ct);
     }
 
     public string Status => _status;
@@ -1310,9 +1314,8 @@ public sealed class SerialDeviceLink : IDeviceLink, IConnectionLink
         }
     }
 
-    private async Task LoopAsync()
+    private async Task LoopAsync(CancellationToken ct)
     {
-        var ct = _cts.Token;
         while (!ct.IsCancellationRequested)
         {
             SerialPort? serial = null;
@@ -1434,7 +1437,8 @@ public sealed class TcpDeviceLink : IDeviceLink, IConnectionLink
     public void Start()
     {
         if (_disposed || Interlocked.Exchange(ref _started, 1) != 0) return;
-        _ = Task.Run(LoopAsync, _cts.Token);
+        var ct = _cts.Token;   // read here, on the closer's own thread: a closed source gives no token, and the loop may begin after the close
+        _ = Task.Run(() => LoopAsync(ct), ct);
     }
 
     public string Status => _status;
@@ -1477,9 +1481,8 @@ public sealed class TcpDeviceLink : IDeviceLink, IConnectionLink
 
     public Task<LinkDelivery> DeliverAsync(byte[] frame) => Task.FromResult(Deliver(frame));
 
-    private async Task LoopAsync()
+    private async Task LoopAsync(CancellationToken ct)
     {
-        var ct = _cts.Token;
         while (!ct.IsCancellationRequested)
         {
             TcpClient? client = null;
@@ -1510,8 +1513,11 @@ public sealed class TcpDeviceLink : IDeviceLink, IConnectionLink
                 }
                 _status = "closed by the device — reconnecting";
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            catch (Exception ex)
             {
+                // Dispose cancels and then closes the stream under the read, which may throw for either: that is the closing, not a
+                // fault, and it never leaves the loop as one.
+                if (ct.IsCancellationRequested) break;
                 _status = $"closed: {ex.Message} — reconnecting";
             }
             finally
@@ -1583,7 +1589,8 @@ public sealed class UdpDeviceLink : IDeviceLink
     public void Start()
     {
         if (_disposed || Interlocked.Exchange(ref _started, 1) != 0) return;
-        _ = Task.Run(ReceiveAsync, _cts.Token);
+        var ct = _cts.Token;   // read here, on the closer's own thread: a closed source gives no token, and the loop may begin after the close
+        _ = Task.Run(() => ReceiveAsync(ct), ct);
     }
 
     public string Status => _status;
@@ -1618,9 +1625,8 @@ public sealed class UdpDeviceLink : IDeviceLink
         return Task.FromResult(ReferenceEquals(before, _status) || !_status.StartsWith("send failed", StringComparison.Ordinal) ? LinkDelivery.SentOnly : LinkDelivery.Failed(_status));
     }
 
-    private async Task ReceiveAsync()
+    private async Task ReceiveAsync(CancellationToken ct)
     {
-        var ct = _cts.Token;
         var buffer = new StringBuilder();
         while (!ct.IsCancellationRequested)
         {
@@ -1638,8 +1644,9 @@ public sealed class UdpDeviceLink : IDeviceLink
             {
                 break;
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            catch (Exception ex)
             {
+                if (ct.IsCancellationRequested) break;   // the socket closed under the receive: the closing, not a fault
                 _status = $"receive issue: {ex.Message}";
                 try
                 {

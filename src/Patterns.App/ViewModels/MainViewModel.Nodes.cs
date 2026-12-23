@@ -177,6 +177,12 @@ public sealed partial class MainViewModel
         LinkBoxes.Look();
         AppKeys.Look();                                                            // a key enrolled, used, revoked or seen in clear since the last tick
         AppLinks.Look();                                                           // a link that stood, ended or was refused since the last tick
+        SayNodesLines();
+    }
+
+    /// <summary>The Nodes page's lines, raised together when a word of them moved: on the tick, and as a switch that turns them moves.</summary>
+    private void SayNodesLines()
+    {
         var link = _services.Kernel.Stagewatch;
         var (trust, trustName) = (link.TrustFingerprint, link.TrustName);
         var (bind, bindName) = (link.KeyBindTarget, link.KeyBindName);

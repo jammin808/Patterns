@@ -1,12 +1,16 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Patterns.Core.Services;
+using Patterns.Rendering;
 using SkiaSharp;
 
 namespace Patterns.App.Services;
 
 /// <summary>
 /// <c>Patterns.exe --verify-runtime</c> (round 64): the built exe proves its own runtime without
-/// opening a window — Skia draws and reads a pixel back, libVLC loads and a LibVLC instance is
+/// opening a window — Skia draws and reads a pixel back, the shaper and the fonts that travel lay a
+/// line out in each script they carry, libVLC loads and a LibVLC instance is
 /// made from the folder beside the exe (or the machine's), the audio endpoints enumerate on
 /// Windows, and the modules report what this process loaded. Round 89 (L26): on Windows the web
 /// path too — a browser made as a page source makes one opens a page, its document script speaks
@@ -46,6 +50,19 @@ public static class RuntimeCheck
         {
             ok = false;
             lines.Add($"Skia: FAILED — {ex.GetType().Name}: {ex.Message}");
+        }
+
+        try
+        {
+            var book = new FontBook();                                                               // its own, so the look-up it times is a first one
+            var (drawn, words) = TextWords((text, asked) => LineShaper.Lay(text, asked, book));
+            if (!drawn) ok = false;
+            lines.Add(words);
+        }
+        catch (Exception ex)
+        {
+            ok = false;
+            lines.Add($"Text: FAILED — {ex.GetType().Name}: {ex.Message}");
         }
 
         try
@@ -122,6 +139,38 @@ public static class RuntimeCheck
 #pragma warning restore RS0030
         return ok ? 0 : 1;
     }
+
+    /// <summary>The scripts whose fonts travel with the app, each with a word that only a shaper draws right.</summary>
+    private static readonly (string Script, string Word)[] CarriedScripts = { ("Arabic", "محمد"), ("Hebrew", "דוד"), ("Devanagari", "प्रिया"), ("Thai", "น้ำ") };
+
+    /// <summary>
+    /// What this machine makes of a text that is not plain, asked through <paramref name="lay"/>. A carried script has to be laid
+    /// out in its own carried face, in the weight a plain line takes and in the one a bold name takes: another font standing in for
+    /// one that did not travel would hide the loss here and not on the next machine. Chinese is the machine's own, so a machine without it is told and is no failure.
+    /// </summary>
+    public static (bool Ok, string Words) TextWords(Func<string, SKTypeface, LineLayout> lay)
+    {
+        var weights = new[] { (Name: "Regular", Asked: Typefaces.Regular), (Name: "SemiBold", Asked: Typefaces.SemiBold) };   // read here, where a Skia that does not load is caught
+        var lost = (from s in CarriedScripts
+                    from w in weights
+                    where !IsLaidIn(lay(s.Word, w.Asked), $"Noto Sans {s.Script}", w.Asked.FontWeight)
+                    select $"{s.Script} {w.Name}").ToList();
+        var asked = Stopwatch.GetTimestamp();
+        var chinese = lay("中", Typefaces.Regular);
+        var ms = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
+        var ok = lost.Count == 0 && !chinese.Failed;
+        var carried = lost.Count == 0
+            ? "Arabic, Hebrew, Devanagari and Thai laid out"
+            : $"{string.Join(", ", lost)} not laid out in the font that travels";
+        var han = chinese.Failed ? "中: could not be laid out"
+            : chinese.Missing.Length > 0 ? "中: no font here"
+            : string.Create(CultureInfo.InvariantCulture, $"中 by '{chinese.Runs[0].Face.FamilyName}' in {ms:0} ms");
+        return (ok, $"Text: {(ok ? "ok" : "FAILED")} — {carried}; {han}");
+    }
+
+    private static bool IsLaidIn(LineLayout line, string family, int weight)
+        => !line.Failed && line.Missing.Length == 0 && line.Runs.Count > 0
+           && line.Runs.All(r => r.Face.FamilyName.StartsWith(family, StringComparison.Ordinal) && r.Face.FontWeight == weight);
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static string AudioEndpoints()

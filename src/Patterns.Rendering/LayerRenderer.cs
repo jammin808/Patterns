@@ -120,7 +120,7 @@ public static class LayerRenderer
             c.DrawRoundRect(rect, corner, corner, frame);
             var font = pc.FontRegular;
             font.Size = Math.Clamp(rect.Height * 0.12f, 10, 28);
-            DrawUtil.TextCentered(c, $"{name} — {Status(l)}", rect.MidX, rect.MidY, font, pc.Text(new SKColor(0x8A, 0x93, 0xA3)));
+            DrawUtil.TextCentered(c, pc, $"{PlainText.Apart(name)} — {Status(l)}", rect.MidX, rect.MidY, font, pc.Text(new SKColor(0x8A, 0x93, 0xA3)));
         }
 
         if (l.BorderPx > 0)

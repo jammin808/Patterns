@@ -43,7 +43,8 @@ public sealed class WirePeer : IDisposable
     {
         _stream = stream;
         _owner = owner;
-        _ = Task.Run(() => WriteLoop(_cts.Token), _cts.Token);
+        var ct = _cts.Token;   // read here: the peer may be closed, its source disposed, before the writer has begun
+        _ = Task.Run(() => WriteLoop(ct), ct);
     }
 
     /// <summary>ADR-016: the connection came from this machine — set once, when it is accepted.</summary>

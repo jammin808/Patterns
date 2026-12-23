@@ -22,7 +22,7 @@ public sealed partial class TwinService
     /// </summary>
     private void SendMyEdits(HashSet<string>? dirty)
     {
-        if (_stream is null || _phase != TwinPhase.InStep) return;
+        if (_link is null || _phase != TwinPhase.InStep) return;
         var sections = dirty is null ? TwinSync.CallerSections : TwinSync.CallerSections.Where(dirty.Contains).ToList();
         foreach (var section in sections)
         {
@@ -58,7 +58,7 @@ public sealed partial class TwinService
     public ActionResult OfferPlan()
     {
         if (_kernel.Profile != NodeKind.Caller) return ActionResult.Refused("Only a caller node offers a plan.");
-        if (_stream is null) return ActionResult.Refused("Not linked to a desk.");
+        if (_link is null) return ActionResult.Refused("Not linked to a desk.");
         var json = CuePlan.Json(_kernel.State);
         var ok = TryWriteToMain(TwinMessage.Format(TwinWord.Plan, json));
         _planOffered = true;
@@ -379,7 +379,7 @@ public sealed partial class TwinService
     /// <summary>A node: its own context to the desk every five seconds while in step (the desk's Eye draws it).</summary>
     private void SendMyContext()
     {
-        if (!IsFollowerNode || _phase != TwinPhase.InStep || _stream is null || ShowClock.Seconds - _contextSentAt < 5) return;
+        if (!IsFollowerNode || _phase != TwinPhase.InStep || _link is null || ShowClock.Seconds - _contextSentAt < 5) return;
         _contextSentAt = ShowClock.Seconds;
         string? json;
         try

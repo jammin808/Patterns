@@ -21,6 +21,18 @@ public class DeskPollTests
 
     public DeskPollTests(ITestOutputHelper output) => _out = output;
 
+    /// <summary>A clock that moves only by what is spent on it.</summary>
+    private sealed class SaidTime : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Spend(double ms) => _ticks += TimeSpan.FromMilliseconds(ms).Ticks;
+    }
+
     /// <summary>A show of a size a corporate desk carries: looks, stingers, a stack of cues, break music, a playlist.</summary>
     internal static void FillShow(TestApp.Booted b)
     {
@@ -113,6 +125,9 @@ public class DeskPollTests
             var lanes = vm.PollLanes;
             lanes.BudgetMs = TickScheduler.HousekeepingBudgetMs;                                        // the desk's real budget, not the harness's
             Assert.Equal(TickScheduler.HousekeepingBudgetMs, new TickScheduler().BudgetMs);
+            Assert.Same(TimeProvider.System, lanes.Time);                                               // the desk's costs are the machine's own
+            var clock = new SaidTime();
+            lanes.Time = clock;                                                                         // here each area costs what the test says, however busy the machine is
             Assert.Equal(new[] { "tallies", "health", "screens", "run", "install", "sweep", "cues", "clock" }, lanes.Critical.Select(a => a.Name));
             Assert.Contains("devices", lanes.Steady.Select(a => a.Name));
             var housekeeping = lanes.Housekeeping.Select(a => a.Name).ToList();
@@ -120,29 +135,48 @@ public class DeskPollTests
 
             // Every housekeeping area costs more than the whole lane's budget: one fits a tick, the
             // rest are carried and run first next tick — over a round each ran once, none starved,
-            // and the critical and steady lanes ran every tick regardless.
+            // and the critical and steady lanes ran every tick regardless, their own cost not the budget's.
             var carriedBefore = b.Services.DeskTick.Carried;
             var seen = new List<string>();
             vm.PollAreaProbe = area =>
             {
                 seen.Add(area);
-                if (housekeeping.Contains(area)) Thread.Sleep((int)TickScheduler.HousekeepingBudgetMs + 1);
+                clock.Spend(TickScheduler.HousekeepingBudgetMs + 1);
             };
             for (var i = 0; i < housekeeping.Count; i++) vm.PollNow();
             foreach (var name in housekeeping) Assert.Equal(1, seen.Count(a => a == name));
             Assert.Equal(housekeeping.Count, seen.Count(a => a == "cues"));
             Assert.Equal(housekeeping.Count, seen.Count(a => a == "devices"));
             Assert.Equal((housekeeping.Count - 1) * housekeeping.Count, b.Services.DeskTick.Carried - carriedBefore);
+            Assert.Equal(TickScheduler.HousekeepingBudgetMs + 1, b.Services.DeskTick.LastHousekeepingMs, 6);   // one area a tick, and the other lanes' cost none of it
             Assert.True(b.Services.DeskTick.HousekeepingP95Ms >= TickScheduler.HousekeepingBudgetMs);
             Assert.Contains("housekeeping p95", vm.DeskTickText);
             Assert.Contains("carried to the next tick", vm.DeskTickText);
 
-            // Headroom again: the carried areas run first and the whole lane fits one tick.
+            // A tick that fits two areas and no more: the rest are the next tick's first, in the order they were left in — not
+            // the lane's own turn, which would begin with the second of the two again.
+            var turn = lanes.HousekeepingOrder().Select(a => a.Name).ToList();
             seen.Clear();
-            vm.PollAreaProbe = seen.Add;
+            vm.PollAreaProbe = area =>
+            {
+                seen.Add(area);
+                clock.Spend(TickScheduler.HousekeepingBudgetMs * 0.6);
+            };
+            vm.PollNow();
+            Assert.Equal(turn.Take(2), seen.Where(housekeeping.Contains));
+
+            // Headroom again: the whole lane costs less than its budget and fits one tick, the carried areas first.
+            seen.Clear();
+            vm.PollAreaProbe = area =>
+            {
+                seen.Add(area);
+                clock.Spend(TickScheduler.HousekeepingBudgetMs / (housekeeping.Count + 1));
+            };
             var carried = b.Services.DeskTick.Carried;
             vm.PollNow();
-            foreach (var name in housekeeping) Assert.Equal(1, seen.Count(a => a == name));
+            var ran = seen.Where(housekeeping.Contains).ToList();
+            Assert.Equal(turn.Skip(2), ran.Take(turn.Count - 2));
+            Assert.Equal(housekeeping.Order(StringComparer.Ordinal), ran.Order(StringComparer.Ordinal));
             Assert.Equal(carried, b.Services.DeskTick.Carried);
             Assert.StartsWith("Pages:", vm.PagesText);                                              // the pages line, made when a page was built
             Assert.Contains(" built", vm.PagesText);

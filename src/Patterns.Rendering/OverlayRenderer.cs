@@ -95,12 +95,12 @@ public static class OverlayRenderer
         var (wordBlob, wordW) = pc.SpacedWord(BadgeLetters, word, spacing);
         var small = pc.FontFor(null, bold: false);
         small.Size = h * 0.19f;
-        var lineW = line.Length > 0 ? small.MeasureText(line) : 0;
+        var said = pc.Line(line, small);
 
         var pad = h * 0.16f;
         var icon = h - pad * 2;
         var gap = h * 0.2f;
-        var boxW = pad + icon + gap + Math.Max(wordW, lineW) + pad * 1.5f;
+        var boxW = pad + icon + gap + Math.Max(wordW, said.Width) + pad * 1.5f;
         var margin = OverlayPlace.MarginFor(f.Canvas);
         var rect = DrawUtil.Anchored(f.Canvas, boxW, h, o.Anchor, margin, o.OffsetXPct, o.OffsetYPct);
         Hit(in f, HitKind.Badge, rect);
@@ -122,7 +122,7 @@ public static class OverlayRenderer
             var ruleY = wordBaseline + h * 0.07f;
             var ruleH = Math.Max(1f, h * 0.03f);
             c.DrawRoundRect(SKRect.Create(x, ruleY, wordW, ruleH), ruleH / 2, ruleH / 2, pc.FillAA(BadgeMagenta.WithAlpha(Alpha(0.95f, alpha))));
-            c.DrawText(pc.TextBlob(line, small), x, rect.Bottom - pad - small.Size * 0.22f, pc.Text(BadgeMist.WithAlpha(Alpha(0.92f, alpha))));
+            pc.DrawLine(c, said, x, rect.Bottom - pad - small.Size * 0.22f, SKTextAlign.Left, pc.Text(BadgeMist.WithAlpha(Alpha(0.92f, alpha))));
         }
         else
         {
@@ -271,7 +271,7 @@ public static class OverlayRenderer
         var textColor = f.Color(o.TextColor, f.Palette.Text).WithAlpha(alpha);
 
         var head = o.ShowPlace && settings.Place.Length > 0 ? settings.Place : "";
-        if (card is not null && o.View != WeatherView.Now) head = head.Length > 0 ? $"{head} · {card.Title}" : card.Title;
+        if (card is not null && o.View != WeatherView.Now) head = head.Length > 0 ? $"{PlainText.Apart(head)} · {card.Title}" : card.Title;
         var figure = card?.Figure ?? "—";
         var detail = !o.ShowDetail ? ""
             : card is not null ? card.Detail
@@ -298,9 +298,9 @@ public static class OverlayRenderer
         bold.Size = s;
         var figureW = bold.MeasureText(figure);
         regular.Size = headSize;
-        var headW = head.Length > 0 ? regular.MeasureText(head) : 0;
+        var headW = pc.Line(head, regular).Width;
         regular.Size = detailSize;
-        var detailW = detail.Length > 0 ? regular.MeasureText(detail) : 0;
+        var detailW = pc.Line(detail, regular).Width;
         regular.Size = creditSize;
         var creditW = credit.Length > 0 ? regular.MeasureText(credit) : 0;
         var column = Math.Max(markGlyph, s * 0.9f) + s * 0.2f;
@@ -326,7 +326,7 @@ public static class OverlayRenderer
         if (head.Length > 0)
         {
             regular.Size = headSize;
-            DrawUtil.TextLeft(c, head, x, y + headSize, regular, pc.Text(textColor.WithAlpha((byte)(alpha * 0.82))));
+            DrawUtil.TextLeft(c, pc, head, x, y + headSize, regular, pc.Text(textColor.WithAlpha((byte)(alpha * 0.82))));
             y += headSize * 1.3f;
         }
 
@@ -340,7 +340,7 @@ public static class OverlayRenderer
         {
             y += rowGap;
             regular.Size = detailSize;
-            DrawUtil.TextLeft(c, detail, x, y + detailSize, regular, pc.Text(textColor.WithAlpha((byte)(alpha * 0.88))));
+            DrawUtil.TextLeft(c, pc, detail, x, y + detailSize, regular, pc.Text(textColor.WithAlpha((byte)(alpha * 0.88))));
             y += detailSize * 1.3f;
         }
 
@@ -390,7 +390,7 @@ public static class OverlayRenderer
         var size = (float)(f.H * cd.SizePct / 100);
         var font = pc.FontFor(brandFamily, bold: true);
         font.Size = size;
-        var mainW = showMessage ? font.MeasureText(digits) : DrawUtil.MeasureFixedDigits(digits, font);
+        var mainW = showMessage ? pc.Line(digits, font).Width : DrawUtil.MeasureFixedDigits(digits, font);
 
         var labelSize = size * 0.24f;
         var label = cd.Label?.Trim() ?? "";
@@ -399,7 +399,7 @@ public static class OverlayRenderer
         {
             var lf = pc.FontFor(brandFamily, bold: false);
             lf.Size = labelSize;
-            labelW = lf.MeasureText(label);
+            labelW = pc.Line(label, lf).Width;
         }
 
         var padX = size * 0.45f;
@@ -419,7 +419,7 @@ public static class OverlayRenderer
         {
             var lf = pc.FontFor(brandFamily, bold: false);
             lf.Size = labelSize;
-            DrawUtil.TextCentered(c, label, rect.MidX, y + labelSize * 0.6f, lf, pc.Text(f.Palette.Accent));
+            DrawUtil.TextCentered(c, pc, label, rect.MidX, y + labelSize * 0.6f, lf, pc.Text(f.Palette.Accent));
             y += labelSize * 1.7f;
         }
 
@@ -428,7 +428,7 @@ public static class OverlayRenderer
         var digitsColor = over ? f.Palette.Accent : urgent ? new SKColor(0xFF, 0x64, 0x50) : baseDigits;
         if (showMessage)
         {
-            DrawUtil.TextCentered(c, digits, rect.MidX, y + size / 2, font, pc.Text(digitsColor));
+            DrawUtil.TextCentered(c, pc, digits, rect.MidX, y + size / 2, font, pc.Text(digitsColor));
         }
         else
         {
@@ -459,7 +459,8 @@ public static class OverlayRenderer
         font.Size = size;
         // A live feed replaces the static text when configured and delivering.
         var text = o.UseFeed && f.Snapshot.FeedText.Length > 0 ? f.Snapshot.FeedText : o.Text;
-        var textW = f.Sink.Ticker.MeasuredWidth(text, font, family);
+        var words = pc.Line(text, font);
+        var textW = words.Width;
         var messageColor = f.Color(o.TextColor, f.Palette.Text);
         var peak = (byte)Math.Clamp(o.BackgroundStrength * 255, 0, 255);
 
@@ -488,7 +489,7 @@ public static class OverlayRenderer
             var baseline = band.MidY - (m.Ascent + m.Descent) / 2;
             foreach (var x in TickerMath.CopyPositions(distance, period, textW, f.W))
             {
-                c.DrawText(text, x, baseline, SKTextAlign.Left, font, pc.Text(messageColor));
+                pc.DrawLine(c, words, x, baseline, SKTextAlign.Left, pc.Text(messageColor));
             }
             return;
         }
@@ -618,7 +619,7 @@ public static class OverlayRenderer
     public static string InfoChipText(string sinkLabel, SKSizeI px, PatternKind kind, bool showFps, double measuredFps, int presentFps, int wantedFps, int displayHz, double clockHz = -1,
         SKSizeI pushPx = default, double pushHz = 0, int masterFps = 0)
     {
-        var text = $"{sinkLabel} · {px.Width}×{px.Height} · {AspectWords.Of(px.Width, px.Height)} · {kind}";
+        var text = $"{PlainText.Apart(sinkLabel)} · {px.Width}×{px.Height} · {AspectWords.Of(px.Width, px.Height)} · {kind}";
         if (pushPx.Width > 0 && pushPx.Height > 0)
         {
             var rate = pushHz > 0 ? pushHz.ToString("0.###", CultureInfo.InvariantCulture)
@@ -733,7 +734,7 @@ public static class OverlayRenderer
                 PipSource.Arcade => "PiP: the arcade — first frame…",
                 _ => "PiP: choose a capture device",
             };
-            DrawUtil.TextCentered(c, label, rect.MidX, rect.MidY, f, pc.Text(new SKColor(0x8A, 0x93, 0xA3, alpha)));
+            DrawUtil.TextCentered(c, pc, label, rect.MidX, rect.MidY, f, pc.Text(new SKColor(0x8A, 0x93, 0xA3, alpha)));
         }
 
         if (pip.ShowBorder)
@@ -765,6 +766,6 @@ public static class OverlayRenderer
 
         var sub = pc.FontRegular;
         sub.Size = Math.Clamp(badge * 0.085f, 10, 60);
-        DrawUtil.TextCentered(c, $"{ctx.SinkLabel} · {w}×{h}", rect.MidX, rect.Bottom - badge * 0.14f, sub, pc.Text(SKColors.White.WithAlpha(alpha)));
+        DrawUtil.TextCentered(c, pc, $"{PlainText.Apart(ctx.SinkLabel)} · {w}×{h}", rect.MidX, rect.Bottom - badge * 0.14f, sub, pc.Text(SKColors.White.WithAlpha(alpha)));
     }
 }

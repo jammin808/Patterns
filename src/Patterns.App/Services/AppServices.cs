@@ -158,6 +158,9 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
     public StagewatchWindows StagewatchWindows { get; }
     public StreamService Stream { get; }
     public SystemMetricsService Metrics { get; }
+
+    /// <summary>Which of the names the lower thirds show will not draw or fit on this machine: read off the desk's thread, taken by every reader.</summary>
+    public NameCheckService Names { get; }
     public AudioAnalyserService Analyser { get; }
     public RecoveryStore Recovery { get; }
 
@@ -362,6 +365,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Presets = Store.PresetNames().ToList(),
         // Round 89: a page step's held address is checked against this machine's book, as a preset against its folder.
         ResolveHeld = Kernel.WebPasses.Resolve,
+        NameTrouble = Names.Report is { } names ? names.For : null,
     };
 
     /// <summary>Stands in for "is libVLC present": a test's, so a video-stinger cue can run headless, and the bench host's (its synthetic clips play every video file).</summary>
@@ -678,6 +682,8 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Sandbox = new SandboxService(this);
         StagewatchWindows = new StagewatchWindows(this);
         Stream = new StreamService(this);
+        Names = new NameCheckService(Bus, IsDesk);
+        Names.Changed += OnNamesRead;
         Metrics = new SystemMetricsService(this);
         Analyser = new AudioAnalyserService(this);
         Ownership = new OutputOwnershipService(this);
@@ -1114,6 +1120,21 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
     {
         if (_bulkDepth > 0 || _deskDepth > 0) return;
         UpdateRecovery();
+        RaiseSafely(RuntimeChanged, "a runtime-change listener");
+    }
+
+    /// <summary>
+    /// A read of the lower thirds' names has finished: each person's row and menu carries what it found of them, and the
+    /// remotes' STATE holds the report. The rows are written as the desk's own chrome, so two hundred of them are one
+    /// notice, and one whose words are the same as before raises nothing.
+    /// </summary>
+    private void OnNamesRead()
+    {
+        var report = Names.Report;
+        DeskEdit(() =>
+        {
+            foreach (var entry in State.LowerThirds.Entries) entry.NameTrouble = report?.OfPerson(entry.Id) ?? "";
+        });
         RaiseSafely(RuntimeChanged, "a runtime-change listener");
     }
 
@@ -2025,7 +2046,8 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
     /// How this desk is doing, in the words its Machine page reads: the health line with the
     /// glance's facts, the twin's line when it has something to say, the desk tick, the page
     /// switch, the GO to frame, the render frame — and the super-check's rows that are not green,
-    /// with the advice each carries. For the assistant's brief; nothing that names the machine.
+    /// with the advice each carries. For the assistant's brief, which leaves this machine: nothing
+    /// that names the machine, and a row that names people is said by its brief, in counts.
     /// </summary>
     public (IReadOnlyList<string> Health, IReadOnlyList<string> Attention) DeskHealthWords()
     {
@@ -2044,8 +2066,10 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
             health.Add(Switches.Describe());
             health.Add(CueStack.GoClock.Describe());
             health.Add(FrameBudgets.Describe(ShowClock.Seconds));
+            if (Names.Standing == Patterns.Core.LowerThirds.NameStanding.Reading && Names.Report is not { Findings.Count: > 0 }) health.Add("The lower thirds' names are being read — whether each draws and fits is not known yet.");
+            else if (Names.Standing == Patterns.Core.LowerThirds.NameStanding.Failed) health.Add("The lower thirds' names could not be checked — whether each draws and fits is not known.");
             foreach (var row in AttentionRows())
-                attention.Add($"{row.Item}: {row.Value}{(row.Note.Length > 0 ? " — " + row.Note : "")}");
+                attention.Add(row.Brief.Length > 0 ? $"{row.Item}: {row.Brief}" : $"{row.Item}: {row.Value}{(row.Note.Length > 0 ? " — " + row.Note : "")}");
         }
         catch (Exception ex)
         {
@@ -2680,6 +2704,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         ["weather"] = ReleasedByItsOwnStep,
         ["video"] = ReleasedByItsOwnStep,
         ["thumbnails"] = ReleasedByItsOwnStep,
+        ["names"] = ReleasedByItsOwnStep,
         ["metrics"] = ReleasedByItsOwnStep,
         ["analyser"] = ReleasedByItsOwnStep,
         ["tail"] = ReleasedByItsOwnStep,
@@ -2767,6 +2792,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Step("workers", "weather", Weather.Dispose);
         Step("workers", "video", Video.Dispose);
         Step("workers", "thumbnails", Thumbnails.Dispose);
+        Step("workers", "names", Names.Dispose);
         Step("workers", "metrics", Metrics.Dispose);
         Step("workers", "analyser", Analyser.Dispose);
         Step("workers", "tail", Tail.Dispose);

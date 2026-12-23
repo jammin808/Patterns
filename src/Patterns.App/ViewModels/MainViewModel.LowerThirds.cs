@@ -113,6 +113,103 @@ public sealed partial class MainViewModel
         ? $"{d.Name} — {d.Elements.Count} element{(d.Elements.Count == 1 ? "" : "s")}{(d.IsOnAir ? " · ON AIR" : d.IsInPreview ? " · IN PREVIEW" : "")}"
         : "no design selected";
 
+    private bool _namesFaulted;
+
+    /// <summary>A read of the names has finished: what it found, or no longer finds, reaches the cues' rows without waiting for an edit. Two clean reads say nothing new.</summary>
+    private void OnNamesRead()
+    {
+        var faulted = _services.Names.Report is { Findings.Count: > 0 };
+        if (faulted || _namesFaulted) Cues.Recheck();
+        _namesFaulted = faulted;
+        RefreshNamesBand();
+        RefreshElementName();                                   // whether the library holds the element's words may be what the edit moved
+    }
+
+    // ---- whether every name draws and fits, said where it is mended ---------------------------------
+
+    private string _namesMark = "";
+    private string _namesWords = "";
+    private string _namesMore = "";
+    private Avalonia.Media.IBrush _namesBrush = LightBrushes.For(CheckLight.Grey);
+    private IReadOnlyList<NameFinding> _nameLines = Array.Empty<NameFinding>();
+
+    /// <summary>The band's light as a shape, beside its colour.</summary>
+    public string NamesMark { get => _namesMark; private set => Set(ref _namesMark, value); }
+
+    /// <summary>How the names stand on this machine; "" with nobody to say it of, and the band is not drawn.</summary>
+    public string NamesWords { get => _namesWords; private set => Set(ref _namesWords, value); }
+
+    public Avalonia.Media.IBrush NamesBrush { get => _namesBrush; private set => Set(ref _namesBrush, value); }
+
+    /// <summary>The first findings, each a press.</summary>
+    public IReadOnlyList<NameFinding> NameLines { get => _nameLines; private set => Set(ref _nameLines, value); }
+
+    /// <summary>"and 3 more"; "" when every finding has its line.</summary>
+    public string NamesMore { get => _namesMore; private set => Set(ref _namesMore, value); }
+
+    private IReadOnlyList<string> _importedNames = Array.Empty<string>();
+
+    /// <summary>
+    /// Every name in the cues that an import changed or could not surely place, a line each with its cues, the newest import first.
+    /// The status line shows the first few and gives way to the next words; these stay until the operator has read them, or the show
+    /// is another, because a wrong one is seen by reading them.
+    /// </summary>
+    public IReadOnlyList<string> ImportedNames { get => _importedNames; private set => Set(ref _importedNames, value); }
+
+    /// <summary>The band as the report and its standing are now, when a read is asked for and when it has finished. Lines that say the same stay as they are drawn.</summary>
+    private void RefreshNamesBand()
+    {
+        var band = NameBand.Of(_services.Names.Report, _services.Names.Standing, State.LowerThirds.Entries.Count > 0);
+        NamesMark = band.Mark;
+        NamesWords = band.Words;
+        NamesBrush = LightBrushes.For(band.Light);
+        if (!band.Lines.SequenceEqual(_nameLines)) NameLines = band.Lines;
+        NamesMore = band.More;
+    }
+
+    /// <summary>The person of the library a line is of, by id; null when it is of nobody there, or they have gone since.</summary>
+    private LowerThirdEntry? PersonOf(NameFinding line)
+        => line.PersonId.Length == 0 ? null : State.LowerThirds.Entries.FirstOrDefault(e => e.Id == line.PersonId);
+
+    /// <summary>
+    /// A line of the band pressed: the person is selected, or the design, and in it the element, when the words are in no
+    /// library. What has gone since the read is said and nothing else is selected in its place. Words only the audience's
+    /// copy still has select the edited design, whoever's they are: the person and the edited design are right by then, and
+    /// UPDATE ON AIR is what is left to press.
+    /// </summary>
+    internal void SelectNamed(NameFinding line)
+    {
+        if (line.PersonId.Length > 0 && !line.OnAir)
+        {
+            if (PersonOf(line) is not { } person)
+            {
+                StatusMessage = $"'{line.Person}' is no longer in the library.";
+                return;
+            }
+            SelectedEntry = person;
+            StatusMessage = line.Words;
+            return;
+        }
+        if (State.LowerThirds.Designs.FirstOrDefault(d => d.Id == line.DesignId) is not { } design)
+        {
+            StatusMessage = line.OnAir
+                ? $"'{line.Design}' is on air and no longer in the edited show: there is nothing to select. HIDE takes it off."
+                : $"'{line.Design}' is no longer in the show.";
+            return;
+        }
+        SelectedLowerThird = design;
+        if (design.Elements.FirstOrDefault(e => e.Id == line.ElementId) is { } element) SelectedElement = element;
+        StatusMessage = line.OnAir ? $"{line.Words}. This is the edited design; UPDATE ON AIR carries it to the audience." : line.Words;
+    }
+
+    private string _elementNameTrouble = "";
+
+    /// <summary>What is wrong with the selected text element as it stands — its letters, its fit, its font — or "". One line asked of the probe at the keystroke; the whole show's read follows by itself.</summary>
+    public string ElementNameTrouble { get => _elementNameTrouble; private set => Set(ref _elementNameTrouble, value); }
+
+    private void RefreshElementName()
+        => ElementNameTrouble = _selectedLowerThird is { } d && _selectedElement is { } e ? NameChecks.OfElement(d, e, State.Brand, _services.Names.Ask, State.LowerThirds.Entries) : "";
+
     public LowerThirdDesign? SelectedLowerThird
     {
         get => _selectedLowerThird;
@@ -122,6 +219,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _selectedLowerThird, value)) return;
             if (old is not null) old.PropertyChanged -= OnSelectedLowerThirdChanged;
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
+            _services.Names.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
             PreviewTimeMs = value?.InMs ?? 0;
             Raise(nameof(HasLowerThird));
@@ -136,6 +234,11 @@ public sealed partial class MainViewModel
         {
             Raise(nameof(PreviewLengthMs));
             PreviewTimeMs = Math.Min(PreviewTimeMs, PreviewLengthMs);
+        }
+        else if (e.PropertyName is nameof(LowerThirdDesign.PersonName) or nameof(LowerThirdDesign.PersonRole) or nameof(LowerThirdDesign.Company)
+            or nameof(LowerThirdDesign.DateText) or nameof(LowerThirdDesign.TimeText) or nameof(LowerThirdDesign.Name))
+        {
+            RefreshElementName();
         }
     }
 
@@ -161,6 +264,12 @@ public sealed partial class MainViewModel
         // The file is typed as well as chosen: a path the desk cannot open must say so on the
         // keystroke, in the designer, and not in front of the room.
         else if (e.PropertyName == nameof(LowerThirdElement.Path)) Raise(nameof(ElementFileTrouble));
+        else if (e.PropertyName is nameof(LowerThirdElement.Text) or nameof(LowerThirdElement.TextKind) or nameof(LowerThirdElement.FontFamily)
+            or nameof(LowerThirdElement.Bold) or nameof(LowerThirdElement.Uppercase) or nameof(LowerThirdElement.FontSizePx)
+            or nameof(LowerThirdElement.W) or nameof(LowerThirdElement.Shrink) or nameof(LowerThirdElement.Align))
+        {
+            RefreshElementName();
+        }
     }
 
     private void RaiseElementKind()
@@ -172,6 +281,7 @@ public sealed partial class MainViewModel
         Raise(nameof(ElementIsParticles));
         Raise(nameof(ElementIsFractal));
         Raise(nameof(ElementFileTrouble));
+        RefreshElementName();
     }
 
     public bool HasElement => _selectedElement is not null;
@@ -498,15 +608,19 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled); returns the words for the status line.
+    /// (a name already there is updated, never doubled); returns the words for the status line. The person
+    /// selected stays selected while the list has them; the library and the cues that pick from it go out as one edit.
     /// </summary>
     public string ImportPeopleFrom(string path, bool append)
     {
-        var import = Designer.ImportPeople(path, append);
-        if (import.Replaced) SelectedEntry = null;
+        var selected = SelectedEntry?.Id;
+        LowerThirdDesigner.PeopleImport? import = null;
+        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks));
         var entries = State.LowerThirds.Entries;
-        if (import.Ok && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
-        return import.Words;
+        if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
+        if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
+        if (import is { Names.Count: > 0 }) ImportedNames = import.Names.Concat(ImportedNames).Distinct().ToList();
+        return import?.Words ?? "";
     }
 
     public string ExportPeopleCsv() => Designer.ExportPeopleCsv();

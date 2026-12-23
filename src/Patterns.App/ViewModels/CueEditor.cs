@@ -1063,6 +1063,9 @@ public sealed class CueEditor : Observable
         }
     }
 
+    /// <summary>Something the checks read has moved without an edit to the show: they run again shortly, as after an edit.</summary>
+    public void Recheck() => ScheduleRevalidate();
+
     private void ScheduleRevalidate()
     {
         if (_closed) return;                                                // a change after the close arms nothing: a running timer would root the desk
@@ -1140,7 +1143,7 @@ public sealed class CueEditor : Observable
             var row = Rows[i];
             row.Summary = CueSummary.Describe(_s.State, cue);
             row.Problem = _report!.ReasonFor(cue.Id) ?? "";
-            row.Warning = _report.Warnings.TryGetValue(cue.Id, out var w) ? w : "";
+            row.Warning = _report.SoftFor(cue.Id);
         }
     }
 

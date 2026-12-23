@@ -272,11 +272,11 @@ public class ShowBusAppTests
             Assert.Contains("rotate it: NEW TOKEN", row.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(PairingToken.Normal(Token), PairingToken.Normal(row.Message));
 
-            // Every reader: STATE's control row at the end of STATE, the Super Check's REMOTE row, the Nodes and Remote
+            // Every reader: STATE's control row, second to last with the names after it, the Super Check's REMOTE row, the Nodes and Remote
             // pages' words and the assistant's brief (which reads every amber row).
             var json = router.StateJson();
             var state = JsonDocument.Parse(json).RootElement;
-            Assert.Equal("control", state.EnumerateObject().Last().Name);
+            Assert.Equal(new[] { "control", "names" }, state.EnumerateObject().Select(o => o.Name).TakeLast(2));
             var control = state.GetProperty("control");
             var first = Assert.Single(control.GetProperty("clearSeen").EnumerateArray());
             Assert.Equal("127.0.0.1", first.GetProperty("address").GetString());

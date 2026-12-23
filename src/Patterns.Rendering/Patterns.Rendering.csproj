@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="3.116.1" />
+    <!-- The text shaper, at the version Avalonia resolves: the exe carries one native copy. Move the two together. -->
+    <PackageReference Include="HarfBuzzSharp" Version="8.3.1.1" />
     <ProjectReference Include="..\Patterns.Core\Patterns.Core.csproj" />
   </ItemGroup>
 
@@ -15,6 +17,9 @@
     <EmbeddedResource Include="Assets\Inter-Regular.ttf" LogicalName="Patterns.Core.Assets.Inter-Regular.ttf" />
     <EmbeddedResource Include="Assets\Inter-SemiBold.ttf" LogicalName="Patterns.Core.Assets.Inter-SemiBold.ttf" />
     <None Include="Assets\Inter-LICENSE-OFL.txt" />
+    <!-- Noto Sans (SIL OFL 1.1), hinted and unmodified, for the scripts Inter has no letters of. CarriedFontTests holds each
+         file's SHA-256; a new version is a new line there and in THIRDPARTY-NOTICES.md. -->
+    <EmbeddedResource Include="Assets\Noto\*.ttf" LogicalName="Patterns.Rendering.Assets.Noto.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

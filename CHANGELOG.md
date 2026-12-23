@@ -10,6 +10,41 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
+
+`round-103` · PLAN §121 · REVIEW round 103 · 4,347 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, the online runs of `834014f` (red, on Linux and Windows) and `ec74fba` (red on Linux by one test, green on Windows), no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a MIDI surface: §31; a planned stop with a standby: DRILL 24)
+
+- **The air draws every script (103.2 to 103.4).** A name in Arabic, Hebrew, Hindi or Thai was drawn one letter after another: unjoined, or
+  backwards, or as boxes. Every free text the audience sees now goes through one helper that lays it out. The fonts for those four scripts
+  travel with Patterns (1.1 MB); Chinese, Japanese and Korean use the fonts of the machine that draws. A text plain in its font keeps the
+  draw it had: no Latin picture moved in any comparison made (on Linux).
+- **Figures beside a right-to-left name stay in order (103.4).** "1920×1080" beside an Arabic screen name read "1080×1920" on the badge, the
+  info chip and the test card.
+- **Before doors the desk names each person who needs a look (103.5, 103.6).** Letters no font here draws, letters lost before they reached
+  the desk, words past their box at their smallest size, a font that is not installed: said on the cue, in the Super Check's *Names* row, in
+  a band on the Lower thirds page that a press follows, on the person's row, under the Font box, in the menus and in STATE's `names`. No GO
+  waits or is refused, and nothing is cut.
+- **An imported list keeps its people's ids (103.1).** Importing the same sheet again broke every cue that names somebody.
+- **A name mended in the sheet keeps its cues (103.8, closes OPEN L146).** "Dvo?ák" imported again as "Dvořák" is the same person, with
+  Replace and with Append, when one name alone fits; every doubt is a no, and the status line names whoever a cue picks and has to be picked
+  again. Any other new spelling is still a new person to the cues. A Companion key or a script that sends the old spelling is not mended (L147).
+- **A mended name is refused where the sheet says otherwise, and the desk says who changed (103.10).** Another role or company beside the name means
+  another person. A name that could also be somebody else's in the sheet is picked again; one known exception is in L150. The status line, which ran
+  under the buttons beside it, has a row to itself and begins with the names: "'M?ller' is now 'Möller' in the cues". The Lower thirds page lists
+  each name that changed or is to be picked again, with its cues, until you have read them. When the sheet has nothing that tells two people apart, a
+  newcomer can still be taken for whoever left (L150): read the list.
+- **A twin that stops says goodbye before its link closes (103.9, closes OPEN L145).** A main that was stopped or closed could shut the link
+  before its goodbye was out, and its standby then counted the silence of a main that had died, which is what a takeover starts from. The
+  goodbye is now the link's last line, and the link closes only once the other end has closed or a short bound has passed. The same holds for
+  a standby or a node that leaves. A peer that takes nothing for half a second is still not told, and the log says so.
+- **Closing a MIDI surface can no longer end the desk (103.11),** however slow its driver is. A surface switched while the driver is busy waits and says
+  what it waits for, and a surface the driver has not answered says so after a second. A serial, TCP, UDP, remote or twin link closed as it
+  began leaves no error on the health line.
+- **On the Lower thirds page the box being typed into keeps its place (103.12)** while words above it change, as long as the page has something to
+  scroll. The page's line about the air, the Remote page's lines and the Nodes page's identity and network line turn with their switches.
+- **Not reached, said:** the show laptop, a graphics card, a real MIDI surface and a native reader's eye. The Run strip, the Companion module, a node and the
+  context to Stagewatch do not carry the names (PLAN §121.6 says why).
+
 ## Round 102 — 2026-12-22 — web video: a frame drawn from the card is the frame that arrived, and a page keeps its screencast when it opens the next document
 
 `round-102` · PLAN §120 · REVIEW round 102 · 3,808 tests · module 3.25.0 (unchanged) · evidence: the maintainer's verbal report ("YouTube playback is still poor", 2026-12-22), the field's log of round 78 read again (PLAN §96.8), Chromium's own source, and two measurements on this bench (a software GPU context; Chromium 159) — neither on the show laptop · Walk: `unwalked` (WebView2 and every video picture)

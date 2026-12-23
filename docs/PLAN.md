@@ -18176,3 +18176,332 @@ retry for seven minutes, always `E_INVALIDARG`. That is the time a page's first 
 
 The round's row is the Media page's line for a YouTube item on an output: the plain rate, with no "screenshot poll" and no "refused", read
 beside the picture on the TV; and the `WebView2:` line of `--verify-runtime` on that machine.
+
+## 121. Round 103 — every name draws, or the desk says so
+
+### 121.1 What opened the round, and what the files said
+
+The owner's approved list of 2026-12-22, from the ecosystem plan; the evidence is that plan's trial and its bench measurements. No rig report,
+and no new files in `docs/field/`. What the trial found: the air drew a text one letter after another, so Arabic did not join, a right-to-left
+line read backwards and a letter Inter lacks was a box; and the desk said nothing, before doors or after.
+
+| Unit | What | Where |
+|---|---|---|
+| 103.1 | An imported people list keeps the ids of the people still in it | `LowerThirdDesigner` |
+| 103.2 | Free text drawn by one helper as a kept line; no picture changed | `PaintCache.Line`, `DrawUtil` |
+| 103.3 | A line laid out in any script, with fonts that travel; not wired in | `Patterns.Rendering/Text`, `Assets/Noto` |
+| 103.4 | The air draws through it | every renderer of free text, `RuntimeCheck` |
+| 103.5 | Before doors, each person whose name does not draw or fit is named | `TextFit`, `NameChecks`, `NameCheckService` |
+| 103.6 | The Lower thirds page, the menus and STATE say it | `NameBand`, `LowerThirdsSection`, `CommandRouter` |
+| 103.7 | These papers | — |
+| 103.8 | A name whose lost letters come back in the sheet is the same person, and keeps its cues | `NameFit`, `LowerThirdDesigner`, `NameChecks` |
+| 103.9 | A twin that stops says goodbye while its link is whole | `TwinLink`, `TwinService` |
+| 103.10 | A mended name is refused where the sheet says otherwise, and the desk names who changed | `NameFit`, `LowerThirdDesigner`, `LowerThirdsSection` |
+
+Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test starts its desk on a port of its own (OPEN L111).
+
+### 121.2 The ids of an imported list (103.1)
+
+The import emptied the library and gave everybody a new id, and a cue stores the person's id: the same sheet imported twice broke every cue that
+names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once; one whose letters are
+surely lost does not when another role or company stands beside it now (103.10). Only the id carries; a person taken off the sheet is gone, and
+the cue that names them is still broken. So is the cue of a person whose name is spelt another way, unless only its lost letters came back, one
+name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
+
+### 121.3 One helper, then every script (103.2 to 103.4)
+
+- **The road (103.2).** Free text was drawn from some thirty places. It now has one way in, `PaintCache.Line` and `DrawLine`, which keeps the
+  glyphs between frames in bounded tables. A test reads the source and holds every draw past the helper to a list of the app's own words. A map
+  of 144 labelled tiles went from 75,416 bytes a frame to 29,176.
+- **The layout (103.3).** A text whose every character is plain and in its font keeps today's draw and never reaches the shaper. Any other is cut
+  by direction (Unicode's bidirectional rules), script and font, and shaped by HarfBuzz, which the desk's toolkit already brought. A letter the
+  asked font lacks is borrowed in this order: the built-in Inter, the carried Noto face, for Han, kana and Hangul the family Windows ships, then
+  the machine's own match. A letter nothing draws is named by the line.
+- **What travels.** Noto Sans Arabic, Hebrew, Devanagari and Thai, two weights, 1,105,172 bytes, each file held to its SHA-256; the licences in
+  `THIRDPARTY-NOTICES.md` and behind a button on the Machine page. Chinese, Japanese and Korean fonts do not travel (23 to 47 MB).
+- **On the air (103.4).** Overlays, lower thirds, tickers, countdowns, the test card, the badge, the play board and the arcade's names. A name
+  beside the app's own words is held apart from them, so figures keep their order. A translucent shaped line is drawn opaque into one layer,
+  because joined letters would show their overlap. `--verify-runtime` gains a `Text:` line.
+- **What it looks like:** `docs/images/line-*.png`, drawn on Linux.
+- **Changed on purpose:** a decomposed accent sits on its letter, a tab or a new line draws a space and not a box, a soft hyphen disappears.
+
+### 121.4 Before doors (103.5)
+
+- **One rule, two askers.** `TextFit` fits words to their box; the air draws by it and the check measures by it. The 40 % floor stays, nothing is
+  clipped, and no GO waits or is refused.
+- **What is read.** Everybody in the library, in the default design, in those the cues name, in the selected one and in the one on air; then the
+  name, role and company each design holds itself; and, while EDIT SAFE is open, those of the audience's copy.
+- **What is said.** Letters no font here draws; letters lost before they reached the desk (the `?` a wrong code page leaves); words past the box
+  at their smallest size, with by how much; a font that is not on this machine; a line that could not be laid out.
+- **Off the desk's thread.** A read starts 120 ms after the last edit, on one worker; an overtaken read is never shown. Until an edit has been
+  read nothing is green. Measured on Linux, Debug, 200 people over ten designs, before the last mends: a first read 112 ms, one after an edit 4
+  to 6 ms; a frame beside a read every 500 ms, 2.34 ms at the median against 2.19 without.
+
+### 121.5 Where it is mended (103.6)
+
+- **The band** under the Lower thirds page's import buttons: a light with its shape, the count, up to eight findings. A press selects the person,
+  or the design and the element when the words are in no library; a right-click opens the person's menu.
+- **Whose word it is.** A design keeps the words it was filled with. A word is the person's only when it is theirs letter for letter; any other is
+  the design's, and the line says where it is and that typing it there, or USE, mends it.
+- **While a read runs** an old finding is "at the last read", in the band, the menus, STATE and the Super Check alike.
+
+### 121.6 The proof, every reader, and what the round did not do
+
+- **Suites** on the tree of 103.6 (Linux): Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133 by parts: 4,129,
+  the count `--list-tests` gives too. The module 3.25.0, 52 tests. One App test failed in the first run, the twin's goodbye, and its part passed in
+  the next: a race older than the round, L145, mended in 103.9. 103.7 moves words only and ran Core's suite, Assistant's, and the tests of the other suites that
+  read the papers and the help.
+- **Suites on the tree of 103.9** (Linux, Debug), whole: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts:
+  4,209, all green in the first run. One part of App's six ran past its time and was run as its two halves. The module was not touched.
+- **Suites on the tree of 103.10** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by
+  twelfths: 4,314. One test was red in the first run and none in the next: `TwinAppTests`' standby that takes over by itself, where the box has 0.3 s
+  of the machine's own time to answer. It ran out of time in round 97 as well (§115.2), passed five times alone and in its part, and nothing of 103.10 reaches it.
+- **Suites with 103.11 to 103.13 in** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by
+  twelfths: 4,346, the count `--list-tests` gives too. One test was red in the first run and is mended in 103.13 (§121.12). The module's 52 tests are green.
+- **With 103.15 in,** one App test more: App 1,159 by twelfths and 4,347 in all, App run whole with DejaVu alone for the machine's fonts (§121.13).
+- **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
+  App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
+  That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
+  Devices, Audio, Assistant and Audience suites whole and the same 33 of App's, and `Text: ok` with the same font for that build and for both
+  published exes. App's other tests, the band's and the menus' among them, are not in that job.
+- **Run 352, on the tree of 103.9 (`834014f`), is red,** by five tests, none of 103.8 or 103.9. On Windows Core's 2,033 passed, the names'
+  cases among them, and Rendering's 935, Audio, Assistant and Audience whole. Devices' host ended after 16 tests: a MIDI surface that closes waits two
+  seconds for its last tick and then lets go of the handle that tick still signals (`MidiSurfaceLink`), and three waits ran out on a runner whose
+  threads were held. App's tests of that job, the twin's goodbye among them, and `--verify-runtime` did not run. On Ubuntu App passed 1,141 of 1,143:
+  a housekeeping test measured the runner's load, and closing EDIT SAFE left one line of the Lower thirds page as it was until the next tick. Each is
+  older than these two units and is mended in 103.11 and 103.12 (§121.10, §121.11). Nothing from 103.9 on had passed on Windows when
+  the papers of 103.14 were written.
+- **Run 353, on the tree of 103.14 (`ec74fba`), is green on Windows and red on Ubuntu by one test.** On Windows Core's 2,133, Rendering's 936, Devices' 63,
+  Audio, Assistant and Audience whole and 33 of App's passed, the MIDI closes of 103.11 among them. On Ubuntu App passed 1,157 of 1,158: 103.10's test of the
+  status line, which had not run online before, measured it in the runner's font. Mended in 103.15 (§121.13).
+- **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
+  103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
+  OpenGL.
+- **Unicode's own files:** 282,021 cases of its bidirectional test right, every one without an embedding or override code.
+- **Faults put in on purpose, each caught by a test:** 18 in 103.4, 15 in 103.5, 11 in 103.6.
+- **Readers:** the cue's row on the Cues page, the Super Check (SHOW / *Names*: green, amber, or grey while it is not known; never red), the
+  Lower thirds page, the element's Font box, the right-click menus, MENU on the wire, STATE's `names`, the desk's Eye and EYE.
+- **With AI offline:** nothing here needs a key. What the assistant is given of this check is counts, never a list of people. The name on the
+  lower third that is on air still goes into an Eye question, as before the round (L144).
+- **Not reached:** the Run strip (a name is mended before doors, not during the show); a cue's own menu and CUE LIST, which carry what stops a
+  GO; the Companion module (a deck cannot mend a name; STATE's block is there for a script); a node, which reads no names; the context to
+  Stagewatch. A twin checks its own fonts.
+- **Not done:** a choice of Han forms (L136); right-to-left motion (L137); the play board's Chinese wrapping (L138); a check on messages,
+  tickers, countdown labels, screen names and a design's own text element (L139); colour emoji and the
+  rest of L140. No native reader has looked (L142).
+- **The owner's to say,** with the default taken: a name too long at 40 % stays there and is named; Chinese, Japanese and Korean fonts stay out of
+  the exe; Han with nothing to say otherwise takes Simplified forms; no list of names in trouble goes to the off-machine assistant.
+
+### 121.7 The rig's reading
+
+The round's row is the Super Check's *Names*, read beside a lower third with an Arabic name on an output (`docs/QUALIFICATION.md` §30).
+
+### 121.8 A name mended in the sheet (103.8, 103.10)
+
+**What was found.** The desk's own word on lost letters says "save the sheet as UTF-8 and import it again", and that import broke the cue it was
+meant to mend: "Dvořák" was a new person beside "Dvo?ák" (L146). The wrong person on air is far worse than a cue to pick again, so every doubt is a no.
+
+**The rule** (`NameFit`), for a name with marks (`?` or U+FFFD) that is not in the sheet as it stands:
+
+- The letters that are left must be the same, in the same order, in any case. A Hangul syllable that is left is left whole.
+- A run of marks stands only for what a code page loses: letters outside ASCII, letters with an accent, an accent alone, a curly apostrophe, a
+  zero-width joiner. Never a plain letter, a digit or a space. The number of `?` must be one an export leaves: by the letter, by half a surrogate
+  pair, by the letter and its accent, or by the byte.
+- A word with a letter left speaks for itself. When no word that lost letters has one ("????? ????", "Dr. ????", "Dr.????", "Al-????"), the role or
+  the company must be the same. A word ends at anything that is not a letter, an accent or a mark.
+- **Evidence against refuses the pair (103.10).** A role or a company that is given in both and differs is another person's, whatever the name says
+  and though the other one agrees: at one event half the people share a company or are all "Speaker". One that lost letters itself is read as a name
+  is: "Pr?sident" is no "Director". One that lost only an accent to the nearest letter is the same. One that is not said says nothing, and one
+  longer than 120 letters is read as far as that. A name on two rows of the sheet is refused by either, and either may be the one that agrees.
+- **One name in the sheet may fit, and that name may fit nobody else here.** For the doubt the reading is much wider than for the fit, and the role
+  and the company spare nobody, because people are promoted. For the doubt both names are read plain: capitals without their accents, "Ł" as "L"
+  and "ß" as "ss", every run of spaces, hyphens and other signs as one space, no apostrophe and no direction mark. So "Hans  Müller" with two spaces,
+  "Jean-René" beside "Jean René" and "Rene Muller" beside "René M?ller" are in doubt, and so is a letter Windows wrote as the nearest one
+  ("Ionu? Patra?cu" was "Ionuț Pătrașcu"). Any number of marks may stand for anything a code page loses. Where one name has a space more than the
+  other ("山田 太郎", "Hansjürgen") they are read once more without any, and then the marks must be no more than the letters. A name that speaks for
+  itself may be typed plain ("Muller", "Mueller") or have a title or another word before or behind it. A name the sheet tore another way is a
+  candidate as well.
+- **The same torn text in both lists (103.10)** is only what is left of two names. With another role or company beside it on any row the person takes
+  a new id, so the cue picks nobody. With nothing that says otherwise it stands. A line whose only question mark is at its end is a question, and is
+  left alone.
+- **A bound (103.10).** One import compares at most 50 million letters; a thousand real names against a thousand take less than a tenth of that.
+  Whoever is not read by then is in doubt, and a role not read by then is no evidence for anybody.
+- **A cue whose person is lost picks nobody from then on (103.10).** With Replace, and wherever the torn name takes a new id, it holds "M?ller (pick
+  again)" in place of the id or the name: the cue's row and the show check read so, and a later sheet with a "M?ller" in it does not fill it.
+
+Whoever matches takes the new spelling in the old list first, and the import by name does the rest: Replace carries the id, Append renames in place.
+
+**What the desk says (103.10).** The status line stood beside the canvas and the NDI words and ran under the buttons on its right. It has a row to
+itself now and ends in an ellipsis before the buttons, at 1420 pixels and at the desk's narrowest, 1180. It begins with what an operator must read:
+"'M?ller' is now 'Möller' in the cues — 2 entries from 2 rows: …", and for more than one name with how many: "names in the cues: 1 changed, 1 to pick
+again — 'M?ller' is now 'Möller' — pick 'J?n' again: nobody in the sheet is surely them — …", up to three names of each and then "and 2 more". A
+mended name no cue shows is counted at the end. A name too long for the line is cut so that the letters that came back are read, and a right-to-left
+name stands between two left-to-right marks, because the desk's text control does not heed isolates.
+
+The Lower thirds page lists every such name under the import buttons, each with the numbers of its cues, in a list of its own height that the
+keyboard scrolls. It stays until the operator presses I HAVE READ THEM, another show is opened, or a standby takes its main's people or cues. A later
+import puts its names before those not read yet, and one that changes nobody, or has nobody in it, leaves the list as it is. It is not kept on disk: a
+desk started again has none, and only the cues to pick again still say so. The log has none of the names: a log is sent to others, and the names are not.
+
+**Not reached, and why.** The right-click menus, STATE, the Eye, the wire, the Companion module, the Super Check and the assistant do not carry the
+list. Who changed is read once, at the desk that imported, by whoever holds the sheet; the wire and the module would send people's names to machines
+that cannot mend them, and the off-machine assistant is given counts only (§121.6). A cue left to pick again does reach them, as every cue with a
+person who is not in the library does: its row, the show check, the refusal of its GO and `broken` in the wire's cue list.
+
+**What refers to a person, after such an import.** A cue by id stands. A cue by the old name, as a cue sheet writes it, picks the person by id from
+then on. A cue by a place in the list means whoever stands there and is left alone. The person selected on the page stays selected. A design filled
+before keeps the old name, on air or not, because an import moves no picture; its line says so and asks for USE again. `LT … WITH` and `PERSON` by
+the old name show the same person, as mended, while EDIT SAFE is open, and are refused when it is not (L147). STATE's people carry the new name.
+
+**The proof.** `NameFitTests`, 170 cases, through cues where a cue is what changes, and App tests: the import with EDIT SAFE open, with Replace and
+with Append, the status line as the desk's own window lays it out at two widths, and the list on the page. The review of 103.8 put five faults to
+the first form of the rule, and each was real:
+
+| Fault | Before | Now held by |
+|---|---|---|
+| "?????" of Sony was 山田　太郎, written with the wide Japanese space: he was not even a doubt, and 長谷川健太 of Sony took his cues | the wrong person on air, called mended | the wider doubt; a test through a cue |
+| "Dr.????" with no space counted the title as a letter left | any one "Dr." of that length | a word ends at a stop or a hyphen |
+| Each pair of names was taken apart anew, on the desk's thread | 2.9 to 4.2 s for 1,000 names against 1,000, Debug | each name is taken apart once and a search ends at the second fit; a test of the bytes a read allocates |
+| "박지?" fitted "박진" by half a syllable | another person | a Hangul syllable stays whole |
+| A code point that is no character (U+FFFE) in a damaged file threw past the import's own catch | no import, and no words | it is read as a mark |
+
+**The simulation (103.10).** A program outside the tree imports made-up lists through `ImportPeople` with cues set on them: names of twenty languages,
+plain lists and lists of near namesakes, 5 to 300 people, torn by thirteen code pages the ways Windows, Excel and a wrong read tear them, people who
+leave, join, are promoted or write themselves another way. It knows who each cue is for. The same three million rows of a sheet, before the review's
+mends and after:
+
+| A cue that was mended | Role and company against (first form) | The rule as it is |
+|---|---|---|
+| shows the right person | 58,950 | 32,901 |
+| shows somebody else while the true person is in the sheet | 92 | 2 |
+| … while the true person is there written another way | 87 | 5 |
+| … though a torn role or company could not be the new one | 288 | 0 |
+| … and nothing in the sheet tells the two apart | 718 | 245 |
+
+The price is right mends that are now names to pick again, and it grows with the list, because a longer one has more people whom the marks could be.
+Half the lists are made of near namesakes:
+
+| Right mends lost, by the list | 5 people | 50 people | 300 people |
+|---|---|---|---|
+| plain | 13% | 28% | 69% |
+| near namesakes | 25% | 35% | 68% |
+
+The same torn text in both lists kept a cue on another person 4,965 times, now 2,233. On a second run, 2,500,000 rows drawn anew: right 49,613 and
+now 29,271, somebody else 1,000 and now 238, the same torn text 4,033 and now 1,777. The made-up lists hold few names that differ by a space or by
+one kept accent, so what the plain reading refuses is held by tests and hardly moves these numbers. Two things were tried on them and left out. A doubt
+that read a name lost whole as widely as the others cost a quarter of the right mends for 41 fewer on somebody else. And to stop at the first
+letter that keeps an accent, where marks stand for letters typed plain, gave some 4,000 right mends more for some 30 more on somebody else.
+
+**Faults put in on purpose.** Of twenty-six in the first form of 103.10 twenty-five failed a test; the search without its bound was seen only because
+the suite did not end. Of twenty-seven in what its review changed twenty-five did. The other two change nothing that is seen: the doubt's own answer
+once the steps are spent, because the fit refuses then too, and a status line hidden while it is empty, because the buttons beside it hold the height.
+
+**Not done, and named.**
+- **Nothing tells them apart (L150).** The true person left, one newcomer fits the marks and the sheet has the same role and company for both, or
+  none; or the same torn text stands in both lists for two people. No reading of the names can see it: the pair on the page is what an operator has.
+- **One torn name on two rows with two roles**, imported again as it is, is to be picked again at each import, because one of its rows says otherwise.
+  To judge it by the last row, as the import does, kept that cue and left some 300 more cues in the three million rows on somebody else.
+- **A press on a line of the page's list does not open its cue.** The line has the cue's number.
+- **A name that gained an initial between two words** ("Hans J. Müller") is no doubt about another fit.
+- **The list is not ordered by how sure a pair is.** The line has room for three, and of 96 wrong pairs behind "and n more" that order would have
+  shown 9; the page has them all.
+- A line outside the show's cues that holds the old spelling (L147). A name coded another way that lost nothing (L148).
+
+### 121.9 A twin that stops says goodbye (103.9)
+
+**What was found.** `Stop` cancelled the readers of its links and then wrote BYE. A reader that ends closes its socket, so the goodbye could meet a
+closed link, and the standby counted the silence of a main that had died: what a takeover starts from (L145). Seen once, as a red test. A pause of
+300 ms put between the two made that test fail three times in three.
+
+**The mend.** `TwinLink` is one end of a link, the same class for a main's peers and for the end a standby or a node holds.
+
+- **The order.** Every link is told goodbye first; then the readers are cancelled. Nothing can follow BYE on a link: a beat or a section that
+  waited its turn goes nowhere.
+- **The end.** After BYE the sending side closes, what the peer still sends is read and thrown away until the peer closes, at most 2 s, and only
+  then does the socket close. A socket closed over unread bytes resets, and a reset can throw the goodbye away. Whatever else ends the link
+  meanwhile, its reader or a failed write, leaves it to the goodbye.
+- **The desk's thread never hangs on it.** BYE is written there only when the socket takes it at once. Otherwise a worker tries for at most 500 ms,
+  the log says the peer was not told, and the link closes. A change of role never waits; a desk that closes waits only for such a link, 1 s at the most.
+- **A second hole.** A peer whose join finished as the role ended was on no list: it got the welcome and the show, then a closed socket. It is told
+  goodbye by its own reader.
+
+**The proof.** `TwinGoodbyeAppTests`, 8 cases: a main that stops, a standby that leaves, two desks with the main's role changed and with its desk
+closed, the join that finishes late, and three of the link alone, one with a peer that reads nothing. The tests hold the stop at the point where the
+readers were cancelled, so the order decides them and not the machine's load. With the old order put back the five that go through the service
+fail, twice in two runs and again in the review's own; in the two desks' case the standby read *silent* where *dialling* is right. The 8 and `TwinAppTests`' two
+goodbye tests ran 20 times, all green, the last four beside six busy loops. The review found no fault: with four standbys that read nothing and 30 MB stuck on a link, a
+change of role took 6 ms on the desk's thread and closing the desk 502 ms.
+
+**Not done.** A peer whose link takes nothing for 500 ms is still not told and counts the silence. A process that is killed says nothing, which is right. The
+twin's ordinary lines have no bound of their own (L149, found on the way). Not run on Windows or on two machines (`docs/DRILL.md` 24); the case of a
+port opened again there while a goodbye still waits is among them.
+
+### 121.10 Closing a MIDI surface never ends the program (103.11)
+
+**What was found.** The online Windows run of `834014f` ended the Devices suite's program. A surface was opened on a timer's thread and closed on
+the desk's. A close that met an open still in the driver disposed the signal that open was about to set, and the open ended in an exception nothing
+catches. The fault is older than the round. With a driver that answers after the close it ends the old code five times in five, on Linux too.
+
+**The mend.**
+
+- **The close waits for nothing.** Whatever the driver hands over afterwards is closed by the worker that asked for it.
+- **One worker at a time is in the driver,** for the whole machine (`MidiMachine`): a surface that finds another inside waits outside and asks again at
+  its next look. Without that, a surface switched off and on under a slow driver left a worker behind at each press.
+- **Who waits says so.** A waiting surface names the surface the driver has not finished with, in place of older words once it has waited a second;
+  the surface in the driver says after a second that it has not been answered; each is in the log once. A refusal while the desk's own last port
+  is still closing says that, and no longer blames another application.
+- **A port of its own.** A link never asks for the port it is itself still closing, and no lamp is sent to a port once its close has begun.
+- **The same shape elsewhere.** A deck conversion, a twin and a wire peer closed as they began no longer report their own ending as a fault. A
+  conversion still waiting its turn when the desk closes is told so; it could be left waiting for good.
+- **The list of inputs** on the Interactive page is read off the desk's thread. It was asked of Windows there every five seconds.
+
+**The proof.** The Devices suite goes from 42 tests to 63, against a driver the tests hold and a clock they turn, one test at a time. Each mend taken
+out fails a test. It passed ten times in ten with six busy loops beside it. Two reviews, one of them of the finished commits, found eight faults in the
+unit itself; all are mended.
+
+**Not done.** No real MIDI surface and no Windows machine has run this; the guard between a lamp and a close is tested through its gate alone. What
+held the runner's driver is not proved (L153), and why a serial start took longer than five seconds in that run is not known: its limit stays at five
+seconds (L155). A driver that never answers one surface keeps the others waiting until the desk is restarted (L151).
+
+### 121.11 The desk's lines turn with their switch, and the Lower thirds page holds the box being typed into (103.12)
+
+**What was found.** Two desk tests were red online on `834014f`. The Lower thirds page's line about the air kept its boot words until the desk's first look
+and then became three lines, and the box being typed into moved 30 pixels; closing EDIT SAFE moved it again, by one line of text at some widths. The
+other test measured real time against a budget of 4 ms, on a runner that was busy: a fault of the test.
+
+**The mend.**
+
+- **In the step that publishes the change** now turn that line, the Remote page's lines (OSC's among them) and the Nodes page's identity and network
+  line. This is the desk's; a node's own window still turns its lines at its once-a-second look (L161).
+- **On the Lower thirds page `TypingHold` holds the box being typed into** while text above it comes, goes or wraps, at the top of the page too, as long
+  as the page has something to scroll. It lets go when the box is left.
+- **The desk's tick reads its budget on a clock that can be given,** and its test turns that clock. It also holds now that what a tick left over runs first
+  at the next. A Stagewatch link test that looked for a saying before the link had said it waits for it.
+
+**The proof.** The page's tests fail with each mend taken out, at two widths and at the top of the page, and passed under six busy loops.
+
+**Not done.** At the very top of the page a box still rises when a line above it goes, and on a page that fits its view it moves either way. The desk's
+other pages do not ask for the hold (L157).
+
+### 121.12 A still desk's test is not the machine's load (103.13)
+
+**What was found.** With other suites running beside it on this bench, `StillDeskTests` was red once: the Eye rebuilt on a desk where nothing moved. The advisor
+averages the processor's use over a minute, and a desk a second old has one or two readings of the machine it runs on. The bench was busy as that desk
+came up and less so a second later, so the row "Patterns' CPU use is high" went inside the counted window. The desk did what it should; the
+test judged the machine.
+
+**The mend,** in the tests alone: the still desk's baseline stands a calm minute behind the desk's own readings, as it already pins the *Desk tick* light. A
+new test takes a desk from a busy machine to an idle one and back the other way; both cases fail without the calm minute.
+
+### 121.13 The desk under test draws in the program's font (103.15)
+
+**What was found.** Run 353's one red test. The status line is held to show who changed before it is cut, at the width the desk opens with. The program draws its
+words in Inter, a font it carries (`WithInterFont` in `Program`); the desk the tests boot did not ask for it and took the machine's. This bench has an
+Inter of its own, so the test passed here and measured the right font by chance; the runner has none, and in its wider font the line was cut inside the first
+name. With DejaVu alone for the machine's fonts the same test fails here in the same way.
+
+**The mend.** The tests' desk and the bench tool's ask for the carried font, as the program does. A new test holds the desk's words to the carried file itself, by
+the face's own header, so it fails on a machine that has an Inter of its own as well. No line of the product changed.
+
+**What it does not say.** A width measured before this unit on a machine without Inter was another font's. No other test turned on it: App is green with
+DejaVu alone.

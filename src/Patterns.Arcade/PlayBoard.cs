@@ -93,9 +93,9 @@ public static class PlayBoard
             ArcadeText.Draw(c, p, "NO QUESTION YET", W / 2, H / 2, 64, Faint);
             return;
         }
-        var lines = Wrap(p.FontBold, q.Text, 52, W - 160);
+        var lines = Wrap(p, p.FontBold, q.Text, 52, W - 160, most: 3);
         var y = 110f;
-        foreach (var line in lines.Take(3))
+        foreach (var line in lines)
         {
             ArcadeText.Draw(c, p, line, W / 2, y, 52, Ink);
             y += 62;
@@ -119,7 +119,7 @@ public static class PlayBoard
                     var frac = results.Answers == 0 ? 0f : (float)results.Counts[i] / max;
                     c.DrawRoundRect(SKRect.Create(120, ry, (W - 240) * frac, rowH - 18), 10, 10, p.FillAA(colour.WithAlpha(0x70)));
                     c.DrawRoundRect(SKRect.Create(120, ry, W - 240, rowH - 18), 10, 10, p.StrokeAA(colour.WithAlpha(0x60), 2));
-                    ArcadeText.Draw(c, p, $"{(char)('A' + i)}  {Fit(p.FontBold, q.Options[i], 36, W - 560)}", 148, ry + rowH / 2 + 4, 36, Ink, SKTextAlign.Left);
+                    ArcadeText.Draw(c, p, $"{(char)('A' + i)}  {PlainText.Apart(Fit(p, p.FontBold, q.Options[i], 36, W - 560))}", 148, ry + rowH / 2 + 4, 36, Ink, SKTextAlign.Left);
                     ArcadeText.Draw(c, p, $"{results.Counts[i]}  ·  {results.Percent(i)}%", W - 150, ry + rowH / 2 + 4, 34, Ink, SKTextAlign.Right);
                 }
                 break;
@@ -168,7 +168,7 @@ public static class PlayBoard
         {
             var size = 30f + 70f * count / max;
             p.FontBold.Size = size;
-            var width = p.FontBold.MeasureText(word) + 40;
+            var width = p.WidthOf(word, p.FontBold) + 40;
             if (rowWidth + width > W - 200 && row.Count > 0)
             {
                 rows.Add(row);
@@ -210,7 +210,7 @@ public static class PlayBoard
         {
             var colour = i == 0 ? Neon : i < 3 ? Sky : Ink;
             ArcadeText.Draw(c, p, (i + 1).ToString(CultureInfo.InvariantCulture), 360, y, 44, Faint, SKTextAlign.Right);
-            ArcadeText.Draw(c, p, Fit(p.FontBold, top[i].Nick + (top[i].Group.Length > 0 ? $"  ·  {top[i].Group}" : ""), 44, 900), 420, y, 44, colour, SKTextAlign.Left);
+            ArcadeText.Draw(c, p, Fit(p, p.FontBold, top[i].Group.Length > 0 ? $"{PlainText.Apart(top[i].Nick)}  ·  {PlainText.Apart(top[i].Group)}" : top[i].Nick, 44, 900), 420, y, 44, colour, SKTextAlign.Left);
             ArcadeText.Draw(c, p, top[i].Score.ToString(CultureInfo.InvariantCulture), W - 360, y, 44, colour, SKTextAlign.Right);
             y += 78;
         }
@@ -224,7 +224,7 @@ public static class PlayBoard
             ArcadeText.Draw(c, p, room.Code, W / 2, H / 2, 120, Faint);
             return;
         }
-        var lines = Wrap(p.FontBold, text, 72, W - 240);
+        var lines = Wrap(p, p.FontBold, text, 72, W - 240);                                       // every line: how many there are says where the first stands
         var y = H / 2 - (lines.Count - 1) * 45;
         foreach (var line in lines.Take(6))
         {
@@ -259,8 +259,9 @@ public static class PlayBoard
             c.DrawRect(x0 + from % 8 * cell, y0 + from / 8 * cell, cell, cell, p.StrokeAA(Neon, 5));
         }
         ArcadeText.Draw(c, p, "DRAUGHTS", W / 2, 70, 48, Neon);
-        ArcadeText.Draw(c, p, d.Words, W / 2, H - 40, 32, Faint, bold: false);
-        ArcadeText.Draw(c, p, $"BLACK\n", 200, H / 2, 36, new SKColor(0xFF, 0x5C, 0x7A));
+        var named = d.NickOf(d.Winner != DraughtSide.None ? d.Winner : d.Turn);
+        ArcadeText.Draw(c, p, named.Length > 0 ? d.Words.Replace(named, PlainText.Apart(named), StringComparison.Ordinal) : d.Words, W / 2, H - 40, 32, Faint, bold: false);
+        ArcadeText.Draw(c, p, "BLACK", 200, H / 2, 36, new SKColor(0xFF, 0x5C, 0x7A));
         ArcadeText.Draw(c, p, d.NickOf(DraughtSide.Black).Length > 0 ? d.NickOf(DraughtSide.Black) : "a phone", 200, H / 2 + 44, 28, Faint, bold: false);
         ArcadeText.Draw(c, p, "WHITE", W - 200, H / 2, 36, SKColors.White);
         ArcadeText.Draw(c, p, d.NickOf(DraughtSide.White).Length > 0 ? d.NickOf(DraughtSide.White) : "a phone", W - 200, H / 2 + 44, 28, Faint, bold: false);
@@ -276,9 +277,9 @@ public static class PlayBoard
             ArcadeText.Draw(c, p, "THE END", W / 2, H / 2, 96, Ink);
             return;
         }
-        var lines = Wrap(p.FontRegular, scene.Text, 40, W - 240);
+        var lines = Wrap(p, p.FontRegular, scene.Text, 40, W - 240, most: 7);
         var y = 190f;
-        foreach (var line in lines.Take(7))
+        foreach (var line in lines)
         {
             ArcadeText.Draw(c, p, line, W / 2, y, 40, Ink, bold: false);
             y += 54;
@@ -297,42 +298,36 @@ public static class PlayBoard
             var frac = path.VotingOpen && path.VoteCount > 0 ? (float)counts[i] / max : 0f;
             c.DrawRoundRect(SKRect.Create(160, ry, (W - 320) * frac, 88), 10, 10, p.FillAA(Bars[i % Bars.Length].WithAlpha(0x70)));
             c.DrawRoundRect(SKRect.Create(160, ry, W - 320, 88), 10, 10, p.StrokeAA(Bars[i % Bars.Length].WithAlpha(0x70), 2));
-            ArcadeText.Draw(c, p, $"{i + 1}  {Fit(p.FontBold, scene.Options[i].Text, 36, W - 600)}", 190, ry + 56, 36, Ink, SKTextAlign.Left);
+            ArcadeText.Draw(c, p, $"{i + 1}  {PlainText.Apart(Fit(p, p.FontBold, scene.Options[i].Text, 36, W - 600))}", 190, ry + 56, 36, Ink, SKTextAlign.Left);
             if (path.VotingOpen) ArcadeText.Draw(c, p, counts[i].ToString(CultureInfo.InvariantCulture), W - 190, ry + 56, 36, Ink, SKTextAlign.Right);
         }
-        ArcadeText.Draw(c, p, path.VotingOpen ? "VOTE ON YOUR PHONE" : path.LastChoice.Length > 0 ? $"the room chose: {path.LastChoice}" : "the host opens the vote", W / 2, H - 36, 30, Faint, bold: false);
+        ArcadeText.Draw(c, p, path.VotingOpen ? "VOTE ON YOUR PHONE" : path.LastChoice.Length > 0 ? $"the room chose: {PlainText.Apart(path.LastChoice)}" : "the host opens the vote", W / 2, H - 36, 30, Faint, bold: false);
     }
 
-    /// <summary>Lines of at most <paramref name="maxWidth"/> at a size, broken at spaces (a word longer than a line stands alone).</summary>
-    public static List<string> Wrap(SKFont font, string text, float size, float maxWidth)
+    /// <summary>A text's lines at a size, no more than <paramref name="most"/> of them: the paint cache's own wrap, which keeps them.</summary>
+    public static IReadOnlyList<string> Wrap(PaintCache p, SKFont font, string text, float size, float maxWidth, int most = int.MaxValue)
     {
         font.Size = size;
-        var lines = new List<string>();
-        foreach (var paragraph in text.Split('\n'))
+        return p.Wrap(text, font, maxWidth, most);
+    }
+
+    /// <summary>
+    /// The text cut with an ellipsis to fit a width at a size: as many of its first characters as fit, and never less than one. A
+    /// character is one as it is read, with its accents and its vowel signs. The cut is looked for by halves, because every one
+    /// tried in a script that is shaped is laid out for it.
+    /// </summary>
+    public static string Fit(PaintCache p, SKFont font, string text, float size, float maxWidth)
+    {
+        font.Size = size;
+        if (p.WidthOf(text, font) <= maxWidth) return text;
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        var kept = 1;
+        for (var tooMany = starts.Length; tooMany - kept > 1;)
         {
-            var line = "";
-            foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var candidate = line.Length == 0 ? word : line + " " + word;
-                if (font.MeasureText(candidate) <= maxWidth || line.Length == 0) line = candidate;
-                else
-                {
-                    lines.Add(line);
-                    line = word;
-                }
-            }
-            if (line.Length > 0) lines.Add(line);
+            var half = (kept + tooMany) / 2;
+            if (p.WidthOf(text[..starts[half]] + "…", font) <= maxWidth) kept = half;
+            else tooMany = half;
         }
-        return lines;
-    }
-
-    /// <summary>The text cut with an ellipsis to fit a width at a size.</summary>
-    public static string Fit(SKFont font, string text, float size, float maxWidth)
-    {
-        font.Size = size;
-        if (font.MeasureText(text) <= maxWidth) return text;
-        var s = text;
-        while (s.Length > 1 && font.MeasureText(s + "…") > maxWidth) s = s[..^1];
-        return s + "…";
+        return (kept < starts.Length ? text[..starts[kept]] : text) + "…";
     }
 }

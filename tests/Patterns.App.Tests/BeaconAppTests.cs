@@ -99,14 +99,21 @@ public class BeaconAppTests
     [AvaloniaFact]
     public void TheBeaconGoesOutAndAMainMachineIsHeard()
     {
-        var b = TestApp.Boot();
+        using var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var listenPort = FreeUdpPort();
+        // A desk that accepts callers hears beacons from its start: on a port nobody talks to, never the shared one, where another desk may.
+        var quietPort = FreeUdpPort();
+        var b = TestApp.Boot("patterns-tests-beacon-", dir =>
+        {
+            var s = SettingsStore.Fresh();
+            s.Watchdog.BeaconListenPort = quietPort;
+            File.WriteAllText(Path.Combine(dir, "patterns.settings.json"), JsonUtil.Serialize(s));
+        });
         try
         {
             var vm = b.Vm;
             var services = b.Services;
             var cfg = vm.State.Watchdog;
-            using var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-            var listenPort = FreeUdpPort();
             cfg.BeaconHost = "127.0.0.1";
             cfg.BeaconPort = ((IPEndPoint)receiver.Client.LocalEndPoint!).Port;
             cfg.BeaconName = "MAIN-DESK";

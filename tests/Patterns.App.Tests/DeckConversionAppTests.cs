@@ -340,4 +340,55 @@ public class DeckConversionAppTests
             b.Dispose();
         }
     }
+
+    /// <summary>
+    /// The desk closes with one conversion running and another waiting its turn, or on its way to: the running one keeps its result,
+    /// the other is told, and neither ends in a fault.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADeskThatClosesMidConversionFailsNeitherTheOneRunningNorTheOneWaiting(bool inTheQueue)
+    {
+        using var dir = TempRun.Folder("patterns-deck-close-");
+        var first = Path.Combine(dir.Path, "first.pptx");
+        var second = Path.Combine(dir.Path, "second.pptx");
+        await File.WriteAllTextAsync(first, "the stand-in never reads it");
+        await File.WriteAllTextAsync(second, "nor this");
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var converter = new DeckConverter(dir.Path) { Locator = () => "/fake/soffice" };
+        converter.RunnerOverride = async (_, args, _) =>
+        {
+            running.TrySetResult();
+            await gate.Task;
+            WriteTwoPagePdf(Path.Combine(args[args.ToList().IndexOf("--outdir") + 1], DeckConversion.ProducedName(args[^1])));
+            return (true, "");
+        };
+        var one = converter.ConvertAsync(first);
+        await running.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var asks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        converter.Locator = () =>
+        {
+            asks.TrySetResult();
+            return "/fake/soffice";
+        };
+        converter.ForgetProbe();
+        var two = converter.ConvertAsync(second);
+        if (inTheQueue)
+        {
+            await asks.Task.WaitAsync(TimeSpan.FromSeconds(30));                                     // the queue is its next step
+            await Task.Delay(200);                                                                   // long enough for the step; nothing passes by it
+        }
+        converter.Dispose();
+        var told = await two.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(told.Ok);
+        Assert.Contains("the desk is closing", told.Message);
+        gate.SetResult();
+        var kept = await one.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(kept.Ok, kept.Message);
+        Assert.True(File.Exists(kept.PdfPath));
+        Assert.Equal(1, converter.Conversions);
+        converter.Dispose();                                                                         // twice is fine
+    }
 }

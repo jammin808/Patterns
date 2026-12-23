@@ -652,19 +652,19 @@ public sealed class PatternEngine
         var y = video.Top + h * 0.35f;
         foreach (var b in badges)
         {
-            var w = font.MeasureText(b.Text) + h * 0.9f;
+            var w = f.Paints.Line(b.Text, font).Width + h * 0.9f;
             if (x + w > video.Right - h * 0.2f) break;
             var chip = SKRect.Create(x, y, w, h);
             if (b.Filled)
             {
                 canvas.DrawRoundRect(chip, h * 0.22f, h * 0.22f, f.Paints.FillAA(b.Color));
-                DrawUtil.TextCentered(canvas, b.Text, chip.MidX, chip.MidY, font, f.Paints.Text(new SKColor(0x0E, 0x0F, 0x13)));
+                DrawUtil.TextCentered(canvas, f.Paints, b.Text, chip.MidX, chip.MidY, font, f.Paints.Text(new SKColor(0x0E, 0x0F, 0x13)));
             }
             else
             {
                 canvas.DrawRoundRect(chip, h * 0.22f, h * 0.22f, f.Paints.FillAA(new SKColor(0x10, 0x12, 0x18, 0xD0)));
                 canvas.DrawRoundRect(chip, h * 0.22f, h * 0.22f, f.Paints.StrokeAA(b.Color, 1.2f));
-                DrawUtil.TextCentered(canvas, b.Text, chip.MidX, chip.MidY, font, f.Paints.Text(b.Color));
+                DrawUtil.TextCentered(canvas, f.Paints, b.Text, chip.MidX, chip.MidY, font, f.Paints.Text(b.Color));
             }
             x += w + h * 0.3f;
         }
@@ -682,16 +682,16 @@ public sealed class PatternEngine
         {
             var small = f.Paints.FontRegular;
             small.Size = bar.Height * 0.48f;
-            var nameW = font.MeasureText(name);
-            var kindW = small.MeasureText(kind);
-            if (nameW + kindW + pad * 3 <= bar.Width)
+            var nameW = f.Paints.Line(name, font).Width;
+            var kindLine = f.Paints.Line(kind, small);
+            if (nameW + kindLine.Width + pad * 3 <= bar.Width)
             {
-                DrawUtil.TextLeft(canvas, name, bar.Left + pad, Baseline(bar, font), font, bright);
-                canvas.DrawText(kind, bar.Right - pad, Baseline(bar, small), SKTextAlign.Right, small, f.Paints.Text(new SKColor(0x8A, 0x93, 0xA3)));
+                DrawUtil.TextLeft(canvas, f.Paints, name, bar.Left + pad, Baseline(bar, font), font, bright);
+                f.Paints.DrawLine(canvas, kindLine, bar.Right - pad, Baseline(bar, small), SKTextAlign.Right, f.Paints.Text(new SKColor(0x8A, 0x93, 0xA3)));
                 return;
             }
         }
-        DrawUtil.TextCentered(canvas, name, bar.MidX, bar.MidY, font, bright);
+        DrawUtil.TextCentered(canvas, f.Paints, name, bar.MidX, bar.MidY, font, bright);
     }
 
     private static float Baseline(SKRect bar, SKFont font)
@@ -897,7 +897,7 @@ public sealed class PatternEngine
         canvas.DrawRect(rect, f.Paints.Fill(new SKColor(0x11, 0x13, 0x1A)));
         var font = f.Paints.FontRegular;
         font.Size = Math.Max(10, rect.Height * 0.09f);
-        DrawUtil.TextCentered(canvas, text, rect.MidX, rect.MidY + font.Size * 0.35f,
+        DrawUtil.TextCentered(canvas, f.Paints, text, rect.MidX, rect.MidY + font.Size * 0.35f,
             font, f.Paints.Text(new SKColor(0x8A, 0x93, 0xA3)));
     }
 
@@ -932,12 +932,10 @@ public sealed class PatternEngine
 
         var body = pc.FontRegular;
         body.Size = Math.Max(12, h * 0.1f);
-        var detail = string.IsNullOrEmpty(message) ? "Adjust the pattern settings to retry." : Truncate(message, 90);
-        DrawUtil.TextCentered(c, detail, rect.MidX, rect.Top + h * 0.55f, body, pc.Text(new SKColor(0xE8, 0xC0, 0xC0)));
+        var detail = string.IsNullOrEmpty(message) ? "Adjust the pattern settings to retry." : PlainText.Cut(message, 90);
+        DrawUtil.TextCentered(c, pc, detail, rect.MidX, rect.Top + h * 0.55f, body, pc.Text(new SKColor(0xE8, 0xC0, 0xC0)));
         DrawUtil.TextCentered(c, "The rest of the show keeps running.", rect.MidX, rect.Top + h * 0.78f, body, pc.Text(new SKColor(0xC0, 0x90, 0x90)));
     }
-
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 
     /// <summary>How often a sink must redraw for this snapshot (drives the idle-efficiency logic).</summary>
     public static RedrawCadence CadenceOf(ShowSnapshot snap, string? screenId, DateTime utcNow) => CadenceOf(snap, screenId, utcNow, 0);

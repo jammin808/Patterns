@@ -326,7 +326,7 @@ public class PlayTests
             room.Answer(sam.Token, null, null, 3, null);
             PlayBoard.Render(surface.Canvas, 1280, 720, paints, room, PlayBoardMode.Results, "", "", clock());
         }
-        Assert.Equal(new[] { "aaa bbb", "ccc" }, PlayBoard.Wrap(paints.FontBold, "aaa bbb ccc", 40, paints.FontBold.MeasureText("aaa bbb") + 2));
-        Assert.EndsWith("…", PlayBoard.Fit(paints.FontBold, "a rather long line of words", 40, 100));
+        Assert.Equal(new[] { "aaa bbb", "ccc" }, PlayBoard.Wrap(paints, paints.FontBold, "aaa bbb ccc", 40, paints.FontBold.MeasureText("aaa bbb") + 2));
+        Assert.EndsWith("…", PlayBoard.Fit(paints, paints.FontBold, "a rather long line of words", 40, 100));
     }
 }

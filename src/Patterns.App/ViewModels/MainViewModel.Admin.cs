@@ -213,10 +213,39 @@ public sealed partial class MainViewModel
             : $"{added} {surface.Name} rows added. {surface.Note}";
     }
 
-    /// <summary>Refreshes the MIDI input list — on the page's own beat, never on every tick.</summary>
+    /// <summary>How the machine's MIDI inputs are read; a test hands in a reader of its own.</summary>
+    public Func<IReadOnlyList<string>> MidiInputReader { get; set; } = MidiSurfaceLink.Inputs;
+
+    private int _readingMidiInputs;
+
+    /// <summary>
+    /// Refreshes the MIDI input list — on the page's own beat, never on every tick. The driver is asked on a worker, one ask at a
+    /// time, and the list lands when it answers: the first ask of a process can hold its caller for seconds, and that is never this thread.
+    /// </summary>
     public void RefreshMidiInputs()
     {
-        var wanted = MidiSurfaceLink.Inputs();
+        if (Interlocked.Exchange(ref _readingMidiInputs, 1) != 0) return;
+        var read = MidiInputReader;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var wanted = read();
+                UiThread.Post(() => ShowMidiInputs(wanted));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Listing MIDI inputs failed.", ex);
+            }
+            finally
+            {
+                Volatile.Write(ref _readingMidiInputs, 0);
+            }
+        });
+    }
+
+    private void ShowMidiInputs(IReadOnlyList<string> wanted)
+    {
         if (MidiInputs.Count == wanted.Count && MidiInputs.SequenceEqual(wanted)) return;
         MidiInputs.Clear();
         foreach (var input in wanted) MidiInputs.Add(input);
@@ -935,6 +964,26 @@ public sealed partial class MainViewModel
             Log.Warn("The known-good block could not be read.", ex);
         }
     }
+
+    private RelayCommand? _showNotices;
+    private bool _noticesOpen;
+
+    /// <summary>The Machine page's <i>Third-party notices</i>: opens the licences' box under the button, and closes it.</summary>
+    public RelayCommand ShowNoticesCommand => _showNotices ??= new RelayCommand(() =>
+    {
+        if (!_noticesOpen && NoticesText.Length == 0)
+        {
+            NoticesText = ThirdPartyNotices.Read();
+            Raise(nameof(NoticesText));
+        }
+        NoticesOpen = !NoticesOpen;
+    });
+
+    /// <summary>Whether the licences' box is open.</summary>
+    public bool NoticesOpen { get => _noticesOpen; private set => Set(ref _noticesOpen, value); }
+
+    /// <summary>What the box shows: read from the exe at the first press, empty before it.</summary>
+    public string NoticesText { get; private set; } = "";
 
     private string BuildMachineOverview(MetricSample s)
     {

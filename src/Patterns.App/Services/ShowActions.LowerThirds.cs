@@ -36,7 +36,9 @@ public sealed partial class ShowActions
                 if (a.Value.Length > 0)
                 {
                     // A wrong name must never reach the screen: an entry that is not there refuses the show.
-                    who = State.LowerThirds.FindEntry(a.Value) ?? _s.AirState.LowerThirds.FindEntry(a.Value);
+                    // The air's own copy of the library may know somebody by a name mended since: it is the same person, as the library has them now.
+                    who = State.LowerThirds.FindEntry(a.Value)
+                          ?? (_s.AirState.LowerThirds.FindEntry(a.Value) is { } known ? State.LowerThirds.FindEntry(known.Id) ?? known : null);
                     if (who is null) return ActionResult.Refused($"'{a.Value}' is not in the lower-thirds library.");
                 }
                 var now = ShowClock.UtcNow;

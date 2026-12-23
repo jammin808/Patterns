@@ -19,8 +19,11 @@ public enum CheckLight
     Red,
 }
 
-/// <summary>One line of the report: where it sits, what it checked, the light, the value and a note.</summary>
-public sealed record CheckRow(string Section, string Item, CheckLight Light, string Value, string Note = "");
+/// <summary>
+/// One line of the report: where it sits, what it checked, the light, the value and a note. A row whose value or note
+/// names people carries a brief too, the same in counts: what a reader off this machine is given in their place.
+/// </summary>
+public sealed record CheckRow(string Section, string Item, CheckLight Light, string Value, string Note = "", string Brief = "");
 
 /// <summary>One display as the check sees it.</summary>
 public sealed record CheckDisplay(string Label, int Width, int Height, double Scaling, bool Primary, bool Enabled, bool Planned, int RefreshHz = -1, string Missing = "");
@@ -333,6 +336,12 @@ public sealed class CheckFacts
 
     /// <summary>Round 89: why nothing can be kept on this machine (the book's file unreadable or of another version); "" when it can.</summary>
     public string PassBookProblem { get; init; } = "";
+
+    /// <summary>The desk's last read of the names its lower thirds show; null while there is none, and on a build that cannot tell (no row).</summary>
+    public LowerThirds.NameReport? Names { get; init; }
+
+    /// <summary>Whether that read is of the show as it stands: one overtaken by an edit, or one that failed, is never the show's green.</summary>
+    public LowerThirds.NameStanding NamesStanding { get; init; }
 
     public IReadOnlyList<HealthSuggestion> Advice { get; init; } = Array.Empty<HealthSuggestion>();
 }
@@ -719,6 +728,31 @@ public static class SuperCheck
         }
         if (f.ShowLock is { } held) rows.Add(new CheckRow(s, "Show lock", held.Light(f.OutputsLive), held.Value, held.Summary));
         PrivatePages(f, rows, s);
+        Names(f, rows, s);
+    }
+
+    /// <summary>
+    /// The names on the lower thirds: green when every one draws and fits, amber with the first few that do not. Never
+    /// red: the air still draws. No row with nobody to check. Until the show is read again after an edit the last
+    /// findings stay, said as from before it, and a clean report is unknown again; so is a read that failed.
+    /// </summary>
+    private static void Names(CheckFacts f, List<CheckRow> rows, string s)
+    {
+        if (f.NamesStanding == LowerThirds.NameStanding.Failed)
+        {
+            rows.Add(new CheckRow(s, "Names", CheckLight.Grey, "could not be checked", "whether each name draws and fits is not known — the log says why; an edit to a lower third tries again"));
+            return;
+        }
+        if (f.NamesStanding == LowerThirds.NameStanding.Reading)
+        {
+            const string before = LowerThirds.NameBand.AtLastRead;
+            rows.Add(f.Names is { Findings.Count: > 0 } last
+                ? new CheckRow(s, "Names", CheckLight.Amber, before + last.Value, last.Note, before + last.Brief)
+                : new CheckRow(s, "Names", CheckLight.Grey, "being read", "whether each name draws and fits is not known yet — run the check again in a moment"));
+            return;
+        }
+        if (f.Names is not { } names || (names.Checked == 0 && names.Findings.Count == 0)) return;
+        rows.Add(new CheckRow(s, "Names", names.Findings.Count == 0 ? CheckLight.Green : CheckLight.Amber, names.Value, names.Note, names.Brief));
     }
 
     /// <summary>How many places the private pages row names before it counts the rest.</summary>

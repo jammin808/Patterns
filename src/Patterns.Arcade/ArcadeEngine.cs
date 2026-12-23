@@ -382,7 +382,7 @@ public sealed class ArcadeEngine
                     var y = cy + 240;
                     for (var i = 0; i < top.Count && i < 5; i++)
                     {
-                        ArcadeText.Draw(c, p, $"{i + 1}  {top[i].Name,-6} {top[i].Score,6}", cx, y, 34, faint, bold: false);
+                        ArcadeText.Draw(c, p, $"{i + 1}  {PlainText.Apart(top[i].Name),-6} {top[i].Score,6}", cx, y, 34, faint, bold: false);
                         y += 42;
                     }
                 }

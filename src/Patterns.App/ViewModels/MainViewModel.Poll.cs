@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Patterns.App.Services;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -11,8 +10,6 @@ public sealed partial class MainViewModel
 
     private readonly Dictionary<string, DateTime> _pollFaultsLogged = new();
     private readonly Dictionary<string, object?> _pollSeen = new();
-    private readonly Stopwatch _tickWatch = new();
-    private readonly Stopwatch _areaWatch = new();
     private readonly TickScheduler _lanes = Lanes();
     private readonly List<TickScheduler.Area> _notRun = new();
     private Dictionary<string, Action>? _pollAreas;
@@ -173,7 +170,7 @@ public sealed partial class MainViewModel
     private void PollStatus()
     {
         _pollAreas ??= PollAreasByName();
-        _tickWatch.Restart();
+        var began = _lanes.Time.GetTimestamp();
         _tickSlowestArea = "";
         _tickSlowestMs = -1;
         _statusTicks++;
@@ -192,7 +189,7 @@ public sealed partial class MainViewModel
         }
         var carried = _lanes.Settle(_notRun);
         _services.DeskTick.RecordHousekeeping(spent, carried);
-        _services.DeskTick.Record(_tickWatch.Elapsed.TotalMilliseconds, _tickSlowestArea, _tickSlowestMs);
+        _services.DeskTick.Record(_lanes.Time.GetElapsedTime(began).TotalMilliseconds, _tickSlowestArea, _tickSlowestMs);
         DeskTickText = _services.DeskTick.Describe();
         SwitchText = _services.Switches.Describe();
         SideEffectsText = _services.Reconciles.Describe();
@@ -211,7 +208,7 @@ public sealed partial class MainViewModel
     /// </summary>
     private double Guard(string area, Action work)
     {
-        _areaWatch.Restart();
+        var began = _lanes.Time.GetTimestamp();
         try
         {
             PollAreaProbe?.Invoke(area);
@@ -228,7 +225,7 @@ public sealed partial class MainViewModel
                 Log.Warn($"The desk's poll failed in '{area}' — the other areas carried on.", ex);
             }
         }
-        var ms = _areaWatch.Elapsed.TotalMilliseconds;
+        var ms = _lanes.Time.GetElapsedTime(began).TotalMilliseconds;
         if (ms > _tickSlowestMs)
         {
             _tickSlowestMs = ms;
@@ -471,6 +468,12 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>How EDIT SAFE stood when the lower thirds' lines were last written for it; null before the first publish.</summary>
+    private bool? _lowerThirdsSaidSandbox;
+
+    /// <summary>How the remote's and OSC's switches stood when the Remote and Nodes pages' lines were last written for them; null before the first publish.</summary>
+    private (bool On, bool Osc)? _remoteSaid;
+
     private void OnSnapshotPublished()
     {
         // The sandbox can open or close without going through the toggle (startup arming, the
@@ -482,6 +485,25 @@ public sealed partial class MainViewModel
         RaiseArrangement();
         Raise(nameof(IsBlackout)); // Space, Shift+F8, a remote or an output-window key moved it
         RefreshSwitcherTiles(); // tally: blackout, a screen switched, the sandbox opened or closed
+        // A page's line that takes more rows of words or fewer when a switch moves is written as the switch moves: one that waited
+        // for the next tick would move the page under whoever is typing on it by then.
+        if (_lowerThirdsSaidSandbox != _services.Sandbox.Active)
+        {
+            _lowerThirdsSaidSandbox = _services.Sandbox.Active;
+            _services.DeskEdit(() => RefreshLowerThirdTallies());
+        }
+        var remote = (State.Control.Enabled, State.Control.OscEnabled);
+        if (_remoteSaid is null) _remoteSaid = remote;                                           // the start's own words are the first tick's
+        else if (_remoteSaid != remote)
+        {
+            _remoteSaid = remote;
+            _services.DeskEdit(() =>
+            {
+                PollRemote();                                                                    // the listeners have followed the switch already: the words are of what they are now
+                _services.Nodes.Poll();
+                SayNodesLines();
+            });
+        }
     }
 
     private void RefreshOutputsStatus()

@@ -14,13 +14,13 @@ namespace Patterns.App.Tests;
 /// </summary>
 public class ModuleRulesTests
 {
-    private static readonly string[] Natives = { "SkiaSharp", "Avalonia", "Avalonia.Base", "NAudio", "LibVLCSharp", "Anthropic", "System.IO.Ports", "Microsoft.Web.WebView2.Core", "PDFtoImage" };
+    private static readonly string[] Natives = { "SkiaSharp", "HarfBuzzSharp", "Avalonia", "Avalonia.Base", "NAudio", "LibVLCSharp", "Anthropic", "System.IO.Ports", "Microsoft.Web.WebView2.Core", "PDFtoImage" };
 
     /// <summary>What each module may reference among the build's assemblies and the natives; anything of those lists not named is forbidden.</summary>
     private static readonly (Assembly Module, string[] Allowed)[] Rules =
     {
         (typeof(ShowState).Assembly, Array.Empty<string>()),
-        (typeof(Patterns.Rendering.PatternEngine).Assembly, new[] { "Patterns.Core", "SkiaSharp" }),
+        (typeof(Patterns.Rendering.PatternEngine).Assembly, new[] { "Patterns.Core", "SkiaSharp", "HarfBuzzSharp" }),
         (typeof(Patterns.Ndi.NdiInterop).Assembly, new[] { "Patterns.Core", "Patterns.Rendering", "SkiaSharp" }),
         (typeof(Patterns.Arcade.ArcadeEngine).Assembly, new[] { "Patterns.Core", "Patterns.Rendering", "SkiaSharp" }),
         (typeof(Patterns.Devices.DeviceService).Assembly, new[] { "Patterns.Core", "System.IO.Ports", "NAudio" }),

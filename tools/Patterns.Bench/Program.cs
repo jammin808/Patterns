@@ -73,6 +73,7 @@ internal static class Program
         AppBuilder.Configure<global::Patterns.App.App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })     // real Skia drawing into a headless frame buffer, as the App suite draws
             .UseSkia()
+            .WithInterFont()                                                                     // the font the program carries, as Program draws
             .SetupWithoutStarting();
 
         var (services, vm) = HeadlessDesk.Create(store);

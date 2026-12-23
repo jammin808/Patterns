@@ -207,11 +207,13 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
         DeleteEntryCommand = new RelayCommand<LowerThirdEntry>(DeleteEntry);
         UseEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) UseEntry(e); });
         ShowEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) ShowEntry(e, SelectedLowerThird); });
+        NameLineCommand = new RelayCommand<NameFinding>(f => { if (f is not null) SelectNamed(f); });
         ShowEntryOnAirCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) ShowEntry(e, null); });
         PreviewEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) PreviewEntry(e, SelectedLowerThird); });
         BrowseEntryPhotoCommand = new RelayCommand(() => _ = BrowseEntryPhotoAsync());
         ImportPeopleCommand = new RelayCommand(() => _ = ImportPeopleAsync(append: false));
         ImportPeopleAppendCommand = new RelayCommand(() => _ = ImportPeopleAsync(append: true));
+        ReadImportedNamesCommand = new RelayCommand(() => ImportedNames = Array.Empty<string>());
         ExportPeopleCommand = new RelayCommand(() => _ = SaveTextAsync("Export the people library", "people.csv", ExportPeopleCsv(), "People exported"));
         SavePeopleTemplateCommand = new RelayCommand(() => _ = SaveTextAsync("Save the people template", "people-template.csv", LowerThirdLibrary.Template(), "Template saved"));
         PreviewRestartCommand = new RelayCommand(() => PreviewTimeMs = 0);
@@ -403,6 +405,13 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
             RefreshTakeScope();
         };
         Cues = new CueEditor(_services, message => StatusMessage = message);
+        _services.Names.Changed += OnNamesRead;
+        _services.Names.Asked += RefreshNamesBand;
+        State.Brand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(BrandKit.FontFamily) or nameof(BrandKit.CompanyName)) RefreshElementName();
+        };
+        RefreshNamesBand();
         Cues.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CueEditor.SelectedCue)) RefreshPopOut();   // the settings column follows the selected cue
@@ -561,6 +570,10 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     public RelayCommand SaveLowerThirdFileCommand { get; }
     public RelayCommand<string> LoadLowerThirdFileCommand { get; }
     public RelayCommand NewEntryCommand { get; }
+
+    /// <summary>A line of the names' band: to the person it is of, or to the design when it is nobody's.</summary>
+    public RelayCommand<NameFinding> NameLineCommand { get; }
+
     public RelayCommand<LowerThirdEntry> DeleteEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> UseEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> ShowEntryCommand { get; }
@@ -569,6 +582,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     public RelayCommand BrowseEntryPhotoCommand { get; }
     public RelayCommand ImportPeopleCommand { get; }
     public RelayCommand ImportPeopleAppendCommand { get; }
+    public RelayCommand ReadImportedNamesCommand { get; }
     public RelayCommand ExportPeopleCommand { get; }
     public RelayCommand SavePeopleTemplateCommand { get; }
     public RelayCommand PreviewRestartCommand { get; }
@@ -945,6 +959,8 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     private void RefreshAfterShowReplaced()
     {
         Raise(nameof(HasLowerThirds));
+        _services.Names.Forget();
+        ImportedNames = Array.Empty<string>();
         // A different show: nothing the last one left waiting may run against it.
         _services.Tail.DropAll();
         ResetSession();

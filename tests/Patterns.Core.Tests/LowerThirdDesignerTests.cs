@@ -1,5 +1,6 @@
 using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
+using Patterns.Core.Services;
 using Xunit;
 
 namespace Patterns.Core.Tests;
@@ -152,4 +153,87 @@ public class LowerThirdDesignerTests
             TempRun.Remove(dir);
         }
     }
+
+    [Fact]
+    public void AReplacedPeopleListKeepsTheIdOfEveryoneStillInItAndTheirCuesStand()
+    {
+        var state = SettingsStore.Fresh();
+        var designer = new LowerThirdDesigner(state.LowerThirds);
+        var clean = designer.New("Clean");
+        var stack = CueStacks.Caller(state);
+        var dir = TempRun.Folder("patterns-designer-").Path;
+        try
+        {
+            var csv = Path.Combine(dir, "people.csv");
+            File.WriteAllText(csv, "Name,Role,Company\nGrace,Engineer,Acme\nAda,Mathematician,Analytical\n");
+            Assert.True(designer.ImportPeople(csv, append: false).Replaced);
+            var grace = state.LowerThirds.Entries[0].Id;
+            var ada = state.LowerThirds.Entries[1].Id;
+            var graceOn = CueFor(stack, clean, grace);
+            var adaOn = CueFor(stack, clean, ada);
+
+            // The same sheet again: the same people.
+            var again = designer.ImportPeople(csv, append: false);
+            Assert.True(again.Replaced);
+            Assert.Contains("2 added, 0 updated", again.Words);
+            Assert.Equal(new[] { grace, ada }, state.LowerThirds.Entries.Select(e => e.Id));
+            Assert.Equal(0, Broken(state, stack).BrokenCount);
+
+            // Another order, another case, a space round the name: the same person, and only the id is carried — the sheet has the rest.
+            File.WriteAllText(csv, "Name,Role\n ada ,Countess\nGrace,Admiral\n");
+            Assert.True(designer.ImportPeople(csv, append: false).Replaced);
+            var countess = state.LowerThirds.Entries[0];
+            Assert.Equal((ada, "Countess", ""), (countess.Id, countess.Role, countess.Company));
+            Assert.Equal(grace, state.LowerThirds.Entries[1].Id);
+            Assert.Equal(0, Broken(state, stack).BrokenCount);
+
+            // Someone taken off the sheet is gone: their cue is broken, and nobody else has their id.
+            File.WriteAllText(csv, "Name,Role\nGrace,Admiral\nEdsger,Guest\n");
+            Assert.True(designer.ImportPeople(csv, append: false).Replaced);
+            Assert.DoesNotContain(state.LowerThirds.Entries, e => e.Id == ada);
+            var report = Broken(state, stack);
+            Assert.Contains(report.Issues, p => p.CueId == adaOn.Id && p.Severity == IssueSeverity.Hard);
+            Assert.DoesNotContain(report.Issues, p => p.CueId == graceOn.Id);
+        }
+        finally
+        {
+            TempRun.Remove(dir);
+        }
+    }
+
+    [Fact]
+    public void AnIdIsGivenOnceHoweverOftenANameIsWritten()
+    {
+        var (state, designer) = Fresh();
+        var entries = state.LowerThirds.Entries;
+        entries.Add(new LowerThirdEntry { Name = "Ada" });
+        entries.Add(new LowerThirdEntry { Name = "ADA" });
+        entries.Add(new LowerThirdEntry { Name = "Grace" });
+        var first = entries[0].Id;
+        var dir = TempRun.Folder("patterns-designer-").Path;
+        try
+        {
+            var csv = Path.Combine(dir, "people.csv");
+            File.WriteAllText(csv, "Name,Role\nAda,Mathematician\nada,Countess\nGrace,Engineer\nNew,Guest\n");
+            Assert.True(designer.ImportPeople(csv, append: false).Ok);
+            Assert.Equal(new[] { "ada", "Grace", "New" }, entries.Select(e => e.Name));
+            Assert.Equal(first, entries[0].Id);
+            Assert.Equal(entries.Count, entries.Select(e => e.Id).Distinct().Count());
+        }
+        finally
+        {
+            TempRun.Remove(dir);
+        }
+    }
+
+    private static RunCueConfig CueFor(CueStackConfig stack, LowerThirdDesign design, string person)
+    {
+        var cue = new RunCueConfig { Name = "On" };
+        cue.Actions.Add(new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = design.Id, Value = person });
+        stack.Cues.Add(cue);
+        return cue;
+    }
+
+    private static CueValidationReport Broken(ShowState state, CueStackConfig stack)
+        => CueValidator.Validate(state, stack, new CueValidationContext { FileExists = _ => true });
 }

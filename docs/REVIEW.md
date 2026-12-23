@@ -5440,3 +5440,77 @@ copies the processor never sees.
 - **Amended:** L10 (the cause; the field's row is left). **Added, closed:** none. Open: eighty-one; closed: fifty-four.
 - Core 1,878, Rendering 731, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,101: 3,808; the module 3.25.0, 52 tests.
 - Walk: unwalked — WebView2 and every video picture on an output.
+
+## Round 103 review — every name draws, or the desk says so: the air's text and the desk's word on it, read before doors
+
+### What was found, and fixed
+
+- **A name outside Latin drawn wrong on the air, and nothing said (103.3, 103.4, high for a show with such a name).** Every free text went to the
+  canvas one character after another, from some thirty places.
+- **Figures turned round beside a right-to-left name (103.4, medium).** Found on the way: "1920×1080" read "1080×1920" beside an Arabic screen name.
+  A line's direction alone does not mend it; the name has to be held apart.
+- **The same sheet imported twice broke the cues (103.1, high).** Every person had a new id, and GO refused. Mended by the name. A name that
+  comes back with its lost letters still did it: found when these papers were read against the code, mended in 103.8. Any other new spelling is
+  still a new person.
+- **A name that does not draw or fit was first seen by the room (103.5, 103.6, medium).**
+- **A finding put on the wrong person (103.6, medium, in the unit's first form).** A design's old words were read as the library person's own, so a
+  mended row stayed amber and the band asked for the import again.
+- **The wrong person taken for the mended one (103.8, high, in the unit's first form).** "?????" had been a Japanese name written with the wide
+  space; that space was no letter, so the true name was not even in doubt, and a colleague whose name fitted took the cues. The fit stays
+  narrow and the doubt is now wide. Four lesser faults of the same review are in PLAN §121.8, each with its test.
+- **A newcomer took a cue though his role or company said he was another (103.10, high; in 103.8).** The evidence was asked for only when no letter
+  was left. Now one that differs refuses the pair, for every name.
+- **The true person in the sheet and not in doubt (103.10, high; in 103.8).** Windows writes the nearest letter where a page has one, people are
+  promoted, and a sheet may write a name plain, with a title or with another space or hyphen: each hid whom the marks stood for, and a colleague took
+  the cue. The doubt now reads all of them.
+- **A cue that was to be picked again took somebody at the next import (103.10, medium).** It kept the torn name, or an id nobody had, and a later
+  sheet with the same torn name filled it. It holds "(pick again)" now, and the row and the show check read so.
+- **The same torn text kept a cue for somebody else (103.10, medium).** It is now read against the role and the company beside it.
+- **Nobody could read who had changed (103.10, high).** The line counted the mended, and what it named stood where the desk's status line is cut: it
+  ran under the buttons beside it, which a test of the text alone did not see. The line has a row to itself and begins with the names, held in the
+  desk's own window at two widths, and the page keeps the whole list, with the cues, until it has been read.
+- **A damaged file could hold the desk for minutes (103.10, low).** The search has a bound.
+
+- **A main that was stopped could be taken for one that died (103.9, medium for a planned stop with a standby; older than the round).** The goodbye
+  was written after the readers were cancelled, over a link they might have closed. It is now the last line of a link that is still whole.
+- **A MIDI surface closed while its driver was still opening it ended the program (103.11, high; older than the round).** Found by the online Windows run.
+- **MIDI, on the way (103.11, medium and low).** A surface switched off and on under a slow driver left a worker behind at each press. A surface refused
+  because the desk's own last port was still closing blamed another application. While the driver was held a waiting surface kept its older words, the
+  surface in the driver said nothing, and neither was in the log. A link could ask for its own port while that port was still closing, and a lamp could
+  be sent to a port that was closing. The list of inputs was read on the desk's thread every five seconds.
+- **A deck conversion waiting its turn was never told that the desk had closed (103.11, low).** Disposed twice, the converter threw in the unit's first form.
+- **The box being typed into moved under the hand (103.12, medium).** The Lower thirds page's line, the Remote page's lines (OSC's among them) and the Nodes
+  page's identity and network line followed their switch up to a second late, and the first moved the box.
+- **Three tests judged the machine, not the desk (103.12, 103.13).** A poll test measured real time against a budget of milliseconds; a Stagewatch link test read the
+  link's sayings between the record turning live and the link saying so; a still desk's test counted a row that follows the bench's own processor.
+- **The tests drew the desk in the machine's font, the program in its own (103.15).** Seen only online, where the machine has no Inter: the test that holds who changed to
+  the uncut part of the status line measured another font.
+
+### The round's lesson
+
+A check that measures by another rule than the drawing is a second opinion, not a check: the fit is one function with two askers. And a finding
+is of use only where it can be mended and only while it is true: hence whose word it is, and "at the last read".
+
+### The review's items, answered
+
+- **The owner's list, names in every script:** Arabic, Hebrew, Hindi and Thai with fonts that travel; Chinese, Japanese and Korean by the machine's.
+- **The owner's list, known before doors:** the *Names* row, the cue's note, the band and the menus; counts only to the off-machine assistant.
+- **Is it right to a reader's eye?** Not answered. The layout is held to Unicode's files and to a written record of glyphs; nobody who reads these
+  scripts has looked (L142).
+
+### The ledger, and the suites
+
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L161. **Closed:** L145 (103.9), L146 (103.8). Open:
+  one hundred and five; closed: fifty-six.
+- Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
+- 103.8: 72 tests more, Core 2,033 and App 1,135: 4,201 listed. Core whole and the classes of App it touches ran on its own tree.
+- On the tree of 103.9, 8 tests more: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts: 4,209, all
+  green, the count `--list-tests` gives too. The module's tests were not run again: nothing of it changed.
+- On the tree of 103.10, 105 tests more: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by twelfths: 4,314;
+  green, one older test of the twin in its part's second run (PLAN §121.6).
+- With 103.11 to 103.13 in, 32 tests more: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by twelfths: 4,346,
+  the count `--list-tests` gives too; green, one of App's parts after 103.13. The module's 52 are green.
+- With 103.15 in, one test more: App 1,159 by twelfths, green with DejaVu alone for the machine's fonts: 4,347.
+- **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows. What it found is in PLAN §121.6; the mends are
+  103.11 and 103.12. Run 353 on the tree of 103.14 is green on Windows and red on Ubuntu by one App test, mended in 103.15.
+- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a real MIDI surface switched, pulled and closed (§31); a planned stop with a standby on two machines (`docs/DRILL.md` 24).

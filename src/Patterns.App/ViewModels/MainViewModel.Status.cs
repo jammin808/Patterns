@@ -118,6 +118,7 @@ public sealed partial class MainViewModel
             Show.RaiseLookNames();
             RefreshTallies();
         }
+        if (set.Contains(nameof(ShowState.LowerThirds)) || set.Contains(nameof(ShowState.Stacks))) ImportedNames = Array.Empty<string>();   // the main's people or its cues now, not those an import here changed
         if (set.Contains(nameof(ShowState.LowerThirds)))
         {
             if (SelectedLowerThird is { } selected && !State.LowerThirds.Designs.Contains(selected)) SelectedLowerThird = State.LowerThirds.Designs.FirstOrDefault();

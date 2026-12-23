@@ -53,6 +53,8 @@ public sealed class LowerThirdElementCache : IDisposable
     private readonly BlurPaint _glow = new(SKPaintStyle.Stroke);
     private readonly BlurPaint _textGlow = new(SKPaintStyle.Fill);
     private readonly BlurPaint _halo = new(SKPaintStyle.Stroke);
+    private string _written = "";
+    private string _upper = "";
     private SKShader? _gradient;
     private string _gradientKey = "";
 
@@ -114,10 +116,24 @@ public sealed class LowerThirdElementCache : IDisposable
     public readonly SKPaint Box = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
     public readonly SKPaint Layer = new();
 
-    public SKPaint ShadowPaint(float blurPx) => _shadow.For(blurPx * 0.5f);
+    public SKPaint ShadowPaint(float blurPx) => _shadow.For(ShadowSigma(blurPx));
     public SKPaint GlowPaint(float glowPx) => _glow.For(glowPx * 0.5f);
-    public SKPaint TextGlowPaint(float glowPx) => _textGlow.For(glowPx * 0.4f);
+    public SKPaint TextGlowPaint(float glowPx) => _textGlow.For(TextGlowSigma(glowPx));
     public SKPaint HaloPaint(float sigma) => _halo.For(sigma);
+
+    public static float ShadowSigma(float blurPx) => blurPx * 0.5f;
+    public static float TextGlowSigma(float glowPx) => glowPx * 0.4f;
+
+    /// <summary>The words in capitals, worked out once for the string the element holds and handed back every frame after.</summary>
+    public string Upper(string text)
+    {
+        if (!ReferenceEquals(text, _written))
+        {
+            _upper = text.ToUpperInvariant();
+            _written = text;
+        }
+        return _upper;
+    }
 
     public SKShader GradientFor(string key, Func<SKShader> make)
     {
@@ -239,9 +255,7 @@ public static class LowerThirdRenderer
         // frame the lower third is on air, and a name has no date in it.
         return e.TextKind switch
         {
-            LowerThirdTextKind.Name => d.PersonName,
-            LowerThirdTextKind.Role => d.PersonRole,
-            LowerThirdTextKind.Company => d.Company.Length > 0 ? d.Company : brandCompany,
+            LowerThirdTextKind.Name or LowerThirdTextKind.Role or LowerThirdTextKind.Company => LowerThirdWords.Of(e.TextKind, d.PersonName, d.PersonRole, d.Company, brandCompany),
             LowerThirdTextKind.Date => DateOf(d, now),
             LowerThirdTextKind.Time => TimeOf(d, now),
             LowerThirdTextKind.DateAndTime => $"{DateOf(d, now)} · {TimeOf(d, now)}",
@@ -435,20 +449,11 @@ public static class LowerThirdRenderer
     {
         var text = TextOf(e, d, f.Ctx.Now, f.Snapshot.State.Brand.CompanyName);
         if (text.Length == 0) return;
-        if (e.Uppercase) text = text.ToUpperInvariant();
+        if (e.Uppercase) text = cache.Upper(text);
         var pc = f.Paints;
         var family = e.FontFamily.Length > 0 ? e.FontFamily : f.Snapshot.State.Brand.FontFamily;
         var font = pc.FontFor(family, e.Bold);
-        var size = (float)e.FontSizePx;
-        font.Size = size;
-        var padX = MathF.Min(rect.Width * 0.1f, size * 0.35f);
-        var avail = MathF.Max(1, rect.Width - 2 * padX);
-        var width = font.MeasureText(text);
-        if (e.Shrink && width > avail)
-        {
-            size = MathF.Max(size * 0.4f, size * avail / width);
-            font.Size = size;
-        }
+        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)e.FontSizePx, rect.Width, e.Shrink, e.Align);
         var m = font.Metrics;
         var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
         float x;
@@ -476,7 +481,7 @@ public static class LowerThirdRenderer
             {
                 var shadow = cache.ShadowPaint((float)e.ShadowPx);
                 shadow.Color = ColorOf(in f, e.ShadowColor, new SKColor(0, 0, 0, 0xA0));
-                c.DrawText(text, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, font, shadow);
+                pc.DrawLine(c, line, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, shadow, LowerThirdElementCache.ShadowSigma((float)e.ShadowPx));
             }
             if (e.GlowPx > 0)
             {
@@ -484,10 +489,10 @@ public static class LowerThirdRenderer
                 var gc = ColorOf(in f, e.GlowColor, f.Palette.Accent);
                 var boost = Math.Clamp(0.9f + 0.7f * surge.Glow, 0f, 1.6f);
                 glow.Color = gc.WithAlpha((byte)Math.Clamp(gc.Alpha * boost, 0, 255));
-                c.DrawText(text, x, baseline, align, font, glow);
+                pc.DrawLine(c, line, x, baseline, align, glow, LowerThirdElementCache.TextGlowSigma((float)e.GlowPx));
             }
         }
-        c.DrawText(text, x, baseline, align, font, pc.Text(color));
+        pc.DrawLine(c, line, x, baseline, align, pc.Text(color));
     }
 
     private static void ClipBox(SKCanvas c, SKRect rect, double cornerPx)

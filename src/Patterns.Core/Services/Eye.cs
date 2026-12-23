@@ -100,6 +100,9 @@ public sealed class EyeFacts
     /// <summary>The super-check's rows that are not green, as words (<see cref="AttentionWords"/>).</summary>
     public IReadOnlyList<string> Attention { get; init; } = Array.Empty<string>();
 
+    /// <summary>The same rows for a reader off this machine (<see cref="AttentionBrief"/>); null when they are <see cref="Attention"/> as it stands.</summary>
+    public IReadOnlyList<string>? AttentionAsked { get; init; }
+
     /// <summary>
     /// A Super Check row that asks for attention, as the Eye's desk says it: its item, its light's mark (the shape beside the colour the
     /// node is drawn in) and its note — never the reading it measures, which the Super Check and the Machine page read live, so a reading
@@ -107,6 +110,9 @@ public sealed class EyeFacts
     /// </summary>
     public static string AttentionWords(CheckRow row)
         => $"{row.Item}: {LinkRecord.MarkOf(row.Light)}" + (row.Note.Length > 0 ? " " + row.Note : "");
+
+    /// <summary>The same row as a question to the assistant carries it, off this machine: one that names people is said by its brief, in counts.</summary>
+    public static string AttentionBrief(CheckRow row) => AttentionWords(row.Brief.Length > 0 ? row with { Note = row.Brief } : row);
     /// <summary>Round 67.6: what the next TAKE alone arrives by, in words; "" for the show's own.</summary>
     public string NextTake { get; init; } = "";
     /// <summary>Round 67.8: the wall's take scope as the picker labels it ("every screen", "the focused screen", "the ticked screens"); "" on a node.</summary>
@@ -433,6 +439,12 @@ public sealed record EyeAssistant(bool HasKey, string Words);
 public sealed record EyeNode(string Id, EyeKind Kind, EyePlane Plane, int Tier, string Label, string Sub, CheckLight Light)
 {
     public IReadOnlyList<string> Words { get; init; } = Array.Empty<string>();
+
+    private readonly IReadOnlyList<string>? _asked;
+
+    /// <summary>Its facts as a question to the assistant carries them, off this machine; <see cref="Words"/> unless those name people a question must not.</summary>
+    public IReadOnlyList<string> AskedWords { get => _asked ?? Words; init => _asked = value; }
+
     public MenuRoute? Route { get; init; }
     public string MenuKind { get; init; } = "eye";
     public string MenuSubject { get; init; } = "";
@@ -974,10 +986,12 @@ public sealed class EyeGraph
         if (f.LowerThird.Length > 0) deskWords.Add($"Lower third {f.LowerThird}");                    // round 73: the name on screen and when it leaves
         if (f.Midi.Length > 0) deskWords.Add($"MIDI {f.Midi}");                                        // round 73: learn armed, or the surfaces' map
         if (f.Nav.Length > 0) deskWords.Add(f.Nav);                                                    // round 74: the page, the column, the selection
+        var deskAsked = f.AttentionAsked is { } briefs ? deskWords.Concat(briefs).ToList() : null;
         deskWords.AddRange(f.Attention);
         Add(new EyeNode(DeskId, EyeKind.Desk, EyePlane.Video, 1, f.MachineName.Length > 0 ? f.MachineName : "This desk", f.OutputsLive ? "outputs live" : "outputs closed", f.Health)
         {
             Words = deskWords,
+            AskedWords = deskAsked ?? deskWords,
             Route = new MenuRoute("Machine"),
         });
 

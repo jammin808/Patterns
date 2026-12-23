@@ -748,7 +748,8 @@ public sealed class EyeService
             HealthWords = report?.Headline ?? "",
             MemoryWords = Residency.CountWords(_s.Residency.Holds) + " · " + GpuGovernor.EyeWords(Patterns.App.Rendering.GpuCacheGovernor.Facts.HasContext, Patterns.App.Rendering.GpuCacheGovernor.Facts.LimitBytes, _s.Metrics.GpuRung),   // round 69: stable words — counts and bounds, not the fill or the countdown
             MasterRate = Rig.MasterRate(state, _s.Screens.All).Words,                                    // round 80: the rate in force, and the display it follows
-            Attention = attention,
+            Attention = attention.Select(EyeFacts.AttentionWords).ToList(),
+            AttentionAsked = attention.Any(r => r.Brief.Length > 0) ? attention.Select(EyeFacts.AttentionBrief).ToList() : null,
             NextTake = _s.NextTake.Pending?.Words ?? "",
             TakeScope = plan?.Scope.Label ?? "",
             TakeWords = plan is null ? "" : plan.IsRefused ? plan.Refusal! : plan.Words,
@@ -785,17 +786,17 @@ public sealed class EyeService
         };
     }
 
-    /// <summary>The Super Check's rows that ask for attention, in the Eye's steady words (<see cref="EyeFacts.AttentionWords"/>); none when it cannot be read.</summary>
-    private IReadOnlyList<string> AttentionNow()
+    /// <summary>The Super Check's rows that ask for attention; none when it cannot be read.</summary>
+    private IReadOnlyList<CheckRow> AttentionNow()
     {
         try
         {
-            return _s.AttentionRows().Select(EyeFacts.AttentionWords).ToList();
+            return _s.AttentionRows();
         }
         catch (Exception ex)
         {
             Log.Warn("The Eye could not read the desk's health.", ex);
-            return Array.Empty<string>();
+            return Array.Empty<CheckRow>();
         }
     }
 

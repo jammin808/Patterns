@@ -428,11 +428,14 @@
             </Border>
 
             <Grid Grid.Row="7" ColumnDefinitions="*,Auto" Margin="2,8,2,0">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{Binding CanvasInfo}" />
-                <TextBlock Classes="label" Text="{Binding NdiStatus, StringFormat='NDI: {0}'}" />
-                <TextBlock Classes="label" Foreground="{StaticResource AccentBrush}" Text="{Binding StatusMessage}"
-                           TextTrimming="CharacterEllipsis" MaxWidth="520" ToolTip.Tip="{Binding StatusMessage}" />
+              <!-- The status line has a row to itself up to the buttons and ends there in an ellipsis. It keeps its height while it is empty, so no word moves the preview. -->
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                  <TextBlock Classes="label" Text="{Binding CanvasInfo}" />
+                  <TextBlock Classes="label" Text="{Binding NdiStatus, StringFormat='NDI: {0}'}" />
+                </StackPanel>
+                <TextBlock Name="StatusLine" Classes="label" Foreground="{StaticResource AccentBrush}" Text="{Binding StatusMessage}"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <Button Classes="chip" Content="Save show…" Command="{Binding SaveShowCommand}" />

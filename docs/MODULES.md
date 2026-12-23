@@ -34,7 +34,7 @@ Patterns.Core        the show: the model, the snapshot bus, the clock, the cues,
 Patterns.Rendering   everything that paints: the engine, the sinks, the generators, the effects,
                      the particles, the frame pools, the picture cache, the render fence, the
                      retired frames, the video seam, the lower-third renderer, the rig-day games,
-                     the fonts                                     → Core, SkiaSharp
+                     the fonts, the line laid out in any script    → Core, SkiaSharp, HarfBuzzSharp
 Patterns.Ndi         the NDI runtime's interop, the receiver, the senders   → Core, Rendering
 Patterns.Arcade      the arcade engine, the games, the audience's board    → Core, Rendering
 Patterns.Devices     the device service and its serial, TCP, UDP and HTTP links with the
@@ -94,7 +94,9 @@ end in `.Tests`, so the banned-API list and every analyzer apply); the App suite
    kernel or a contract the kernel provides.
 6. **The render side reports; the core never reads it.** The media memory view reads a
    registered source of the render side's bytes; the assistant's attachments shrink pictures
-   through a registered codec; a per-snapshot render state hangs on the snapshot's typed
+   through a registered codec; the check of the lower thirds' names asks whether a line draws and
+   fits through a registered probe, answered by the rule the air draws by;
+   a per-snapshot render state hangs on the snapshot's typed
    attachment bag under the render side's own key. `RenderingModule.Register()` fills the hooks
    once, at the desk's composition and the arcade's; a role that never draws leaves them empty
    and the core's answers are honest for it.
@@ -125,8 +127,9 @@ end in `.Tests`, so the banned-API list and every analyzer apply); the App suite
   runner — a post runs at once, a timer fires when the test says so.
 - **The host contracts** (`Patterns.Core.Services.EdgeHosts`, `Capabilities`): what each edge
   asks of the process; the desk and the kernel provide them.
-- **The render side's hooks** (`MediaMemory.Source`, `Pictures.Shrinker`,
-  `ShowSnapshot.Attachments`): the core defines the shape; the render module fills it.
+- **The render side's hooks** (`MediaMemory.Source`, `Pictures.Shrinker`, `TextProbe.Ask`,
+  `ShowSnapshot.Attachments`): the core defines the shape; the render module fills it. With no
+  probe registered the desk says nothing of its names, never that they are good.
 - **The module map** (`Patterns.Core.Services.Modules`): name, native edge, purpose, and what
   this process loaded. STATE carries `modules[]`, the support ticket names them, the assistant's
   brief says what the process is running, the desk and every node log it when their services
