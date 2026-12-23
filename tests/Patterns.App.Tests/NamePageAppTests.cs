@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -198,40 +199,39 @@ public class NamePageAppTests
     public void WhileAReadRunsThePageAndStateClaimNothing()
     {
         var b = TestApp.Boot();
-        using var release = new ManualResetEventSlim();
+        using var gate = new ManualResetEventSlim(true);
         try
         {
             var (vm, s) = (b.Vm, b.Services);
             People(b, "Anna");
             var router = new CommandRouter(s);
             string Standing() => Names(router).GetProperty("standing").GetString()!;
-            s.Names.Ask = a =>
-            {
-                if (a.Text.StartsWith("Zz", StringComparison.OrdinalIgnoreCase)) release.Wait(TimeSpan.FromSeconds(60));
-                return Fake(a);
-            };
+            s.Names.Ask = Gated(gate);                                                 // a read that has begun by the look has not come back either
             Until(() => s.Names.Settled && s.Names.Report?.Checked == 1, "the first name");
             Assert.Equal(("✓", "1 name draws and fits on this machine", "level"), (vm.NamesMark, vm.NamesWords, Standing()));
 
             // From the edit itself, before the read has begun: the green goes with the show it was of.
+            gate.Reset();
             vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Zz one" });
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(("○", "The names are being read"), (vm.NamesMark, vm.NamesWords));
             Assert.Equal(("reading", vm.NamesWords), (Standing(), Names(router).GetProperty("words").GetString()));
-            release.Set();
+            gate.Set();
             Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 1, "the read to come back");
             Assert.Equal(("△", "1 of 2 names needs a look before doors"), (vm.NamesMark, vm.NamesWords));
 
             var (lines, first) = (vm.NameLines, vm.State.LowerThirds.Entries[0]);
+            gate.Reset();
             first.Name = "Anna Lindqvist";
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(("△", "at the last read: 1 of 2 names needs a look"), (vm.NamesMark, vm.NamesWords));
+            gate.Set();
             Until(() => s.Names.Settled, "the next read");
             Assert.Same(lines, vm.NameLines);                                          // the same finding again: the lines are not drawn anew
         }
         finally
         {
-            release.Set();
+            gate.Set();
             b.Dispose();
         }
     }
@@ -264,6 +264,9 @@ public class NamePageAppTests
                 foreach (var width in new[] { 360, 420, 450, 640 })
                 {
                     host.Width = width;
+                    vm.IsSandboxActive = true;                                         // EDIT SAFE was open at the desk's last second and has just been closed
+                    vm.PollNow();
+                    vm.IsSandboxActive = false;
                     Until(() => s.Names.Settled && s.Names.Report?.InTrouble == (found ? 27 : 0), "the read");
                     var before = At();
                     var words = vm.NamesWords;
@@ -272,6 +275,7 @@ public class NamePageAppTests
                     Dispatcher.UIThread.RunJobs();
                     Assert.Equal(NameStanding.Reading, s.Names.Standing);
                     Assert.NotEqual(words, vm.NamesWords);
+                    vm.PollNow();                                                      // the desk's second falls here as well as anywhere
                     Assert.Equal((width, before), (width, At()));
                     gate.Set();
                     Until(() => s.Names.Settled, "the key's read");
@@ -284,6 +288,245 @@ public class NamePageAppTests
         finally
         {
             gate.Set();
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The page's own lines say how EDIT SAFE stands from the start's first publish, before any tick, and as it opens and closes, whoever opened it: a line that turned at the next tick would move the page a second later.</summary>
+    [AvaloniaFact]
+    public void ThePagesLinesTurnWithEditSafe()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, s) = (b.Vm, b.Services);
+            const string off = "EDIT SAFE is off";
+            const string open = "Nothing in the preview — PVW a design";
+            Assert.False(vm.IsSandboxActive);
+            Assert.StartsWith(off, vm.LowerThirdPreviewText, StringComparison.Ordinal);
+            vm.IsSandboxActive = true;
+            Assert.StartsWith(open, vm.LowerThirdPreviewText, StringComparison.Ordinal);
+            vm.IsSandboxActive = false;
+            Assert.StartsWith(off, vm.LowerThirdPreviewText, StringComparison.Ordinal);
+            s.Sandbox.Enter();
+            Assert.StartsWith(open, vm.LowerThirdPreviewText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>What does come above the box while it is typed into — the finding the typing itself made, a lower third somebody else put on air — is taken up by the scroll: the box stays under the hand.</summary>
+    [AvaloniaFact]
+    public void WhatComesAboveTheBoxBeingTypedIntoLeavesItWhereItIs()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, s) = (b.Vm, b.Services);
+            var clean = People(b, Enumerable.Range(1, 12).Select(i => $"Person {i}").ToArray());
+            clean.PersonName = "Aleksandra Konstantinopoulou-Christodoulopoulou";
+            var entries = vm.State.LowerThirds.Entries;
+            vm.SelectedEntry = entries[3];
+            s.Names.Ask = Fake;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 0, "the names");
+            var host = Page(vm);
+            var scroll = Named<ScrollViewer>(host, "PageScroll");
+            var band = Named<Border>(host, "NamesBand");
+            var box = host.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == entries[3].Name);
+            Assert.True(box.Focus());
+            Settle();
+            double At() => box.TranslatePoint(new Point(0, 0), host)!.Value.Y;
+            var (at, height, offset) = (At(), band.Bounds.Height, scroll.Offset.Y);
+            Assert.True(offset > 0, "the page is scrolled to the box");
+
+            box.Text = "Zz " + box.Text;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 1, "the finding");
+            Settle();
+            Assert.True(band.Bounds.Height > height, "the finding has a line above the box");
+            Assert.Equal(at, At());
+
+            var status = host.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == vm.LowerThirdStatus);
+            var line = status.Bounds.Height;
+            Assert.True(s.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdShow, clean.Id), ActionOrigin.Desk).Ok);
+            Settle();
+            Assert.True(status.Bounds.Height > line, "the line of what is on air wraps");
+            Assert.Equal(at, At());
+            Assert.True(scroll.Offset.Y > offset, "the scroll took it up");
+            host.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A desk window tall enough to show the box with the page at its top: the scroll has nothing to hold by there, and the box stays under the hand all the same, as the finding comes and as it goes.</summary>
+    [AvaloniaFact]
+    public void AtTheTopOfThePageTheBoxBeingTypedIntoStaysWhereItIsToo()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, s) = (b.Vm, b.Services);
+            People(b, "Anna", "Bea");
+            var entry = vm.State.LowerThirds.Entries[0];
+            vm.SelectedEntry = entry;
+            s.Names.Ask = Fake;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 0, "the names");
+            var host = Page(vm);
+            host.Height = 1700;
+            Settle();
+            var scroll = Named<ScrollViewer>(host, "PageScroll");
+            var band = Named<Border>(host, "NamesBand");
+            var box = host.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == entry.Name);
+            Assert.True(box.Focus());
+            Settle();
+            scroll.Offset = default;
+            Settle();
+            double At() => box.TranslatePoint(new Point(0, 0), scroll)!.Value.Y;
+            var (at, height) = (At(), band.Bounds.Height);
+            Assert.InRange(at, 0, scroll.Viewport.Height - box.Bounds.Height);
+            Assert.Equal(0, scroll.Offset.Y);
+
+            var name = box.Text;
+            box.Text = "Zz " + name;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 1, "the finding");
+            Settle();
+            Assert.True(band.Bounds.Height > height, "the finding has a line above the box");
+            Assert.Equal(at, At());
+            Assert.True(scroll.Offset.Y > 0, "the scroll took it up");
+
+            box.Text = name;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 0, "the finding gone");
+            Settle();
+            Assert.Equal((at, 0.0), (At(), scroll.Offset.Y));
+
+            // Out of view the box holds nothing: what comes above it moves nothing a person sees, and the page stays at its top.
+            host.Height = 700;
+            Settle();
+            scroll.Offset = default;
+            Settle();
+            Assert.True(At() > scroll.Viewport.Height, "the box is below the view");
+            box.Text = "Zz " + name;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 1, "the finding again");
+            Settle();
+            Assert.Equal(0, scroll.Offset.Y);
+
+            // Left, the box is let go: in view and at the page's top again, what comes above it moves the box and never the page.
+            host.Height = 1700;
+            box.Text = name;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 0, "the finding gone again");
+            Settle();
+            Assert.Equal((at, 0.0), (At(), scroll.Offset.Y));
+            Assert.True(host.GetVisualDescendants().OfType<Button>().First(x => x.IsEffectivelyVisible && x.IsEffectivelyEnabled).Focus());
+            Assert.False(box.IsFocused);
+            entry.Name = "Zz " + name;
+            Until(() => s.Names.Settled && s.Names.Report?.InTrouble == 1, "the finding for nobody's hand");
+            Settle();
+            Assert.True(At() > at, "the box went down with the page");
+            Assert.Equal(0, scroll.Offset.Y);
+            host.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A popup of the page is not on the page: its box's focus is heard by the page's scroll, which holds nothing for it and lets go of the box it held.</summary>
+    [AvaloniaFact]
+    public void ABoxInAPopupOfThePageIsNotHeld()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            People(b, "Anna");
+            vm.SelectedEntry = vm.State.LowerThirds.Entries[0];
+            var host = Page(vm);
+            var scroll = Named<ScrollViewer>(host, "PageScroll");
+            var apart = new TextBox { Width = 80 };
+            var popup = new Popup { Child = apart, PlacementTarget = scroll };
+            var above = new Border { Height = 10 };
+            ((Panel)scroll.Content!).Children.Insert(0, above);
+            ((Panel)scroll.Content!).Children.Add(popup);
+            host.Height = 1700;
+            var held = host.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.Text == "Anna");
+            Assert.True(held.Focus());
+            Settle();
+            scroll.Offset = default;
+            popup.IsOpen = true;
+            Settle();
+            Assert.False(scroll.IsVisualAncestorOf(apart));
+            Assert.True(apart.Focus());
+            Settle();
+            Assert.True(apart.IsFocused);
+            var at = held.TranslatePoint(default, scroll)!.Value.Y;
+            Assert.InRange(at, 0, scroll.Viewport.Height);
+            above.Height = 40;
+            Settle();
+            Assert.Equal((at + 30, 0.0), (held.TranslatePoint(default, scroll)!.Value.Y, scroll.Offset.Y));   // the box on the page is held no more
+            popup.IsOpen = false;
+            Settle();
+            Assert.True(held.Focus());
+            host.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The Remote and Nodes pages' lines that name the wire, the show network and OSC turn with their switches, before any tick: on both pages boxes are typed into below them.</summary>
+    [AvaloniaFact]
+    public void TheRemoteAndNodesPagesLinesTurnWithTheRemotesSwitch()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, s) = (b.Vm, b.Services);
+            vm.PollNow();
+            Assert.True(vm.State.Control.Enabled);
+            var identity = new List<string>();
+            var network = vm.ShowBusLine;
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(vm.NodesIdentity)) identity.Add(vm.NodesIdentity);
+                if (e.PropertyName == nameof(vm.ShowBusLine)) network = vm.ShowBusLine;
+            };
+            var ports = TestPorts.Distinct(2);
+            (vm.State.Control.TcpPort, vm.State.Control.HttpPort) = (ports[0], ports[1]);
+            foreach (var on in new[] { false, true })
+            {
+                identity.Clear();
+                vm.State.Control.Enabled = on;
+                Assert.False(s.Control.StartFailed, s.Control.Status);
+                Assert.Equal(on, vm.TlsText.Contains($"the wire on port {ports[0]} too", StringComparison.Ordinal));
+                Assert.Equal(on, vm.RemoteStatus != "Remote control off.");
+                Assert.Equal(on, Assert.Single(identity).Contains($"pages on port {ports[1]}", StringComparison.Ordinal));
+                Assert.Equal(on, !network.StartsWith("Not listening on the show network", StringComparison.Ordinal));   // as the page was told
+                TheTickAddsNothing();
+            }
+            var osc = TestPorts.DistinctUdp(1)[0];
+            vm.State.Control.OscPort = osc;
+            foreach (var on in new[] { true, false, true })
+            {
+                vm.State.Control.OscEnabled = on;
+                Assert.Equal(on, vm.OscStatus.StartsWith($"OSC in on port {osc}", StringComparison.Ordinal));
+                TheTickAddsNothing();
+            }
+
+            void TheTickAddsNothing()
+            {
+                var said = (vm.TlsText, vm.RemoteStatus, vm.OscStatus, network);
+                vm.PollNow();
+                Assert.Equal(said, (vm.TlsText, vm.RemoteStatus, vm.OscStatus, vm.ShowBusLine));
+            }
+        }
+        finally
+        {
             b.Dispose();
         }
     }

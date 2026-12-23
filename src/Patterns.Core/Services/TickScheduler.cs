@@ -30,6 +30,9 @@ public sealed class TickScheduler
     /// <summary>This desk's housekeeping budget per tick, ms: the constant unless a test says otherwise (a test that reads a page's line after one poll wants the lane whole, whatever the machine running the tests is doing).</summary>
     public double BudgetMs { get; set; } = HousekeepingBudgetMs;
 
+    /// <summary>The clock what an area cost is read on: the machine's, unless a test hands in its own and says the costs itself.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
     private readonly List<Area> _critical = new();
     private readonly List<Area> _steady = new();
     private readonly List<Area> _housekeeping = new();

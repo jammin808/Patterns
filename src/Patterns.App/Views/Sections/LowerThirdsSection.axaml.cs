@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Patterns.App.ViewModels;
+using Patterns.App.Views.Controls;
 
 namespace Patterns.App.Views.Sections;
 
@@ -9,6 +10,7 @@ public partial class LowerThirdsSection : UserControl
     public LowerThirdsSection()
     {
         InitializeComponent();
+        TypingHold.On(PageScroll);
         Loaded += OnLoaded;
     }
 

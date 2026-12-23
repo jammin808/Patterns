@@ -95,7 +95,8 @@ public sealed partial class PeerLinkWireTests
             DialAsAnotherMachine(link, config, port, key);
 
             PumpUntil(() => link.Record is { State: "live" } r && r.PeerName == "127.0.0.1" && r.Show == "live", 20000, link);
-            Assert.Contains(rise.Said, p => p.Record is { State: "live", Level: 0 } && p.Key.Word.Length == 0);   // the address, keyless: as it is
+            // The address, keyless: as it is. The record is live before the link has said so: the saying follows it on the link's own thread.
+            PumpUntil(() => rise.Said.Any(p => p.Record is { State: "live", Level: 0 } && p.Key.Word.Length == 0), 5000, link);
 
             PumpUntil(() =>
             {
