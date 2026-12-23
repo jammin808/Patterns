@@ -577,6 +577,35 @@ public sealed class CommandRouter : IRouter
         return Patterns.Core.LowerThirds.LowerThirdClock.IsLive(preview, ShowClock.UtcNow) ? preview.Active?.PersonName ?? "" : "";
     }
 
+    /// <summary>How many of the names' findings STATE lists; its words count them all.</summary>
+    public const int NameRowsSent = 32;
+
+    /// <summary>
+    /// Whether the lower thirds' names draw and fit on this machine: the counts and rows of the last finished read, the
+    /// page's own words, and how that read stands to the show — level, reading (the show has moved since), failed, or none
+    /// where nothing reads. The rows are clean only while it is level. <c>n</c> is the person's number in the library, 0
+    /// for words that are a design's, and <c>name</c> is theirs, blank when theirs is, and the design's only with nobody's; <c>why</c> is the trouble's own word.
+    /// </summary>
+    private object NamesRow()
+    {
+        var entries = _services.State.LowerThirds.Entries;
+        var (report, standing) = (_services.Names.Report, _services.Names.Standing);
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (report is { Findings.Count: > 0 })
+        {
+            for (var i = 0; i < entries.Count; i++) numbers.TryAdd(entries[i].Id, i + 1);
+        }
+        return new
+        {
+            @checked = report?.Checked ?? 0,
+            trouble = report?.InTrouble ?? 0,
+            standing = Patterns.Core.LowerThirds.NameBand.StandingWord(report, standing),
+            words = Patterns.Core.LowerThirds.NameBand.Of(report, standing, entries.Count > 0).Words,
+            rows = (report?.Findings.Take(NameRowsSent) ?? Enumerable.Empty<Patterns.Core.LowerThirds.NameFinding>())
+                .Select(f => new { n = numbers.GetValueOrDefault(f.PersonId), name = f.PersonId.Length > 0 || f.Person.Length > 0 ? f.Person : f.Design, why = f.Trouble.ToString(), words = f.Words }).ToArray(),
+        };
+    }
+
     /// <summary>The targets faded to black on their own (FADE with a scope): the count, the wall's names for them, and whether the sound is down with the picture.</summary>
     private object BlackRow()
     {
@@ -801,6 +830,7 @@ public sealed class CommandRouter : IRouter
             videos = VideosRow(),                                          // round 86: every mounted clip with a timeline (video is the one on air)
             bus = ShowBusRow(),                                            // round 87: the show network — the other apps heard, the Stagewatch link
             control = _services.Control.ControlRow(),                      // round 89: the machines the pairing token arrived from in clear, and the words — appended at the end
+            names = NamesRow(),                                            // whether every name on the lower thirds draws and fits on this machine
         };
         return JsonSerializer.Serialize(payload);
     }

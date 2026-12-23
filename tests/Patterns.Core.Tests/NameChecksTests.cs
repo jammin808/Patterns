@@ -231,6 +231,49 @@ public class NameChecksTests
         Assert.Equal(found.Words, report.For(clean.Id, ""));
     }
 
+    /// <summary>A design filled before the library was mended still holds the old word: the mended row is right, and the line is the design's, with what mends it there.</summary>
+    [Fact]
+    public void AWordOnlyTheDesignHoldsIsTheDesignsAndNotThePersonsWhoseNameItReads()
+    {
+        const string held = " It is in 'Clean', not in the library: type it again there, or select it and USE Anna Berg again";
+        var (state, clean) = Show("Anna Berg", "Bo Ek");
+        var anna = state.LowerThirds.Entries[0];
+        anna.Role = "Dire??o de Arte";
+        LowerThirdsConfig.Fill(clean, anna);
+        var theirs = Assert.Single(Read(state, ByWords).Findings);                     // the same word in both is the person's, said once
+        Assert.Equal(anna.Id, theirs.PersonId);
+        Assert.EndsWith("save the sheet as Excel or CSV UTF-8 and import it again", theirs.Words, StringComparison.Ordinal);
+
+        anna.Role = "Direção de Arte";
+        var report = Read(state, ByWords);
+        var found = Assert.Single(report.Findings);
+        var role = clean.Elements.Single(e => e.TextKind == LowerThirdTextKind.Role);
+        Assert.Equal(("", "", clean.Id, role.Id), (found.PersonId, found.Person, found.DesignId, found.ElementId));
+        Assert.Equal("Role 'Dire??o de Arte' lost letters before it reached this desk." + held, found.Words);
+        Assert.Equal(("", found.Words), (report.OfPerson(anna.Id), report.For(clean.Id, "")));
+        Assert.Equal("", report.For(clean.Id, anna.Id));                               // a cue that shows Anna fills the design with the mended row
+        Assert.Equal(found.Words, NameChecks.OfElement(clean, role, state.Brand, ByWords, state.LowerThirds.Entries));
+
+        clean.PersonRole = "Alexandra";
+        Assert.Equal("Role 'Alexandra' runs 84 px out of its box in 'Clean' at its smallest size." + held, Assert.Single(Read(state, ByWords).Findings).Words);
+        LowerThirdsConfig.Fill(clean, anna);
+        Assert.Empty(Read(state, ByWords).Findings);
+    }
+
+    [Fact]
+    public void OfTwoPeopleWithOneNameTheWordIsTheirsWhoHaveIt()
+    {
+        var (state, clean) = Show("John Smith", "John Smith");
+        var (chair, director) = (state.LowerThirds.Entries[0], state.LowerThirds.Entries[1]);
+        (chair.Role, director.Role) = ("Chair", "Dire??o");
+        LowerThirdsConfig.Fill(clean, director);
+        var report = Read(state, ByWords);
+        Assert.Equal("1 of 2 names needs a look", report.Value);
+        Assert.Equal(director.Id, Assert.Single(report.Findings).PersonId);
+        Assert.Equal("", report.OfPerson(chair.Id));
+        Assert.NotEqual("", report.OfPerson(director.Id));
+    }
+
     [Fact]
     public void TheWordsANewDesignOpensWithAreNobodys()
     {
@@ -544,7 +587,7 @@ public class NameChecksTests
         Assert.Equal((CheckLight.Grey, "being read"), (Row(good, NameStanding.Reading).Light, Row(good, NameStanding.Reading).Value));
         Assert.Equal(CheckLight.Grey, Row(null, NameStanding.Reading).Light);
         var before = Row(bad, NameStanding.Reading);
-        Assert.Equal((CheckLight.Amber, "before the last edit: 1 of 1 name needs a look", bad.Note, "before the last edit: " + bad.Brief), (before.Light, before.Value, before.Note, before.Brief));
+        Assert.Equal((CheckLight.Amber, "at the last read: 1 of 1 name needs a look", bad.Note, "at the last read: " + bad.Brief), (before.Light, before.Value, before.Note, before.Brief));
         Assert.Equal((CheckLight.Grey, "could not be checked"), (Row(null, NameStanding.Failed).Light, Row(null, NameStanding.Failed).Value));
         Assert.Equal(CheckLight.Green, Row(good, NameStanding.Level).Light);
     }

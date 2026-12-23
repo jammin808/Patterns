@@ -683,6 +683,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         StagewatchWindows = new StagewatchWindows(this);
         Stream = new StreamService(this);
         Names = new NameCheckService(Bus, IsDesk);
+        Names.Changed += OnNamesRead;
         Metrics = new SystemMetricsService(this);
         Analyser = new AudioAnalyserService(this);
         Ownership = new OutputOwnershipService(this);
@@ -1119,6 +1120,21 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
     {
         if (_bulkDepth > 0 || _deskDepth > 0) return;
         UpdateRecovery();
+        RaiseSafely(RuntimeChanged, "a runtime-change listener");
+    }
+
+    /// <summary>
+    /// A read of the lower thirds' names has finished: each person's row and menu carries what it found of them, and the
+    /// remotes' STATE holds the report. The rows are written as the desk's own chrome, so two hundred of them are one
+    /// notice, and one whose words are the same as before raises nothing.
+    /// </summary>
+    private void OnNamesRead()
+    {
+        var report = Names.Report;
+        DeskEdit(() =>
+        {
+            foreach (var entry in State.LowerThirds.Entries) entry.NameTrouble = report?.OfPerson(entry.Id) ?? "";
+        });
         RaiseSafely(RuntimeChanged, "a runtime-change listener");
     }
 

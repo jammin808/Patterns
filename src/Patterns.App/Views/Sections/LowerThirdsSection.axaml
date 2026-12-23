@@ -100,10 +100,30 @@
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
     </WrapPanel>
+    <Border Name="NamesBand" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
+            IsVisible="{Binding NamesWords, Converter={StaticResource NotEmpty}}">
+      <StackPanel Spacing="2">
+        <Grid ColumnDefinitions="Auto,8,*">
+          <TextBlock Name="NamesMark" Text="{Binding NamesMark}" Foreground="{Binding NamesBrush}" FontSize="14" FontWeight="Bold" />
+          <TextBlock Grid.Column="2" Name="NamesWords" Text="{Binding NamesWords}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </Grid>
+        <ItemsControl Name="NameLines" ItemsSource="{Binding NameLines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="lt:NameFinding">
+              <Button Classes="nameLine" c:Menus.Kind="person" ToolTip.Tip="{Binding Words}"
+                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NameLineCommand}" CommandParameter="{Binding}">
+                <TextBlock Text="{Binding Words}" FontSize="12" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Name="NamesMore" Classes="hint" Text="{Binding NamesMore}" Margin="8,0,0,0" IsVisible="{Binding NamesMore, Converter={StaticResource NotEmpty}}" />
+      </StackPanel>
+    </Border>
     <ListBox ItemsSource="{Binding State.LowerThirds.Entries}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}" MaxHeight="230">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="lt:LowerThirdEntry">
-          <Grid ColumnDefinitions="*,8,Auto,Auto,Auto,Auto" c:Menus.Kind="person">
+          <Grid ColumnDefinitions="*,8,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" c:Menus.Kind="person">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               <TextBlock Classes="label" Text="{Binding Role}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Role, Converter={StaticResource NotEmpty}}" />
@@ -116,6 +136,9 @@
                     Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ShowEntryCommand}" CommandParameter="{Binding}" />
             <Button Grid.Column="5" Classes="mini" Content="✕" ToolTip.Tip="Remove from the library"
                     Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).DeleteEntryCommand}" CommandParameter="{Binding}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="6" Classes="nameTrouble" Foreground="{StaticResource TallyHoldBrush}" FontSize="12" Margin="0,2,0,0"
+                       TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NameTrouble}"
+                       Text="{Binding NameTrouble, StringFormat='△ {0}'}" IsVisible="{Binding NameTrouble, Converter={StaticResource NotEmpty}}" />
           </Grid>
         </DataTemplate>
       </ListBox.ItemTemplate>

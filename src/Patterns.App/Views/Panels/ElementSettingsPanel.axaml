@@ -69,6 +69,9 @@
                   <TextBlock Classes="label" Text="Font" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding FontFamily, Mode=TwoWay}" Watermark="System font family — empty = the brand kit's font" />
                 </Grid>
+                <TextBlock Name="ElementNameLine" Classes="label" Foreground="{StaticResource TallyHoldBrush}" TextWrapping="Wrap" Margin="0,3,0,0"
+                           Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ElementNameTrouble, StringFormat='△ {0}'}"
+                           IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ElementNameTrouble, Converter={StaticResource NotEmpty}}" />
               </StackPanel>
             </DataTemplate>
           </ContentControl.ContentTemplate>

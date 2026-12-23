@@ -558,6 +558,12 @@ public sealed class LowerThirdEntry : Observable
         }
     }
 
+    private string _nameTrouble = "";
+
+    /// <summary>Runtime: what the last read of the names found wrong with this person on this machine, or "" (never saved, never published).</summary>
+    [JsonIgnore]
+    public string NameTrouble { get => _nameTrouble; set => Set(ref _nameTrouble, value ?? ""); }
+
     /// <summary>The Show panel chip's second line: the tally while on air (first) or in the preview, else the role.</summary>
     [JsonIgnore]
     public string ChipText => _isOnAir && _onAirText.Length > 0 ? _onAirText

@@ -113,7 +113,7 @@ public static class MenuQuery
                     problem = $"no person '{rest}'";
                     return null;
                 }
-                return DeskMenus.Person(facts, new MenuPerson(entry.Id, entry.Name, entry.Summary));
+                return DeskMenus.Person(facts, MenuPerson.Of(entry, s.Names.Standing));
             }
             case "LAYER":
             {

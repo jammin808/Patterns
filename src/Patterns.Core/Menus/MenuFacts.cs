@@ -17,8 +17,13 @@ public sealed record MenuKind(string Word, string Label);
 /// <summary>A lower-third design as a menu sees it.</summary>
 public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview);
 
-/// <summary>A person of the lower-thirds library.</summary>
-public sealed record MenuPerson(string Id, string Name, string Summary);
+/// <summary>A person of the lower-thirds library; <paramref name="Trouble"/> is what this machine found wrong with how their words draw, "" with nothing. It leads what a menu says of them and is in no question to the assistant.</summary>
+public sealed record MenuPerson(string Id, string Name, string Summary, string Trouble = "")
+{
+    /// <param name="standing">How the read the entry's words came from stands to the show: one the show has moved past is said as the last read's.</param>
+    public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing)
+        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble);
+}
 
 /// <summary>A picture of the media library a layer can take.</summary>
 public sealed record MenuMedia(string Id, string Name, bool IsVideo);

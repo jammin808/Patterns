@@ -700,6 +700,20 @@
     <Setter Property="Background" Value="#20242E" />
   </Style>
 
+  <!-- A line of the names' band: words to read that are a press, so it lights under the pointer and is not dressed as a button -->
+  <Style Selector="Button.nameLine">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.nameLine:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1F2634" />
+  </Style>
+
   <!-- The shell: five group buttons on the rail, a page strip over the layout, the
        PREP · SHOW · RUN selector in the header, and the SHOW CONTROLS drawer. -->
   <Style Selector="Border.rail">
@@ -997,6 +1011,7 @@
     <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="MaxWidth" Value="360" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="TextBlock.deskMenuHeading">
     <Setter Property="FontSize" Value="10" />

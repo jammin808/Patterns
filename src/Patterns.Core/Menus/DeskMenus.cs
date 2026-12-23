@@ -654,7 +654,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
     {
         List<MenuEntry> People(string prefix, Func<string, ShowAction> action, Func<string, string> wire) => d.People.Select(p => new MenuEntry($"{prefix}:{p.Id}", p.Name, MenuScope.Preview, MenuTone.Preview)
         {
-            Detail = p.Summary,
+            Detail = Join(p.Trouble, p.Summary),
             Action = action(p.Id),
             Wire = wire(p.Name),
         }).ToList();
@@ -772,7 +772,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 Ask("ask.person", "Ask the assistant about this name", $"The lower-thirds library has '{p.Name}'{(p.Summary.Length > 0 ? $" — {p.Summary}" : "")}. Which cues should name them, and what would you check on the card?", d),
             }),
         };
-        return WithMidi(d, new DeskMenu("person", p.Id, p.Name, p.Summary, MenuTone.Plain, groups));
+        return WithMidi(d, new DeskMenu("person", p.Id, p.Name, Join(p.Trouble, p.Summary), MenuTone.Plain, groups));
     }
 
     // ---- a layer, an overlay, the countdown -------------------------------------------
@@ -1523,7 +1523,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 if (designs.Count > 0) groups.Add(new MenuGroup("DESIGNS", MenuTone.Live, designs) { Note = LiveNote });
                 var people = d.People.Select(x => new MenuEntry("person:" + x.Id, x.Name, MenuScope.Live, MenuTone.Live)
                 {
-                    Detail = x.Summary.Length > 0 ? x.Summary : "On air now, in the show's default design",
+                    Detail = Join(x.Trouble, x.Summary.Length > 0 ? x.Summary : "On air now, in the show's default design"),
                     Wire = $"PERSON {x.Name}",
                     Action = new ShowAction(ShowActionKind.LowerThirdShow, "", x.Name),
                     Menu = $"PERSON {x.Name}",

@@ -745,7 +745,7 @@ public static class SuperCheck
         }
         if (f.NamesStanding == LowerThirds.NameStanding.Reading)
         {
-            const string before = "before the last edit: ";
+            const string before = LowerThirds.NameBand.AtLastRead;
             rows.Add(f.Names is { Findings.Count: > 0 } last
                 ? new CheckRow(s, "Names", CheckLight.Amber, before + last.Value, last.Note, before + last.Brief)
                 : new CheckRow(s, "Names", CheckLight.Grey, "being read", "whether each name draws and fits is not known yet — run the check again in a moment"));

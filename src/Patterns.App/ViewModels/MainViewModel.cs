@@ -207,6 +207,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
         DeleteEntryCommand = new RelayCommand<LowerThirdEntry>(DeleteEntry);
         UseEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) UseEntry(e); });
         ShowEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) ShowEntry(e, SelectedLowerThird); });
+        NameLineCommand = new RelayCommand<NameFinding>(f => { if (f is not null) SelectNamed(f); });
         ShowEntryOnAirCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) ShowEntry(e, null); });
         PreviewEntryCommand = new RelayCommand<LowerThirdEntry>(e => { if (e is not null) PreviewEntry(e, SelectedLowerThird); });
         BrowseEntryPhotoCommand = new RelayCommand(() => _ = BrowseEntryPhotoAsync());
@@ -404,6 +405,12 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
         };
         Cues = new CueEditor(_services, message => StatusMessage = message);
         _services.Names.Changed += OnNamesRead;
+        _services.Names.Asked += RefreshNamesBand;
+        State.Brand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(BrandKit.FontFamily) or nameof(BrandKit.CompanyName)) RefreshElementName();
+        };
+        RefreshNamesBand();
         Cues.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CueEditor.SelectedCue)) RefreshPopOut();   // the settings column follows the selected cue
@@ -562,6 +569,10 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     public RelayCommand SaveLowerThirdFileCommand { get; }
     public RelayCommand<string> LoadLowerThirdFileCommand { get; }
     public RelayCommand NewEntryCommand { get; }
+
+    /// <summary>A line of the names' band: to the person it is of, or to the design when it is nobody's.</summary>
+    public RelayCommand<NameFinding> NameLineCommand { get; }
+
     public RelayCommand<LowerThirdEntry> DeleteEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> UseEntryCommand { get; }
     public RelayCommand<LowerThirdEntry> ShowEntryCommand { get; }
@@ -946,6 +957,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     private void RefreshAfterShowReplaced()
     {
         Raise(nameof(HasLowerThirds));
+        _services.Names.Forget();
         // A different show: nothing the last one left waiting may run against it.
         _services.Tail.DropAll();
         ResetSession();

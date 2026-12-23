@@ -68,11 +68,14 @@ public sealed class NameCheckService : IDisposable
         Want();
     }
 
-    /// <summary>The last finished read; null before the first, on a build with no probe, and while the last one failed.</summary>
+    /// <summary>The last finished read; null before the first, on a build with no probe, while the last one failed, and until another show has been read.</summary>
     public NameReport? Report { get; private set; }
 
     /// <summary>Raised on the desk's thread when a read has finished and <see cref="Report"/> is its answer.</summary>
     public event Action? Changed;
+
+    /// <summary>Raised on the desk's thread when a read has been asked for: <see cref="Report"/> is of the show before it until <see cref="Changed"/>.</summary>
+    public event Action? Asked;
 
     /// <summary>No read is waiting or running: the report is the show's as it stands.</summary>
     public bool Settled => !_timer.IsEnabled && !_running && !_again;
@@ -107,6 +110,13 @@ public sealed class NameCheckService : IDisposable
         }
     }
 
+    /// <summary>The show under the desk is another one: what was found in the last is not said of it, and it is read.</summary>
+    public void Forget()
+    {
+        Report = null;
+        Want();
+    }
+
     private void OnPublished(ShowState root, HashSet<string>? dirty)
     {
         var sandboxed = _bus.Sandbox is not null;
@@ -122,6 +132,7 @@ public sealed class NameCheckService : IDisposable
         _leaves.Stop();
         _timer.Stop();
         _timer.Start();
+        Asked?.Invoke();
     }
 
     private void Start()
@@ -191,5 +202,6 @@ public sealed class NameCheckService : IDisposable
         _late.Stop();
         _bus.SectionsPublished -= OnPublished;
         Changed = null;
+        Asked = null;
     }
 }

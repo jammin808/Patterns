@@ -45,8 +45,8 @@ public enum NameStanding
     Failed,
 }
 
-/// <summary>One thing found, in the desk's words. The person's id is "" for a name that is only in a design, for the brand kit's company and for a design's font; the design's is "" when the words are wrong in any design.</summary>
-public sealed record NameFinding(NameTrouble Trouble, string PersonId, string Person, string DesignId, string Design, string ElementId, string Words);
+/// <summary>One thing found, in the desk's words. The person's id is "" for words that are only in a design, for the brand kit's company and for a design's font; the design's is "" when the words are wrong in any design. <paramref name="OnAir"/>: true of the copy the audience sees while EDIT SAFE is open, not of the edited show.</summary>
+public sealed record NameFinding(NameTrouble Trouble, string PersonId, string Person, string DesignId, string Design, string ElementId, string Words, bool OnAir = false);
 
 /// <summary>
 /// What one read of the show's names found. Every reader takes these words and counts; none measures
@@ -60,16 +60,21 @@ public sealed class NameReport
     /// <summary>How many the Super Check's note names before it counts the rest.</summary>
     public const int Named = 4;
 
+    /// <summary>How many of the things said of one person <see cref="OfPerson"/> gives in words before it counts the rest.</summary>
+    public const int NamedOfPerson = 2;
+
     private readonly IReadOnlyDictionary<(string Design, string Person), List<string>> _places;
+    private readonly IReadOnlyDictionary<string, List<string>> _people;
 
     internal NameReport(int names, IReadOnlyCollection<NameTrouble> inTrouble, int fonts, IReadOnlyList<NameFinding> findings, int more,
-        IReadOnlyDictionary<(string Design, string Person), List<string>> places, Exception? fault)
+        IReadOnlyDictionary<(string Design, string Person), List<string>> places, IReadOnlyDictionary<string, List<string>> people, Exception? fault)
     {
         Checked = names;
         InTrouble = inTrouble.Count;
         Findings = findings;
         More = more;
         _places = places;
+        _people = people;
         Fault = fault;
         if (findings.Count == 0)
         {
@@ -114,6 +119,18 @@ public sealed class NameReport
         var here = _places.TryGetValue((designId, personId), out var there) ? there : null;
         if (anywhere is null && here is null) return "";
         return string.Join("; ", (anywhere ?? Enumerable.Empty<string>()).Concat(here ?? Enumerable.Empty<string>()));
+    }
+
+    /// <summary>
+    /// What is wrong with a person of the library in any design read, on one line: the first things said of them and how
+    /// many more; "" when nothing is. Of everybody, not only those among the findings kept. The brand kit's company is
+    /// nobody's and is not here.
+    /// </summary>
+    public string OfPerson(string personId)
+    {
+        if (!_people.TryGetValue(personId, out var said)) return "";
+        var rest = said.Count - NamedOfPerson;
+        return string.Join("; ", said.Take(NamedOfPerson)) + (rest > 0 ? $"; and {rest} more" : "");
     }
 
     private string BriefOf(IReadOnlyCollection<NameTrouble> inTrouble, string fontWords, bool one)
@@ -225,8 +242,8 @@ public static class NameChecks
         return stale() ? null : read.Report();
     }
 
-    /// <summary>What is wrong with one text element as it stands, for the page that edits it: its words, its fit and its font. "" when nothing is, or when no probe can tell.</summary>
-    public static string OfElement(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, Func<TextAsk, TextVerdict>? ask)
+    /// <summary>What is wrong with one text element as it stands, for the page that edits it: its words, its fit and its font. "" when nothing is, or when no probe can tell. <paramref name="people"/> is the library: words of somebody in it that it does not hold are said to be the design's.</summary>
+    public static string OfElement(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, Func<TextAsk, TextVerdict>? ask, IEnumerable<LowerThirdEntry>? people = null)
     {
         if (ask is null || e.Kind != LowerThirdElementKind.Text) return "";
         // A live date or time has no words of its own to check; its font is still the design's.
@@ -240,8 +257,11 @@ public static class NameChecks
         };
         var words = new List<string>(2);
         var verdict = Answer(ask, AskOf(e, text, brand), out _);
-        if (LostLetters(text, e.TextKind == LowerThirdTextKind.Name)) words.Add(LostWords(e.TextKind, text));
+        var lost = LostLetters(text, e.TextKind == LowerThirdTextKind.Name);
+        var stale = StaleOf(d, e.TextKind, text, people is null ? new List<LowerThirdEntry>() : Carried(d, people));
+        if (lost) words.Add(LostWords(e.TextKind, text, stale is not null));
         else foreach (var (_, said) in Troubles(d, e, text, verdict)) words.Add(said);
+        if (words.Count > 0 && stale is not null) words[^1] += FillWords(d, stale);
         if (!verdict.FamilyFound) words.Add(FontWords(d, FamilyOf(e, brand)));
         return string.Join("; ", words);
     }
@@ -394,8 +414,29 @@ public static class NameChecks
         }
     }
 
-    private static string LostWords(LowerThirdTextKind kind, string text)
-        => $"{Label(kind)} '{Cut(text, QuotedLength)}' lost letters before it reached this desk — save the sheet as Excel or CSV UTF-8 and import it again";
+    /// <param name="stale">The word is only in the design (<see cref="StaleOf"/>), where no import mends it.</param>
+    private static string LostWords(LowerThirdTextKind kind, string text, bool stale)
+        => $"{Label(kind)} '{Cut(text, QuotedLength)}' lost letters before it reached this desk{(stale ? "" : " — save the sheet as Excel or CSV UTF-8 and import it again")}";
+
+    /// <summary>The people of the library whose name the design reads: more than one may have it.</summary>
+    private static List<LowerThirdEntry> Carried(LowerThirdDesign design, IEnumerable<LowerThirdEntry> people) => people.Where(p => LowerThirdsConfig.Carries(design, p)).ToList();
+
+    /// <summary>The one of them whose own word this is, letter for letter; null when the design holds a word that is none of theirs.</summary>
+    private static LowerThirdEntry? OwnerOf(LowerThirdTextKind kind, string text, List<LowerThirdEntry> carried)
+        => carried.Find(p => LowerThirdWords.Of(kind, p.Name, p.Role, p.Company, "") == text);
+
+    /// <summary>
+    /// The person a design reads when this word of its own is not theirs: the library was mended after the design was
+    /// filled, or the word was typed over. Null when it is theirs, when the design reads nobody of the library, and for
+    /// words that are not the design's own (the brand kit's company, a text, a date).
+    /// </summary>
+    private static LowerThirdEntry? StaleOf(LowerThirdDesign d, LowerThirdTextKind kind, string text, List<LowerThirdEntry> carried)
+        => carried.Count > 0 && kind is LowerThirdTextKind.Name or LowerThirdTextKind.Role or LowerThirdTextKind.Company
+            && LowerThirdWords.Of(kind, d.PersonName, d.PersonRole, d.Company, "") == text && OwnerOf(kind, text, carried) is null ? carried[0] : null;
+
+    /// <summary>What mends a word that is only in the design, behind the words of its trouble.</summary>
+    private static string FillWords(LowerThirdDesign d, LowerThirdEntry person)
+        => $". It is in '{Cut(d.Name, QuotedLength)}', not in the library: type it again there, or select it and USE {Cut(person.Name, QuotedLength)} again";
 
     private static string FontWords(LowerThirdDesign d, string family)
         => $"Font '{Cut(family, QuotedLength)}' is not on this machine: '{Cut(d.Name, QuotedLength)}' draws in the built-in Inter — install it, then start Patterns again";
@@ -436,11 +477,12 @@ public static class NameChecks
         private readonly HashSet<string> _fonts = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<(string Who, string Words)> _said = new();
         private readonly Dictionary<(string Design, string Person), List<string>> _places = new();
+        private readonly Dictionary<string, List<string>> _people = new(StringComparer.Ordinal);
         private readonly List<NameFinding> _findings = new();
         private int _more;
         private Exception? _fault;
 
-        public NameReport Report() => new(_names.Count, _worst.Values, _fonts.Count, _findings, _more, _places, _fault);
+        public NameReport Report() => new(_names.Count, _worst.Values, _fonts.Count, _findings, _more, _places, _people, _fault);
 
         /// <summary>One entry of the library in each of the designs. Letters lost are lost in all of them: they are said once and nothing more is asked of those words.</summary>
         public void Person(LowerThirdEntry entry, List<LowerThirdDesign> designs, BrandKit brand)
@@ -450,7 +492,7 @@ public static class NameChecks
             {
                 var text = LowerThirdWords.Of(kind, entry.Name, entry.Role, entry.Company, "");
                 if (!Lost(kind, text)) continue;
-                Say(NameTrouble.LostLetters, who, null, "", LostWords(kind, text), ("", entry.Id));
+                Say(NameTrouble.LostLetters, who, null, "", LostWords(kind, text, stale: false), ("", entry.Id));
             }
             foreach (var design in designs)
             {
@@ -474,16 +516,16 @@ public static class NameChecks
 
         /// <summary>
         /// The words a design holds itself: a name typed on the page or written by the assistant is in no
-        /// library. A name that is somebody's is theirs, said once; the words a new design opens with are nobody's.
+        /// library. A word is a person's when the design reads their name and it is their own word, letter for letter, and is
+        /// said once with theirs; any other is the design's, for nothing on their row would mend it. The words a new design
+        /// opens with are nobody's.
         /// </summary>
         public void OwnWords(LowerThirdDesign design, IEnumerable<LowerThirdEntry> people, BrandKit brand, bool onAir)
         {
             var typed = design.PersonName.Trim();
-            var person = LowerThirdsConfig.PersonOf(design, people);
-            var named = person is null && typed.Length > 0 && design.PersonName != Untouched.PersonName;
-            var who = person is not null ? new Subject("person:" + person.Id, person.Id, person.Name)
-                : named ? new Subject("typed:" + typed.ToUpperInvariant(), "", design.PersonName)
-                : new Subject("design:" + design.Id, "", "");
+            var carried = Carried(design, people);
+            var named = carried.Count == 0 && typed.Length > 0 && design.PersonName != Untouched.PersonName;
+            var itself = named ? new Subject("typed:" + typed.ToUpperInvariant(), "", design.PersonName) : new Subject("design:" + design.Id, "", "");
             foreach (var e in design.Elements)
             {
                 if (!Names(e)) continue;
@@ -495,11 +537,15 @@ public static class NameChecks
                 }
                 var verdict = Ask(AskOf(e, text, brand));
                 if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
-                if (e.TextKind == LowerThirdTextKind.Name && !named && person is null) continue;
-                if (e.TextKind == LowerThirdTextKind.Role && person is null && text == Untouched.PersonRole) continue;
-                if (named) _names.Add(who.Key);
-                if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text), (design.Id, ""), onAir);
-                else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, ""), onAir);
+                var owner = OwnerOf(e.TextKind, text, carried);
+                if (e.TextKind == LowerThirdTextKind.Name && !named && carried.Count == 0) continue;
+                if (e.TextKind == LowerThirdTextKind.Role && owner is null && text == Untouched.PersonRole) continue;
+                if (named) _names.Add(itself.Key);
+                var who = owner is null ? itself : new Subject("person:" + owner.Id, owner.Id, owner.Name);
+                var stale = StaleOf(design, e.TextKind, text, carried);
+                var mend = stale is null ? "" : FillWords(design, stale);
+                if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, stale is not null), (design.Id, ""), onAir, mend);
+                else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, ""), onAir, mend);
             }
         }
 
@@ -514,7 +560,7 @@ public static class NameChecks
             var who = new Subject("brand", "", "");
             var verdict = Ask(AskOf(e, text, brand));
             if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
-            if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text), (design.Id, personId), onAir);
+            if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, stale: false), (design.Id, personId), onAir);
             else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, personId), onAir);
         }
 
@@ -541,13 +587,15 @@ public static class NameChecks
         /// <summary>
         /// The same words of the same name are said once however many designs they are true in, and at each
         /// place a reader may ask for. The air's copy adds only what the edited show does not already say.
+        /// <paramref name="mend"/> follows the words where the edited show's are to be mended; the air's are mended by taking the edit to it.
         /// </summary>
-        private void Say(NameTrouble trouble, Subject who, LowerThirdDesign? design, string elementId, string words, (string Design, string Person) place, bool onAir = false)
+        private void Say(NameTrouble trouble, Subject who, LowerThirdDesign? design, string elementId, string words, (string Design, string Person) place, bool onAir = false, string mend = "")
         {
+            var spoken = onAir ? "On air: " + words : words + mend;
             if (!onAir)
             {
                 if (!_places.TryGetValue(place, out var there)) _places[place] = there = new List<string>(1);
-                if (!there.Contains(words)) there.Add(words);
+                if (!there.Contains(spoken)) there.Add(spoken);
             }
             if (!_said.Add((who.Key, words))) return;
             if (trouble != NameTrouble.NoFont)
@@ -555,12 +603,17 @@ public static class NameChecks
                 _names.Add(who.Key);
                 _worst[who.Key] = _worst.TryGetValue(who.Key, out var worst) && worst < trouble ? worst : trouble;
             }
+            if (who.PersonId.Length > 0)
+            {
+                if (!_people.TryGetValue(who.PersonId, out var theirs)) _people[who.PersonId] = theirs = new List<string>(1);
+                theirs.Add(spoken);
+            }
             if (_findings.Count >= NameReport.FindingsKept)
             {
                 _more++;
                 return;
             }
-            _findings.Add(new NameFinding(trouble, who.PersonId, who.Name, design?.Id ?? "", design?.Name ?? "", elementId, onAir ? "On air: " + words : words));
+            _findings.Add(new NameFinding(trouble, who.PersonId, who.Name, design?.Id ?? "", design?.Name ?? "", elementId, spoken, onAir));
         }
 
         private readonly record struct Subject(string Key, string PersonId, string Name);

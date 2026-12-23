@@ -50,7 +50,7 @@ public static class DeskMenuFacts
             }).ToList(),
             Presets = s.Store.PresetNames().ToList(),
             Designs = Designs(state),
-            People = People(state),
+            People = People(state, s.Names.Standing),
             Media = Media(state),
             TransitionDefault = TransitionWords(state.Transition),
             PreviewSource = state.Pattern.Kind == PatternKind.Media ? state.Pattern.Media.Source.ToString() : "",
@@ -119,7 +119,7 @@ public static class DeskMenuFacts
                 UsedBy = usedBy.TryGetValue(l.Id, out var cues) ? cues : Array.Empty<string>(),
             }).ToList(),
             Designs = Designs(state),
-            People = People(state),
+            People = People(state, Patterns.Core.LowerThirds.NameStanding.Level),   // a node reads no names
             Media = Media(state),
             TransitionDefault = TransitionWords(state.Transition),
         };
@@ -346,8 +346,8 @@ public static class DeskMenuFacts
     private static List<MenuDesign> Designs(ShowState state)
         => state.LowerThirds.Designs.Select(d => new MenuDesign(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview)).ToList();
 
-    private static List<MenuPerson> People(ShowState state)
-        => state.LowerThirds.Entries.Select(e => new MenuPerson(e.Id, e.Name, e.Summary)).ToList();
+    private static List<MenuPerson> People(ShowState state, Patterns.Core.LowerThirds.NameStanding names)
+        => state.LowerThirds.Entries.Select(e => MenuPerson.Of(e, names)).ToList();
 
     private static List<MenuMedia> Media(ShowState state)
         => state.MediaLibrary.Select(m => new MenuMedia(m.Id, m.Name.Length > 0 ? m.Name : Path.GetFileName(m.Path), m.IsVideo)).ToList();
