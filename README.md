@@ -28,7 +28,8 @@ fault containment, and settings that can never brick startup.
   with fonts that travel with Patterns; Chinese, Japanese and Korean use the fonts of the machine that draws. Before doors the Lower thirds page,
   the cues and the Super Check's *Names* row name each person whose name lost its letters, has a letter no font here draws or runs out of its box.
   Importing a speaker list again keeps the cues of everybody whose name is spelt as before, and of a name that comes back with its lost letters
-  ("Dvo?ák" as "Dvořák") when one name alone fits; the status line names whoever a cue picks and has to be picked again.
+  ("Dvo?ák" as "Dvořák") when one name alone fits. Where letters were lost, another role or company beside the name means another person. The
+  status line says which names changed and which are to be picked again, and the Lower thirds page lists each with its cues until you have read them.
 - **Smoother video and web pages (round 102)** — a video, an NDI source or a web page drawn by the graphics card shows each frame as it
   arrives, where a reused buffer could show an older picture; and a web page keeps the browser's full-rate frames when it moves to the
   next page, where the desk used to fall back to 20 screenshots a second. `--verify-runtime` says the rate this machine's WebView2 gives.

@@ -1,3 +1,4 @@
+using System.Text;
 using Patterns.Arcade;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
@@ -382,6 +383,20 @@ public class ScriptTextTests
         Assert.Equal("\u2068محمد Anna\u2069", PlainText.Apart("محمد\u2069 \u2068Anna"));                // a code of theirs would close ours
         Assert.Equal("Anna", PlainText.Apart("\u2067Anna"));
         Assert.Equal("", PlainText.Apart(""));
+    }
+
+    /// <summary>The desk's lines quote a name by blocks of Unicode, the air by each letter: whatever the air holds apart, the desk's line does.</summary>
+    [Fact]
+    public void ANameTheAirHoldsApartIsHeldApartInTheDesksLinesToo()
+    {
+        var missed = new List<string>();
+        for (var c = 0x20; c <= 0x10FFFF; c = c == 0xD7FF ? 0xE000 : c + 1)
+        {
+            var name = new Rune(c).ToString();
+            if (c is >= 0x2066 and <= 0x2069) continue;                                                           // left out of both
+            if (PlainText.Apart(name) != name && !NameChecks.Quoted(name).StartsWith("'\u200E", StringComparison.Ordinal)) missed.Add($"U+{c:X4}");
+        }
+        Assert.Empty(missed);
     }
 
     // ---- the joins ------------------------------------------------------------

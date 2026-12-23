@@ -18196,15 +18196,17 @@ line read backwards and a letter Inter lacks was a box; and the desk said nothin
 | 103.7 | These papers | — |
 | 103.8 | A name whose lost letters come back in the sheet is the same person, and keeps its cues | `NameFit`, `LowerThirdDesigner`, `NameChecks` |
 | 103.9 | A twin that stops says goodbye while its link is whole | `TwinLink`, `TwinService` |
+| 103.10 | A mended name is refused where the sheet says otherwise, and the desk names who changed | `NameFit`, `LowerThirdDesigner`, `LowerThirdsSection` |
 
 Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test starts its desk on a port of its own (OPEN L111).
 
 ### 121.2 The ids of an imported list (103.1)
 
 The import emptied the library and gave everybody a new id, and a cue stores the person's id: the same sheet imported twice broke every cue that
-names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once. Only the id carries; a
-person taken off the sheet is gone, and the cue that names them is still broken. So is the cue of a person whose name is spelt another way,
-unless only its lost letters came back and one name alone fits (103.8, §121.8).
+names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once; one whose letters are
+surely lost does not when another role or company stands beside it now (103.10). Only the id carries; a person taken off the sheet is gone, and
+the cue that names them is still broken. So is the cue of a person whose name is spelt another way, unless only its lost letters came back, one
+name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
 
 ### 121.3 One helper, then every script (103.2 to 103.4)
 
@@ -18251,11 +18253,21 @@ unless only its lost letters came back and one name alone fits (103.8, §121.8).
   read the papers and the help.
 - **Suites on the tree of 103.9** (Linux, Debug), whole: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts:
   4,209, all green in the first run. One part of App's six ran past its time and was run as its two halves. The module was not touched.
+- **Suites on the tree of 103.10** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by
+  twelfths: 4,314. One test was red in the first run and none in the next: `TwinAppTests`' standby that takes over by itself, where the box has 0.3 s
+  of the machine's own time to answer. It ran out of time in round 97 as well (§115.2), passed five times alone and in its part, and nothing of 103.10 reaches it.
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
   App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
   That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
   Devices, Audio, Assistant and Audience suites whole and the same 33 of App's, and `Text: ok` with the same font for that build and for both
-  published exes. App's other tests, the band's and the menus' among them, are not in that job. 103.8 and 103.9 had no Windows run when this was written.
+  published exes. App's other tests, the band's and the menus' among them, are not in that job.
+- **Run 352, on the tree of 103.9 (`834014f`), is red,** by five tests, none of 103.8 or 103.9. On Windows Core's 2,033 passed, the names'
+  cases among them, and Rendering's 935, Audio, Assistant and Audience whole. Devices' host ended after 16 tests: a MIDI surface that closes waits two
+  seconds for its last tick and then lets go of the handle that tick still signals (`MidiSurfaceLink`), and three waits ran out on a runner whose
+  threads were held. App's tests of that job, the twin's goodbye among them, and `--verify-runtime` did not run. On Ubuntu App passed 1,141 of 1,143:
+  a housekeeping test measured the runner's load, and closing EDIT SAFE left one line of the Lower thirds page as it was until the next tick. Each is
+  older than these two units and is mended in a unit of its own. So the tests of 103.9 and of
+  103.10 have not run on Windows.
 - **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
   103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
   OpenGL.
@@ -18278,7 +18290,7 @@ unless only its lost letters came back and one name alone fits (103.8, §121.8).
 
 The round's row is the Super Check's *Names*, read beside a lower third with an Arabic name on an output (`docs/QUALIFICATION.md` §30).
 
-### 121.8 A name mended in the sheet (103.8)
+### 121.8 A name mended in the sheet (103.8, 103.10)
 
 **What was found.** The desk's own word on lost letters says "save the sheet as UTF-8 and import it again", and that import broke the cue it was
 meant to mend: "Dvořák" was a new person beside "Dvo?ák" (L146). The wrong person on air is far worse than a cue to pick again, so every doubt is a no.
@@ -18290,35 +18302,104 @@ meant to mend: "Dvořák" was a new person beside "Dvo?ák" (L146). The wrong pe
   zero-width joiner. Never a plain letter, a digit or a space. The number of `?` must be one an export leaves: by the letter, by half a surrogate
   pair, by the letter and its accent, or by the byte.
 - A word with a letter left speaks for itself. When no word that lost letters has one ("????? ????", "Dr. ????", "Dr.????", "Al-????"), the role or
-  the company must be the same, and neither may differ. A word ends at anything that is not a letter, an accent or a mark.
-- One name in the sheet may fit, and that name may fit nobody else here. For the doubt the reading is wider than for the fit: any number of
-  marks, standing for anything a code page loses, a wide space, a middle dot, a hyphen or a direction mark outside ASCII among them; a role that
-  is not said is no evidence against; and a name the sheet tore another way is a candidate as well.
+  the company must be the same. A word ends at anything that is not a letter, an accent or a mark.
+- **Evidence against refuses the pair (103.10).** A role or a company that is given in both and differs is another person's, whatever the name says
+  and though the other one agrees: at one event half the people share a company or are all "Speaker". One that lost letters itself is read as a name
+  is: "Pr?sident" is no "Director". One that lost only an accent to the nearest letter is the same. One that is not said says nothing, and one
+  longer than 120 letters is read as far as that. A name on two rows of the sheet is refused by either, and either may be the one that agrees.
+- **One name in the sheet may fit, and that name may fit nobody else here.** For the doubt the reading is much wider than for the fit, and the role
+  and the company spare nobody, because people are promoted. For the doubt both names are read plain: capitals without their accents, "Ł" as "L"
+  and "ß" as "ss", every run of spaces, hyphens and other signs as one space, no apostrophe and no direction mark. So "Hans  Müller" with two spaces,
+  "Jean-René" beside "Jean René" and "Rene Muller" beside "René M?ller" are in doubt, and so is a letter Windows wrote as the nearest one
+  ("Ionu? Patra?cu" was "Ionuț Pătrașcu"). Any number of marks may stand for anything a code page loses. Where one name has a space more than the
+  other ("山田 太郎", "Hansjürgen") they are read once more without any, and then the marks must be no more than the letters. A name that speaks for
+  itself may be typed plain ("Muller", "Mueller") or have a title or another word before or behind it. A name the sheet tore another way is a
+  candidate as well.
+- **The same torn text in both lists (103.10)** is only what is left of two names. With another role or company beside it on any row the person takes
+  a new id, so the cue picks nobody. With nothing that says otherwise it stands. A line whose only question mark is at its end is a question, and is
+  left alone.
+- **A bound (103.10).** One import compares at most 50 million letters; a thousand real names against a thousand take less than a tenth of that.
+  Whoever is not read by then is in doubt, and a role not read by then is no evidence for anybody.
+- **A cue whose person is lost picks nobody from then on (103.10).** With Replace, and wherever the torn name takes a new id, it holds "M?ller (pick
+  again)" in place of the id or the name: the cue's row and the show check read so, and a later sheet with a "M?ller" in it does not fill it.
 
 Whoever matches takes the new spelling in the old list first, and the import by name does the rest: Replace carries the id, Append renames in place.
-The status line says " — 1 name mended, its cues kept", or names up to three people whom a cue picks and the sheet did not surely bring back.
+
+**What the desk says (103.10).** The status line stood beside the canvas and the NDI words and ran under the buttons on its right. It has a row to
+itself now and ends in an ellipsis before the buttons, at 1420 pixels and at the desk's narrowest, 1180. It begins with what an operator must read:
+"'M?ller' is now 'Möller' in the cues — 2 entries from 2 rows: …", and for more than one name with how many: "names in the cues: 1 changed, 1 to pick
+again — 'M?ller' is now 'Möller' — pick 'J?n' again: nobody in the sheet is surely them — …", up to three names of each and then "and 2 more". A
+mended name no cue shows is counted at the end. A name too long for the line is cut so that the letters that came back are read, and a right-to-left
+name stands between two left-to-right marks, because the desk's text control does not heed isolates.
+
+The Lower thirds page lists every such name under the import buttons, each with the numbers of its cues, in a list of its own height that the
+keyboard scrolls. It stays until the operator presses I HAVE READ THEM, another show is opened, or a standby takes its main's people or cues. A later
+import puts its names before those not read yet, and one that changes nobody, or has nobody in it, leaves the list as it is. It is not kept on disk: a
+desk started again has none, and only the cues to pick again still say so. The log has none of the names: a log is sent to others, and the names are not.
+
+**Not reached, and why.** The right-click menus, STATE, the Eye, the wire, the Companion module, the Super Check and the assistant do not carry the
+list. Who changed is read once, at the desk that imported, by whoever holds the sheet; the wire and the module would send people's names to machines
+that cannot mend them, and the off-machine assistant is given counts only (§121.6). A cue left to pick again does reach them, as every cue with a
+person who is not in the library does: its row, the show check, the refusal of its GO and `broken` in the wire's cue list.
 
 **What refers to a person, after such an import.** A cue by id stands. A cue by the old name, as a cue sheet writes it, picks the person by id from
 then on. A cue by a place in the list means whoever stands there and is left alone. The person selected on the page stays selected. A design filled
 before keeps the old name, on air or not, because an import moves no picture; its line says so and asks for USE again. `LT … WITH` and `PERSON` by
 the old name show the same person, as mended, while EDIT SAFE is open, and are refused when it is not (L147). STATE's people carry the new name.
 
-**The proof.** `NameFitTests`, 70 cases, and two App tests with EDIT SAFE open at the import, one with Replace and one with Append. The review put five
-faults to the first form of the rule, and each was real:
+**The proof.** `NameFitTests`, 170 cases, through cues where a cue is what changes, and App tests: the import with EDIT SAFE open, with Replace and
+with Append, the status line as the desk's own window lays it out at two widths, and the list on the page. The review of 103.8 put five faults to
+the first form of the rule, and each was real:
 
 | Fault | Before | Now held by |
 |---|---|---|
 | "?????" of Sony was 山田　太郎, written with the wide Japanese space: he was not even a doubt, and 長谷川健太 of Sony took his cues | the wrong person on air, called mended | the wider doubt; a test through a cue |
 | "Dr.????" with no space counted the title as a letter left | any one "Dr." of that length | a word ends at a stop or a hyphen |
-| Each pair of names was taken apart anew, on the desk's thread | 2.9 to 4.2 s for 1,000 names against 1,000, Debug | each name is taken apart once and a search ends at the second fit: 0.13 s at the most for three such lists, Debug, and a test of the bytes a read allocates |
+| Each pair of names was taken apart anew, on the desk's thread | 2.9 to 4.2 s for 1,000 names against 1,000, Debug | each name is taken apart once and a search ends at the second fit; a test of the bytes a read allocates |
 | "박지?" fitted "박진" by half a syllable | another person | a Hangul syllable stays whole |
 | A code point that is no character (U+FFFE) in a damaged file threw past the import's own catch | no import, and no words | it is read as a mark |
 
-Nine faults put in the mended rule on purpose each failed a test.
+**The simulation (103.10).** A program outside the tree imports made-up lists through `ImportPeople` with cues set on them: names of twenty languages,
+plain lists and lists of near namesakes, 5 to 300 people, torn by thirteen code pages the ways Windows, Excel and a wrong read tear them, people who
+leave, join, are promoted or write themselves another way. It knows who each cue is for. The same three million rows of a sheet, before the review's
+mends and after:
 
-**Not done.** A line outside the show's cues that holds the old spelling (L147). A name coded another way that lost nothing (L148). When the true person
-has left the sheet and one newcomer fits the marks, the newcomer is taken for them: one fit that nobody else has is all the evidence there is. And
-a name lost whole is not a doubt about somebody whose role or company the new sheet changed.
+| A cue that was mended | Role and company against (first form) | The rule as it is |
+|---|---|---|
+| shows the right person | 58,950 | 32,901 |
+| shows somebody else while the true person is in the sheet | 92 | 2 |
+| … while the true person is there written another way | 87 | 5 |
+| … though a torn role or company could not be the new one | 288 | 0 |
+| … and nothing in the sheet tells the two apart | 718 | 245 |
+
+The price is right mends that are now names to pick again, and it grows with the list, because a longer one has more people whom the marks could be.
+Half the lists are made of near namesakes:
+
+| Right mends lost, by the list | 5 people | 50 people | 300 people |
+|---|---|---|---|
+| plain | 13% | 28% | 69% |
+| near namesakes | 25% | 35% | 68% |
+
+The same torn text in both lists kept a cue on another person 4,965 times, now 2,233. On a second run, 2,500,000 rows drawn anew: right 49,613 and
+now 29,271, somebody else 1,000 and now 238, the same torn text 4,033 and now 1,777. The made-up lists hold few names that differ by a space or by
+one kept accent, so what the plain reading refuses is held by tests and hardly moves these numbers. Two things were tried on them and left out. A doubt
+that read a name lost whole as widely as the others cost a quarter of the right mends for 41 fewer on somebody else. And to stop at the first
+letter that keeps an accent, where marks stand for letters typed plain, gave some 4,000 right mends more for some 30 more on somebody else.
+
+**Faults put in on purpose.** Of twenty-six in the first form of 103.10 twenty-five failed a test; the search without its bound was seen only because
+the suite did not end. Of twenty-seven in what its review changed twenty-five did. The other two change nothing that is seen: the doubt's own answer
+once the steps are spent, because the fit refuses then too, and a status line hidden while it is empty, because the buttons beside it hold the height.
+
+**Not done, and named.**
+- **Nothing tells them apart (L150).** The true person left, one newcomer fits the marks and the sheet has the same role and company for both, or
+  none; or the same torn text stands in both lists for two people. No reading of the names can see it: the pair on the page is what an operator has.
+- **One torn name on two rows with two roles**, imported again as it is, is to be picked again at each import, because one of its rows says otherwise.
+  To judge it by the last row, as the import does, kept that cue and left some 300 more cues in the three million rows on somebody else.
+- **A press on a line of the page's list does not open its cue.** The line has the cue's number.
+- **A name that gained an initial between two words** ("Hans J. Müller") is no doubt about another fit.
+- **The list is not ordered by how sure a pair is.** The line has room for three, and of 96 wrong pairs behind "and n more" that order would have
+  shown 9; the page has them all.
+- A line outside the show's cues that holds the old spelling (L147). A name coded another way that lost nothing (L148).
 
 ### 121.9 A twin that stops says goodbye (103.9)
 

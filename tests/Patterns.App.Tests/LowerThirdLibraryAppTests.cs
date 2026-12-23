@@ -1,8 +1,12 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Patterns.App.Services;
+using Patterns.App.ViewModels;
 using Patterns.App.Views.Sections;
 using Patterns.Core.LowerThirds;
 using Patterns.Rendering.LowerThirds;
@@ -167,6 +171,156 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>Two right-to-left pairs in one status line, as the desk's own text control lays it out: each new name stands beside the old one it was, and not beside the next person's.</summary>
+    [AvaloniaFact]
+    public void APairOfRightToLeftNamesReadsInItsOrderOnTheDesk()
+    {
+        const string first = "سلمى", second = "ע?ית";
+        double Left(string words, string name)
+        {
+            using var layout = new TextLayout(words, Typeface.Default, 14, Brushes.White);
+            return layout.HitTestTextRange(words.IndexOf(name, StringComparison.Ordinal), name.Length).Min(r => r.X);
+        }
+
+        var bare = $"now '{first}', '{second}' is";
+        Assert.True(Left(bare, first) > Left(bare, second));                           // what the marks are for
+        var held = $"now {NameChecks.Quoted(first)}, {NameChecks.Quoted(second)} is";
+        Assert.True(Left(held, first) < Left(held, second));
+    }
+
+    /// <summary>The status line ends before the buttons beside it, at the width the desk opens with and at its narrowest, and what an operator must read stands where it is not cut.</summary>
+    [AvaloniaTheory]
+    [InlineData(1420, "names in the cues: 1 changed, 1 to pick again — 'Michael M?ller' is now 'Michael Möller'")]
+    [InlineData(1180, "names in the cues: 1 changed, 1 to pick again — ")]
+    public void WhoChangedStandsWhereTheStatusLineIsNotCut(double width, string seen)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            var list = Path.Combine(b.Dir, "Speakers of the spring conference, final, corrected.csv");
+            File.WriteAllText(list, "Name\nMichael M?ller\nJ?n Dvo?ák\n");
+            vm.ImportPeopleFrom(list, append: false);
+            foreach (var person in vm.State.LowerThirds.Entries) CueOf(vm, person);
+            b.Window.Width = width;
+            Dispatcher.UIThread.RunJobs();
+            var status = b.Window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "StatusLine");
+            var preview = b.Window.GetVisualDescendants().OfType<Control>().Single(x => x.Name == "PreviewCanvas");
+            vm.StatusMessage = "";
+            Dispatcher.UIThread.RunJobs();
+            var before = preview.Bounds;
+
+            File.WriteAllText(list, "Name\nMichael Möller\n");
+            vm.StatusMessage = vm.ImportPeopleFrom(list, append: false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(width, b.Window.Bounds.Width);
+            Assert.True(status.IsEffectivelyVisible);
+            var line = status.TextLayout.TextLines[0];
+            var read = vm.StatusMessage[..line.TextRuns.Where(r => r is not TextEndOfLine).Sum(r => r.Length)];
+            Assert.True(line.HasCollapsed);                                             // the counts and the file's name are what is cut
+            Assert.StartsWith(seen, read, StringComparison.Ordinal);
+            var save = b.Window.GetVisualDescendants().OfType<Button>().Single(x => x.Command == vm.SaveShowCommand && x.IsEffectivelyVisible && x.Classes.Contains("chip"));
+            double Left(Visual v) => v.TranslatePoint(default, b.Window)!.Value.X;
+            Assert.InRange(Left(status) + line.Width, 0, Left(save));
+            Assert.Equal(before, preview.Bounds);                                       // words that come and go move nothing
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The status line has room for a few. The page lists every name in the cues that an import changed or could not place, with its cues, until they have been read or the show is another.</summary>
+    [AvaloniaFact]
+    public void ThePageListsEveryNameTheImportChangedInTheCues()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            var (torn, mended, empty) = (Path.Combine(b.Dir, "torn.csv"), Path.Combine(b.Dir, "mended.csv"), Path.Combine(b.Dir, "empty.csv"));
+            File.WriteAllText(torn, "Name\nDvo?ák\nModri?\n?mit\nM?ller\nJ?n\nAnna\nSe?n\n");
+            File.WriteAllText(mended, "Name\nDvořák\nModrić\nÜmit\nMöller\nAnna\nSeán\n");
+            File.WriteAllText(empty, "Role\nChair\n");
+            vm.ImportPeopleFrom(torn, append: false);
+            var number = vm.State.LowerThirds.Entries.Where(e => e.Name != "Se?n").ToList().ConvertAll(person => CueOf(vm, person));
+
+            var host = new Window { DataContext = vm, Width = 900, Height = 3200, Content = new LowerThirdsSection() };
+            host.Show();
+            Border Block()
+            {
+                Dispatcher.UIThread.RunJobs();
+                return host.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "ImportedNames");
+            }
+            string[] Listed() => Block().IsVisible ? Block().GetVisualDescendants().OfType<ItemsControl>().Single().GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text ?? "").ToArray() : [];
+            Assert.False(Block().IsVisible);
+            string[] all =
+            [
+                $"'Dvo?ák' is now 'Dvořák' — cue {number[0]}", $"'Modri?' is now 'Modrić' — cue {number[1]}", $"'?mit' is now 'Ümit' — cue {number[2]}",
+                $"'M?ller' is now 'Möller' — cue {number[3]}", $"pick 'J?n' again — cue {number[4]}",
+            ];
+            Assert.StartsWith("names in the cues: 4 changed, 1 to pick again — ", vm.ImportPeopleFrom(mended, append: false), StringComparison.Ordinal);
+            Assert.Equal(all, Listed());
+            vm.StatusMessage = "Something else";
+            Assert.Equal(all, Listed());
+
+            // Nobody has read them yet: a file that is not there, one with nobody in it and one that changes nobody leave them, and another import puts its own before them.
+            foreach (var list in new[] { Path.Combine(b.Dir, "missing.csv"), empty, mended }) vm.ImportPeopleFrom(list, append: false);
+            Assert.Equal(all, Listed());
+            File.WriteAllText(torn, "Name\n" + string.Concat(Enumerable.Range(0, 60).Select(i => $"G?st {i}\n")));
+            File.WriteAllText(mended, "Name\n" + string.Concat(Enumerable.Range(0, 60).Select(i => $"Gäst {i}\n")));
+            vm.ImportPeopleFrom(torn, append: true);
+            foreach (var person in vm.State.LowerThirds.Entries.Where(e => e.Name.Contains('?', StringComparison.Ordinal)).ToList()) CueOf(vm, person);
+            vm.ImportPeopleFrom(mended, append: true);
+            Assert.All(Listed()[..60], (line, i) => Assert.StartsWith($"'G?st {i}' is now 'Gäst {i}' — cue ", line, StringComparison.Ordinal));
+            Assert.Equal(all, Listed()[60..]);
+            Assert.InRange(Block().Bounds.Height, 100, 220);                              // the people are not pushed off the page
+            var scroll = Block().GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Focus());                                                // and the keyboard reaches what is below
+            Assert.Equal("△ Names in the cues after an import: read each one", Avalonia.Automation.AutomationProperties.GetName(scroll));
+
+            Block().GetVisualDescendants().OfType<Button>().Single(x => x.Name == "ImportedNamesRead").Command!.Execute(null);
+            Assert.False(Block().IsVisible);
+
+            void Again()
+            {
+                File.WriteAllText(torn, "Name\nK?rt\n");
+                File.WriteAllText(mended, "Name\nKürt\n");
+                vm.ImportPeopleFrom(torn, append: false);
+                var cue = CueOf(vm, vm.State.LowerThirds.Entries[0]);
+                vm.ImportPeopleFrom(mended, append: false);
+                Assert.Equal([$"'K?rt' is now 'Kürt' — cue {cue}"], Listed());
+            }
+            foreach (var section in new[] { nameof(ShowState.LowerThirds), nameof(ShowState.Stacks) })
+            {
+                Again();
+                b.Services.NotifyShowMirrored([nameof(ShowState.Pattern)]);
+                Assert.Single(Listed());
+                b.Services.NotifyShowMirrored([section]);                                // a standby has the main's people and cues now
+                Assert.False(Block().IsVisible);
+            }
+            Again();
+            var show = Path.Combine(b.Dir, "other.patshow.json");
+            File.WriteAllText(show, JsonUtil.Serialize(new ShowState()));
+            TestApp.Pump(vm.LoadShowFromAsync(show));
+            Assert.False(Block().IsVisible);                                             // another show's cues are not these
+            host.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A cue that shows this person; its number.</summary>
+    private static string CueOf(MainViewModel vm, LowerThirdEntry person)
+    {
+        vm.Cues.SelectedStack = CueStacks.Caller(vm.State);
+        var cue = vm.Cues.AddCue();
+        cue.Actions.Add(new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Value = person.Id });
+        return cue.Number;
+    }
+
     /// <summary>The sheet saved as UTF-8 and imported again: whoever comes back spelt whole is the person who was selected, picked by the cue and known to the air.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
@@ -198,7 +352,7 @@ public class LowerThirdLibraryAppTests
 
             vm.IsSandboxActive = true;                                                  // the air keeps its own copy of the library from here
             var words = vm.ImportPeopleFrom(mended, append);
-            Assert.Contains(" — 1 name mended, its cues kept — pick 'J?n' again in the cues", words, StringComparison.Ordinal);
+            Assert.StartsWith("names in the cues: 1 changed, 1 to pick again — 'Dvo?ák' is now 'Dvořák' — pick 'J?n' again: ", words, StringComparison.Ordinal);
             Assert.Equal((id, "Dvořák"), (vm.SelectedEntry?.Id, vm.SelectedEntry?.Name));
             Assert.Contains(vm.SelectedEntry!, entries);
 

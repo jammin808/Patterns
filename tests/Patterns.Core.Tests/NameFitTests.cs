@@ -75,8 +75,11 @@ public class NameFitTests
     [InlineData("????? ????", "محمود علاء", "CEO", "Acme", "ceo", "Acme", true)]
     [InlineData("????? ????", "محمود علاء", "CEO", "", "CEO", "Acme", true)]
     [InlineData("??", "王明", "", "Acme", "Chair", "Acme", true)]
+    [InlineData("??", "王明", "Directora Generala", "", "Directoră  Generală", "", true)]     // the same role, though an accent of it was lost
     [InlineData("Dr. ??", "Dr. 王明", "CEO", "", "CEO", "", true)]
     [InlineData("??", "王明", "", "", "", "", false)]
+    [InlineData("??", "王明", "Member of the advisory board of the international federation for information processing and of the national academy and its institutes, treasurer", "",
+        "Member of the advisory board of the international federation for information processing and of the national academy and its institutes, president", "", false)]      // the same as far as it is read
     [InlineData("??", "王明", "CEO", "", "Chair", "", false)]
     [InlineData("??", "王明", "CEO", "Acme", "CEO", "Globex", false)]
     [InlineData("??", "王明", "Chair", "Acme", "CEO", "Acme", false)]
@@ -91,6 +94,109 @@ public class NameFitTests
     [InlineData("? ?", "王明", "CEO", "Acme", "CEO", "Acme", false)]
     public void ANameLostWholeNeedsSomethingElseThatAgrees(string was, string now, string wasRole, string wasCompany, string nowRole, string nowCompany, bool fits)
         => Assert.Equal(fits, NameFit.Fits(Person(was, wasRole, wasCompany), Person(now, nowRole, nowCompany)));
+
+    /// <summary>A name that speaks for itself is still not his when the role or the company says it is somebody else, whatever the other says; one that is empty or torn says nothing.</summary>
+    [Theory]
+    [InlineData("Engineer", "", "Engineer", "", true)]
+    [InlineData("Engineer", "Acme", " engineer ", "ACME", true)]
+    [InlineData("", "", "Engineer", "Acme", true)]
+    [InlineData("Engineer", "Acme", "", "", true)]
+    [InlineData("Engineer", "", "", "Acme", true)]
+    [InlineData("Dire??o", "Acme", "Direção", "Acme", true)]
+    [InlineData("Direção", "", "Dire\uFFFDo", "", true)]
+    [InlineData("Engineer", "", "Director", "", false)]
+    [InlineData("", "Acme", "", "Globex", false)]
+    [InlineData("Engineer", "Acme", "Director", "Globex", false)]
+    [InlineData("Engineer", "Acme", "Director", "", false)]
+    [InlineData("Engineer", "Acme", "Director", "Acme", false)]                          // a colleague of nearly his name, or he was promoted: the operator knows
+    [InlineData("Speaker", "Acme", "Speaker", "Globex", false)]                          // half the sheet is "Speaker"
+    [InlineData("Dire??o", "Acme", "Direção", "Globex", false)]
+    [InlineData("Pr?sident", "", "Director", "", false)]                                 // the letters left of a torn one are evidence too
+    [InlineData("Director", "", "Pr\uFFFDsident", "", false)]
+    [InlineData("", "Universit?t Z?rich", "", "Acme", false)]
+    [InlineData("", "Universit?t Z?rich", "", "Universität Münster", false)]
+    [InlineData("Pr?sident", "", "President", "", true)]                                 // typed without its accent, or with a word more
+    [InlineData("Pr?sident", "", "Präsident, CEO", "", true)]
+    [InlineData("Direc?ao", "", "Direção", "", true)]                                    // the nearest letter where the page had one
+    [InlineData("??", "", "Director", "", false)]
+    [InlineData("Directoare Generala", "Acme", "Directoare Generală", "Acme", true)]     // a role may lose an accent and hold no mark
+    [InlineData("Director - Sales", "", "Director – Sales", "", true)]
+    [InlineData("Directoare Generala", "", "Director General", "", false)]
+    [InlineData("Pr?sident du directoire et directeur scientifique de l'institut national de recherche en informatique et en automatique de la r?gion", "", "Director", "", false)]
+    [InlineData("Pr?sident du directoire et directeur scientifique de l'institut national de recherche en informatique et en automatique de la r?gion", "",
+        "Président du directoire et directeur scientifique de l'institut national de recherche en informatique et en automatique de la région", "", true)]
+    [InlineData("\uFFFD du directoire et directeur scientifique de l'institut national de recherche en informatique et en automatique de la region", "",
+        "ØÅÆ du directoire et directeur scientifique de l'institut national de recherche en informatique et en automatique de la region", "", true)]    // three letters to a mark: the whole one ends first
+    public void ARoleOrACompanyThatSaysOtherwiseIsAnotherPersons(string wasRole, string wasCompany, string nowRole, string nowCompany, bool fits)
+    {
+        var (was, now) = (Person("M?ller", wasRole, wasCompany), Person("Möller", nowRole, nowCompany));
+        Assert.Equal(fits, NameFit.Fits(was, now));
+        Assert.Equal(fits ? now : null, NameFit.OneOf(was, [now]));
+        var mends = NameFit.Between([was], [now]);
+        Assert.Equal(fits ? (1, 0) : (0, 1), (mends.Mended.Count, mends.Unplaced.Count));
+    }
+
+    /// <summary>Whoever is refused for the role may be the one after all, so nobody else surely is: neither another in the sheet, nor another here.</summary>
+    [Fact]
+    public void AFitTheRoleRefusesIsADoubtAboutEverybodyElsesStill()
+    {
+        var old = Person("M?ller", "Engineer");
+        LowerThirdEntry[] sheet = [Person("Müller", "Director"), Person("Möller", "Engineer")];      // Müller, promoted, and a newcomer in his old post
+        foreach (var now in new[] { sheet, sheet.Reverse().ToArray() })
+        {
+            var mends = NameFit.Between([old], now);
+            Assert.Empty(mends.Mended);
+            Assert.Same(old, Assert.Single(mends.Unplaced));
+            Assert.Null(NameFit.OneOf(old, now));
+        }
+
+        // Nor does it take a letter left: 김서연, a moderator now, and 이서연, who has her old post.
+        LowerThirdEntry[] whole = [Person("김서연", "Moderator", "Acme"), Person("이서연", "Speaker", "Acme")];
+        Assert.Empty(NameFit.Between([Person("???", "Speaker", "Acme")], whole).Mended);
+        Assert.Equal("이서연", Assert.Single(NameFit.Between([Person("???", "Speaker", "Acme")], whole[1..]).Mended).Now.Name);
+
+        LowerThirdEntry[] two = [old, Person("M??ller", "Director")];
+        Assert.Empty(NameFit.Between(two, [Person("Möller", "Engineer")]).Mended);
+        Assert.Equal(2, NameFit.Between(two, [Person("Möller", "Engineer")]).Unplaced.Count);
+        Assert.Same(old, Assert.Single(NameFit.Between([old], [Person("Möller", "Engineer")]).Mended).Was);
+    }
+
+    /// <summary>One name on two rows is one person in the library, with what the last row says: no row of theirs may say otherwise, in whichever order they stand.</summary>
+    [Theory]
+    [InlineData("M?ller", "Möller")]
+    [InlineData("??", "王明")]
+    public void EveryRowOfANameIsHeard(string was, string now)
+    {
+        LowerThirdEntry[] rows = [Person(now, "Engineer"), Person(now, "Director"), Person("Anna")];
+        Assert.Empty(NameFit.Between([Person(was, "Engineer")], rows).Mended);
+        Assert.Empty(NameFit.Between([Person(was, "Engineer")], rows.Reverse().ToArray()).Mended);
+        rows[1].Role = "";                                                               // and any row may be the one that agrees
+        Assert.Single(NameFit.Between([Person(was, "Engineer")], rows).Mended);
+        Assert.Single(NameFit.Between([Person(was, "Engineer")], rows.Reverse().ToArray()).Mended);
+
+        LowerThirdEntry[] torn = [Person("M?ller", "Engineer"), Person("M?ller", "Director")];      // two people are as likely as one with two roles
+        Assert.Single(NameFit.Between([Person("M?ller", "Engineer")], torn).Unplaced);
+        Assert.Single(NameFit.Between([Person("M?ller", "Engineer")], torn.Reverse().ToArray()).Unplaced);
+    }
+
+    /// <summary>Müller has left the sheet and Möller has joined it: the one name that fits is another person's, and no cue takes them for him.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACueNeverTakesANewcomerWhoseRoleSaysOtherwise(bool append)
+    {
+        var show = new Show();
+        show.Import(false, "Name,Role,Company\nM?ller,Engineer,Acme\nAnna,Chair,\n");
+        var id = show.Entries[0].Id;
+        var (byId, byName) = (show.Cue(id), show.Cue("M?ller"));
+        var words = show.Import(append, "Name,Role,Company\nAnna,Chair,\nMöller,Director,Acme\n");
+        Assert.StartsWith("pick 'M?ller' again in the cues: nobody in the sheet is surely them — 2 entries", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("is now", words, StringComparison.Ordinal);
+        var nobody = append ? (id, "M?ller") : ("M?ller (pick again)", "M?ller (pick again)");
+        Assert.Equal(nobody, (byId.Actions[0].Value, byName.Actions[0].Value));
+        Assert.NotEqual(id, Assert.Single(show.Entries, e => e.Name == "Möller").Id);
+        Assert.Equal(append ? 0 : 2, show.Broken());
+    }
 
     [Fact]
     public void OnePersonIsMatchedToOneAndADoubtToNobody()
@@ -108,15 +214,34 @@ public class NameFitTests
         // A question that left the sheet lost no letters and is not spoken of.
         Assert.Equal("- D?rer", Between(new[] { "Any questions?", "D?rer" }, "Anna"));
 
-        // Names lost whole, told apart by the company each has; two at one company are not.
+        // Names lost whole are not told apart by the company each has: people change theirs.
         var was = new[] { Person("??", "", "Acme"), Person("??", "", "Globex") };
         var now = new[] { Person("李明", "", "Globex"), Person("王芳", "", "Acme") };
-        Assert.Equal(new[] { ("Acme", "王芳"), ("Globex", "李明") }, NameFit.Between(was, now).Mended.Select(m => (m.Was.Company, m.Now.Name)));
-        Assert.DoesNotContain(NameFit.Between(was, now.Append(Person("张伟", "", "Acme")).ToList()).Mended, m => m.Was.Company == "Acme");
+        Assert.Empty(NameFit.Between(was, now).Mended);
+        Assert.Equal(2, NameFit.Between(was, now).Unplaced.Count);
+        Assert.Equal("王芳", Assert.Single(NameFit.Between(was[..1], now[1..]).Mended).Now.Name);
     }
 
-    /// <summary>A code page loses more than letters. A name holding such a thing is not surely the one the marks stand for, and it is enough that nobody else surely is.</summary>
+    /// <summary>The true person is in the sheet, and the fit by the marks alone is somebody else: whatever way his name may have been torn, or be written now, he is a doubt, first in the sheet or last.</summary>
     [Theory]
+    // Windows writes the nearest letter where a page has one, so a letter that is left may have lost its accent.
+    [InlineData("Ionu? Patra?cu", "Ionuț Pătrașcu", "Ionuț Patrașcu")]
+    [InlineData("Ana Patra?cu", "Ana Pătrașcu", "Ana Patrașcu")]
+    [InlineData("Ayse ?en", "Ayşe Çen", "Ayse Çen")]
+    [InlineData("Tom\uFFFD Capek", "Tomáš Čapek", "Tomáš Capek")]
+    [InlineData("Lukasz Go??b", "Łukasz Gołąb", "Lukasz Gołąb")]
+    [InlineData("?en Kaya", "Şen Kayă", "Çen Kaya")]
+    // Written without the accent now, in one letter or in two.
+    [InlineData("M?ller", "Muller", "Möller")]
+    [InlineData("M?ller", "Mueller", "Möller")]
+    [InlineData("Bj?rn Hansen", "Bjorn Hansen", "Björn Hansen")]
+    // With a title or another word now, or without the one he had.
+    [InlineData("M?ller", "Dr. Müller", "Möller")]
+    [InlineData("M?ller", "Müller, MA", "Möller")]
+    [InlineData("M?ller", "Müller-Lüdenscheidt", "Möller")]
+    [InlineData("Dr. M?ller", "Müller", "Dr. Möller")]
+    [InlineData("M?ller, MA", "Müller", "Möller, MA")]
+    // A code page loses more than letters, and the sheet may be torn once more, another way.
     [InlineData("?????", "山田\u3000太郎", "長谷川健太")]
     [InlineData("???????", "ジョン\u30FBスミス", "ブリトニースピ")]
     [InlineData("??? ???", "ד\u05F4ר כהן", "דוד לוי")]
@@ -124,25 +249,121 @@ public class NameFitTests
     [InlineData("????", "王\u2011小明", "李小明华")]
     [InlineData("M?ller", "M\uFFFDller", "Möller")]                                       // the sheet torn once more, another way
     [InlineData("M?ller", "M??ller", "Möller")]
-    public void ANameWhoseMarksMayBeMoreThanLettersIsNotSomebodyElses(string was, string himself, string another)
+    [InlineData("M?ller", "Mu?ller", "Möller")]
+    // Another space, hyphen or apostrophe than the old list had, or one more, or none.
+    [InlineData("Hans M?ller", "Hans\u00A0Müller", "Hans Möller")]
+    [InlineData("Hans M?ller", "Hans  Müller", "Hans Möller")]
+    [InlineData("Hans\u00A0M?ller", "Hans Müller", "Hans\u00A0Möller")]
+    [InlineData("Dr.M?ller", "Dr. Müller", "Dr.Möller")]
+    [InlineData("Jean Ren? Dupont", "Jean-René Dupont", "Jean Renè Dupont")]
+    [InlineData("Hans-J?rgen", "Hans\u2011Jürgen", "Hans-Jörgen")]
+    [InlineData("Hans-J?rgen", "Hansjürgen", "Hans-Jörgen")]
+    [InlineData("O'D?laigh", "O\u2019Dálaigh", "O'Dólaigh")]
+    [InlineData("O?D?laigh", "O'Dálaigh", "O\u2019Dólaigh")]
+    [InlineData("????", "山田 太郎", "鈴木一郎")]
+    [InlineData("??", "王 明", "李华")]
+    [InlineData("?? ??", "山田太郎", "鈴木 一郎")]
+    [InlineData("????? ????", "محمود\u00A0علاء", "يوسفي كمال")]
+    [InlineData("????? ????", "محمود  علاء", "يوسفي كمال")]
+    // Typed plain, every letter is: also those that had kept their accent, and one of two that were lost.
+    [InlineData("René M?ller", "Rene Muller", "René Möller")]
+    [InlineData("Bj?rn Österberg", "Bjorn Osterberg", "Bjørn Österberg")]
+    [InlineData("Zoë D?browska", "Zoe Dabrowska", "Zoë Dębrowska")]
+    [InlineData("Jörg M?ller", "Joerg Mueller", "Jörg Möller")]
+    [InlineData("Joerg M?ller", "Jörg Müller", "Joerg Möller")]
+    [InlineData("J?n Weiß", "Jan Weiss", "Jōn Weiß")]
+    [InlineData("Łukasz W?jcik", "Lukasz Wojcik", "Łukasz Wøjcik")]
+    [InlineData("Go??b", "Golęb", "Gołąb")]
+    // The nearest letter of a ligature.
+    [InlineData("Agir ?en", "Ægir Çen", "Agir Şen")]
+    // More letters than a name has: the piece of it that is read is his.
+    [InlineData("Dr. Hans M?ller", "Dr. Hans Müller, professor emeritus of the university and of the academy, honorary president of the society and of its foundation, Zürich", "Dr. Hans Möller")]
+    public void WhoeverTheNameCouldAlsoBeIsADoubt(string was, string himself, string another)
     {
         var old = Person(was, "Speaker");
         Assert.Equal(another, Assert.Single(NameFit.Between([old], [Person(another, "Speaker")]).Mended).Now.Name);
         foreach (var now in new[] { new[] { himself, another }, new[] { another, himself } })
         {
-            var (mended, unplaced) = NameFit.Between([old], now.Select(n => Person(n, "Speaker")).ToList());
-            Assert.Empty(mended);
-            Assert.Same(old, Assert.Single(unplaced));
+            var mends = NameFit.Between([old], now.Select(n => Person(n, "Speaker")).ToList());
+            Assert.Empty(mends.Mended);
+            Assert.Same(old, Assert.Single(mends.Unplaced));
         }
     }
 
-    /// <summary>A role the sheet leaves empty says nothing, and is no evidence that it is not him.</summary>
+    /// <summary>A doubt is not cast by whoever only shares a word that lost nothing.</summary>
+    [Theory]
+    [InlineData("Hans M?ller", "Hans Schmidt")]
+    [InlineData("Hans M?ller", "Hans")]
+    [InlineData("M?ller Hans", "Hans")]
+    [InlineData("Dr. M?ller", "Dr. Köhler")]
+    [InlineData("M?ller", "Mütherich")]
+    [InlineData("M?ller", "Müllerová")]
+    [InlineData("Hans M?ller", "Peter Müller")]
+    public void WhoeverSharesAWordOnlyIsNone(string was, string another)
+        => Assert.Equal(was.Replace('?', 'ö'), Assert.Single(NameFit.Between([Person(was)], [Person(was.Replace('?', 'ö')), Person(another)]).Mended).Now.Name);
+
+    /// <summary>
+    /// The same torn text in both lists is only what is left of two names. With another role or company beside it the cue picks
+    /// nobody and the line says so, whether it picked by id or by name; with nothing that says otherwise it stands.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATornNameThatStayedTornIsNotTheSamePersonWhenTheRoleSaysOtherwise(bool append)
+    {
+        var show = new Show();
+        show.Import(false, "Name,Role,Company\nM?ller,Engineer,Acme\nK?rt,Guest,\nAny questions?,Q and A,\n");
+        var ids = show.Entries.Select(e => e.Id).ToArray();
+        var cues = new[] { show.Cue(ids[0]), show.Cue("M?ller"), show.Cue(ids[1]), show.Cue(ids[2]) };
+        var words = show.Import(append, "Name,Role,Company\nM?ller,Director,Acme\nK?rt,Guest,Globex\nAny questions?,The panel,\n");
+        Assert.StartsWith("pick 'M?ller' again in the cues: nobody in the sheet is surely them — 3 entries", words, StringComparison.Ordinal);
+        Assert.Equal(2, show.Broken());
+        Assert.Equal(new[] { "M?ller (pick again)", "M?ller (pick again)", ids[1], ids[2] }, cues.Select(c => c.Actions[0].Value));
+        Assert.EndsWith("— 'M?ller (pick again)' (not in the library)", CueSummary.DescribeAction(show.State, cues[0].Actions[0]), StringComparison.Ordinal);
+        Assert.Equal(("M?ller", "Director"), (show.Entries[0].Name, show.Entries[0].Role));
+        Assert.NotEqual(ids[0], show.Entries[0].Id);
+        Assert.Equal(ids[1..], show.Entries.Skip(1).Select(e => e.Id));                              // a question lost no letters, and may have another line under it
+    }
+
+    /// <summary>A cue that has to be picked again stays so: whoever comes later under the same torn text is not taken for the person it was for, however the cue picked them.</summary>
     [Fact]
-    public void SomebodyWhoseRoleIsNotSaidIsADoubtStill()
+    public void ALaterImportNeverFillsACueThatWasToBePickedAgain()
+    {
+        var show = new Show();
+        show.Import(false, "Name,Role,Company\nM?ller,Engineer,Acme\nAna Negru?,,\n");
+        CueActionConfig[] cues = [show.Cue(show.Entries[0].Id).Actions[0], show.Cue("M?ller").Actions[0], show.Cue("ana negru?").Actions[0]];
+        show.Import(false, "Name,Role,Company\nMöller,Director,Acme\n");
+        Assert.Equal(new[] { "M?ller (pick again)", "M?ller (pick again)", "Ana Negru? (pick again)" }, cues.Select(a => a.Value));
+        show.Import(false, "Name,Role,Company\nM?ller,Director,Acme\nAna Negru?,Director,Acme\n");
+        Assert.All(cues, a => Assert.Null(show.State.LowerThirds.FindEntry(a.Value)));
+        Assert.Equal(3, show.Broken());
+    }
+
+    /// <summary>A name with one mark at its end may be a question. In a list that replaces it the cue breaks all the same and the line says so; one added to keeps it.</summary>
+    [Fact]
+    public void WhoeverHoldsAMarkAndIsGoneIsSaidWhenTheCueBreaks()
+    {
+        foreach (var append in new[] { false, true })
+        {
+            var show = new Show();
+            show.Import(false, "Name\nAna Negru?\n");
+            show.Cue(show.Entries[0].Id);
+            var words = show.Import(append, "Name\nAnna\n");
+            Assert.Equal(append ? 0 : 1, show.Broken());
+            Assert.Equal(!append, words.StartsWith("pick 'Ana Negru?' again in the cues: nobody in the sheet is surely them — ", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>A role the sheet leaves empty, or has changed, is no evidence that it is not him.</summary>
+    [Fact]
+    public void SomebodyWhoseRoleIsNotTheSameIsADoubtStill()
     {
         var old = Person("??", "CEO");
         Assert.Empty(NameFit.Between([old], [Person("王明"), Person("李华", "CEO")]).Mended);
-        Assert.Equal("李华", Assert.Single(NameFit.Between([old], [Person("王明", "Chair"), Person("李华", "CEO")]).Mended).Now.Name);
+        Assert.Empty(NameFit.Between([old], [Person("王明", "Chair"), Person("李华", "CEO")]).Mended);
+
+        // Nothing is left of the name, so a short word, or one word of a longer name, says nothing: every sheet has some.
+        Assert.Equal("李华", Assert.Single(NameFit.Between([old], [Person("Ana", "Chair"), Person("Ana 王明", "Chair"), Person("李华", "CEO")]).Mended).Now.Name);
     }
 
     [Theory]
@@ -155,9 +376,9 @@ public class NameFitTests
         var id = show.Entries[0].Id;
         var cue = show.Cue(id);
         var words = show.Import(append, "Name,Company\n山田\u3000太郎,Sony\n長谷川健太,Sony\n");
-        Assert.EndsWith(" — pick '?????' again in the cues: letters were lost and no one name in the sheet surely fits", words, StringComparison.Ordinal);
+        Assert.StartsWith("pick '?????' again in the cues: nobody in the sheet is surely them — 2 entries", words, StringComparison.Ordinal);
         Assert.DoesNotContain("mended", words, StringComparison.Ordinal);
-        Assert.Equal(id, cue.Actions[0].Value);
+        Assert.Equal(append ? id : "????? (pick again)", cue.Actions[0].Value);
         Assert.DoesNotContain(show.Entries, e => e.Id == id && e.Name != "?????");
     }
 
@@ -174,6 +395,40 @@ public class NameFitTests
         Assert.All(mends.Mended, m => Assert.Equal(m.Was.Name, m.Now.Name.Replace('ř', '?')));
         var bytes = ThreadBytes.Allocating(() => NameFit.Between(torn, whole));
         Assert.True(bytes < 8_000_000, $"{bytes:N0} bytes for 1,000 names against 1,000");
+        Assert.InRange(mends.Steps, 1, NameFit.MostSteps / 10);
+    }
+
+    /// <summary>A damaged file cannot hold the desk: the search stops at its bound and whoever was not read by then is in doubt, though he would have fitted.</summary>
+    [Fact]
+    public void AHostileListEndsAtTheBoundAndMendsNobodyMore()
+    {
+        var torn = Enumerable.Range(0, 300).Select(i => Person(string.Concat(Enumerable.Repeat("?ł", 56)) + "x" + (char)('a' + i % 26) + (char)('a' + i / 26))).Append(Person("Dvo?ák")).ToList();
+        var whole = Enumerable.Range(0, 300).Select(i => Person(new string('ł', 112) + "y" + (char)('a' + i % 26) + (char)('a' + i / 26))).Append(Person("Dvořák")).ToList();
+        var mends = NameFit.Between(torn, whole);
+        Assert.InRange(mends.Steps, NameFit.MostSteps, NameFit.MostSteps + 100_000);
+        Assert.Empty(mends.Mended);
+        Assert.Equal(torn.Count, mends.Unplaced.Count);
+        Assert.Equal("Dvořák", Assert.Single(NameFit.Between(torn[^1..], whole[^1..]).Mended).Now.Name);
+    }
+
+    /// <summary>Nor does a role that was not read by then pass for one that agrees: neither under the same torn name, nor on a row of the name that fits.</summary>
+    [Fact]
+    public void ARoleThatWasNotReadIsNoEvidenceForAnybody()
+    {
+        static string Role(int i, bool torn) => (torn ? string.Concat(Enumerable.Repeat("?ł", 56)) + "x" : new string('ł', 112) + "y") + (char)('a' + i % 26) + (char)('a' + i / 26);
+        foreach (var rows in new[] { 10, 300 })
+        {
+            var was = Enumerable.Range(0, rows).Select(i => Person($"N?{i}n", Role(i, torn: true))).Append(Person("M?ller", "Pr?sident")).ToList();
+            var now = Enumerable.Range(0, rows).Select(i => Person($"N?{i}n", Role(i, torn: false))).Append(Person("M?ller", "Director")).ToList();
+            Assert.Contains(was[^1], NameFit.Between(was, now).Unplaced);
+        }
+
+        var old = Person("M?ller", string.Concat(Enumerable.Repeat("?ł", 28)) + "xa");
+        var same = Person("Möller", new string('ł', 56) + "yb " + new string('ł', 56) + "xa");      // the same role, found late
+        Assert.Single(NameFit.Between([old], [same]).Mended);
+        var mends = NameFit.Between([old], [.. Enumerable.Repeat(same, 60_000), Person("Möller", "Director")]);
+        Assert.InRange(mends.Steps, NameFit.MostSteps, NameFit.MostSteps + 100_000);
+        Assert.Empty(mends.Mended);
     }
 
     [Theory]
@@ -187,8 +442,7 @@ public class NameFitTests
         var (byId, byName, annaOn) = (show.Cue(id), show.Cue(" dvo?ák "), show.Cue(anna));
 
         var words = show.Import(append, "Name,Role,Company\nAnna Berg,Chair,\nDvořák,Direção,Acme\n");
-        Assert.Contains(" — 1 name mended, its cues kept", words, StringComparison.Ordinal);
-        Assert.DoesNotContain("again", words, StringComparison.Ordinal);
+        Assert.StartsWith("'Dvo?ák' is now 'Dvořák' in the cues — 2 entries", words, StringComparison.Ordinal);       // once, though two cues pick him
         Assert.Equal(2, show.Entries.Count);
         var whole = Assert.Single(show.Entries, e => e.Id == id);
         Assert.Equal(("Dvořák", "Direção", "Acme"), (whole.Name, whole.Role, whole.Company));
@@ -197,7 +451,7 @@ public class NameFitTests
         Assert.EndsWith("— Dvořák", CueSummary.DescribeAction(show.State, byName.Actions[0]), StringComparison.Ordinal);
 
         // The same sheet once more: nothing is left to mend, and nothing is said of it.
-        Assert.DoesNotContain("mended", show.Import(append, "Name,Role,Company\nAnna Berg,Chair,\nDvořák,Direção,Acme\n"), StringComparison.Ordinal);
+        Assert.EndsWith("updated (people.csv)", show.Import(append, "Name,Role,Company\nAnna Berg,Chair,\nDvořák,Direção,Acme\n"), StringComparison.Ordinal);
         Assert.Equal(id, Assert.Single(show.Entries, e => e.Name == "Dvořák").Id);
     }
 
@@ -211,10 +465,10 @@ public class NameFitTests
         var jan = show.Entries[0].Id;
         var cue = show.Cue(jan);
         var words = show.Import(append, "Name\nJán\nJōn\nAnna\n");
-        Assert.EndsWith(" — pick 'J?n' again in the cues: letters were lost and no one name in the sheet surely fits", words, StringComparison.Ordinal);   // no cue picks K?rt
+        Assert.StartsWith("pick 'J?n' again in the cues: nobody in the sheet is surely them — 3 entries", words, StringComparison.Ordinal);   // no cue picks K?rt
         Assert.DoesNotContain("mended", words, StringComparison.Ordinal);
         Assert.DoesNotContain(show.Entries, e => e.Id == jan && e.Name != "J?n");
-        Assert.Equal(jan, cue.Actions[0].Value);
+        Assert.Equal(append ? jan : "J?n (pick again)", cue.Actions[0].Value);
         Assert.Equal(append ? 0 : 1, show.Broken());
     }
 
@@ -226,11 +480,112 @@ public class NameFitTests
         foreach (var e in show.Entries.Take(5)) show.Cue(e.Id);
         var sixth = show.Cue("6");
         var words = show.Import(false, "Name\nDvořák\nModrić\n");
-        Assert.EndsWith(" — 2 names mended, their cues kept — pick '?b', '?c', '?d' and 2 more again in the cues: letters were lost and no one name in the sheet surely fits", words, StringComparison.Ordinal);
+        Assert.StartsWith("names in the cues: 5 to pick again — pick '?b', '?c', '?d' and 2 more again: nobody in the sheet is surely them — 2 entries", words, StringComparison.Ordinal);
+        Assert.EndsWith("(people.csv) — 2 names mended, no cue names them", words, StringComparison.Ordinal);
         Assert.Equal("6", sixth.Actions[0].Value);
 
         // A file with nobody in it changes nothing and says nothing of anybody.
         Assert.DoesNotContain("again", show.Import(false, "Role\nChair\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>Only the operator can see that a name put into the cues is somebody else's, so each is said beside the one it had: three, then the number; whoever no cue names is a number.</summary>
+    [Fact]
+    public void TheNamesTheCuesNowShowAreSaidBesideTheOnesTheyHad()
+    {
+        const string Torn = "Name\n?mit\n?ukasz\nDvo?ák\nModri?\nM?ller\nSe?n\n", Whole = "Name\nÜmit\nŁukasz\nDvořák\nModrić\nMöller\nSeán\n";
+        string After(params int[] picked)
+        {
+            var show = new Show();
+            show.Import(false, Torn);
+            foreach (var i in picked) show.Cue(show.Entries[i].Id);
+            var words = show.Import(false, Whole);
+            return words.Replace("6 entries from 6 rows: 6 added, 0 updated (people.csv)", "…", StringComparison.Ordinal);
+        }
+
+        Assert.Equal("… — 6 names mended, no cue names them", After());
+        Assert.Equal("'M?ller' is now 'Möller' in the cues — … — 5 more names mended, no cue names them", After(4));
+        Assert.Equal("names in the cues: 3 changed — '?mit' is now 'Ümit', '?ukasz' is now 'Łukasz', 'Modri?' is now 'Modrić' — … — 3 more names mended, no cue names them", After(3, 1, 0, 1));
+        Assert.Equal("names in the cues: 5 changed — '?mit' is now 'Ümit', '?ukasz' is now 'Łukasz', 'Dvo?ák' is now 'Dvořák' and 2 more — … — 1 more name mended, no cue names it", After(0, 1, 2, 3, 4));
+        Assert.Equal("names in the cues: 6 changed — '?mit' is now 'Ümit', '?ukasz' is now 'Łukasz', 'Dvo?ák' is now 'Dvořák' and 3 more — …", After(0, 1, 2, 3, 4, 5));
+
+        var both = new Show();
+        both.Import(false, "Name\nM?ller\nJ?n\n");
+        foreach (var e in both.Entries) both.Cue(e.Id);
+        Assert.StartsWith("names in the cues: 1 changed, 1 to pick again — 'M?ller' is now 'Möller' — pick 'J?n' again: nobody in the sheet is surely them — 1 entry", both.Import(false, "Name\nMöller\n"), StringComparison.Ordinal);
+
+        // The line has room for three; every one of them is in the list the page keeps.
+        both = new Show();
+        both.Import(false, Torn + "J?n\n");
+        foreach (var (e, i) in both.Entries.Select((e, i) => (e, i)).ToList()) both.Cue(e.Id).Number = $"{i + 1}";
+        both.Cue("Dvo?ák").Number = "12.5";
+        both.Import(false, Whole);
+        Assert.Equal(new[]
+        {
+            "'?mit' is now 'Ümit' — cue 1", "'?ukasz' is now 'Łukasz' — cue 2", "'Dvo?ák' is now 'Dvořák' — cue 3, 12.5", "'Modri?' is now 'Modrić' — cue 4",
+            "'M?ller' is now 'Möller' — cue 5", "'Se?n' is now 'Seán' — cue 6", "pick 'J?n' again — cue 7",
+        }, both.Names);
+        both.Import(false, Whole);
+        Assert.Empty(both.Names);
+    }
+
+    /// <summary>Two right-to-left names side by side in one line change places, and a pair would then name the wrong two: each stands between marks of the line's own direction, and so does one to be picked again.</summary>
+    [Fact]
+    public void ARightToLeftNameIsHeldApartInTheLine()
+    {
+        var show = new Show();
+        show.Import(false, "Name\nسل?ى\nע?ית\nمر?م\nد?ود\n");
+        foreach (var e in show.Entries) show.Cue(e.Id);
+        var words = show.Import(false, "Name\nسلمى\nעדית\n");
+        Assert.StartsWith("names in the cues: 2 changed, 2 to pick again — '\u200Eسل?ى\u200E' is now '\u200Eسلمى\u200E', '\u200Eע?ית\u200E' is now '\u200Eעדית\u200E'"
+            + " — pick '\u200Eمر?م\u200E', '\u200Eد?ود\u200E' again: nobody in the sheet is surely them — 2 entries", words, StringComparison.Ordinal);
+        Assert.Equal(new[] { "سلمى", "עדית" }, show.Entries.Select(e => e.Name));                    // the codes are the line's, never the name's
+    }
+
+    [Theory]
+    [InlineData("Dvo?ák", "'Dvo?ák'")]
+    [InlineData("王明", "'王明'")]
+    [InlineData("????", "'????'")]
+    [InlineData("Dr. محمد", "'\u200EDr. محمد\u200E'")]
+    [InlineData("محمد\u2069 \u2068Anna", "'\u200Eمحمد Anna\u200E'")]
+    [InlineData("\u2067Anna", "'Anna'")]
+    [InlineData("\u202EAnna", "'Anna'")]                                                       // a code of theirs would turn the line round them
+    [InlineData("", "''")]
+    public void ANameIsQuotedSoThatTheLineRoundItStands(string name, string quoted) => Assert.Equal(quoted, NameChecks.Quoted(name));
+
+    [Fact]
+    public void ALongNameIsQuotedCutAndStillHeldApart()
+    {
+        Assert.Equal($"'{new string('a', NameChecks.QuotedLength)}…'", NameChecks.Quoted(new string('a', NameChecks.QuotedLength + 1)));
+        Assert.Equal($"'\u200E{new string('م', NameChecks.QuotedLength)}…\u200E'", NameChecks.Quoted(new string('م', NameChecks.QuotedLength + 1)));
+    }
+
+    /// <summary>The letters that came back are what the two names are told apart by, so a name too long for the line is cut where they are still read.</summary>
+    [Fact]
+    public void ALongPairIsCutSoThatTheLettersThatCameBackAreRead()
+    {
+        const string titles = "Univ.-Prof. Dr. med. Dr. h.c. mult. ";
+        var show = new Show();
+        show.Import(false, $"Name\n{titles}Hans M?ller\n{titles}Hans K?hler\n{new string('a', 60)}?\n");
+        foreach (var e in show.Entries) show.Cue(e.Id);
+        Assert.StartsWith("names in the cues: 1 changed, 2 to pick again — '…h.c. mult. Hans M?ller' is now '…h.c. mult. Hans Möller' — pick '…h.c. mult. Hans K?hler', '…" + new string('a', 20) + "?' again",
+            show.Import(false, $"Name\n{titles}Hans Möller\n"), StringComparison.Ordinal);
+        Assert.Equal("'Hans M?ller'", NameChecks.Quoted("Hans M?ller", NameChecks.FirstLost("Hans M?ller")));
+        Assert.Equal(0, NameChecks.FirstLost("Anna"));
+        Assert.Equal("'Anna'", NameChecks.Quoted("Anna", 90));
+    }
+
+    /// <summary>One name takes one line and a bounded piece of it, whatever is in the file.</summary>
+    [Fact]
+    public void AQuotedNameIsBoundedAndOnOneLine()
+    {
+        var zalgo = NameChecks.Quoted("M?ller" + new string('\u0301', 100_000));
+        Assert.StartsWith("'M?lle", zalgo, StringComparison.Ordinal);
+        Assert.InRange(zalgo.Length, 9, 45);
+        Assert.InRange(NameChecks.Quoted(string.Concat(Enumerable.Repeat("a" + new string('\u0301', 1000), 1000))).Length, 1000, 1300);
+        Assert.Equal("'a b c d e'", NameChecks.Quoted("a\u2028b\u2029c\nd\r\ne"));
+        const string family = "\U0001F469\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+        Assert.Equal($"'{family}'", NameChecks.Quoted(family));
+        Assert.True(NameChecks.Quoted("a" + string.Concat(Enumerable.Repeat("\U0001D167", 40))).EnumerateRunes().All(r => r != Rune.ReplacementChar));   // no half of a pair is left
     }
 
     /// <summary>A design filled before the mend still reads the old name on the screen: the line says so, and what puts the mended person there.</summary>
@@ -275,7 +630,7 @@ public class NameFitTests
 
     private static string Between(string[] was, params string[] now)
     {
-        var (mended, unplaced) = NameFit.Between(was.Select(n => Person(n)).ToList(), now.Select(n => Person(n)).ToList());
+        var (mended, unplaced, _, _) = NameFit.Between(was.Select(n => Person(n)).ToList(), now.Select(n => Person(n)).ToList());
         var pairs = string.Join("; ", mended.Select(m => $"{m.Was.Name} > {m.Now.Name}"));
         return unplaced.Count == 0 ? pairs : $"{pairs}- {string.Join(", ", unplaced.Select(e => e.Name))}";
     }
@@ -297,6 +652,8 @@ public class NameFitTests
 
         public IList<LowerThirdEntry> Entries => State.LowerThirds.Entries;
 
+        public IReadOnlyList<string> Names { get; private set; } = [];
+
         public string Import(bool append, string csv)
         {
             using var dir = TempRun.Folder("patterns-namefit-");
@@ -304,6 +661,7 @@ public class NameFitTests
             File.WriteAllText(path, csv, Encoding.UTF8);
             var import = _designer.ImportPeople(path, append, State.Stacks);
             Assert.True(import.Ok, import.Words);
+            Names = import.Names;
             return import.Words;
         }
 

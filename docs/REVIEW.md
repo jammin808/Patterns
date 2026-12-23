@@ -5458,6 +5458,18 @@ copies the processor never sees.
 - **The wrong person taken for the mended one (103.8, high, in the unit's first form).** "?????" had been a Japanese name written with the wide
   space; that space was no letter, so the true name was not even in doubt, and a colleague whose name fitted took the cues. The fit stays
   narrow and the doubt is now wide. Four lesser faults of the same review are in PLAN §121.8, each with its test.
+- **A newcomer took a cue though his role or company said he was another (103.10, high; in 103.8).** The evidence was asked for only when no letter
+  was left. Now one that differs refuses the pair, for every name.
+- **The true person in the sheet and not in doubt (103.10, high; in 103.8).** Windows writes the nearest letter where a page has one, people are
+  promoted, and a sheet may write a name plain, with a title or with another space or hyphen: each hid whom the marks stood for, and a colleague took
+  the cue. The doubt now reads all of them.
+- **A cue that was to be picked again took somebody at the next import (103.10, medium).** It kept the torn name, or an id nobody had, and a later
+  sheet with the same torn name filled it. It holds "(pick again)" now, and the row and the show check read so.
+- **The same torn text kept a cue for somebody else (103.10, medium).** It is now read against the role and the company beside it.
+- **Nobody could read who had changed (103.10, high).** The line counted the mended, and what it named stood where the desk's status line is cut: it
+  ran under the buttons beside it, which a test of the text alone did not see. The line has a row to itself and begins with the names, held in the
+  desk's own window at two widths, and the page keeps the whole list, with the cues, until it has been read.
+- **A damaged file could hold the desk for minutes (103.10, low).** The search has a bound.
 
 - **A main that was stopped could be taken for one that died (103.9, medium for a planned stop with a standby; older than the round).** The goodbye
   was written after the readers were cancelled, over a link they might have closed. It is now the last line of a link that is still whole.
@@ -5476,10 +5488,14 @@ is of use only where it can be mended and only while it is true: hence whose wor
 
 ### The ledger, and the suites
 
-- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L149. **Closed:** L145 (103.9), L146 (103.8). Open:
-  ninety-three; closed: fifty-six.
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L150. **Closed:** L145 (103.9), L146 (103.8). Open:
+  ninety-four; closed: fifty-six.
 - Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
 - 103.8: 72 tests more, Core 2,033 and App 1,135: 4,201 listed. Core whole and the classes of App it touches ran on its own tree.
 - On the tree of 103.9, 8 tests more: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts: 4,209, all
   green, the count `--list-tests` gives too. The module's tests were not run again: nothing of it changed.
+- On the tree of 103.10, 105 tests more: Core 2,133, Rendering 936, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,147 by twelfths: 4,314;
+  green, one older test of the twin in its part's second run (PLAN §121.6).
+- **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows; what it found is in PLAN §121.6, and the
+  mends are units of their own.
 - Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a planned stop with a standby on two machines (`docs/DRILL.md` 24).

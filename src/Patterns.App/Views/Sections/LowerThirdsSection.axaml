@@ -100,6 +100,25 @@
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
     </WrapPanel>
+    <Border Name="ImportedNames" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
+            IsVisible="{Binding ImportedNames.Count, Converter={StaticResource Positive}}">
+      <StackPanel Spacing="2">
+        <Grid ColumnDefinitions="*,8,Auto">
+          <TextBlock Name="ImportedNamesTitle" Text="△ Names in the cues after an import: read each one" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Name="ImportedNamesRead" Classes="mini" Content="I HAVE READ THEM" Command="{Binding ReadImportedNamesCommand}"
+                  ToolTip.Tip="Puts the list away; the cues are not touched. A cue left with nobody to show says so in its row and in the show check" />
+        </Grid>
+        <ScrollViewer MaxHeight="150" Focusable="True" AutomationProperties.Name="{Binding #ImportedNamesTitle.Text}">
+          <ItemsControl ItemsSource="{Binding ImportedNames}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
     <Border Name="NamesBand" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
             IsVisible="{Binding NamesWords, Converter={StaticResource NotEmpty}}">
       <StackPanel Spacing="2">

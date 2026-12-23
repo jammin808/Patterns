@@ -147,6 +147,15 @@ public sealed partial class MainViewModel
     /// <summary>"and 3 more"; "" when every finding has its line.</summary>
     public string NamesMore { get => _namesMore; private set => Set(ref _namesMore, value); }
 
+    private IReadOnlyList<string> _importedNames = Array.Empty<string>();
+
+    /// <summary>
+    /// Every name in the cues that an import changed or could not surely place, a line each with its cues, the newest import first.
+    /// The status line shows the first few and gives way to the next words; these stay until the operator has read them, or the show
+    /// is another, because a wrong one is seen by reading them.
+    /// </summary>
+    public IReadOnlyList<string> ImportedNames { get => _importedNames; private set => Set(ref _importedNames, value); }
+
     /// <summary>The band as the report and its standing are now, when a read is asked for and when it has finished. Lines that say the same stay as they are drawn.</summary>
     private void RefreshNamesBand()
     {
@@ -610,6 +619,7 @@ public sealed partial class MainViewModel
         var entries = State.LowerThirds.Entries;
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
+        if (import is { Names.Count: > 0 }) ImportedNames = import.Names.Concat(ImportedNames).Distinct().ToList();
         return import?.Words ?? "";
     }
 

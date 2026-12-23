@@ -213,6 +213,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
         BrowseEntryPhotoCommand = new RelayCommand(() => _ = BrowseEntryPhotoAsync());
         ImportPeopleCommand = new RelayCommand(() => _ = ImportPeopleAsync(append: false));
         ImportPeopleAppendCommand = new RelayCommand(() => _ = ImportPeopleAsync(append: true));
+        ReadImportedNamesCommand = new RelayCommand(() => ImportedNames = Array.Empty<string>());
         ExportPeopleCommand = new RelayCommand(() => _ = SaveTextAsync("Export the people library", "people.csv", ExportPeopleCsv(), "People exported"));
         SavePeopleTemplateCommand = new RelayCommand(() => _ = SaveTextAsync("Save the people template", "people-template.csv", LowerThirdLibrary.Template(), "Template saved"));
         PreviewRestartCommand = new RelayCommand(() => PreviewTimeMs = 0);
@@ -581,6 +582,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     public RelayCommand BrowseEntryPhotoCommand { get; }
     public RelayCommand ImportPeopleCommand { get; }
     public RelayCommand ImportPeopleAppendCommand { get; }
+    public RelayCommand ReadImportedNamesCommand { get; }
     public RelayCommand ExportPeopleCommand { get; }
     public RelayCommand SavePeopleTemplateCommand { get; }
     public RelayCommand PreviewRestartCommand { get; }
@@ -958,6 +960,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
     {
         Raise(nameof(HasLowerThirds));
         _services.Names.Forget();
+        ImportedNames = Array.Empty<string>();
         // A different show: nothing the last one left waiting may run against it.
         _services.Tail.DropAll();
         ResetSession();

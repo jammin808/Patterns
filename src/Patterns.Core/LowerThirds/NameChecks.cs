@@ -474,7 +474,48 @@ public static class NameChecks
         _ => "Date and time",
     };
 
-    /// <summary>The text on one line, cut between characters as a reader counts them: an accent stays on its letter.</summary>
+    /// <summary>
+    /// A name in quotation marks for a line of the desk's that holds more than one, no longer than <see cref="QuotedLength"/>. A
+    /// name with letters that read right to left stands between two left-to-right marks (U+200E): two such names side by side
+    /// would else change places, and each would stand where the other's words are. The desk's text control does not heed the
+    /// isolates the air's lines use. Codes in the name that would turn the line round it are left out.
+    /// <paramref name="at"/> is where the part that tells the name from another one is, in characters as a reader counts them: a
+    /// name too long for the line is cut before it too, at a word, so that part is always read.
+    /// </summary>
+    public static string Quoted(string name, int at = 0)
+    {
+        var clean = string.Concat(name.Where(c => c is not (>= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069')));
+        var words = Cut(at < QuotedLength ? clean : From(clean, at), QuotedLength);
+        return words.EnumerateRunes().Any(ReadsRightToLeft) ? $"'\u200E{words}\u200E'" : $"'{words}'";
+    }
+
+    /// <summary>Where the first letter was lost, in characters as a reader counts them; 0 when none was.</summary>
+    public static int FirstLost(string name)
+    {
+        var elements = StringInfo.GetTextElementEnumerator(name);
+        for (var n = 0; elements.MoveNext(); n++) if (NameFit.HoldsMarks(elements.GetTextElement())) return n;
+        return 0;
+    }
+
+    /// <summary>The text from a word at most half a <see cref="QuotedLength"/> before <paramref name="at"/>, else from there.</summary>
+    private static string From(string text, int at)
+    {
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        if (at >= starts.Length) return text;
+        var from = at - QuotedLength / 2;
+        var word = from;
+        while (word < at && !char.IsWhiteSpace(text[starts[word] - 1])) word++;
+        return "…" + text[starts[word < at ? word : from]..];
+    }
+
+    /// <summary>The blocks Unicode keeps for right-to-left scripts, whole, and the right-to-left mark.</summary>
+    private static bool ReadsRightToLeft(Rune r) => r.Value is >= 0x0590 and <= 0x08FF or >= 0xFB1D and <= 0xFDFF or >= 0xFE70 and <= 0xFEFE
+        or >= 0x10800 and <= 0x10FFF or >= 0x1E800 and <= 0x1EFFF or 0x200F;
+
+    /// <summary>The most code units one character as a reader counts them may take in a line: a family of emoji is under it, a letter with a hundred accents is not.</summary>
+    private const int LongestCharacter = 32;
+
+    /// <summary>The text on one line, cut between characters as a reader counts them: an accent stays on its letter. A character of more than <see cref="LongestCharacter"/> loses what is past it.</summary>
     internal static string Cut(string text, int most)
     {
         var words = new StringBuilder(Math.Min(text.Length, most * 2));
@@ -483,8 +524,9 @@ public static class NameChecks
         {
             if (n == most) return words.Append('…').ToString();
             var element = elements.GetTextElement();
-            if (char.IsControl(element[0])) words.Append(' ');
-            else words.Append(element);
+            if (char.IsControl(element[0]) || element[0] is '\u2028' or '\u2029') words.Append(' ');
+            else if (element.Length <= LongestCharacter) words.Append(element);
+            else words.Append(element, 0, char.IsHighSurrogate(element[LongestCharacter - 1]) ? LongestCharacter - 1 : LongestCharacter);
         }
         return words.ToString();
     }
