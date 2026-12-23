@@ -18195,6 +18195,7 @@ line read backwards and a letter Inter lacks was a box; and the desk said nothin
 | 103.6 | The Lower thirds page, the menus and STATE say it | `NameBand`, `LowerThirdsSection`, `CommandRouter` |
 | 103.7 | These papers | — |
 | 103.8 | A name whose lost letters come back in the sheet is the same person, and keeps its cues | `NameFit`, `LowerThirdDesigner`, `NameChecks` |
+| 103.9 | A twin that stops says goodbye while its link is whole | `TwinLink`, `TwinService` |
 
 Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test starts its desk on a port of its own (OPEN L111).
 
@@ -18246,13 +18247,15 @@ unless only its lost letters came back and one name alone fits (103.8, §121.8).
 
 - **Suites** on the tree of 103.6 (Linux): Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133 by parts: 4,129,
   the count `--list-tests` gives too. The module 3.25.0, 52 tests. One App test failed in the first run, the twin's goodbye, and its part passed in
-  the next: a race older than the round, L145. 103.7 moves words only and ran Core's suite, Assistant's, and the tests of the other suites that
+  the next: a race older than the round, L145, mended in 103.9. 103.7 moves words only and ran Core's suite, Assistant's, and the tests of the other suites that
   read the papers and the help.
+- **Suites on the tree of 103.9** (Linux, Debug), whole: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts:
+  4,209, all green in the first run. One part of App's six ran past its time and was run as its two halves. The module was not touched.
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
   App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
   That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
   Devices, Audio, Assistant and Audience suites whole and the same 33 of App's, and `Text: ok` with the same font for that build and for both
-  published exes. App's other tests, the band's and the menus' among them, are not in that job. 103.8 had no Windows run when this was written.
+  published exes. App's other tests, the band's and the menus' among them, are not in that job. 103.8 and 103.9 had no Windows run when this was written.
 - **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
   103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
   OpenGL.
@@ -18316,3 +18319,32 @@ Nine faults put in the mended rule on purpose each failed a test.
 **Not done.** A line outside the show's cues that holds the old spelling (L147). A name coded another way that lost nothing (L148). When the true person
 has left the sheet and one newcomer fits the marks, the newcomer is taken for them: one fit that nobody else has is all the evidence there is. And
 a name lost whole is not a doubt about somebody whose role or company the new sheet changed.
+
+### 121.9 A twin that stops says goodbye (103.9)
+
+**What was found.** `Stop` cancelled the readers of its links and then wrote BYE. A reader that ends closes its socket, so the goodbye could meet a
+closed link, and the standby counted the silence of a main that had died: what a takeover starts from (L145). Seen once, as a red test. A pause of
+300 ms put between the two made that test fail three times in three.
+
+**The mend.** `TwinLink` is one end of a link, the same class for a main's peers and for the end a standby or a node holds.
+
+- **The order.** Every link is told goodbye first; then the readers are cancelled. Nothing can follow BYE on a link: a beat or a section that
+  waited its turn goes nowhere.
+- **The end.** After BYE the sending side closes, what the peer still sends is read and thrown away until the peer closes, at most 2 s, and only
+  then does the socket close. A socket closed over unread bytes resets, and a reset can throw the goodbye away. Whatever else ends the link
+  meanwhile, its reader or a failed write, leaves it to the goodbye.
+- **The desk's thread never hangs on it.** BYE is written there only when the socket takes it at once. Otherwise a worker tries for at most 500 ms,
+  the log says the peer was not told, and the link closes. A change of role never waits; a desk that closes waits only for such a link, 1 s at the most.
+- **A second hole.** A peer whose join finished as the role ended was on no list: it got the welcome and the show, then a closed socket. It is told
+  goodbye by its own reader.
+
+**The proof.** `TwinGoodbyeAppTests`, 8 cases: a main that stops, a standby that leaves, two desks with the main's role changed and with its desk
+closed, the join that finishes late, and three of the link alone, one with a peer that reads nothing. The tests hold the stop at the point where the
+readers were cancelled, so the order decides them and not the machine's load. With the old order put back the five that go through the service
+fail, twice in two runs and again in the review's own; in the two desks' case the standby read *silent* where *dialling* is right. The 8 and `TwinAppTests`' two
+goodbye tests ran 20 times, all green, the last four beside six busy loops. The review found no fault: with four standbys that read nothing and 30 MB stuck on a link, a
+change of role took 6 ms on the desk's thread and closing the desk 502 ms.
+
+**Not done.** A peer whose link takes nothing for 500 ms is still not told and counts the silence. A process that is killed says nothing, which is right. The
+twin's ordinary lines have no bound of their own (L149, found on the way). Not run on Windows or on two machines (`docs/DRILL.md` 24); the case of a
+port opened again there while a goodbye still waits is among them.

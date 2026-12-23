@@ -544,7 +544,7 @@ public enum TwinPhase
     Connecting,
     /// <summary>The standby: joined, the show mirrored, the main heard within the limit.</summary>
     InStep,
-    /// <summary>The standby: the main has been silent past the limit, or said goodbye without a role change here.</summary>
+    /// <summary>The standby: the main has been silent past the limit, or its link dropped with no goodbye. A goodbye is <see cref="Connecting"/>.</summary>
     MainSilent,
     /// <summary>The standby ran the show from here — by hand or on silence — and mirrors nothing until told to stand by again.</summary>
     TookOver,

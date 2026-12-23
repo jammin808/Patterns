@@ -54,9 +54,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
     private bool _keptStale = true;                     // the show or its air moved since it was cut: cut again at the next beat
 
     // ---- the standby's side ----
-    private TcpClient? _client;
-    private NetworkStream? _stream;
-    private readonly object _writeGate = new();
+    private TwinLink? _link;                    // this dial's end of the link to the main; null with none up
     private TwinPhase _phase;
     private string _mainName = "";
     private TwinWelcome? _welcome;
@@ -152,7 +150,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
     private bool IsFollowerNode => _kernel.Profile is NodeKind.Caller or NodeKind.Timer;
 
     /// <summary>This caller or stage timer node is on the link and in step: its verbs go to the desk.</summary>
-    public bool IsLinkedToDesk => IsFollowerNode && _phase == TwinPhase.InStep && _stream is not null;
+    public bool IsLinkedToDesk => IsFollowerNode && _phase == TwinPhase.InStep && _link is not null;
 
     /// <summary>The desk's stack as it runs there, as a caller last heard it.</summary>
     public TwinLive? Live => _live;
@@ -297,7 +295,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
                     {
                         return _phase switch
                         {
-                            TwinPhase.InStep when _stream is not null => $"LINKED {(_mainName.Length > 0 ? _mainName : "the desk")} · heard {TwinWatch.Age(_lastHeardUtc, now)}" + GlanceClock("the desk's"),
+                            TwinPhase.InStep when _link is not null => $"LINKED {(_mainName.Length > 0 ? _mainName : "the desk")} · heard {TwinWatch.Age(_lastHeardUtc, now)}" + GlanceClock("the desk's"),
                             TwinPhase.MainSilent => $"{(_mainName.Length > 0 ? _mainName : "the desk")} SILENT",
                             TwinPhase.Connecting => "LINKING",
                             _ => "ALONE",
@@ -357,12 +355,12 @@ public sealed partial class TwinService : IDisposable, ILinkReport
                 case TwinRole.Off when IsFollowerNode:
                     return TwinWatch.DescribeCaller(TwinPhase.Off, "", null, 0, now, timer: _kernel.Profile == NodeKind.Timer);
                 case TwinRole.Standby when IsFollowerNode:
-                    return TwinWatch.DescribeCaller(_phase, _mainName, _lastHeardUtc, _sectionsApplied, now, _note, linked: _stream is not null, airLabel: _live?.AirLabel ?? "", timer: _kernel.Profile == NodeKind.Timer, clock: LinkNote("the desk's"));
+                    return TwinWatch.DescribeCaller(_phase, _mainName, _lastHeardUtc, _sectionsApplied, now, _note, linked: _link is not null, airLabel: _live?.AirLabel ?? "", timer: _kernel.Profile == NodeKind.Timer, clock: LinkNote("the desk's"));
                 case TwinRole.Standby:
                 {
                     var cfg = _kernel.State.Twin;
                     var auto = cfg.AutoTakeOver && TwinWatch.AutoTakeOverBlocked(MainIsOnThisMachine(), cfg.TakeOverCue.Length > 0, DeviceConfirmation.FenceProblem(_kernel.State, cfg.TakeOverCue)) is null && !_note.StartsWith("not taken over", StringComparison.Ordinal);
-                    return TwinWatch.DescribeStandby(_phase, _mainName, _lastHeardUtc, _sectionsApplied, auto, now, _note, linked: _stream is not null, clock: LinkNote("the main's"), without: StandbyWithoutWords());
+                    return TwinWatch.DescribeStandby(_phase, _mainName, _lastHeardUtc, _sectionsApplied, auto, now, _note, linked: _link is not null, clock: LinkNote("the main's"), without: StandbyWithoutWords());
                 }
                 default:
                     return _holder.Length > 0 ? $"Twin off — but the standby {_holder} has the show; this desk's outputs are held closed until it ends, or Main and TAKE BACK." : "Twin off.";
@@ -568,7 +566,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
         if (key == _activeKey) return;
         _activeKey = key;
         BindFailed = false;
-        Stop(sayGoodbye: true);
+        Stop();
         _role = cfg.Role;
         _note = "";
         // The standby process this desk runs: wanted by a main that asked for one, ended otherwise — unless it has the show.
@@ -732,22 +730,27 @@ public sealed partial class TwinService : IDisposable, ILinkReport
     /// </summary>
     public bool PortClosed { get; private set; }
 
-    private void Stop(bool sayGoodbye)
+    /// <summary>Tests: runs in a stop once the links' readers were cancelled, before the stop goes on — what a peer was told by then, it was told while its link was whole.</summary>
+    public Action? ReadersCancelled { get; set; }
+
+    /// <summary>
+    /// The role ends (UI thread): every link is told goodbye while it is whole, then the readers are cancelled — a peer that
+    /// finds its link closed counts the silence of a desk that died. The goodbyes end on their own; only a closing desk waits.
+    /// </summary>
+    private List<Task<bool>> Stop()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
         List<Standby> standbys;
         lock (_gate)
         {
             standbys = _standbys.ToList();
             _standbys.Clear();
         }
-        foreach (var s in standbys)
-        {
-            if (sayGoodbye) s.TryWrite(TwinMessage.Format(TwinWord.Bye));
-            s.Dispose();
-        }
+        var goodbyes = standbys.Select(s => s.Goodbye()).ToList();
+        if (_link is { } link) goodbyes.Add(link.Goodbye(_mainName.Length > 0 ? _mainName : "the main"));
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+        ReadersCancelled?.Invoke();
         CloseListeners();
         PortClosed = false;
         _pendingSections.Clear();
@@ -768,7 +771,6 @@ public sealed partial class TwinService : IDisposable, ILinkReport
         }
         if (_role == TwinRole.Standby)
         {
-            if (sayGoodbye) TryWriteToMain(TwinMessage.Format(TwinWord.Bye));
             CloseLink();
             if (_kernel.IsDesk) _services.OutputsHeldBy = "";                       // a node's own hold is not the twin's to lift
         }
@@ -785,6 +787,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
         _lack = TwinSecretsLack.None;
         _lackStale = true;
         _role = TwinRole.Off;
+        return goodbyes;
     }
 
     /// <summary>Once a second (UI thread): the beats out, the silence counted, the redial, the takeover a standby was told it may make. Public so a test can move the clock and tick.</summary>
@@ -852,7 +855,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
                         break;
                     }
                     if (!IsFollowerNode) ReadLack();                                              // round 89: what this standby is without, read once a beat when something moved
-                    if (_stream is not null)
+                    if (_link is not null)
                     {
                         SendLack();
                         SendWindows();                                                            // the windows Stagewatch granted this desk itself, on change
@@ -874,7 +877,6 @@ public sealed partial class TwinService : IDisposable, ILinkReport
         }
     }
 
-
     private static async Task WriteLineAsync(NetworkStream stream, string line, CancellationToken ct)
     {
         await stream.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct);
@@ -886,7 +888,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
     public void Dispose()
     {
         _disposed = true;
-        Stop(sayGoodbye: true);
+        TwinLink.AwaitGoodbyes(Stop());
         // A clean exit ends the standby process it started — unless that process has the show, or this is a restart and the next desk adopts it.
         _launcher.End(standbyHoldsShow: _holder.Length > 0 || _holderMarked || KeepStandbyOnExit);
         _kernel.Bus.SectionsPublished -= OnBuilt;

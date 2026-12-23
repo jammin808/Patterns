@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
 
-`round-103` · PLAN §121 · REVIEW round 103 · 4,201 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30)
+`round-103` · PLAN §121 · REVIEW round 103 · 4,209 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a planned stop with a standby: DRILL 24)
 
 - **The air draws every script (103.2 to 103.4).** A name in Arabic, Hebrew, Hindi or Thai was drawn one letter after another: unjoined, or
   backwards, or as boxes. Every free text the audience sees now goes through one helper that lays it out. The fonts for those four scripts
@@ -28,6 +28,10 @@ is the Bitfocus Companion module, where its version moved.
 - **A name mended in the sheet keeps its cues (103.8, closes OPEN L146).** "Dvo?ák" imported again as "Dvořák" is the same person, with
   Replace and with Append, when one name alone fits; every doubt is a no, and the status line names whoever a cue picks and has to be picked
   again. Any other new spelling is still a new person to the cues. A Companion key or a script that sends the old spelling is not mended (L147).
+- **A twin that stops says goodbye before its link closes (103.9, closes OPEN L145).** A main that was stopped or closed could shut the link
+  before its goodbye was out, and its standby then counted the silence of a main that had died, which is what a takeover starts from. The
+  goodbye is now the link's last line, and the link closes only once the other end has closed or a short bound has passed. The same holds for
+  a standby or a node that leaves. A peer that takes nothing for half a second is still not told, and the log says so.
 - **Not reached, said:** the show laptop, a graphics card and a native reader's eye. The Run strip, the Companion module, a node and the
   context to Stagewatch do not carry the names (PLAN §121.6 says why).
 

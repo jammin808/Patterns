@@ -285,12 +285,13 @@ public sealed partial class TwinService
 
     private void Drop(Standby s)
     {
+        bool listed;
         lock (_gate)
         {
-            _standbys.Remove(s);
+            listed = _standbys.Remove(s);
         }
         s.Dispose();
-        Log.Info($"Twin: the standby {s.Name} left.");
+        if (listed) Log.Info($"Twin: the standby {s.Name} left.");              // a peer this desk is saying goodbye to is off the list: it did not leave
     }
 
     /// <summary>
@@ -369,7 +370,7 @@ public sealed partial class TwinService
             // or its answer never did — is answered with the hand-back again, never with a hold: the
             // room may well be looking at this desk by now.
             var takenBack = join!.TookOver && !join.IsFollower && join.Handover.Length > 0 && _takenBack.TryGetValue(join.Instance, out var tb) && tb.Takeover == join.Handover ? tb : (TakenBack?)null;
-            standby = new Standby(client, stream, join.Name.Length > 0 ? join.Name : join.Machine, Clock())
+            standby = new Standby(client, join.Name.Length > 0 ? join.Name : join.Machine, Clock())
             {
                 HoldsShow = join.TookOver && !join.IsFollower && takenBack is null, IsCaller = join.IsCaller, IsFollower = join.IsFollower, Instance = join.Instance, Machine = join.Machine, Handover = join.Handover,
                 SameMachine = SameMachineOf(client.Client.RemoteEndPoint, client.Client.LocalEndPoint),   // round 89: what the socket says, never what the join claims
@@ -502,6 +503,8 @@ public sealed partial class TwinService
                     listed = _standbys.Remove(standby);
                 }
                 if (listed) Log.Info($"Twin: the standby {standby.Name} left.");
+                // A peer whose join finished as the role ended was on no list the stop read: it is told here, once whoever tells it.
+                if (ct.IsCancellationRequested) _ = standby.Goodbye();
                 standby.Dispose();
                 if (standby.HoldsShow)
                 {
@@ -528,18 +531,15 @@ public sealed partial class TwinService
     }
 
 
-    /// <summary>One joined standby on the main's side: its socket, its name, when it last beat. Writes are serialised per standby.</summary>
+    /// <summary>One joined standby on the main's side: its link, its name, when it last beat.</summary>
     private sealed class Standby : IDisposable
     {
-        private readonly TcpClient _client;
-        private readonly NetworkStream _stream;
-        private readonly object _writeGate = new();
+        private readonly TwinLink _link;
         private long _lastBeatTicks;
 
-        public Standby(TcpClient client, NetworkStream stream, string name, DateTime nowUtc)
+        public Standby(TcpClient client, string name, DateTime nowUtc)
         {
-            _client = client;
-            _stream = stream;
+            _link = new TwinLink(client);
             Name = name;
             LastBeatUtc = nowUtc;
         }
@@ -623,25 +623,11 @@ public sealed partial class TwinService
         public string BeatLine(long seq, long nowTicks)
             => TwinMessage.Format(TwinWord.Beat, new TwinBeat(seq, nowTicks, Interlocked.Read(ref _lastPeerSentTicks), Interlocked.Read(ref _lastPeerReceivedTicks)).Format());
 
-        public bool TryWrite(string line)
-        {
-            try
-            {
-                lock (_writeGate)
-                {
-                    _stream.Write(Encoding.UTF8.GetBytes(line + "\n"));
-                }
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        public bool TryWrite(string line) => _link.TryWrite(line);
 
-        public void Dispose()
-        {
-            try { _client.Dispose(); } catch { /* already down */ }
-        }
+        /// <summary>This desk leaves the link on purpose: BYE, then the end (<see cref="TwinLink.Goodbye"/>).</summary>
+        public Task<bool> Goodbye() => _link.Goodbye(Name);
+
+        public void Dispose() => _link.Dispose();
     }
 }

@@ -130,6 +130,12 @@ Each names the failure, what the room should see, and the lines that should be i
     ready here` with the browser's reason until its page is ready, then green `1 on air · open
     here`. Neither machine's log, journal, STATE, twin line (`WINDOWS` carries ids only) or a
     support bundle carries either window address or the page's pass.
+24. **Stop MAIN on purpose** (round 103). With STANDBY in step and "take over by itself" ticked, close Patterns on MAIN; bring it back,
+    wait for STANDBY to be in step, and set MAIN's twin to off. Expected each time: MAIN's own output goes with it or stays as the operator
+    left it, and STANDBY takes nothing over: no wall switch fires, its line goes from in step to dialling and never says that the main is silent,
+    and its log says `Twin: the main … said goodbye`. MAIN's log must not say `was not told goodbye`. Then unplug STANDBY's network cable
+    and close MAIN within a second: MAIN closes with no wait to speak of, its log may say that STANDBY was not told, and STANDBY counts the
+    silence as in 3.
 
 ## What decides
 

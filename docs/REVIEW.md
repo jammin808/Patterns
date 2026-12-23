@@ -5459,6 +5459,9 @@ copies the processor never sees.
   space; that space was no letter, so the true name was not even in doubt, and a colleague whose name fitted took the cues. The fit stays
   narrow and the doubt is now wide. Four lesser faults of the same review are in PLAN §121.8, each with its test.
 
+- **A main that was stopped could be taken for one that died (103.9, medium for a planned stop with a standby; older than the round).** The goodbye
+  was written after the readers were cancelled, over a link they might have closed. It is now the last line of a link that is still whole.
+
 ### The round's lesson
 
 A check that measures by another rule than the drawing is a second opinion, not a check: the fit is one function with two askers. And a finding
@@ -5473,8 +5476,10 @@ is of use only where it can be mended and only while it is true: hence whose wor
 
 ### The ledger, and the suites
 
-- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L148. **Closed:** L146 (103.8). Open: ninety-three;
-  closed: fifty-five.
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L149. **Closed:** L145 (103.9), L146 (103.8). Open:
+  ninety-three; closed: fifty-six.
 - Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
 - 103.8: 72 tests more, Core 2,033 and App 1,135: 4,201 listed. Core whole and the classes of App it touches ran on its own tree.
-- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30).
+- On the tree of 103.9, 8 tests more: Core 2,033, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,143 by parts: 4,209, all
+  green, the count `--list-tests` gives too. The module's tests were not run again: nothing of it changed.
+- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a planned stop with a standby on two machines (`docs/DRILL.md` 24).

@@ -31,7 +31,7 @@ public sealed partial class TwinService
 
     private void Dial()
     {
-        if (_dialling || _stream is not null || _phase is TwinPhase.Refused or TwinPhase.Off) return;
+        if (_dialling || _link is not null || _phase is TwinPhase.Refused or TwinPhase.Off) return;
         var now = Clock();
         if (now - _lastDialUtc < TwinWatch.BeatEvery) return;
         _lastDialUtc = now;
@@ -48,45 +48,45 @@ public sealed partial class TwinService
         _ = Task.Run(async () =>
         {
             TcpClient? client = null;
+            TwinLink? link = null;
             try
             {
                 client = new TcpClient { NoDelay = true };
                 using var connectWait = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
                 connectWait.CancelAfter(TimeSpan.FromSeconds(3));
                 await client.ConnectAsync(host, port, connectWait.Token);
-                var stream = client.GetStream();
-                await WriteLineAsync(stream, TwinMessage.Format(TwinWord.Join, join), cts.Token);
+                link = new TwinLink(client);
+                await WriteLineAsync(link.Stream, TwinMessage.Format(TwinWord.Join, join), cts.Token);
                 var sameMachine = SameMachineOf(client.Client.RemoteEndPoint, client.Client.LocalEndPoint);   // round 89: the socket's two addresses decide, never a name
                 await UiThread.InvokeAsync(() =>
                 {
-                    _client = client;
-                    _stream = stream;
+                    _link = link;
                     _linkSameMachine = sameMachine;
                     _mainProved = false;                                    // this dial's main has proved nothing yet
                     _unprovedSaid = false;
                     _dialling = false;
                     _dialFailures = 0;
                 });
-                await ReadLoop(client, stream, cts.Token);
+                await ReadLoop(link, cts.Token);
             }
             catch (Exception ex)
             {
                 // The first failure is said, then one in thirty: a main that is down for an hour is one line a half-minute, not one a second.
                 var failures = Interlocked.Increment(ref _dialFailures);
                 if (!cts.IsCancellationRequested && (failures == 1 || failures % 30 == 0)) Log.Info($"Twin: could not reach the main at {host}:{port} — {ex.Message}");
-                client?.Dispose();
+                if (link is not null) link.Dispose(); else client?.Dispose();
                 UiThread.Post(() =>
                 {
                     _dialling = false;
-                    if (ReferenceEquals(_client, client)) CloseLink();
+                    if (link is not null && ReferenceEquals(_link, link)) CloseLink();
                 });
             }
         }, CancellationToken.None);
     }
 
-    private async Task ReadLoop(TcpClient client, NetworkStream stream, CancellationToken ct)
+    private async Task ReadLoop(TwinLink link, CancellationToken ct)
     {
-        var reader = new BoundedLineReader(stream, JoinLineBytes);         // the main's first word is short; the show that follows is not
+        var reader = new BoundedLineReader(link.Stream, JoinLineBytes);    // the main's first word is short; the show that follows is not
         try
         {
             while (!ct.IsCancellationRequested)
@@ -97,7 +97,7 @@ public sealed partial class TwinService
                 var msg = TwinMessage.Parse(line);
                 if (msg.Word == TwinWord.Unknown) continue;
                 var heard = Clock();                                            // stamped at the read, before the hop to the UI thread: the exchange's fourth time is the arrival, not the dispatch
-                await UiThread.InvokeAsync(() => OnLine(client, msg, heard));
+                await UiThread.InvokeAsync(() => OnLine(link, msg, heard));
                 if (msg.Word is TwinWord.Refused or TwinWord.Bye) break;
             }
         }
@@ -107,7 +107,7 @@ public sealed partial class TwinService
         }
         UiThread.Post(() =>
         {
-            if (!ReferenceEquals(_client, client)) return; // an older link; a newer one is up
+            if (!ReferenceEquals(_link, link)) return; // an older link; a newer one is up
             CloseLink();
             if (_phase == TwinPhase.InStep)
             {
@@ -118,9 +118,9 @@ public sealed partial class TwinService
     }
 
     /// <summary>One line from the main, on the UI thread: the show and its sections land here, the beats are counted here.</summary>
-    private void OnLine(TcpClient client, TwinMessage msg, DateTime? heardUtc = null)
+    private void OnLine(TwinLink link, TwinMessage msg, DateTime? heardUtc = null)
     {
-        if (!ReferenceEquals(_client, client)) return;
+        if (!ReferenceEquals(_link, link)) return;
         if (!_mainProved && msg.Word is not (TwinWord.Challenge or TwinWord.Refused))
         {
             // Nothing lands before the main proved the key over this dial's nonce: a stranger answering the dial that
@@ -413,14 +413,13 @@ public sealed partial class TwinService
 
     private void CloseLink()
     {
-        var client = _client;
-        _client = null;
-        _stream = null;
+        var link = _link;
+        _link = null;
         _mainProved = false;
         _welcomedThisLink = false;                                                // the next link is told what is missing again
         _lackSent = "";
         _windowsSent = "";                                                        // and which windows it holds
-        try { client?.Dispose(); } catch { /* already down */ }
+        link?.Dispose();
         // The next link measures the clocks afresh; the room clock keeps the last frame it knew — a jump would be worse than a stale offset.
         _linkClock = new LinkClock();
         Interlocked.Exchange(ref _lastMainSentTicks, 0);
@@ -491,21 +490,5 @@ public sealed partial class TwinService
 
     private static string PeerLabel(Standby s) => s.IsCaller ? "caller " + s.Name : s.IsFollower ? "timer " + s.Name : s.Name;
 
-    private bool TryWriteToMain(string line)
-    {
-        var stream = _stream;
-        if (stream is null) return false;
-        try
-        {
-            lock (_writeGate)
-            {
-                stream.Write(Encoding.UTF8.GetBytes(line + "\n"));
-            }
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    private bool TryWriteToMain(string line) => _link is { } link && link.TryWrite(line);
 }
