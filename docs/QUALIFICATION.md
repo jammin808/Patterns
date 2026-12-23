@@ -923,6 +923,25 @@ fail is the refusal's words, or a warning the band reports that CI's run on the 
 |---|---|---|---|---|---|---|
 | | | | | | | not read |
 
+## 30. A name in each script on an output (round 103)
+
+What the suites cannot say: which of the show laptop's fonts answer, how the card draws them, and whether the line is right to somebody who
+reads it. The pictures to compare with are `docs/images/line-*.png`.
+
+**Set up.** The show laptop, the TV on its HDMI, the outputs on. `Patterns.exe --verify-runtime --report runtime.txt` first; copy its `Text:` line,
+which names the font that answered for 中. On BUILD → Lower thirds import a list with one person for each script (an Arabic, a Hebrew, a Hindi, a
+Thai, a Chinese, a Japanese in kanji alone and a Korean name), one with a `?` where a letter was, and one of about eighty letters. Read the band.
+
+**Do.** SHOW each of the first seven in the *Clean* design and read it on the TV, in motion and at rest. Then run the Super Check.
+
+**Pass.** Each name joined, in order and with no box, by a reader's eye for the script where one can be found (say who, or "nobody"). The band and
+the Super Check's *Names* row both name the last two people and why, and nobody whose name drew right. The desk does not stutter as the first name
+in a script comes up. Write which font drew the Chinese name and whether the kanji have the forms a Japanese reader expects (OPEN L136).
+
+| Date | Commit | `Text:` line | Arabic | Hebrew | Hindi | Thai | Chinese, and its font | Japanese | Korean | *Names* row's words | Read by | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | | not read |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

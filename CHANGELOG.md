@@ -10,6 +10,24 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
+
+`round-103` · PLAN §121 · REVIEW round 103 · 4,129 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30)
+
+- **The air draws every script (103.2 to 103.4).** A name in Arabic, Hebrew, Hindi or Thai was drawn one letter after another: unjoined, or
+  backwards, or as boxes. Every free text the audience sees now goes through one helper that lays it out. The fonts for those four scripts
+  travel with Patterns (1.1 MB); Chinese, Japanese and Korean use the fonts of the machine that draws. A text plain in its font keeps the
+  draw it had: no Latin picture moved in any comparison made (on Linux).
+- **Figures beside a right-to-left name stay in order (103.4).** "1920×1080" beside an Arabic screen name read "1080×1920" on the badge, the
+  info chip and the test card.
+- **Before doors the desk names each person who needs a look (103.5, 103.6).** Letters no font here draws, letters lost before they reached
+  the desk, words past their box at their smallest size, a font that is not installed: said on the cue, in the Super Check's *Names* row, in
+  a band on the Lower thirds page that a press follows, on the person's row, under the Font box, in the menus and in STATE's `names`. No GO
+  waits or is refused, and nothing is cut.
+- **An imported list keeps its people's ids (103.1).** Importing the same sheet again broke every cue that names somebody.
+- **Not reached, said:** the show laptop, a graphics card and a native reader's eye. The Run strip, the Companion module, a node and the
+  context to Stagewatch do not carry the names (PLAN §121.6 says why).
+
 ## Round 102 — 2026-12-22 — web video: a frame drawn from the card is the frame that arrived, and a page keeps its screencast when it opens the next document
 
 `round-102` · PLAN §120 · REVIEW round 102 · 3,808 tests · module 3.25.0 (unchanged) · evidence: the maintainer's verbal report ("YouTube playback is still poor", 2026-12-22), the field's log of round 78 read again (PLAN §96.8), Chromium's own source, and two measurements on this bench (a software GPU context; Chromium 159) — neither on the show laptop · Walk: `unwalked` (WebView2 and every video picture)

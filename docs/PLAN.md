@@ -18176,3 +18176,94 @@ retry for seven minutes, always `E_INVALIDARG`. That is the time a page's first 
 
 The round's row is the Media page's line for a YouTube item on an output: the plain rate, with no "screenshot poll" and no "refused", read
 beside the picture on the TV; and the `WebView2:` line of `--verify-runtime` on that machine.
+
+## 121. Round 103 — every name draws, or the desk says so
+
+### 121.1 What opened the round, and what the files said
+
+The owner's approved list of 2026-12-22, from the ecosystem plan; the evidence is that plan's trial and its bench measurements. No rig report,
+and no new files in `docs/field/`. What the trial found: the air drew a text one letter after another, so Arabic did not join, a right-to-left
+line read backwards and a letter Inter lacks was a box; and the desk said nothing, before doors or after.
+
+| Unit | What | Where |
+|---|---|---|
+| 103.1 | An imported people list keeps the ids of the people still in it | `LowerThirdDesigner` |
+| 103.2 | Free text drawn by one helper as a kept line; no picture changed | `PaintCache.Line`, `DrawUtil` |
+| 103.3 | A line laid out in any script, with fonts that travel; not wired in | `Patterns.Rendering/Text`, `Assets/Noto` |
+| 103.4 | The air draws through it | every renderer of free text, `RuntimeCheck` |
+| 103.5 | Before doors, each person whose name does not draw or fit is named | `TextFit`, `NameChecks`, `NameCheckService` |
+| 103.6 | The Lower thirds page, the menus and STATE say it | `NameBand`, `LowerThirdsSection`, `CommandRouter` |
+| 103.7 | These papers | — |
+
+Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test starts its desk on a port of its own (OPEN L111).
+
+### 121.2 The ids of an imported list (103.1)
+
+The import emptied the library and gave everybody a new id, and a cue stores the person's id: the same sheet imported twice broke every cue that
+names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once. Only the id carries; a
+person taken off the sheet is gone, and the cue that names them is still broken.
+
+### 121.3 One helper, then every script (103.2 to 103.4)
+
+- **The road (103.2).** Free text was drawn from some thirty places. It now has one way in, `PaintCache.Line` and `DrawLine`, which keeps the
+  glyphs between frames in bounded tables. A test reads the source and holds every draw past the helper to a list of the app's own words. A map
+  of 144 labelled tiles went from 75,416 bytes a frame to 29,176.
+- **The layout (103.3).** A text whose every character is plain and in its font keeps today's draw and never reaches the shaper. Any other is cut
+  by direction (Unicode's bidirectional rules), script and font, and shaped by HarfBuzz, which the desk's toolkit already brought. A letter the
+  asked font lacks is borrowed in this order: the built-in Inter, the carried Noto face, for Han, kana and Hangul the family Windows ships, then
+  the machine's own match. A letter nothing draws is named by the line.
+- **What travels.** Noto Sans Arabic, Hebrew, Devanagari and Thai, two weights, 1,105,172 bytes, each file held to its SHA-256; the licences in
+  `THIRDPARTY-NOTICES.md` and behind a button on the Machine page. Chinese, Japanese and Korean fonts do not travel (23 to 47 MB).
+- **On the air (103.4).** Overlays, lower thirds, tickers, countdowns, the test card, the badge, the play board and the arcade's names. A name
+  beside the app's own words is held apart from them, so figures keep their order. A translucent shaped line is drawn opaque into one layer,
+  because joined letters would show their overlap. `--verify-runtime` gains a `Text:` line.
+- **What it looks like:** `docs/images/line-*.png`, drawn on Linux.
+- **Changed on purpose:** a decomposed accent sits on its letter, a tab or a new line draws a space and not a box, a soft hyphen disappears.
+
+### 121.4 Before doors (103.5)
+
+- **One rule, two askers.** `TextFit` fits words to their box; the air draws by it and the check measures by it. The 40 % floor stays, nothing is
+  clipped, and no GO waits or is refused.
+- **What is read.** Everybody in the library through the default design; those the cues name; the words each design holds itself; the selected
+  design and the one on air; and the audience's copy while EDIT SAFE is open.
+- **What is said.** Letters no font here draws; letters lost before they reached the desk (the `?` a wrong code page leaves); words past the box
+  at their smallest size, with by how much; a font that is not on this machine; a line that could not be laid out.
+- **Off the desk's thread.** A read starts 120 ms after the last edit, on one worker; an overtaken read is never shown. Until an edit has been
+  read nothing is green. Measured on Linux, Debug, 200 people over ten designs, before the last mends: a first read 112 ms, one after an edit 4
+  to 6 ms; a frame beside a read every 500 ms, 2.34 ms at the median against 2.19 without.
+
+### 121.5 Where it is mended (103.6)
+
+- **The band** under the Lower thirds page's import buttons: a light with its shape, the count, up to eight findings. A press selects the person,
+  or the design and the element when the words are in no library; a right-click opens the person's menu.
+- **Whose word it is.** A design keeps the words it was filled with. A word is the person's only when it is theirs letter for letter; any other is
+  the design's, and the line says where it is and that typing it there, or USE, mends it.
+- **While a read runs** an old finding is "at the last read", in the band, the menus, STATE and the Super Check alike.
+
+### 121.6 The proof, every reader, and what the round did not do
+
+- **Suites** on the tree of 103.6 (Linux): Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133 by parts: 4,129,
+  the count `--list-tests` gives too. The module 3.25.0, 52 tests. One App test failed in the first run, the twin's goodbye, and its part passed in
+  the next: a race older than the round, L145. 103.7 moves words only and ran
+  Core's suite, Assistant's, and the tests of the other suites that read the papers and the help.
+- **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
+  App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100. That is a runner with no graphics card. 103.6
+  and these papers had no Windows run when this was written.
+- **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ. 103.4: 2,224 stills
+  and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software OpenGL.
+- **Unicode's own files:** 282,021 cases of its bidirectional test right, every one without an embedding or override code.
+- **Faults put in on purpose, each caught by a test:** 18 in 103.4, 15 in 103.5, 11 in 103.6.
+- **Readers:** the cue's row, the Super Check (SHOW / *Names*: green or amber, never red), the Lower thirds page, the element's Font box, the
+  right-click menus, MENU on the wire, STATE's `names`, the desk's Eye and EYE.
+- **With AI offline:** nothing here needs a key. What the assistant is given of this check is counts, never a list of people. The name on the
+  lower third that is on air still goes into an Eye question, as before the round (L144).
+- **Not reached:** the Run strip (a name is mended before doors, not during the show); the Companion module (a deck cannot mend a name; STATE's block
+  is there for a script); a node, which reads no names; the context to Stagewatch. A twin checks its own fonts.
+- **Not done:** a choice of Han forms (L136); right-to-left motion (L137); the play board's Chinese wrapping (L138); a check on messages, tickers,
+  countdown labels and screen names (L139); colour emoji and the rest of L140. No native reader has looked (L142).
+- **The owner's to say,** with the default taken: a name too long at 40 % stays there and is named; Chinese, Japanese and Korean fonts stay out of
+  the exe; Han with nothing to say otherwise takes Simplified forms; no list of names in trouble goes to the off-machine assistant.
+
+### 121.7 The rig's reading
+
+The round's row is the Super Check's *Names*, read beside a lower third with an Arabic name on an output (`docs/QUALIFICATION.md` §30).

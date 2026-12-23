@@ -5440,3 +5440,35 @@ copies the processor never sees.
 - **Amended:** L10 (the cause; the field's row is left). **Added, closed:** none. Open: eighty-one; closed: fifty-four.
 - Core 1,878, Rendering 731, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,101: 3,808; the module 3.25.0, 52 tests.
 - Walk: unwalked — WebView2 and every video picture on an output.
+
+## Round 103 review — every name draws, or the desk says so: the air's text and the desk's word on it, read before doors
+
+### What was found, and fixed
+
+- **A name outside Latin drawn wrong on the air, and nothing said (103.3, 103.4, high for a show with such a name).** Every free text went to the
+  canvas one character after another, from some thirty places.
+- **Figures turned round beside a right-to-left name (103.4, medium).** Found on the way: "1920×1080" read "1080×1920" beside an Arabic screen name.
+  A line's direction alone does not mend it; the name has to be held apart.
+- **The same sheet imported twice broke the cues (103.1, high).** Every person had a new id, and GO refused.
+- **A name that does not draw or fit was first seen by the room (103.5, 103.6, medium).**
+- **A finding put on the wrong person (103.6, medium, in the unit's first form).** A design's old words were read as the library person's own, so a
+  mended row stayed amber and the band asked for the import again.
+
+### The round's lesson
+
+A check that measures by another rule than the drawing is a second opinion, not a check: the fit is one function with two askers. And a finding
+is of use only where it can be mended and only while it is true: hence whose word it is, and "at the last read".
+
+### The review's items, answered
+
+- **The owner's list, names in every script:** Arabic, Hebrew, Hindi and Thai with fonts that travel; Chinese, Japanese and Korean by the machine's.
+- **The owner's list, known before doors:** the *Names* row, the cue's note, the band and the menus; counts only to the off-machine assistant.
+- **Is it right to a reader's eye?** Not answered. The layout is held to Unicode's files and to a written record of glyphs; nobody who reads these
+  scripts has looked (L142).
+
+### The ledger, and the suites
+
+- **Amended:** L111 (the beacon test's port; two parts of the suite side by side). **Added:** L136 to L145. **Closed:** none. Open: ninety-one;
+  closed: fifty-four.
+- Core 1,963, Rendering 935, Devices 42, Audio 14, Assistant 39, Audience 3, App 1,133: 4,129, on the tree of 103.6; the module 3.25.0, 52 tests.
+- Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30).
