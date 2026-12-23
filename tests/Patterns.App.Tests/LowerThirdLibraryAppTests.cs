@@ -166,4 +166,63 @@ public class LowerThirdLibraryAppTests
             b.Dispose();
         }
     }
+
+    /// <summary>The sheet saved as UTF-8 and imported again: whoever comes back spelt whole is the person who was selected, picked by the cue and known to the air.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMendedNameIsTheSamePersonToThePageTheCueAndTheAir(bool append)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, services) = (b.Vm, b.Services);
+            vm.IsSandboxActive = false;
+            var clean = vm.NewLowerThird("Clean");
+            var (torn, mended) = (Path.Combine(b.Dir, "torn.csv"), Path.Combine(b.Dir, "mended.csv"));
+            File.WriteAllText(torn, "Name,Role\nAnna Berg,Chair\nDvo?ák,Composer\nJ?n,Guest\n");
+            File.WriteAllText(mended, "Name,Role\nAnna Berg,Chair\nJán,Guest\nDvořák,Composer\nJōn,Guest\n");
+            var entries = vm.State.LowerThirds.Entries;
+            vm.ImportPeopleFrom(torn, append: false);
+            var (id, jan) = (entries[1].Id, entries[2].Id);
+            vm.SelectedEntry = entries[1];
+            vm.Cues.SelectedStack = CueStacks.Caller(vm.State);
+            RunCueConfig On(string person)
+            {
+                var cue = vm.Cues.AddCue();
+                cue.Actions.Add(new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = clean.Id, Value = person });
+                return cue;
+            }
+            var (byId, byName) = (On(id), On("Dvo?ák"));
+            On(jan);
+
+            vm.IsSandboxActive = true;                                                  // the air keeps its own copy of the library from here
+            var words = vm.ImportPeopleFrom(mended, append);
+            Assert.Contains(" — 1 name mended, its cues kept — pick 'J?n' again in the cues", words, StringComparison.Ordinal);
+            Assert.Equal((id, "Dvořák"), (vm.SelectedEntry?.Id, vm.SelectedEntry?.Name));
+            Assert.Contains(vm.SelectedEntry!, entries);
+
+            foreach (var cue in new[] { byId, byName })
+            {
+                clean.PersonName = "";
+                var fired = services.Actions.Execute(new ShowAction(ShowActionKind.CueFire, cue.Id), ActionOrigin.Desk);
+                Assert.True(fired.Ok, fired.Message);
+                Assert.Equal("Dvořák", services.AirState.LowerThirds.Find(clean.Id)!.PersonName);
+            }
+
+            // A deck's key still sends the old spelling, which only the air's copy knows: it is him, as the library has him now.
+            clean.PersonName = "";
+            Assert.True(services.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdShow, "", "Dvo?ák"), ActionOrigin.Desk).Ok);
+            Assert.Equal("Dvořák", services.AirState.LowerThirds.Find(clean.Id)!.PersonName);
+
+            // Whoever left the list is selected no more.
+            File.WriteAllText(torn, "Name\nBo Ek\n");
+            vm.ImportPeopleFrom(torn, append: false);
+            Assert.Same(Assert.Single(entries), vm.SelectedEntry);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
 }

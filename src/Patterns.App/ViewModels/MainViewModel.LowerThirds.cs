@@ -599,15 +599,18 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled); returns the words for the status line.
+    /// (a name already there is updated, never doubled); returns the words for the status line. The person
+    /// selected stays selected while the list has them; the library and the cues that pick from it go out as one edit.
     /// </summary>
     public string ImportPeopleFrom(string path, bool append)
     {
-        var import = Designer.ImportPeople(path, append);
-        if (import.Replaced) SelectedEntry = null;
+        var selected = SelectedEntry?.Id;
+        LowerThirdDesigner.PeopleImport? import = null;
+        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks));
         var entries = State.LowerThirds.Entries;
-        if (import.Ok && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
-        return import.Words;
+        if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
+        if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
+        return import?.Words ?? "";
     }
 
     public string ExportPeopleCsv() => Designer.ExportPeopleCsv();

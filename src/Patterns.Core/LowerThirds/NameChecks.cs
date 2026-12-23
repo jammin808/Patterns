@@ -258,8 +258,14 @@ public static class NameChecks
         var words = new List<string>(2);
         var verdict = Answer(ask, AskOf(e, text, brand), out _);
         var lost = LostLetters(text, e.TextKind == LowerThirdTextKind.Name);
-        var stale = StaleOf(d, e.TextKind, text, people is null ? new List<LowerThirdEntry>() : Carried(d, people));
-        if (lost) words.Add(LostWords(e.TextKind, text, stale is not null));
+        var carried = people is null ? new List<LowerThirdEntry>() : Carried(d, people);
+        var stale = StaleOf(d, e.TextKind, text, carried);
+        if (lost)
+        {
+            var inSheet = OwnerOf(e.TextKind, text, carried) is not null;
+            var brands = e.TextKind == LowerThirdTextKind.Company && d.Company.Length == 0;
+            words.Add(LostWords(e.TextKind, text, inSheet) + (inSheet || stale is not null ? "" : brands ? BrandWords : TypeWords(d)));
+        }
         else foreach (var (_, said) in Troubles(d, e, text, verdict)) words.Add(said);
         if (words.Count > 0 && stale is not null) words[^1] += FillWords(d, stale);
         if (!verdict.FamilyFound) words.Add(FontWords(d, FamilyOf(e, brand)));
@@ -414,12 +420,28 @@ public static class NameChecks
         }
     }
 
-    /// <param name="stale">The word is only in the design (<see cref="StaleOf"/>), where no import mends it.</param>
-    private static string LostWords(LowerThirdTextKind kind, string text, bool stale)
-        => $"{Label(kind)} '{Cut(text, QuotedLength)}' lost letters before it reached this desk{(stale ? "" : " — save the sheet as Excel or CSV UTF-8 and import it again")}";
+    /// <param name="inSheet">The word is a person's of the library. One that is not is mended where it is, by no import.</param>
+    private static string LostWords(LowerThirdTextKind kind, string text, bool inSheet)
+        => $"{Label(kind)} '{Cut(text, QuotedLength)}' lost letters before it reached this desk{(inSheet ? " — save the sheet as Excel or CSV UTF-8 and import it again" : "")}";
 
-    /// <summary>The people of the library whose name the design reads: more than one may have it.</summary>
-    private static List<LowerThirdEntry> Carried(LowerThirdDesign design, IEnumerable<LowerThirdEntry> people) => people.Where(p => LowerThirdsConfig.Carries(design, p)).ToList();
+    /// <summary>What mends letters lost from a word nobody in the library has, behind the words of its trouble.</summary>
+    private static string TypeWords(LowerThirdDesign d) => $". It is in '{Cut(d.Name, QuotedLength)}': type it again there";
+
+    /// <summary>The same for the brand kit's company.</summary>
+    private const string BrandWords = ". It is the brand kit's company: type it again there";
+
+    /// <summary>
+    /// The people of the library whose name the design reads: more than one may have it. A design filled before a name was
+    /// mended reads the one person that name can be; the audience still sees the old one.
+    /// </summary>
+    private static List<LowerThirdEntry> Carried(LowerThirdDesign design, IEnumerable<LowerThirdEntry> people)
+    {
+        var library = people as IReadOnlyCollection<LowerThirdEntry> ?? people.ToList();
+        var carried = library.Where(p => LowerThirdsConfig.Carries(design, p)).ToList();
+        if (carried.Count > 0 || !NameFit.HoldsMarks(design.PersonName)) return carried;
+        var held = new LowerThirdEntry { Name = design.PersonName, Role = design.PersonRole, Company = design.Company };
+        return NameFit.OneOf(held, library) is { } one ? new List<LowerThirdEntry> { one } : carried;
+    }
 
     /// <summary>The one of them whose own word this is, letter for letter; null when the design holds a word that is none of theirs.</summary>
     private static LowerThirdEntry? OwnerOf(LowerThirdTextKind kind, string text, List<LowerThirdEntry> carried)
@@ -453,7 +475,7 @@ public static class NameChecks
     };
 
     /// <summary>The text on one line, cut between characters as a reader counts them: an accent stays on its letter.</summary>
-    private static string Cut(string text, int most)
+    internal static string Cut(string text, int most)
     {
         var words = new StringBuilder(Math.Min(text.Length, most * 2));
         var elements = StringInfo.GetTextElementEnumerator(text);
@@ -492,7 +514,7 @@ public static class NameChecks
             {
                 var text = LowerThirdWords.Of(kind, entry.Name, entry.Role, entry.Company, "");
                 if (!Lost(kind, text)) continue;
-                Say(NameTrouble.LostLetters, who, null, "", LostWords(kind, text, stale: false), ("", entry.Id));
+                Say(NameTrouble.LostLetters, who, null, "", LostWords(kind, text, inSheet: true), ("", entry.Id));
             }
             foreach (var design in designs)
             {
@@ -544,7 +566,7 @@ public static class NameChecks
                 var who = owner is null ? itself : new Subject("person:" + owner.Id, owner.Id, owner.Name);
                 var stale = StaleOf(design, e.TextKind, text, carried);
                 var mend = stale is null ? "" : FillWords(design, stale);
-                if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, stale is not null), (design.Id, ""), onAir, mend);
+                if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, owner is not null), (design.Id, ""), onAir, owner is null && stale is null ? TypeWords(design) : mend);
                 else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, ""), onAir, mend);
             }
         }
@@ -560,7 +582,7 @@ public static class NameChecks
             var who = new Subject("brand", "", "");
             var verdict = Ask(AskOf(e, text, brand));
             if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
-            if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, stale: false), (design.Id, personId), onAir);
+            if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, inSheet: false), (design.Id, personId), onAir, BrandWords);
             else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, personId), onAir);
         }
 

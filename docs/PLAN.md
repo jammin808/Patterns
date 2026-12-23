@@ -18194,6 +18194,7 @@ line read backwards and a letter Inter lacks was a box; and the desk said nothin
 | 103.5 | Before doors, each person whose name does not draw or fit is named | `TextFit`, `NameChecks`, `NameCheckService` |
 | 103.6 | The Lower thirds page, the menus and STATE say it | `NameBand`, `LowerThirdsSection`, `CommandRouter` |
 | 103.7 | These papers | — |
+| 103.8 | A name whose lost letters come back in the sheet is the same person, and keeps its cues | `NameFit`, `LowerThirdDesigner`, `NameChecks` |
 
 Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test starts its desk on a port of its own (OPEN L111).
 
@@ -18201,8 +18202,8 @@ Between 103.3 and 103.4 a test repair of its own, `68440fa`: the beacon test sta
 
 The import emptied the library and gave everybody a new id, and a cue stores the person's id: the same sheet imported twice broke every cue that
 names somebody. An entry whose trimmed name, in any case, is in the list it replaces now takes that entry's id, once. Only the id carries; a
-person taken off the sheet is gone, and the cue that names them is still broken. So is the cue of a person whose name is spelt another way: the
-desk's own word on lost letters asks for the import again, and "Dvo?ák" come back as "Dvořák" is a new person (L146).
+person taken off the sheet is gone, and the cue that names them is still broken. So is the cue of a person whose name is spelt another way,
+unless only its lost letters came back and one name alone fits (103.8, §121.8).
 
 ### 121.3 One helper, then every script (103.2 to 103.4)
 
@@ -18249,7 +18250,9 @@ desk's own word on lost letters asks for the import again, and "Dvo?ák" come ba
   read the papers and the help.
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
   App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
-  That is a runner with no graphics card. 103.6 and these papers had no Windows run when this was written.
+  That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
+  Devices, Audio, Assistant and Audience suites whole and the same 33 of App's, and `Text: ok` with the same font for that build and for both
+  published exes. App's other tests, the band's and the menus' among them, are not in that job. 103.8 had no Windows run when this was written.
 - **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
   103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
   OpenGL.
@@ -18263,7 +18266,7 @@ desk's own word on lost letters asks for the import again, and "Dvo?ák" come ba
   GO; the Companion module (a deck cannot mend a name; STATE's block is there for a script); a node, which reads no names; the context to
   Stagewatch. A twin checks its own fonts.
 - **Not done:** a choice of Han forms (L136); right-to-left motion (L137); the play board's Chinese wrapping (L138); a check on messages,
-  tickers, countdown labels, screen names and a design's own text element (L139); a mended name's place in the cues (L146); colour emoji and the
+  tickers, countdown labels, screen names and a design's own text element (L139); colour emoji and the
   rest of L140. No native reader has looked (L142).
 - **The owner's to say,** with the default taken: a name too long at 40 % stays there and is named; Chinese, Japanese and Korean fonts stay out of
   the exe; Han with nothing to say otherwise takes Simplified forms; no list of names in trouble goes to the off-machine assistant.
@@ -18271,3 +18274,45 @@ desk's own word on lost letters asks for the import again, and "Dvo?ák" come ba
 ### 121.7 The rig's reading
 
 The round's row is the Super Check's *Names*, read beside a lower third with an Arabic name on an output (`docs/QUALIFICATION.md` §30).
+
+### 121.8 A name mended in the sheet (103.8)
+
+**What was found.** The desk's own word on lost letters says "save the sheet as UTF-8 and import it again", and that import broke the cue it was
+meant to mend: "Dvořák" was a new person beside "Dvo?ák" (L146). The wrong person on air is far worse than a cue to pick again, so every doubt is a no.
+
+**The rule** (`NameFit`), for a name with marks (`?` or U+FFFD) that is not in the sheet as it stands:
+
+- The letters that are left must be the same, in the same order, in any case. A Hangul syllable that is left is left whole.
+- A run of marks stands only for what a code page loses: letters outside ASCII, letters with an accent, an accent alone, a curly apostrophe, a
+  zero-width joiner. Never a plain letter, a digit or a space. The number of `?` must be one an export leaves: by the letter, by half a surrogate
+  pair, by the letter and its accent, or by the byte.
+- A word with a letter left speaks for itself. When no word that lost letters has one ("????? ????", "Dr. ????", "Dr.????", "Al-????"), the role or
+  the company must be the same, and neither may differ. A word ends at anything that is not a letter, an accent or a mark.
+- One name in the sheet may fit, and that name may fit nobody else here. For the doubt the reading is wider than for the fit: any number of
+  marks, standing for anything a code page loses, a wide space, a middle dot, a hyphen or a direction mark outside ASCII among them; a role that
+  is not said is no evidence against; and a name the sheet tore another way is a candidate as well.
+
+Whoever matches takes the new spelling in the old list first, and the import by name does the rest: Replace carries the id, Append renames in place.
+The status line says " — 1 name mended, its cues kept", or names up to three people whom a cue picks and the sheet did not surely bring back.
+
+**What refers to a person, after such an import.** A cue by id stands. A cue by the old name, as a cue sheet writes it, picks the person by id from
+then on. A cue by a place in the list means whoever stands there and is left alone. The person selected on the page stays selected. A design filled
+before keeps the old name, on air or not, because an import moves no picture; its line says so and asks for USE again. `LT … WITH` and `PERSON` by
+the old name show the same person, as mended, while EDIT SAFE is open, and are refused when it is not (L147). STATE's people carry the new name.
+
+**The proof.** `NameFitTests`, 70 cases, and two App tests with EDIT SAFE open at the import, one with Replace and one with Append. The review put five
+faults to the first form of the rule, and each was real:
+
+| Fault | Before | Now held by |
+|---|---|---|
+| "?????" of Sony was 山田　太郎, written with the wide Japanese space: he was not even a doubt, and 長谷川健太 of Sony took his cues | the wrong person on air, called mended | the wider doubt; a test through a cue |
+| "Dr.????" with no space counted the title as a letter left | any one "Dr." of that length | a word ends at a stop or a hyphen |
+| Each pair of names was taken apart anew, on the desk's thread | 2.9 to 4.2 s for 1,000 names against 1,000, Debug | each name is taken apart once and a search ends at the second fit: 0.13 s at the most for three such lists, Debug, and a test of the bytes a read allocates |
+| "박지?" fitted "박진" by half a syllable | another person | a Hangul syllable stays whole |
+| A code point that is no character (U+FFFE) in a damaged file threw past the import's own catch | no import, and no words | it is read as a mark |
+
+Nine faults put in the mended rule on purpose each failed a test.
+
+**Not done.** A line outside the show's cues that holds the old spelling (L147). A name coded another way that lost nothing (L148). When the true person
+has left the sheet and one newcomer fits the marks, the newcomer is taken for them: one fit that nobody else has is all the evidence there is. And
+a name lost whole is not a doubt about somebody whose role or company the new sheet changed.

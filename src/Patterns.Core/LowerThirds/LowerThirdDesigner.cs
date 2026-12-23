@@ -1,3 +1,4 @@
+using Patterns.Core.Model;
 using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds;
@@ -230,9 +231,12 @@ public sealed class LowerThirdDesigner
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
     /// (a name already there is updated, never doubled). A person who is in both the replaced list and
     /// the new one keeps the id, so a cue that names them still finds them; everything else about them
-    /// is what the sheet says.
+    /// is what the sheet says. A person whose name had lost letters and is in the sheet spelt whole is the
+    /// same person (<see cref="NameFit"/>). <paramref name="stacks"/> are the show's cues: one that names such a
+    /// person by the old spelling picks them by id from then on, and the words name whoever a cue picks and the
+    /// sheet did not surely bring back.
     /// </summary>
-    public PeopleImport ImportPeople(string path, bool append)
+    public PeopleImport ImportPeople(string path, bool append, IEnumerable<CueStackConfig>? stacks = null)
     {
         TableData table;
         try
@@ -249,15 +253,51 @@ public sealed class LowerThirdDesigner
         var report = LowerThirdLibrary.Import(table);
         var entries = _lowers.Entries;
         var replaced = !append && report.Entries.Count > 0;
+        var mends = report.Entries.Count > 0 ? TakeMends(report.Entries, stacks) : "";
         if (replaced)
         {
             KeepIds(entries, report.Entries);
             entries.Clear();
         }
         var (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries);
-        var words = $"{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)})";
+        var words = $"{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)}){mends}";
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
         return new PeopleImport(words, Ok: true, Replaced: replaced);
+    }
+
+    /// <summary>How many people to pick again the status line names before it counts the rest.</summary>
+    public const int PickAgainNamed = 3;
+
+    /// <summary>
+    /// Whoever comes back spelt whole takes the new spelling here first, so what goes by the name, replaced or appended,
+    /// finds the same person. Returns what the status line says of them.
+    /// </summary>
+    private string TakeMends(List<LowerThirdEntry> incoming, IEnumerable<CueStackConfig>? stacks)
+    {
+        var (mended, unplaced) = NameFit.Between(_lowers.Entries, incoming);
+        if (mended.Count + unplaced.Count == 0) return "";
+        var picks = new List<(CueActionConfig Action, LowerThirdEntry Person)>();
+        foreach (var action in (stacks ?? Enumerable.Empty<CueStackConfig>()).SelectMany(s => s.Cues).SelectMany(c => c.Actions))
+        {
+            if (ActionSpec.For(action.Kind).Value == ValueKind.Person && PickedBy(action.Value) is { } person) picks.Add((action, person));
+        }
+        foreach (var (was, now) in mended)
+        {
+            foreach (var (action, _) in picks.Where(p => ReferenceEquals(p.Person, was))) action.Value = was.Id;
+            was.Name = now.Name;
+        }
+        var again = unplaced.Where(e => picks.Exists(p => ReferenceEquals(p.Person, e))).Select(e => $"'{NameChecks.Cut(e.Name, NameChecks.QuotedLength)}'").ToList();
+        var words = mended.Count == 0 ? "" : mended.Count == 1 ? " — 1 name mended, its cues kept" : $" — {mended.Count} names mended, their cues kept";
+        if (again.Count == 0) return words;
+        var rest = again.Count - PickAgainNamed;
+        return $"{words} — pick {string.Join(", ", again.Take(PickAgainNamed))}{(rest > 0 ? $" and {rest} more" : "")} again in the cues: letters were lost and no one name in the sheet surely fits";
+    }
+
+    /// <summary>The person a cue's value picks by id or by name; null for a place in the list, which is whoever stands there.</summary>
+    private LowerThirdEntry? PickedBy(string value)
+    {
+        var key = value.Trim();
+        return _lowers.FindEntry(key) is { } e && (e.Id == key || string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) ? e : null;
     }
 
     /// <summary>Gives each incoming entry the id its name has in the list it replaces; the first of a name has it, and an id is given once.</summary>
