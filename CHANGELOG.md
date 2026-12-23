@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
 
-`round-103` · PLAN §121 · REVIEW round 103 · 4,346 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, the online run of `834014f` (red, on Linux and Windows), no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a MIDI surface: §31; a planned stop with a standby: DRILL 24)
+`round-103` · PLAN §121 · REVIEW round 103 · 4,347 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, the online runs of `834014f` (red, on Linux and Windows) and `ec74fba` (red on Linux by one test, green on Windows), no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a MIDI surface: §31; a planned stop with a standby: DRILL 24)
 
 - **The air draws every script (103.2 to 103.4).** A name in Arabic, Hebrew, Hindi or Thai was drawn one letter after another: unjoined, or
   backwards, or as boxes. Every free text the audience sees now goes through one helper that lays it out. The fonts for those four scripts

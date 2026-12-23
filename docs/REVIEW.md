@@ -5483,6 +5483,8 @@ copies the processor never sees.
   page's identity and network line followed their switch up to a second late, and the first moved the box.
 - **Three tests judged the machine, not the desk (103.12, 103.13).** A poll test measured real time against a budget of milliseconds; a Stagewatch link test read the
   link's sayings between the record turning live and the link saying so; a still desk's test counted a row that follows the bench's own processor.
+- **The tests drew the desk in the machine's font, the program in its own (103.15).** Seen only online, where the machine has no Inter: the test that holds who changed to
+  the uncut part of the status line measured another font.
 
 ### The round's lesson
 
@@ -5508,6 +5510,7 @@ is of use only where it can be mended and only while it is true: hence whose wor
   green, one older test of the twin in its part's second run (PLAN §121.6).
 - With 103.11 to 103.13 in, 32 tests more: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by twelfths: 4,346,
   the count `--list-tests` gives too; green, one of App's parts after 103.13. The module's 52 are green.
+- With 103.15 in, one test more: App 1,159 by twelfths, green with DejaVu alone for the machine's fonts: 4,347.
 - **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows. What it found is in PLAN §121.6; the mends are
-  103.11 and 103.12.
+  103.11 and 103.12. Run 353 on the tree of 103.14 is green on Windows and red on Ubuntu by one App test, mended in 103.15.
 - Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a real MIDI surface switched, pulled and closed (§31); a planned stop with a standby on two machines (`docs/DRILL.md` 24).

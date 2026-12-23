@@ -18258,6 +18258,7 @@ name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
   of the machine's own time to answer. It ran out of time in round 97 as well (§115.2), passed five times alone and in its part, and nothing of 103.10 reaches it.
 - **Suites with 103.11 to 103.13 in** (Linux, Debug), whole: Core 2,133, Rendering 936, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,158 by
   twelfths: 4,346, the count `--list-tests` gives too. One test was red in the first run and is mended in 103.13 (§121.12). The module's 52 tests are green.
+- **With 103.15 in,** one App test more: App 1,159 by twelfths and 4,347 in all, App run whole with DejaVu alone for the machine's fonts (§121.13).
 - **Windows:** CI's runs 349 (`68440fa`) and 350 (103.5's tree) are green. In 350 `windows-smoke` ran Rendering's 935, Core's 1,951 and 33 of
   App's, and `--verify-runtime` said `Text: ok` with 中 by Microsoft YaHei UI on Windows 10.0.26100, for that build and for both published exes.
   That is a runner with no graphics card. Run 351, on the tree of 103.7 with 103.6 in it, is green too: Rendering's 935, Core's 1,963, the
@@ -18269,7 +18270,10 @@ name alone fits and the sheet says nothing against it (103.8, 103.10, §121.8).
   threads were held. App's tests of that job, the twin's goodbye among them, and `--verify-runtime` did not run. On Ubuntu App passed 1,141 of 1,143:
   a housekeeping test measured the runner's load, and closing EDIT SAFE left one line of the Lower thirds page as it was until the next tick. Each is
   older than these two units and is mended in 103.11 and 103.12 (§121.10, §121.11). Nothing from 103.9 on had passed on Windows when
-  these papers were written.
+  the papers of 103.14 were written.
+- **Run 353, on the tree of 103.14 (`ec74fba`), is green on Windows and red on Ubuntu by one test.** On Windows Core's 2,133, Rendering's 936, Devices' 63,
+  Audio, Assistant and Audience whole and 33 of App's passed, the MIDI closes of 103.11 among them. On Ubuntu App passed 1,157 of 1,158: 103.10's test of the
+  status line, which had not run online before, measured it in the runner's font. Mended in 103.15 (§121.13).
 - **Pictures, on Linux only.** 103.2: 1,114 frames of every pattern, 1,200 moving ones and 666 large titles at 3840 by 2160, 0 pixels differ.
   103.4: 2,224 stills and 3,600 moving frames in Latin, the same before and after. On the processor, as recorded pictures and on a software
   OpenGL.
@@ -18488,3 +18492,16 @@ test judged the machine.
 
 **The mend,** in the tests alone: the still desk's baseline stands a calm minute behind the desk's own readings, as it already pins the *Desk tick* light. A
 new test takes a desk from a busy machine to an idle one and back the other way; both cases fail without the calm minute.
+
+### 121.13 The desk under test draws in the program's font (103.15)
+
+**What was found.** Run 353's one red test. The status line is held to show who changed before it is cut, at the width the desk opens with. The program draws its
+words in Inter, a font it carries (`WithInterFont` in `Program`); the desk the tests boot did not ask for it and took the machine's. This bench has an
+Inter of its own, so the test passed here and measured the right font by chance; the runner has none, and in its wider font the line was cut inside the first
+name. With DejaVu alone for the machine's fonts the same test fails here in the same way.
+
+**The mend.** The tests' desk and the bench tool's ask for the carried font, as the program does. A new test holds the desk's words to the carried file itself, by
+the face's own header, so it fails on a machine that has an Inter of its own as well. No line of the product changed.
+
+**What it does not say.** A width measured before this unit on a machine without Inter was another font's. No other test turned on it: App is green with
+DejaVu alone.
