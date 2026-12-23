@@ -30,6 +30,12 @@ internal sealed record EyeAt(long Rev, long Builds, EyeGraph Graph, long Faults,
 /// never claimed it, and <c>DeskPollTests</c>' budget tests hold the tick's cost. An area that throws inside a window is still a
 /// fact the row's note names, and is counted.
 /// </para>
+/// <para>
+/// The advisor's minute is pinned calm at the baseline too: a minute of samples with an idle processor stands behind the desk's own
+/// (<see cref="PinTheMinute"/>). A desk a second old averages one or two readings of the machine it runs on, so a busy runner brought
+/// or took the row on processor use inside the window; behind a full minute the few real samples of a window cannot carry the average
+/// over its bound. What the pin stops catching: processor use of the subject under test, which these windows never claimed.
+/// </para>
 /// </summary>
 internal static class StillDesk
 {
@@ -38,6 +44,9 @@ internal static class StillDesk
 
     /// <summary>The pinned tick's area, as the row's value names the worst tick's: what a failing window's words read.</summary>
     public const string PinnedArea = "the still count's pinned tick";
+
+    /// <summary>The samples the advisor averages the processor's use over: one a second, a minute.</summary>
+    private const int AdvisorSamples = 60;
 
     public static StillBaseline Baseline(AppServices services, int timeoutMs = 10000)
     {
@@ -56,6 +65,7 @@ internal static class StillDesk
         var row = services.AttentionRows().FirstOrDefault(r => r.Item == "Desk tick");
         Assert.True(row is { Light: CheckLight.Red }, string.Create(CultureInfo.InvariantCulture,
             $"the pinned tick did not stand the Desk tick row red: {(row is null ? "no row asking for attention" : $"{row.Light} · {row.Value} · {row.Note}")} — {DeskWords(services)}"));
+        PinTheMinute(services);
         // The sampler's sample carries the count the process holds now: sampled on the test's own clock, again if an error landed
         // between the sample and the read (each pass a fact: the sample's count against the counter).
         var faults = -1L;
@@ -70,6 +80,16 @@ internal static class StillDesk
         services.Eye.Refresh();
         return new StillBaseline(services.Eye.Cost.Total, services.Eye.Graph, faults, HealthMonitor.LastFault, HealthMonitor.LastFaultLocal,
             sample!.Faults, sample.Utc, services.DeskTick.Ticks, DateTime.UtcNow, DeskWords(services), pinnedAt);
+    }
+
+    /// <summary>A minute of calm samples in the desk's history, each older than any the desk takes from here: the processor idle, frames at their rate, the rest as the machine last read. Straight into the history, so no suggestion is built from them and no line of the CSV is written.</summary>
+    private static void PinTheMinute(AppServices services)
+    {
+        if (services.Metrics.Current is null) services.Metrics.Poll();
+        var last = services.Metrics.Current;
+        Assert.True(last is not null, "the desk's sampler took no sample when it was asked for one");
+        for (var i = 0; i < AdvisorSamples; i++)
+            services.Metrics.History.Add(last! with { CpuAppPct = 0, CpuSystemPct = 0, OutputFps = 60, SlowFrames = 0 });
     }
 
     /// <summary>

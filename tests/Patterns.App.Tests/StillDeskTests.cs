@@ -168,6 +168,31 @@ public sealed class StillDeskTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(100, 0)]                                                                       // busy as the desk came up, idle in the window: the row would go
+    [InlineData(0, 100)]                                                                       // idle, then busy: the row would come
+    public void AStillDesksWindowIsNotTheMachinesLoad(double before, double inside)
+    {
+        var b = TestApp.Boot();
+        var services = b.Services;
+        try
+        {
+            services.Metrics.Live = false;                                                     // the samples are the test's, but for the baseline's own
+            for (var i = 0; i < 5; i++) services.Metrics.Ingest(Calm(i) with { CpuAppPct = before, Faults = HealthMonitor.Faults });
+            var still = StillDesk.Baseline(services);
+            for (var i = 1; i <= 10; i++)
+            {
+                services.Metrics.Ingest(services.Metrics.Current! with { Utc = still.SampleUtc.AddSeconds(i), CpuAppPct = inside });
+                services.Eye.Refresh();
+            }
+            StillDesk.AssertStill(services, still, 10, $"a still desk on a machine that went from {before} % to {inside} %");
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void ACountOrAReadingMovingWithinOneLightRebuildsNothingAndASuggestionAppearingDoes()
     {
