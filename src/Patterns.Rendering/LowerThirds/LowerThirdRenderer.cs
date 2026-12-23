@@ -53,6 +53,8 @@ public sealed class LowerThirdElementCache : IDisposable
     private readonly BlurPaint _glow = new(SKPaintStyle.Stroke);
     private readonly BlurPaint _textGlow = new(SKPaintStyle.Fill);
     private readonly BlurPaint _halo = new(SKPaintStyle.Stroke);
+    private string _written = "";
+    private string _upper = "";
     private SKShader? _gradient;
     private string _gradientKey = "";
 
@@ -118,6 +120,17 @@ public sealed class LowerThirdElementCache : IDisposable
     public SKPaint GlowPaint(float glowPx) => _glow.For(glowPx * 0.5f);
     public SKPaint TextGlowPaint(float glowPx) => _textGlow.For(glowPx * 0.4f);
     public SKPaint HaloPaint(float sigma) => _halo.For(sigma);
+
+    /// <summary>The words in capitals, worked out once for the string the element holds and handed back every frame after.</summary>
+    public string Upper(string text)
+    {
+        if (!ReferenceEquals(text, _written))
+        {
+            _upper = text.ToUpperInvariant();
+            _written = text;
+        }
+        return _upper;
+    }
 
     public SKShader GradientFor(string key, Func<SKShader> make)
     {
@@ -435,7 +448,7 @@ public static class LowerThirdRenderer
     {
         var text = TextOf(e, d, f.Ctx.Now, f.Snapshot.State.Brand.CompanyName);
         if (text.Length == 0) return;
-        if (e.Uppercase) text = text.ToUpperInvariant();
+        if (e.Uppercase) text = cache.Upper(text);
         var pc = f.Paints;
         var family = e.FontFamily.Length > 0 ? e.FontFamily : f.Snapshot.State.Brand.FontFamily;
         var font = pc.FontFor(family, e.Bold);
@@ -443,11 +456,12 @@ public static class LowerThirdRenderer
         font.Size = size;
         var padX = MathF.Min(rect.Width * 0.1f, size * 0.35f);
         var avail = MathF.Max(1, rect.Width - 2 * padX);
-        var width = font.MeasureText(text);
-        if (e.Shrink && width > avail)
+        var line = pc.Line(text, font);
+        if (e.Shrink && line.Width > avail)
         {
-            size = MathF.Max(size * 0.4f, size * avail / width);
+            size = MathF.Max(size * 0.4f, size * avail / line.Width);
             font.Size = size;
+            line = pc.Line(text, font);
         }
         var m = font.Metrics;
         var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
@@ -476,7 +490,7 @@ public static class LowerThirdRenderer
             {
                 var shadow = cache.ShadowPaint((float)e.ShadowPx);
                 shadow.Color = ColorOf(in f, e.ShadowColor, new SKColor(0, 0, 0, 0xA0));
-                c.DrawText(text, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, font, shadow);
+                pc.DrawLine(c, line, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, shadow);
             }
             if (e.GlowPx > 0)
             {
@@ -484,10 +498,10 @@ public static class LowerThirdRenderer
                 var gc = ColorOf(in f, e.GlowColor, f.Palette.Accent);
                 var boost = Math.Clamp(0.9f + 0.7f * surge.Glow, 0f, 1.6f);
                 glow.Color = gc.WithAlpha((byte)Math.Clamp(gc.Alpha * boost, 0, 255));
-                c.DrawText(text, x, baseline, align, font, glow);
+                pc.DrawLine(c, line, x, baseline, align, glow);
             }
         }
-        c.DrawText(text, x, baseline, align, font, pc.Text(color));
+        pc.DrawLine(c, line, x, baseline, align, pc.Text(color));
     }
 
     private static void ClipBox(SKCanvas c, SKRect rect, double cornerPx)

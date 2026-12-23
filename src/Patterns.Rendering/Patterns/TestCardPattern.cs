@@ -500,14 +500,14 @@ public sealed class TestCardPattern : IPatternRenderer
         var was = font.Size;
         font.Size = Math.Clamp(unit * 0.42f, 9, 160);
         var name = ScreenName(f);
-        DrawUtil.TextCentered(c, name.ToUpperInvariant(), f.W / 2f, hair * 4 + font.Size, font, pc.Text(Ink.Edge));
+        DrawUtil.TextCentered(c, pc, name.ToUpperInvariant(), f.W / 2f, hair * 4 + font.Size, font, pc.Text(Ink.Edge));
 
         var sub = pc.FontRegular;
         var subWas = sub.Size;
         sub.Size = Math.Clamp(unit * 0.24f, 7, 80);
         var size = $"{f.W} × {f.H}";
         var words = o.Label.Length > 0 ? $"{size}  ·  {o.Label}" : size;
-        DrawUtil.TextCentered(c, words, f.W / 2f, hair * 4 + font.Size + sub.Size * 1.5f, sub, pc.Text(Ink.Accent));
+        DrawUtil.TextCentered(c, pc, words, f.W / 2f, hair * 4 + font.Size + sub.Size * 1.5f, sub, pc.Text(Ink.Accent));
         font.Size = was;
         sub.Size = subWas;
     }

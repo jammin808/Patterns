@@ -128,7 +128,10 @@ public static class DrawUtil
 
     // ---- text ---------------------------------------------------------------
 
-    /// <summary>Draws text with its horizontal center at cx and vertical center at cy.</summary>
+    /// <summary>
+    /// Draws text with its horizontal center at cx and vertical center at cy. For the app's own
+    /// constants and digits: words from anybody else go through the overload with the paint cache.
+    /// </summary>
     public static void TextCentered(SKCanvas c, string text, float cx, float cy, SKFont font, SKPaint paint)
     {
         var m = font.Metrics;
@@ -136,8 +139,18 @@ public static class DrawUtil
         c.DrawText(text, cx, baseline, SKTextAlign.Center, font, paint);
     }
 
+    /// <summary>The same place and the same picture for words anybody may have written: the sink's kept line of them, so a still one adds nothing to a frame.</summary>
+    public static void TextCentered(SKCanvas c, PaintCache pc, string text, float cx, float cy, SKFont font, SKPaint paint)
+    {
+        var m = font.Metrics;
+        pc.DrawLine(c, pc.Line(text, font), cx, cy - (m.Ascent + m.Descent) / 2, SKTextAlign.Center, paint);
+    }
+
     public static void TextLeft(SKCanvas c, string text, float x, float baseline, SKFont font, SKPaint paint)
         => c.DrawText(text, x, baseline, SKTextAlign.Left, font, paint);
+
+    public static void TextLeft(SKCanvas c, PaintCache pc, string text, float x, float baseline, SKFont font, SKPaint paint)
+        => pc.DrawLine(c, pc.Line(text, font), x, baseline, SKTextAlign.Left, paint);
 
     /// <summary>Measures digit-run text using a fixed advance per digit (no jitter as values change).</summary>
     public static float MeasureFixedDigits(string text, SKFont font)
@@ -196,9 +209,9 @@ public static class DrawUtil
     {
         var font = fontOverride ?? pc.FontBold;
         font.Size = textSize;
-        var rect = ChipBounds(font.MeasureText(text), canvas, anchor, textSize, margin, offsetXPct, offsetYPct);
+        var rect = ChipBounds(pc.Line(text, font).Width, canvas, anchor, textSize, margin, offsetXPct, offsetYPct);
         if (bg.Alpha > 0) c.DrawRoundRect(rect, rect.Height * 0.24f, rect.Height * 0.24f, pc.FillAA(bg));
-        TextCentered(c, text, rect.MidX, rect.MidY, font, pc.Text(textColor));
+        TextCentered(c, pc, text, rect.MidX, rect.MidY, font, pc.Text(textColor));
         return rect;
     }
 }

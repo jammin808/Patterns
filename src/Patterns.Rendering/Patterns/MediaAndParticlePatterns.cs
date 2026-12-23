@@ -324,11 +324,11 @@ public sealed class MediaPattern : IPatternRenderer
 
         var tf = pc.FontBold;
         tf.Size = Math.Max(15, h * 0.19f);
-        DrawUtil.TextCentered(c, title, rect.MidX, rect.Top + h * 0.34f, tf, pc.Text(SKColors.White));
+        DrawUtil.TextCentered(c, pc, title, rect.MidX, rect.Top + h * 0.34f, tf, pc.Text(SKColors.White));
         var bf = pc.FontRegular;
         bf.Size = Math.Max(11, h * 0.11f);
         var text = detail.Length > 96 ? detail[..95] + "…" : detail;
-        DrawUtil.TextCentered(c, text, rect.MidX, rect.Top + h * 0.64f, bf, pc.Text(new SKColor(0xA8, 0xB2, 0xC2)));
+        DrawUtil.TextCentered(c, pc, text, rect.MidX, rect.Top + h * 0.64f, bf, pc.Text(new SKColor(0xA8, 0xB2, 0xC2)));
     }
 }
 

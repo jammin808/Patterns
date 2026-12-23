@@ -186,8 +186,8 @@ public sealed class LedWallPattern : IPatternRenderer
                 var label = string.IsNullOrWhiteSpace(t.Label) ? (i + 1).ToString(CultureInfo.InvariantCulture) : t.Label;
                 var font = pc.FontBold;
                 font.Size = Math.Clamp(Math.Min(t.Width, t.Height) * 0.3f, 7, 64);
-                DrawUtil.TextCentered(c, label, rect.MidX + 1, rect.MidY + 1, font, pc.Text(SKColors.Black));
-                DrawUtil.TextCentered(c, label, rect.MidX, rect.MidY, font, pc.Text(f.Palette.Text));
+                DrawUtil.TextCentered(c, pc, label, rect.MidX + 1, rect.MidY + 1, font, pc.Text(SKColors.Black));
+                DrawUtil.TextCentered(c, pc, label, rect.MidX, rect.MidY, font, pc.Text(f.Palette.Text));
 
                 var sub = pc.FontRegular;
                 sub.Size = Math.Clamp(Math.Min(t.Width, t.Height) * 0.12f, 6, 22);

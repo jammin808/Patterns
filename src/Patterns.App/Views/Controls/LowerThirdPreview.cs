@@ -284,9 +284,9 @@ public sealed class LowerThirdPreview : Control
             var name = Path.GetFileName(e.Path);
             var note = missing ? "not found" : "plays on PVW and on air";
             var colour = missing ? new SKColor(0xFF, 0x6B, 0x6B) : new SKColor(0xFF, 0xFF, 0xFF, 0xCC);
-            DrawUtil.TextCentered(c, name, rect.MidX, rect.MidY - 18, font, sink.Paints.Text(colour));
+            DrawUtil.TextCentered(c, sink.Paints, name, rect.MidX, rect.MidY - 18, font, sink.Paints.Text(colour));
             font.Size = 24;
-            DrawUtil.TextCentered(c, note, rect.MidX, rect.MidY + 22, font, sink.Paints.Text(new SKColor(0xFF, 0xFF, 0xFF, 0x99)));
+            DrawUtil.TextCentered(c, sink.Paints, note, rect.MidX, rect.MidY + 22, font, sink.Paints.Text(new SKColor(0xFF, 0xFF, 0xFF, 0x99)));
             font.Size = was;
         }
     }

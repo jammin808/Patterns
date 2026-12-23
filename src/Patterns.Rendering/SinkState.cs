@@ -293,25 +293,12 @@ public sealed class SinkState : IDisposable
 }
 
 /// <summary>
-/// Per-sink caches for the message overlay: the text is measured once per (text, font, size)
-/// and the fade band's gradient is built once per (band, strength) — neither changes per frame.
+/// Per-sink cache for the message overlay: the fade band's gradient is built once per (band,
+/// strength), which does not change per frame. The words are the sink's own kept line of them.
 /// </summary>
 public sealed class TickerCache : IDisposable
 {
-    private string _textKey = "";
-    private float _textWidth;
     private readonly Dictionary<string, SKShader> _fades = new();
-
-    public float MeasuredWidth(string text, SKFont font, string family)
-    {
-        var key = $"{family}|{font.Size}|{text}";
-        if (key != _textKey)
-        {
-            _textKey = key;
-            _textWidth = font.MeasureText(text);
-        }
-        return _textWidth;
-    }
 
     /// <summary>A vertical gradient, opaque-dark at <paramref name="darkY"/> and clear at <paramref name="clearY"/>, at x = <paramref name="x"/>.</summary>
     public SKShader FadeShader(float x, float darkY, float clearY, byte peakAlpha)
