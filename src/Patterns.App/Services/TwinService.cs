@@ -184,9 +184,9 @@ public sealed partial class TwinService : IDisposable, ILinkReport
     /// </summary>
     private void StartBeating(CancellationTokenSource cts)
     {
+        var ct = cts.Token;                                                                  // read here, on the thread that ends the role: a source disposed before the loop begins gives no token
         _ = Task.Run(async () =>
         {
-            var ct = cts.Token;
             try
             {
                 while (!ct.IsCancellationRequested)
@@ -203,7 +203,7 @@ public sealed partial class TwinService : IDisposable, ILinkReport
             {
                 if (!ct.IsCancellationRequested) Log.Warn("Twin beat loop ended.", ex);
             }
-        }, CancellationToken.None);                                                          // the loop reads cts itself; a cancelled source ends it at once, as before
+        }, CancellationToken.None);                                                          // the loop reads its token itself: a role that has ended ends it at once
     }
 
     /// <summary>The pending lines go after a trailing 200 ms, edits inside it riding the same flush — the remote's own cadence.</summary>

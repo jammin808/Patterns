@@ -162,6 +162,48 @@ public class MidiSurfaceAppTests
         }
     }
 
+    /// <summary>The driver may take seconds over its first answer: the desk asks away from its own thread, once at a time, and the list lands when it comes.</summary>
+    [AvaloniaFact]
+    public void TheInputListIsReadOffTheDesksThreadOneAskAtATime()
+    {
+        var b = TestApp.Boot();
+        using var answers = new ManualResetEventSlim(false);
+        try
+        {
+            var vm = b.Vm;
+            var asks = 0;
+            var desk = Environment.CurrentManagedThreadId;
+            var askedOn = 0;
+            vm.MidiInputReader = () =>
+            {
+                askedOn = Environment.CurrentManagedThreadId;
+                Interlocked.Increment(ref asks);
+                answers.Wait();
+                return ["APC40 mkII"];
+            };
+            vm.RefreshMidiInputs();                                // returns with the driver still thinking
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref asks) == 1, TimeSpan.FromSeconds(30)), "the driver was never asked");
+            Assert.NotEqual(desk, askedOn);
+            vm.RefreshMidiInputs();                                // the page's next beat: the first ask is out yet
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(vm.MidiInputs);
+            answers.Set();
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (vm.MidiInputs.Count == 0 && DateTime.UtcNow < deadline)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(5);
+            }
+            Assert.Equal(new[] { "APC40 mkII" }, vm.MidiInputs);
+            Assert.Equal(1, asks);
+        }
+        finally
+        {
+            answers.Set();
+            b.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void OffWindowsTheSurfaceSaysSoRatherThanLookingConnected()
     {

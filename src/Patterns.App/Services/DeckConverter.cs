@@ -21,17 +21,21 @@ public sealed class DeckConverter : IDisposable
     private readonly string _profileDir;
     private readonly string _workDir;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+    private readonly CancellationTokenSource _closing = new();
+    private readonly CancellationToken _closed;               // the source's, taken while it lives: a conversion outlasts the converter
     private readonly object _gate = new();
     private readonly Dictionary<string, Task<Result>> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private string? _probe;
     private DateTime _probedUtc = DateTime.MinValue;
     private int _conversions;
+    private int _disposed;
 
     public DeckConverter(string baseDirectory)
     {
         _cacheDir = Path.Combine(baseDirectory, "decks");
         _profileDir = Path.Combine(_cacheDir, "lo-profile");
         _workDir = Path.Combine(_cacheDir, "work");
+        _closed = _closing.Token;
     }
 
     /// <summary>Tests stand in for the process: the exe and the arguments in, whether the PDF was written out.</summary>
@@ -132,7 +136,7 @@ public sealed class DeckConverter : IDisposable
         lock (_gate)
         {
             if (_inFlight.TryGetValue(source, out var running) && !running.IsCompleted) return running;
-            var task = Task.Run(() => ConvertCoreAsync(source));
+            var task = Task.Run(() => ConvertCoreAsync(source), CancellationToken.None);   // never cancelled as a task: a conversion the close stops says so in its result
             _inFlight[source] = task;
             return task;
         }
@@ -157,7 +161,16 @@ public sealed class DeckConverter : IDisposable
         var exe = LibreOffice;
         if (exe is null) return new Result(false, "", DeckConversion.NotFoundNote);
 
-        await _oneAtATime.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            // The close is heard here and not by the semaphore: a waiter the semaphore cancels must still find itself in its queue,
+            // and one disposed a moment later has none — the conversion would wait for ever.
+            await _oneAtATime.WaitAsync(CancellationToken.None).WaitAsync(_closed).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return new Result(false, "", $"{name} was not converted — the desk is closing.");
+        }
         try
         {
             if (File.Exists(cachePath)) return new Result(true, cachePath, ""); // converted while this one waited
@@ -202,7 +215,14 @@ public sealed class DeckConverter : IDisposable
         }
         finally
         {
-            _oneAtATime.Release();
+            try
+            {
+                _oneAtATime.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // the desk closed under this conversion: its turn is handed to nobody, and its result still stands
+            }
         }
     }
 
@@ -249,5 +269,15 @@ public sealed class DeckConverter : IDisposable
         return (ok, message);
     }
 
-    public void Dispose() => _oneAtATime.Dispose();
+    /// <summary>
+    /// Ends the queue. A conversion waiting for its turn is told there is none; the one running ends on its own, with nobody left to
+    /// hand its turn to. A second call does nothing.
+    /// </summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        _closing.Cancel();
+        _closing.Dispose();
+        _oneAtATime.Dispose();
+    }
 }

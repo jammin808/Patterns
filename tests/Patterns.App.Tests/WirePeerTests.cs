@@ -178,4 +178,43 @@ public class WirePeerTests
         Assert.Equal(0, peer.Pending);
         peer.Dispose();                                                // twice is fine
     }
+
+    /// <summary>A controller that connects and is gone before its writer has begun is an ordinary close: no fault is left for the health line to count.</summary>
+    [Fact]
+    public void APeerClosedAsItsWriterBeginsLeavesNoFaultBehind()
+    {
+        const int closes = 3000;
+        var faults = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            foreach (var ex in e.Exception.InnerExceptions) faults.Enqueue($"{ex.GetType().Name}: {ex.Message}");
+            e.SetObserved();
+        }
+        static void Collect()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+        Collect();                                                     // a fault an earlier test left is that test's
+        TaskScheduler.UnobservedTaskException += Unobserved;
+        try
+        {
+            for (var i = 0; i < closes; i++)
+            {
+                var peer = new WirePeer(new GatedStream());
+                Thread.SpinWait(i % 300 * 10);                         // the close lands before the writer begins, as it does, and after
+                peer.Dispose();
+            }
+            Thread.Sleep(200);
+            Collect();
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Unobserved;
+        }
+        Assert.True(faults.IsEmpty, $"{faults.Count} of {closes} closes left a fault: {string.Join(" | ", faults.Distinct().Take(3))}");
+    }
 }

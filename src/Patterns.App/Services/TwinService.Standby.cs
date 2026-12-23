@@ -41,6 +41,7 @@ public sealed partial class TwinService
         if (_mainName.Length == 0) _mainName = host;
         var cts = _cts;
         if (cts is null) return;
+        var ct = cts.Token;                         // read here, on the thread that ends the role: the dial may outlive its source
         _dialling = true;
         _dialNonce = TwinAuth.NewNonce();
         var tookOver = _phase == TwinPhase.TookOver;
@@ -52,11 +53,11 @@ public sealed partial class TwinService
             try
             {
                 client = new TcpClient { NoDelay = true };
-                using var connectWait = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+                using var connectWait = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 connectWait.CancelAfter(TimeSpan.FromSeconds(3));
                 await client.ConnectAsync(host, port, connectWait.Token);
                 link = new TwinLink(client);
-                await WriteLineAsync(link.Stream, TwinMessage.Format(TwinWord.Join, join), cts.Token);
+                await WriteLineAsync(link.Stream, TwinMessage.Format(TwinWord.Join, join), ct);
                 var sameMachine = SameMachineOf(client.Client.RemoteEndPoint, client.Client.LocalEndPoint);   // round 89: the socket's two addresses decide, never a name
                 await UiThread.InvokeAsync(() =>
                 {
@@ -67,13 +68,13 @@ public sealed partial class TwinService
                     _dialling = false;
                     _dialFailures = 0;
                 });
-                await ReadLoop(link, cts.Token);
+                await ReadLoop(link, ct);
             }
             catch (Exception ex)
             {
                 // The first failure is said, then one in thirty: a main that is down for an hour is one line a half-minute, not one a second.
                 var failures = Interlocked.Increment(ref _dialFailures);
-                if (!cts.IsCancellationRequested && (failures == 1 || failures % 30 == 0)) Log.Info($"Twin: could not reach the main at {host}:{port} — {ex.Message}");
+                if (!ct.IsCancellationRequested && (failures == 1 || failures % 30 == 0)) Log.Info($"Twin: could not reach the main at {host}:{port} — {ex.Message}");
                 if (link is not null) link.Dispose(); else client?.Dispose();
                 UiThread.Post(() =>
                 {

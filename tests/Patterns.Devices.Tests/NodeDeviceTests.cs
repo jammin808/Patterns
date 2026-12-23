@@ -460,7 +460,7 @@ public class NodeDeviceTests
     }
 
     /// <summary>A node device paired on its first connection, its receipts kept.</summary>
-    private static (NodeHost Host, FakeConnectionLink Link, DeviceConfig Device, DeviceService Devices, List<DeviceReceipt> Receipts) Paired(int timeoutMs = 30000)
+    private static (NodeHost Host, FakeConnectionLink Link, DeviceConfig Device, DeviceService Devices, List<DeviceReceipt> Receipts) Paired(int timeoutMs = 30000, TimeProvider? time = null)
     {
         var host = new NodeHost();
         host.Wire.State = "{\"blackout\":true,\"live\":false}";
@@ -471,7 +471,7 @@ public class NodeDeviceTests
         device.ConfirmTimeoutMs = timeoutMs;
         host.State.Interactive.Devices.Add(device);
         host.State.Interactive.Enabled = true;
-        var devices = new DeviceService(host) { LinkFactory = _ => link };
+        var devices = new DeviceService(host) { LinkFactory = _ => link, Time = time ?? TimeProvider.System };
         var receipts = new List<DeviceReceipt>();
         devices.Receipt += r =>
         {
@@ -518,7 +518,8 @@ public class NodeDeviceTests
     [Fact]
     public void ANodesAcceptedAnswerIsAcceptedNotDoneAndItsSilenceIsUnconfirmedNotFailed()
     {
-        var (_, link, device, devices, receipts) = Paired(timeoutMs: 200);
+        var clock = new HandClock();
+        var (_, link, device, devices, receipts) = Paired(timeoutMs: 200, clock);
         try
         {
             Assert.True(devices.Send(device.Name, "PLAYLIST LOAD show").Ok);
@@ -530,14 +531,17 @@ public class NodeDeviceTests
             Assert.Contains("accepted, not run yet", accepted.Line);
 
             Assert.True(devices.Send(device.Name, "PLAYLIST GO show").Ok);                         // and no answer comes
-            var deadline = DateTime.UtcNow.AddSeconds(5);
-            while (DateTime.UtcNow < deadline)
-            {
-                lock (receipts) if (receipts.Count == 2) break;
-                Thread.Sleep(20);
-            }
+            Assert.Equal(2, clock.Waiting);                                                        // each line's own time-out is running, the answered one's too
+            clock.Advance(TimeSpan.FromMilliseconds(199));
+            lock (receipts) Assert.Single(receipts);                                               // not yet: the box has its whole time to answer
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            Assert.True(SpinWait.SpinUntil(() => { lock (receipts) return receipts.Count >= 2; }, TimeSpan.FromSeconds(30)), "the time-out passed and no receipt came");
             DeviceReceipt silent;
-            lock (receipts) silent = receipts[^1];
+            lock (receipts)
+            {
+                Assert.Equal(2, receipts.Count);                                                   // the answered line's time-out says nothing more of it
+                silent = receipts[^1];
+            }
             Assert.False(silent.Ok);
             Assert.Equal((LinkOutcome.Unconfirmed, "Unconfirmed"), (silent.Outcome, silent.JournalOutcome));
             Assert.StartsWith("unconfirmed — no answer in 0.2 s — it may have run", silent.Answer, StringComparison.Ordinal);
