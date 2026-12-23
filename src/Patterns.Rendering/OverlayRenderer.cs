@@ -271,7 +271,7 @@ public static class OverlayRenderer
         var textColor = f.Color(o.TextColor, f.Palette.Text).WithAlpha(alpha);
 
         var head = o.ShowPlace && settings.Place.Length > 0 ? settings.Place : "";
-        if (card is not null && o.View != WeatherView.Now) head = head.Length > 0 ? $"{head} · {card.Title}" : card.Title;
+        if (card is not null && o.View != WeatherView.Now) head = head.Length > 0 ? $"{PlainText.Apart(head)} · {card.Title}" : card.Title;
         var figure = card?.Figure ?? "—";
         var detail = !o.ShowDetail ? ""
             : card is not null ? card.Detail
@@ -619,7 +619,7 @@ public static class OverlayRenderer
     public static string InfoChipText(string sinkLabel, SKSizeI px, PatternKind kind, bool showFps, double measuredFps, int presentFps, int wantedFps, int displayHz, double clockHz = -1,
         SKSizeI pushPx = default, double pushHz = 0, int masterFps = 0)
     {
-        var text = $"{sinkLabel} · {px.Width}×{px.Height} · {AspectWords.Of(px.Width, px.Height)} · {kind}";
+        var text = $"{PlainText.Apart(sinkLabel)} · {px.Width}×{px.Height} · {AspectWords.Of(px.Width, px.Height)} · {kind}";
         if (pushPx.Width > 0 && pushPx.Height > 0)
         {
             var rate = pushHz > 0 ? pushHz.ToString("0.###", CultureInfo.InvariantCulture)
@@ -766,6 +766,6 @@ public static class OverlayRenderer
 
         var sub = pc.FontRegular;
         sub.Size = Math.Clamp(badge * 0.085f, 10, 60);
-        DrawUtil.TextCentered(c, pc, $"{ctx.SinkLabel} · {w}×{h}", rect.MidX, rect.Bottom - badge * 0.14f, sub, pc.Text(SKColors.White.WithAlpha(alpha)));
+        DrawUtil.TextCentered(c, pc, $"{PlainText.Apart(ctx.SinkLabel)} · {w}×{h}", rect.MidX, rect.Bottom - badge * 0.14f, sub, pc.Text(SKColors.White.WithAlpha(alpha)));
     }
 }

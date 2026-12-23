@@ -100,6 +100,32 @@ public static class PlainText
         return kept?.ToString() ?? s;
     }
 
+    /// <summary>
+    /// The text in at most this many UTF-16 units, the last of them an ellipsis when it is cut. The cut falls between two
+    /// characters as they are read: an accent or a vowel sign goes with its letter, and no pair is halved.
+    /// </summary>
+    public static string Cut(string s, int most)
+    {
+        if (s.Length <= most) return s;
+        var end = 0;
+        while (end + StringInfo.GetNextTextElementLength(s, end) is var next && next < most) end = next;
+        return s[..end] + "…";
+    }
+
+    /// <summary>
+    /// Somebody's words inside a line of the app's own: held apart from it when they read right to left, so that the figures and
+    /// the words beside a name stand where the app put them and the name still reads its own way. The same string for any other.
+    /// </summary>
+    public static string Apart(string words)
+    {
+        var own = words.AsSpan().IndexOfAnyInRange('\u2066', '\u2069') < 0 ? words : string.Concat(words.Where(c => c is < '\u2066' or > '\u2069'));   // a code of theirs would end ours, or never end
+        return Bidi.HasRightToLeft(own) ? $"\u2068{own}\u2069" : own;
+    }
+
+    /// <summary>A line cut from a longer text, marked to read as the whole does when its own first letter would turn it round.</summary>
+    public static string ReadingAs(string line, int direction)
+        => Bidi.DirectionOf(line) == direction ? line : (direction == 1 ? "\u200F" : "\u200E") + line;
+
     private static bool IsBreak(char c) => char.IsControl(c) || c is '\u2028' or '\u2029';
 
     private const char BackwardsMark = '\uFFFE';

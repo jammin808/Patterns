@@ -47,14 +47,15 @@ public interface IArcadeGame
     void Draw(SKCanvas c, float alpha, PaintCache paints);
 }
 
-/// <summary>Text the games share: the one font, sized and coloured per call, no allocation.</summary>
+/// <summary>Text the games share: the one font, sized and coloured per call. What a player wrote in a script that is shaped goes by the sink's kept line of it.</summary>
 public static class ArcadeText
 {
     public static void Draw(SKCanvas c, PaintCache p, string s, float x, float y, float size, SKColor colour, SKTextAlign align = SKTextAlign.Center, bool bold = true)
     {
         var font = bold ? p.FontBold : p.FontRegular;
         font.Size = size;
-        c.DrawText(s, x, y, align, font, p.Text(colour));
+        if (PaintCache.DrawsPlainly(s, font)) c.DrawText(s, x, y, align, font, p.Text(colour));
+        else p.DrawLine(c, p.Line(s, font), x, y, align, p.Text(colour));
     }
 
     public static float Lerp(float a, float b, float t) => a + (b - a) * t;

@@ -932,12 +932,10 @@ public sealed class PatternEngine
 
         var body = pc.FontRegular;
         body.Size = Math.Max(12, h * 0.1f);
-        var detail = string.IsNullOrEmpty(message) ? "Adjust the pattern settings to retry." : Truncate(message, 90);
+        var detail = string.IsNullOrEmpty(message) ? "Adjust the pattern settings to retry." : PlainText.Cut(message, 90);
         DrawUtil.TextCentered(c, pc, detail, rect.MidX, rect.Top + h * 0.55f, body, pc.Text(new SKColor(0xE8, 0xC0, 0xC0)));
         DrawUtil.TextCentered(c, "The rest of the show keeps running.", rect.MidX, rect.Top + h * 0.78f, body, pc.Text(new SKColor(0xC0, 0x90, 0x90)));
     }
-
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 
     /// <summary>How often a sink must redraw for this snapshot (drives the idle-efficiency logic).</summary>
     public static RedrawCadence CadenceOf(ShowSnapshot snap, string? screenId, DateTime utcNow) => CadenceOf(snap, screenId, utcNow, 0);

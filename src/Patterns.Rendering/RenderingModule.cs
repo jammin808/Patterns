@@ -18,6 +18,9 @@ public static class RenderingModule
     /// <summary>Whether a drawing side registered in this process.</summary>
     public static bool Registered => Volatile.Read(ref _registered) != 0;
 
+    /// <summary>The fonts being asked for behind the start: null until a drawing side registers, and true once every one of them answered.</summary>
+    public static Task<bool>? FontsWarmed { get; private set; }
+
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) != 0) return;
@@ -25,5 +28,24 @@ public static class RenderingModule
             ImageCache.Bytes, RetiredFrames.BytesOf(RetiredFrames.Kind.Picture),
             FramePools.Bytes, FramePools.RetiringBytes, RetiredFrames.BytesOf(RetiredFrames.Kind.Frame));
         Pictures.Shrinker = PictureShrinker.Shrink;
+        FontsWarmed = Task.Run(WarmTheFonts);
+    }
+
+    /// <summary>
+    /// The first line in each script waits for its fonts, the shaper and the machine's answers, which is a frame lost on the air:
+    /// they are asked for here, behind the start. Nothing waits for this, and a line that comes before it is done is laid out all the same.
+    /// </summary>
+    private static bool WarmTheFonts()
+    {
+        try
+        {
+            FontBook.Shared.Warm();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("The fonts could not all be asked for at the start; a line asks for its own when it is drawn.", ex);
+            return false;
+        }
     }
 }

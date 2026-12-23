@@ -12,12 +12,13 @@ namespace Patterns.Rendering;
 /// </summary>
 public sealed class FaceTables
 {
-    private const int Planes = 0x10000;
+    private const int PageSize = 256;
+    private const int WordBits = 64;
 
     private static readonly ConditionalWeakTable<SKTypeface, FaceTables> All = new();
 
     private readonly SKTypeface _typeface;
-    private readonly Lazy<ulong[]> _simple;
+    private readonly ulong[]?[] _simple = new ulong[0x10000 / PageSize][];
     private readonly Lazy<HB.Font> _font;
     private readonly object _shaping = new();
 
@@ -25,7 +26,6 @@ public sealed class FaceTables
     {
         _typeface = typeface;
         UnitsPerEm = Math.Max(1, typeface.UnitsPerEm);
-        _simple = new Lazy<ulong[]>(() => SimpleMap(typeface));
         _font = new Lazy<HB.Font>(() => ShaperFont(typeface, UnitsPerEm));
     }
 
@@ -36,9 +36,24 @@ public sealed class FaceTables
     /// <summary>Whether every character of a text is in the plain set and in this typeface: it then draws right one glyph after another.</summary>
     public bool IsSimple(ReadOnlySpan<char> text)
     {
-        var map = _simple.Value;
-        foreach (var c in text) if (((map[c >> 6] >> (c & 63)) & 1) == 0) return false;
+        foreach (var c in text) if (!IsSimple(c)) return false;
         return true;
+    }
+
+    /// <summary>How many pages of characters this typeface has been asked about (tests read it): a new font on the air waits for the letters of its line, not for all it holds.</summary>
+    public int PagesRead => _simple.Count(static page => page is not null);
+
+    private bool IsSimple(char c)
+    {
+        ref var kept = ref _simple[c / PageSize];
+        var page = Volatile.Read(ref kept);
+        if (page is null)
+        {
+            page = SimplePage(_typeface, c / PageSize * PageSize);                                   // two threads may read a page twice, and read the same
+            Volatile.Write(ref kept, page);
+        }
+        var at = c % PageSize;
+        return ((page[at / WordBits] >> (at % WordBits)) & 1) != 0;
     }
 
     /// <summary>
@@ -47,13 +62,12 @@ public sealed class FaceTables
     /// </summary>
     internal LaidGlyph[]? PlainGlyphs(string s, int from, int to)
     {
-        var map = _simple.Value;
         var ids = new List<ushort>(to - from);
         var clusters = new List<int>(to - from);
         for (var i = from; i < to; i++)
         {
             var c = s[i];
-            if (((map[c >> 6] >> (c & 63)) & 1) != 0)
+            if (IsSimple(c))
             {
                 ids.Add(_typeface.GetGlyph(c));
                 clusters.Add(i);
@@ -81,17 +95,17 @@ public sealed class FaceTables
         lock (_shaping) _font.Value.Shape(buffer, features);
     }
 
-    /// <summary>One bit per UTF-16 unit, 8 KB: a look-up per character is all a simple text costs.</summary>
-    private static ulong[] SimpleMap(SKTypeface typeface)
+    /// <summary>One bit for each UTF-16 unit of a page: a look-up per character is all a simple text costs once its pages are read.</summary>
+    private static ulong[] SimplePage(SKTypeface typeface, int first)
     {
-        var cps = new int[Planes];
-        for (var c = 0; c < Planes; c++) cps[c] = PlainText.InPlainSet(c) ? c : ' ';
-        var glyphs = new ushort[Planes];
+        Span<int> cps = stackalloc int[PageSize];
+        Span<ushort> glyphs = stackalloc ushort[PageSize];
+        for (var i = 0; i < PageSize; i++) cps[i] = PlainText.InPlainSet(first + i) ? first + i : ' ';
         using (var font = new SKFont(typeface, 16)) font.GetGlyphs(cps, glyphs);
-        var map = new ulong[Planes / 64];
-        for (var c = 0; c < Planes; c++)
-            if (glyphs[c] != 0 && PlainText.InPlainSet(c)) map[c >> 6] |= 1UL << (c & 63);
-        return map;
+        var page = new ulong[PageSize / WordBits];
+        for (var i = 0; i < PageSize; i++)
+            if (glyphs[i] != 0 && PlainText.InPlainSet(first + i)) page[i / WordBits] |= 1UL << (i % WordBits);
+        return page;
     }
 
     /// <summary>The tables are handed over as the shaper asks for each, so a font of many megabytes is not copied to read its rules.</summary>

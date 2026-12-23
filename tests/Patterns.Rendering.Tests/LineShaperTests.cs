@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using Patterns.Rendering;
 using SkiaSharp;
@@ -373,9 +374,56 @@ public class LineShaperTests
         book.Warm();
         var warmed = asks;
         Assert.True(warmed > 0);
-        foreach (var asked in new[] { Typefaces.Regular, Typefaces.SemiBold })
-            foreach (var line in new[] { "محمد علي", "王小明", "김민준", "たろう" }) LineShaper.Lay(line, asked, book);
+        // The machine's own families come in weights the built-in faces do not have; a bold one is 700.
+        foreach (var asked in new[] { Typefaces.Regular, Typefaces.SemiBold, Weighing(300), Weighing(500), Weighing(700), Weighing(900) })
+            foreach (var line in new[] { "محمد علي", "王小明", "김민준", "たろう" }) Assert.False(LineShaper.Lay(line, asked, book).Failed);
         Assert.Equal(warmed, asks);
+    }
+
+    /// <summary>The machine's fonts failing costs their own lines alone: every other is asked for, the carried faces before any of them, and the failures are told at the end.</summary>
+    [Fact]
+    public void AWarmUpWhoseMachineFailsStillAsksForEverything()
+    {
+        var names = new List<string>();
+        var book = new FontBook((name, _) => { names.Add(name); throw new InvalidOperationException(name); }, (cp, _, _) => Chinese.ContainsGlyph(cp) ? Chinese : null);
+        var told = Assert.Throws<AggregateException>(book.Warm);
+        Assert.Equal(new[] { "Malgun Gothic", "Microsoft JhengHei UI", "Microsoft YaHei", "Microsoft YaHei UI", "Yu Gothic", "Yu Gothic UI" }, names.Distinct().Order(StringComparer.Ordinal));
+        Assert.True(told.InnerExceptions.Count >= 12);                                             // each name in both weights
+    }
+
+    /// <summary>The built-in face as a font of another weight: the same file with that weight in its OS/2 table.</summary>
+    private static SKTypeface Weighing(ushort weight)
+    {
+        var assembly = typeof(Typefaces).Assembly;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Inter-Regular.ttf", StringComparison.Ordinal)))!;
+        var file = new byte[stream.Length];
+        stream.ReadExactly(file);
+        for (var i = 0; i < BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(4)); i++)
+        {
+            var entry = file.AsSpan(12 + i * 16, 16);
+            if (!entry[..4].SequenceEqual("OS/2"u8)) continue;
+            BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan((int)BinaryPrimitives.ReadUInt32BigEndian(entry[8..]) + 4), weight);
+        }
+        using var data = SKData.CreateCopy(file);
+        var face = SKTypeface.FromData(data);
+        Assert.Equal(weight, face.FontWeight);
+        return face;
+    }
+
+    /// <summary>A new font on the air waits for the characters of its line and not for all it may hold.</summary>
+    [Fact]
+    public void APlainLineReadsThePagesOfItsOwnLettersOnly()
+    {
+        var fresh = Weighing(700);
+        var tables = FaceTables.Of(fresh);
+        Assert.Equal(0, tables.PagesRead);
+        Assert.Empty(LineShaper.Lay("Anna Lindqvist", fresh, BareBook()).Runs);
+        Assert.Equal(1, tables.PagesRead);
+        Assert.Empty(LineShaper.Lay("Anna Žižek — Мария", fresh, BareBook()).Runs);
+        Assert.Equal(4, tables.PagesRead);                                                         // the first two, the punctuation's and the Cyrillic one
+        for (var c = 0; c < 0x10000; c++)
+            Assert.Equal(PlainText.InPlainSet(c) && Typefaces.Regular.GetGlyph(c) != 0, tables.IsSimple(((char)c).ToString()));
+        Assert.Equal(256, tables.PagesRead);
     }
 
     // ---- the characters -------------------------------------------------------

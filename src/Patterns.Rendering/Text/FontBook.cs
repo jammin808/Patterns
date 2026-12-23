@@ -31,8 +31,8 @@ public sealed class FontBook
 
     private readonly ConcurrentDictionary<(string Family, bool Bold), SKTypeface> _families = new();
     private readonly ConcurrentDictionary<string, bool> _here = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<(string Family, int Weight), SKTypeface?> _named = new();
-    private readonly ConcurrentDictionary<(int Character, int Weight, string Language), SKTypeface?> _characters = new();
+    private readonly ConcurrentDictionary<(string Family, bool Heavy), SKTypeface?> _named = new();
+    private readonly ConcurrentDictionary<(int Character, bool Heavy, string Language), SKTypeface?> _characters = new();
 
     /// <summary>A book over the machine's fonts; a test hands in its own answers for a family, a character and the list of families.</summary>
     public FontBook(Func<string, SKFontStyle, SKTypeface?>? family = null, Func<int, SKFontStyle, string?, SKTypeface?>? character = null, Func<IReadOnlyCollection<string>>? families = null)
@@ -79,16 +79,45 @@ public sealed class FontBook
         return Keep(_here, family, here, FamiliesKept);
     }
 
-    /// <summary>Asks once for everything a first line in each script would wait for: the built-in faces' maps, the carried faces, Windows' own for the large scripts, and a line of each laid out.</summary>
+    /// <summary>
+    /// Asks once for everything a first line in each script would wait for: the carried faces first, which need nothing of the
+    /// machine, then the machine's own for the large scripts, and a line of each laid out. A step that fails costs that step
+    /// alone; the failures are thrown together once the rest is done.
+    /// </summary>
     public void Warm()
     {
-        foreach (var asked in new[] { Typefaces.Regular, Typefaces.SemiBold })
+        var failures = new List<Exception>();
+        void Step(Action ask)
         {
-            foreach (var name in HanInJapanese.Concat(HanInKorean).Distinct()) Named(name, asked.FontWeight);
-            using var font = new SKFont(asked, 16) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
-            foreach (var line in new[] { "Anna", "محمد", "דוד", "प्रिया", "สมชาย", "王小明", "たろう", "김민준" })
-                LineShaper.Build(LineShaper.Lay(line, asked, this), font).Dispose();
+            try
+            {
+                ask();
+            }
+            catch (Exception ex)
+            {
+                failures.Add(ex);
+            }
         }
+
+        void Lines(params string[] lines)
+        {
+            foreach (var asked in new[] { Typefaces.Regular, Typefaces.SemiBold })
+                foreach (var line in lines)
+                    Step(() =>
+                    {
+                        using var font = new SKFont(asked, 16) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+                        LineShaper.Build(LineShaper.Lay(line, asked, this), font).Dispose();
+                    });
+        }
+
+        Lines("Anna", "محمد", "דוד", "प्रिया", "สมชาย");
+        foreach (var name in HanInJapanese.Concat(HanInKorean).Distinct())
+        {
+            Step(() => Named(name, heavy: false));
+            Step(() => Named(name, heavy: true));
+        }
+        Lines("王小明", "たろう", "김민준");
+        if (failures.Count > 0) throw new AggregateException(failures);
     }
 
     /// <summary>
@@ -98,41 +127,43 @@ public sealed class FontBook
     /// </summary>
     internal SKTypeface? For(ReadOnlySpan<int> need, HB.Script script, int weight, string language)
     {
-        var builtIn = weight >= Heavy ? Typefaces.SemiBold : Typefaces.Regular;
+        // Two weights and no more: whatever a design's own font weighs, its borrowed letters are ones the warm-up has asked for.
+        var heavy = weight >= Heavy;
+        var builtIn = heavy ? Typefaces.SemiBold : Typefaces.Regular;
         if (FaceTables.Has(builtIn, need)) return builtIn;
 
-        foreach (var carried in weight >= Heavy ? Carried.Heavy : Carried.Regular)
+        foreach (var carried in heavy ? Carried.Heavy : Carried.Regular)
             if (carried.Value is { } face && FaceTables.Has(face, need)) return face;
 
         foreach (var name in NamesFor(script, language))
-            if (Named(name, weight) is { } face && FaceTables.Has(face, need)) return face;
+            if (Named(name, heavy) is { } face && FaceTables.Has(face, need)) return face;
 
         // Another font's private character is another picture, and a font that draws an unassigned one draws its number.
         foreach (var cp in need)
             if (CharUnicodeInfo.GetUnicodeCategory(cp) is UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned) return null;
 
-        if (SampleOf(script) is var sample and not 0 && Character(sample, weight, language) is { } ofScript && FaceTables.Has(ofScript, need)) return ofScript;
+        if (SampleOf(script) is var sample and not 0 && Character(sample, heavy, language) is { } ofScript && FaceTables.Has(ofScript, need)) return ofScript;
         foreach (var cp in need)
-            if (Character(cp, weight, language) is { } ofCharacter && FaceTables.Has(ofCharacter, need)) return ofCharacter;
+            if (Character(cp, heavy, language) is { } ofCharacter && FaceTables.Has(ofCharacter, need)) return ofCharacter;
         return null;
     }
 
     /// <summary>A family counts only when the answer bears its name: a substitute is a font nobody asked for.</summary>
-    private SKTypeface? Named(string family, int weight)
+    private SKTypeface? Named(string family, bool heavy)
     {
-        if (_named.TryGetValue((family, weight), out var kept)) return kept;
-        using var style = StyleOf(weight);
+        if (_named.TryGetValue((family, heavy), out var kept)) return kept;
+        using var style = StyleOf(heavy ? Heavy : (int)SKFontStyleWeight.Normal);
         var found = _family(family, style);
         var own = found is not null && string.Equals(found.FamilyName, family, StringComparison.OrdinalIgnoreCase) ? found : null;
-        return Keep(_named, (family, weight), own, FamiliesKept);
+        return Keep(_named, (family, heavy), own, FamiliesKept);
     }
 
-    private SKTypeface? Character(int cp, int weight, string language)
+    private SKTypeface? Character(int cp, bool heavy, string language)
     {
-        if (_characters.TryGetValue((cp, weight, language), out var kept)) return kept;
-        using var style = StyleOf(weight);
+        if (_characters.TryGetValue((cp, heavy, language), out var kept)) return kept;
+        using var style = StyleOf(heavy ? Heavy : (int)SKFontStyleWeight.Normal);
         var found = _character(cp, style, language.Length == 0 ? null : language);
-        return Keep(_characters, (cp, weight, language), found is not null && found.ContainsGlyph(cp) ? found : null, CharactersKept);
+        return Keep(_characters, (cp, heavy, language), found is not null && found.ContainsGlyph(cp) ? found : null, CharactersKept);
     }
 
     private static string[] NamesFor(HB.Script script, string language)

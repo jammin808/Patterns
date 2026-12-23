@@ -44,20 +44,32 @@ public static class LineShaper
         }
     }
 
-    /// <summary>The layout at a font's size, ready to draw. The font is read, never kept: its size and its edging, and for a simple line its typeface.</summary>
+    /// <summary>
+    /// The layout at a font's size, ready to draw, and to be made again as the same glyphs in the same places. The font is read,
+    /// never kept: whoever owns it may size it for another line or let it go while this one is held.
+    /// </summary>
     public static TextLine Build(LineLayout layout, SKFont font)
     {
+        var look = FontLook.Of(font);
         if (layout.Runs.Count == 0)
-            return new TextLine(SKTextBlob.Create(layout.Text, font) ?? Blank(font), font.MeasureText(layout.Text), missing: layout.Missing, failed: layout.Failed);
-
-        using var builder = new SKTextBlobBuilder();
-        float x = 0;
-        foreach (var run in layout.Runs)
         {
-            using var face = new SKFont(run.Face, font.Size, font.ScaleX, font.SkewX)
+            var asked = font.Typeface;
+            return new TextLine(Glyphs(layout.Text, font), font.MeasureText(layout.Text), missing: layout.Missing, failed: layout.Failed)
             {
-                Subpixel = font.Subpixel, Edging = font.Edging, Hinting = font.Hinting, Embolden = font.Embolden, LinearMetrics = font.LinearMetrics,
+                Remake = () =>
+                {
+                    using var again = look.In(asked);
+                    return Glyphs(layout.Text, again);
+                },
             };
+        }
+
+        var placed = new PlacedRun[layout.Runs.Count];
+        float x = 0;
+        for (var r = 0; r < placed.Length; r++)
+        {
+            var run = layout.Runs[r];
+            using var face = look.In(run.Face);
             var ids = new ushort[run.Glyphs.Count];
             for (var i = 0; i < ids.Length; i++) ids[i] = run.Glyphs[i].Id;
             var own = run.AsDrawn ? face.GetGlyphWidths(ids) : null;
@@ -69,12 +81,43 @@ public static class LineShaper
                 places[i] = new SKPoint(x + glyph.XEm * em, glyph.YEm * font.Size);
                 x += own is not null && glyph.AdvanceEm != 0 ? own[i] : glyph.AdvanceEm * em;
             }
-            builder.AddPositionedRun(ids, face, places);
+            placed[r] = new PlacedRun(run.Face, ids, places);
         }
-        return new TextLine(builder.Build() ?? Blank(font), x, shaped: true, layout.Missing, layout.Failed);
+        return new TextLine(Glyphs(placed, look), x, shaped: true, layout.Missing, layout.Failed) { Remake = () => Glyphs(placed, look) };
     }
 
-    private static SKTextBlob Blank(SKFont font) => SKTextBlob.Create(" ", font)!;
+    /// <summary>A text one glyph after another; a blank for one with nothing to draw.</summary>
+    private static SKTextBlob Glyphs(string text, SKFont font) => SKTextBlob.Create(text, font) ?? SKTextBlob.Create(" ", font)!;
+
+    private static SKTextBlob Glyphs(PlacedRun[] runs, FontLook look)
+    {
+        using var builder = new SKTextBlobBuilder();
+        foreach (var run in runs)
+        {
+            using var face = look.In(run.Face);
+            builder.AddPositionedRun(run.Ids, face, run.Places);
+        }
+        return builder.Build()!;                                                                     // a shaped line has a run, and a run a glyph
+    }
+
+    /// <summary>The glyphs of one run and where each stands on the line, at the line's size.</summary>
+    private sealed record PlacedRun(SKTypeface Face, ushort[] Ids, SKPoint[] Places);
+
+    /// <summary>Everything of a font but its typeface, so that a borrowed face draws as the asked one does.</summary>
+    private readonly record struct FontLook(
+        float Size, float ScaleX, float SkewX, SKFontEdging Edging, SKFontHinting Hinting,
+        bool Subpixel, bool Embolden, bool LinearMetrics, bool ForceAutoHinting, bool BaselineSnap, bool EmbeddedBitmaps)
+    {
+        internal static FontLook Of(SKFont font) => new(
+            font.Size, font.ScaleX, font.SkewX, font.Edging, font.Hinting,
+            font.Subpixel, font.Embolden, font.LinearMetrics, font.ForceAutoHinting, font.BaselineSnap, font.EmbeddedBitmaps);
+
+        internal SKFont In(SKTypeface face) => new(face, Size, ScaleX, SkewX)
+        {
+            Edging = Edging, Hinting = Hinting, Subpixel = Subpixel, Embolden = Embolden, LinearMetrics = LinearMetrics,
+            ForceAutoHinting = ForceAutoHinting, BaselineSnap = BaselineSnap, EmbeddedBitmaps = EmbeddedBitmaps,
+        };
+    }
 
     private static LineLayout Shape(string s, SKTypeface asked, FontBook book)
     {

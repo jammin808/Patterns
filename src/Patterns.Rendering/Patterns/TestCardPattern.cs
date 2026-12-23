@@ -506,7 +506,7 @@ public sealed class TestCardPattern : IPatternRenderer
         var subWas = sub.Size;
         sub.Size = Math.Clamp(unit * 0.24f, 7, 80);
         var size = $"{f.W} × {f.H}";
-        var words = o.Label.Length > 0 ? $"{size}  ·  {o.Label}" : size;
+        var words = o.Label.Length > 0 ? $"{size}  ·  {PlainText.Apart(o.Label)}" : size;
         DrawUtil.TextCentered(c, pc, words, f.W / 2f, hair * 4 + font.Size + sub.Size * 1.5f, sub, pc.Text(Ink.Accent));
         font.Size = was;
         sub.Size = subWas;

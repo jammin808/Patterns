@@ -5,13 +5,16 @@ namespace Patterns.Rendering;
 
 /// <summary>
 /// Unicode's bidirectional algorithm (UAX #9) for one line: which way each character reads, and the order the eye meets them
-/// in. Rules P2-P3, W1-W7, N0-N2, I1-I2 and L1-L2 are whole; the explicit embedding, override and isolate codes are read as if
-/// they were not there.
+/// in. Rules P2-P3, W1-W7, N0-N2, I1-I2 and L1-L2 are whole, and so are the isolates (X5a-X6a), which hold one stretch's reading
+/// apart from the line round it; the explicit embedding and override codes are read as if they were not there.
 /// </summary>
 public static class Bidi
 {
-    /// <summary>The Bidi_Class values the rules name; an explicit code counts as <see cref="BN"/>.</summary>
-    private enum Kind : byte { L, R, AL, EN, ES, ET, AN, CS, NSM, BN, B, S, WS, ON }
+    /// <summary>The Bidi_Class values the rules name; an embedding or an override code counts as <see cref="BN"/>.</summary>
+    private enum Kind : byte { L, R, AL, EN, ES, ET, AN, CS, NSM, BN, B, S, WS, ON, LRI, RLI, FSI, PDI }
+
+    /// <summary>UAX #9 BD2: the deepest level an isolate may take; one that would go deeper reads as if its codes were plain signs.</summary>
+    private const int Deepest = 125;
 
     /// <summary>UAX #9 BD16: how deep brackets nest before pairing stops.</summary>
     private const int BracketsDeep = 63;
@@ -24,34 +27,85 @@ public static class Bidi
     {
         var n = cps.Length;
         var was = new Kind[n];
-        var at = new int[n];
-        var m = 0;
-        for (var i = 0; i < n; i++)
-        {
-            was[i] = KindOf(cps[i]);
-            if (was[i] != Kind.BN) at[m++] = i;                                                  // X9: a boundary neutral takes no part
-        }
+        for (var i = 0; i < n; i++) was[i] = KindOf(cps[i]);
         if (para < 0) para = FirstStrong(was);
-        var edge = (para & 1) == 1 ? Kind.R : Kind.L;                                            // the start and the end of the line read as the line does
-        var kinds = new Kind[m];
-        for (var i = 0; i < m; i++) kinds[i] = was[at[i]];
-
-        ResolveWeak(kinds, edge);
-        ResolveBrackets(cps, at.AsSpan(0, m), was, kinds, edge);
-        ResolveNeutral(kinds, edge);
-
         for (var i = 0; i < n; i++) levels[i] = (byte)para;
-        for (var i = 0; i < m; i++) levels[at[i]] = (byte)(para + StepOf(kinds[i], para));       // I1, I2
+        Resolve(cps, was, levels, para);
         for (var i = 1; i < n; i++) if (was[i] == Kind.BN) levels[i] = levels[i - 1];
 
         var trailing = true;                                                                     // L1: spaces at the end, and separators, read as the line does
         for (var i = n - 1; i >= 0; i--)
         {
             if (was[i] is Kind.B or Kind.S) trailing = true;
-            else if (was[i] is not (Kind.WS or Kind.BN)) trailing = false;
+            else if (was[i] is not (Kind.WS or Kind.BN) && !IsIsolateCode(was[i])) trailing = false;
             if (trailing) levels[i] = (byte)para;
         }
         return para;
+    }
+
+    /// <summary>Which way a text reads on its own: 1 when its first letter with a direction is a right-to-left one, else 0.</summary>
+    public static int DirectionOf(string text)
+    {
+        var kinds = new Kind[text.Length];
+        var n = 0;
+        foreach (var rune in text.EnumerateRunes()) kinds[n++] = KindOf(rune.Value);
+        return FirstStrong(kinds.AsSpan(0, n));
+    }
+
+    /// <summary>Whether any character of a text reads right to left, or is a number that does.</summary>
+    public static bool HasRightToLeft(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+            if (rune.Value >= 0x590 && KindOf(rune.Value) is Kind.R or Kind.AL or Kind.AN) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A stretch at one embedding level. What an isolate holds is resolved alone, a level up in its own direction, and the
+    /// stretch round it sees only the two codes, as signs of no direction.
+    /// </summary>
+    private static void Resolve(ReadOnlySpan<int> cps, ReadOnlySpan<Kind> was, Span<byte> levels, int level)
+    {
+        var at = new int[cps.Length];
+        var m = 0;
+        for (var i = 0; i < cps.Length; i++)
+        {
+            if (was[i] == Kind.BN) continue;                                                     // X9: a boundary neutral takes no part
+            at[m++] = i;
+            if (!Isolates(was[i])) continue;
+            var end = i + 1 + EndOfIsolate(was[(i + 1)..]);
+            var held = was[(i + 1)..end];
+            var way = was[i] switch { Kind.LRI => 0, Kind.RLI => 1, _ => FirstStrong(held) };
+            var inner = level + ((level & 1) == way ? 2 : 1);                                    // X5a-X5c: the next level that reads its way
+            if (inner > Deepest) continue;
+            Resolve(cps[(i + 1)..end], held, levels[(i + 1)..end], inner);
+            i = end - 1;
+        }
+        var edge = (level & 1) == 1 ? Kind.R : Kind.L;                                           // the start and the end of the stretch read as it does
+        var kinds = new Kind[m];
+        for (var i = 0; i < m; i++) kinds[i] = IsIsolateCode(was[at[i]]) ? Kind.ON : was[at[i]];
+
+        ResolveWeak(kinds, edge);
+        ResolveBrackets(cps, at.AsSpan(0, m), was, kinds, edge);
+        ResolveNeutral(kinds, edge);
+
+        for (var i = 0; i < m; i++) levels[at[i]] = (byte)(level + StepOf(kinds[i], level));     // I1, I2
+    }
+
+    private static bool Isolates(Kind kind) => kind is Kind.LRI or Kind.RLI or Kind.FSI;
+
+    private static bool IsIsolateCode(Kind kind) => kind is Kind.LRI or Kind.RLI or Kind.FSI or Kind.PDI;
+
+    /// <summary>BD9: where the code stands that closes an isolate opened just before this stretch; the stretch's end when none does.</summary>
+    private static int EndOfIsolate(ReadOnlySpan<Kind> kinds)
+    {
+        var open = 0;
+        for (var i = 0; i < kinds.Length; i++)
+        {
+            if (Isolates(kinds[i])) open++;
+            else if (kinds[i] == Kind.PDI && open-- == 0) return i;
+        }
+        return kinds.Length;
     }
 
     /// <summary>Rule L2: the places from left to right, each naming the item that stands there. The items may be characters or whole runs, each with its level.</summary>
@@ -85,12 +139,13 @@ public static class Bidi
         _ => UnicodeFunctions.Default.GetMirroring(open),
     };
 
-    private static int FirstStrong(ReadOnlySpan<Kind> kinds)                                      // P2, P3
+    private static int FirstStrong(ReadOnlySpan<Kind> kinds)                                      // P2, P3: what an isolate holds says nothing of the line
     {
-        foreach (var kind in kinds)
+        for (var i = 0; i < kinds.Length; i++)
         {
-            if (kind == Kind.L) return 0;
-            if (kind is Kind.R or Kind.AL) return 1;
+            if (kinds[i] == Kind.L) return 0;
+            if (kinds[i] is Kind.R or Kind.AL) return 1;
+            if (Isolates(kinds[i])) i += EndOfIsolate(kinds[(i + 1)..]);
         }
         return 0;
     }
@@ -280,6 +335,14 @@ public static class Bidi
                 return Kind.R;
             case 0x61C:
                 return Kind.AL;
+            case 0x2066:
+                return Kind.LRI;
+            case 0x2067:
+                return Kind.RLI;
+            case 0x2068:
+                return Kind.FSI;
+            case 0x2069:
+                return Kind.PDI;
         }
         var category = CharUnicodeInfo.GetUnicodeCategory(c);
         if (category is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark) return Kind.NSM;

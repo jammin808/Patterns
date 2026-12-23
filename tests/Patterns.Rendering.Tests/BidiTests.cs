@@ -33,12 +33,21 @@ public class BidiTests
         return cases;
     }
 
+    private static string LevelsOf(string text)
+    {
+        var codes = text.EnumerateRunes().Select(r => r.Value).ToArray();
+        var levels = new byte[codes.Length];
+        Bidi.Levels(codes, levels);
+        return string.Concat(levels);
+    }
+
     [Fact]
     public void EveryLineOfUnicodesSampleTakesItsLevelsAndItsOrder()
     {
         var cases = Sample();
         Assert.True(cases.Count > 600, $"{cases.Count} lines");
         Assert.True(cases.Count(c => c.Asked == 0) > 200 && cases.Count(c => c.Asked == 1) > 200 && cases.Exists(c => c.Asked == -1), "the sample reads one way only");
+        Assert.True(cases.Count(c => c.Codes.Any(code => code is >= 0x2066 and <= 0x2069)) > 20, "the sample holds no isolate");
         var wrong = new List<string>();
         foreach (var c in cases)
         {
@@ -72,11 +81,27 @@ public class BidiTests
     [InlineData("محمد ☎ a", "1111111 2")]                                                           // a picture has no direction, and takes the line's
     [InlineData("Anna \U0001F1EC\U0001F1E7", "00000 00")]
     public void ASignOfLettersReadsLeftToRightInARightToLeftLine(string text, string expected)
+        => Assert.Equal(expected.Replace(" ", "", StringComparison.Ordinal), LevelsOf(text));
+
+    /// <summary>A name held apart leaves the line its direction and its figures; an isolate nobody closes ends with the line, and a code that closes nothing is a sign.</summary>
+    [Theory]
+    [InlineData("\u2068محمد 12\u2069 · 34×56", "0 1111122 0 000 00000")]
+    [InlineData("\u2068دוד\u2069 34×56", "0 111 0 0 00000")]
+    [InlineData("34 \u2067ab", "00 0 0 22")]
+    [InlineData("محمد \u2066ab 1\u2069 2", "1111 1 1 2222 1 1 2")]
+    [InlineData("ab\u2069 34×56", "00 0 0 00000")]
+    public void AnIsolateIsReadAlone(string text, string expected)
+        => Assert.Equal(expected.Replace(" ", "", StringComparison.Ordinal), LevelsOf(text));
+
+    /// <summary>Isolates inside isolates past the deepest level the algorithm has are read as signs, and the line still ends.</summary>
+    [Fact]
+    public void IsolatesMayNestWithoutEnd()
     {
-        var codes = text.EnumerateRunes().Select(r => r.Value).ToArray();
+        var codes = Enumerable.Repeat(0x2067, 3000).Append(0x5D0).ToArray();
         var levels = new byte[codes.Length];
-        Bidi.Levels(codes, levels);
-        Assert.Equal(expected.Replace(" ", "", StringComparison.Ordinal), string.Concat(levels));
+        Assert.Equal(0, Bidi.Levels(codes, levels));
+        Assert.All(levels, level => Assert.InRange(level, 0, 126));
+        Assert.Equal(1, levels[^1] & 1);
     }
 
     [Fact]

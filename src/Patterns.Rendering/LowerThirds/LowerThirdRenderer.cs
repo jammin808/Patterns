@@ -116,10 +116,13 @@ public sealed class LowerThirdElementCache : IDisposable
     public readonly SKPaint Box = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
     public readonly SKPaint Layer = new();
 
-    public SKPaint ShadowPaint(float blurPx) => _shadow.For(blurPx * 0.5f);
+    public SKPaint ShadowPaint(float blurPx) => _shadow.For(ShadowSigma(blurPx));
     public SKPaint GlowPaint(float glowPx) => _glow.For(glowPx * 0.5f);
-    public SKPaint TextGlowPaint(float glowPx) => _textGlow.For(glowPx * 0.4f);
+    public SKPaint TextGlowPaint(float glowPx) => _textGlow.For(TextGlowSigma(glowPx));
     public SKPaint HaloPaint(float sigma) => _halo.For(sigma);
+
+    public static float ShadowSigma(float blurPx) => blurPx * 0.5f;
+    public static float TextGlowSigma(float glowPx) => glowPx * 0.4f;
 
     /// <summary>The words in capitals, worked out once for the string the element holds and handed back every frame after.</summary>
     public string Upper(string text)
@@ -490,7 +493,7 @@ public static class LowerThirdRenderer
             {
                 var shadow = cache.ShadowPaint((float)e.ShadowPx);
                 shadow.Color = ColorOf(in f, e.ShadowColor, new SKColor(0, 0, 0, 0xA0));
-                pc.DrawLine(c, line, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, shadow);
+                pc.DrawLine(c, line, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, shadow, LowerThirdElementCache.ShadowSigma((float)e.ShadowPx));
             }
             if (e.GlowPx > 0)
             {
@@ -498,7 +501,7 @@ public static class LowerThirdRenderer
                 var gc = ColorOf(in f, e.GlowColor, f.Palette.Accent);
                 var boost = Math.Clamp(0.9f + 0.7f * surge.Glow, 0f, 1.6f);
                 glow.Color = gc.WithAlpha((byte)Math.Clamp(gc.Alpha * boost, 0, 255));
-                pc.DrawLine(c, line, x, baseline, align, glow);
+                pc.DrawLine(c, line, x, baseline, align, glow, LowerThirdElementCache.TextGlowSigma((float)e.GlowPx));
             }
         }
         pc.DrawLine(c, line, x, baseline, align, pc.Text(color));

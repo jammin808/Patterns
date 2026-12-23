@@ -42,7 +42,8 @@ public static class RenderTestHarness
         SKPointI origin = default,
         string? screenId = null,
         long frame = 0,
-        SinkKind sinkKind = SinkKind.Output)
+        SinkKind sinkKind = SinkKind.Output,
+        string sinkLabel = "test")
     {
         var engine = new PatternEngine();
         using var sink = new SinkState();
@@ -59,7 +60,7 @@ public static class RenderTestHarness
             Frame = frame,
             Sink = sinkKind,
             SinkIndex = 1,
-            SinkLabel = "test",
+            SinkLabel = sinkLabel,
             ScreenId = screenId,
         };
         engine.Render(surface.Canvas, snap, in ctx, sink);

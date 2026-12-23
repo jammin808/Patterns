@@ -8,8 +8,11 @@ namespace Patterns.Rendering;
 /// Per-sink paint/font pool. The render hot path mutates these cached objects instead of
 /// allocating — a sink renders on exactly one thread, so this is safe by construction.
 /// </summary>
-public sealed class PaintCache : IDisposable
+/// <param name="book">Which font draws what: the process's own, or a test's.</param>
+public sealed class PaintCache(FontBook? book = null) : IDisposable
 {
+    private readonly FontBook _book = book ?? FontBook.Shared;
+
     private readonly SKPaint _fill = new() { IsAntialias = false, Style = SKPaintStyle.Fill };
     private readonly SKPaint _stroke = new() { IsAntialias = false, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
     private readonly SKPaint _fillAA = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
@@ -34,15 +37,18 @@ public sealed class PaintCache : IDisposable
     /// <summary>How many long texts each of their two tables holds.</summary>
     public const int LongLinesKept = 4;
 
+    /// <summary>How many wrapped texts each of their two tables holds: a board shows one at a time.</summary>
+    public const int WrapsKept = 4;
+
     /// <summary>How many system fonts each of the two tables holds: a name typed letter by letter asks for one at every letter.</summary>
     public const int FamiliesKept = 16;
 
-    private readonly TwoTables<(string Family, bool Bold), SKFont> _familyFonts = new(FamiliesKept);
+    private readonly TwoTables<(string Family, bool Bold), FamilyFont> _familyFonts = new(FamiliesKept);
 
     /// <summary>
     /// Font for a system family name (overlay text); empty/unknown falls back to the built-in
     /// Inter so text never disappears. Cached per sink. A font let go is disposed; its typeface is
-    /// not, because the font manager hands the same one to everybody who asks.
+    /// not, because the font book hands the same one to everybody who asks.
     /// </summary>
     public SKFont FontFor(string? family, bool bold)
     {
@@ -51,19 +57,17 @@ public sealed class PaintCache : IDisposable
             return bold ? FontBold : FontRegular;
         }
         var key = (family, bold);
-        if (_familyFonts.Find(key) is { } cached) return cached;
+        return (_familyFonts.Find(key) ?? _familyFonts.Keep(key, new FamilyFont(_book.Family(family, bold)))).Font;
+    }
 
-        SKTypeface? tf = null;
-        try
-        {
-            tf = SKFontManager.Default.MatchFamily(family, bold ? SKFontStyle.Bold : SKFontStyle.Normal);
-        }
-        catch
-        {
-            // Fall through to the embedded face.
-        }
-        tf ??= bold ? Typefaces.SemiBold : Typefaces.Regular;
-        return _familyFonts.Keep(key, new SKFont(tf, 16) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias });
+    /// <summary>A family's font with its typeface in hand: what is worked out once for a typeface is found by the object, and a font alone does not keep that alive.</summary>
+    private sealed class FamilyFont(SKTypeface face) : IDisposable
+    {
+        public SKTypeface Face { get; } = face;
+
+        public SKFont Font { get; } = new(face, 16) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+
+        public void Dispose() => Font.Dispose();
     }
 
     /// <summary>The system fonts held (tests read it).</summary>
@@ -124,40 +128,83 @@ public sealed class PaintCache : IDisposable
     private readonly TwoTables<(string[] Letters, SKFont Font, float Size, float Spacing), TextLine> _spaced = new(LinesKept);
 
     /// <summary>
-    /// A text at a font's size as one line: its glyphs and its width, worked out once and drawn every
-    /// frame after with nothing allocated while the frame has no more than <see cref="LinesKept"/>
-    /// different lines (<see cref="LongLinesKept"/> long ones). Bounded — a text that changes every
-    /// second cycles the tables — and a line in hand outlives as many new ones of its own kind. An
-    /// empty text is a line of no width that draws nothing.
+    /// A text at a font's size as one line, laid out in whatever script it is written: its glyphs and
+    /// its width, worked out once and drawn every frame after with nothing allocated while the frame
+    /// has no more than <see cref="LinesKept"/> different lines (<see cref="LongLinesKept"/> long
+    /// ones). Bounded — a text that changes every second cycles the tables — and a line in hand
+    /// outlives as many new ones of its own kind. An empty text is a line of no width that draws
+    /// nothing.
     /// </summary>
     public TextLine Line(string text, SKFont font)
     {
         var table = text.Length > LongText ? _longLines : _lines;
         var key = (text, font, font.Size);
-        return table.Find(key) ?? table.Keep(key, Lay(text, font));
-    }
-
-    private static TextLine Lay(string text, SKFont font)
-    {
-        var size = font.Size;
-        return new TextLine(Glyphs(text, font, size), text.Length == 0 ? 0 : font.MeasureText(text)) { Remake = () => Glyphs(text, font, size) };
-    }
-
-    /// <summary>The glyphs at this size, whatever size the shared font has been left at.</summary>
-    private static SKTextBlob Glyphs(string text, SKFont font, float size)
-    {
-        var was = font.Size;
-        font.Size = size;
-        var blob = SKTextBlob.Create(text, font) ?? SKTextBlob.Create(" ", font)!;
-        font.Size = was;
-        return blob;
+        return table.Find(key) ?? table.Keep(key, LineShaper.Build(LineShaper.Lay(text, FaceOf(font), _book), font));
     }
 
     /// <summary>
+    /// How wide <see cref="Line"/> would be. A plain text is measured and not kept: a wrap or a cut
+    /// asks after many texts and draws few of them, and none of the others may push a drawn one out.
+    /// </summary>
+    public float WidthOf(string text, SKFont font) => DrawsPlainly(text, font) ? font.MeasureText(text) : Line(text, font).Width;
+
+    private readonly TwoTables<(string Text, SKFont Font, float Size, float Width, int Most), IReadOnlyList<string>> _wraps = new(WrapsKept);
+
+    /// <summary>
+    /// A text's lines of at most a width at the font's size, broken at spaces (a word longer than a line stands alone), and no
+    /// more of them than asked for. Worked out once and kept: every break tried in a script that is shaped is a line laid out,
+    /// and a long text that stands still would lay all of them out again for every frame. Each line reads the way its paragraph
+    /// does, whatever word it starts with.
+    /// </summary>
+    public IReadOnlyList<string> Wrap(string text, SKFont font, float maxWidth, int most = int.MaxValue)
+    {
+        var key = (text, font, font.Size, maxWidth, most);
+        return _wraps.Find(key) ?? _wraps.Keep(key, Break(text, font, maxWidth, most));
+    }
+
+    private List<string> Break(string text, SKFont font, float maxWidth, int most)
+    {
+        var lines = new List<string>();
+        foreach (var paragraph in text.Split('\n'))
+        {
+            var plain = DrawsPlainly(paragraph, font);
+            var direction = plain ? 0 : Bidi.DirectionOf(paragraph);
+            string Read(string line) => plain ? line : PlainText.ReadingAs(line, direction);
+            var line = "";
+            foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var candidate = line.Length == 0 ? word : line + " " + word;
+                if (line.Length == 0 || WidthOf(Read(candidate), font) <= maxWidth)
+                {
+                    line = candidate;
+                    continue;
+                }
+                lines.Add(Read(line));
+                if (lines.Count >= most) return lines;
+                line = word;
+            }
+            if (line.Length > 0) lines.Add(Read(line));
+            if (lines.Count >= most) return lines;
+        }
+        return lines;
+    }
+
+    /// <summary>Whether a text draws right one glyph after another in this font, as the canvas's own string draw puts it.</summary>
+    public static bool DrawsPlainly(string text, SKFont font) => FaceTables.Of(FaceOf(font)).IsSimple(text);
+
+    private static SKTypeface FaceOf(SKFont font) => font.Typeface ?? SKTypeface.Default;
+
+    /// <summary>White, because a recorded picture folds the alpha of a black layer into the draw inside it, and a shaped line's joins would show again.</summary>
+    private readonly SKPaint _layer = new();
+
+    /// <summary>
     /// Draws a line with its left edge, its middle or its right edge at <paramref name="x"/>. The
-    /// picture is the one the canvas's own string draw gives, whatever scale and turn the line was
-    /// drawn under before. <paramref name="blurSigma"/> is the paint's blur, the room a layer round the
-    /// line has to leave; a line drawn straight to the canvas needs none and does not read it.
+    /// picture of a simple text is the one the canvas's own string draw gives, whatever scale and turn
+    /// the line was drawn under before. The glyphs of a shaped line overlap where they join, and a
+    /// translucent paint would show every join twice as strong: they are drawn opaque into one layer
+    /// and the layer takes the paint's alpha. <paramref name="blurSigma"/> is the paint's blur, the
+    /// room that layer has to leave round the line; a line drawn straight to the canvas needs none and
+    /// does not read it.
     /// </summary>
     public void DrawLine(SKCanvas c, TextLine line, float x, float baseline, SKTextAlign align, SKPaint paint, float blurSigma = 0)
     {
@@ -167,7 +214,21 @@ public sealed class PaintCache : IDisposable
             SKTextAlign.Right => x - line.Width,
             _ => x,
         };
+        var colour = paint.Color;
+        var layered = line.Shaped && colour.Alpha < byte.MaxValue;
+        if (layered)
+        {
+            var room = line.BlobUnder(c.TotalMatrix).Bounds;
+            room.Offset(left, baseline);
+            room.Inflate(3 * blurSigma + 1, 3 * blurSigma + 1);
+            _layer.Color = SKColors.White.WithAlpha(colour.Alpha);
+            c.SaveLayer(room, _layer);
+            paint.Color = colour.WithAlpha(byte.MaxValue);
+        }
         c.DrawText(line.BlobUnder(c.TotalMatrix), left, baseline, paint);
+        if (!layered) return;
+        paint.Color = colour;
+        c.Restore();
     }
 
     /// <summary>The glyphs of <see cref="Line"/>, for a caller that places them itself.</summary>
@@ -227,12 +288,14 @@ public sealed class PaintCache : IDisposable
         _fillAA.Dispose();
         _strokeAA.Dispose();
         _text.Dispose();
+        _layer.Dispose();
         FontRegular.Dispose();
         FontBold.Dispose();
         _familyFonts.Dispose();
         ScratchPath.Dispose();
         _lines.Dispose();
         _longLines.Dispose();
+        _wraps.Dispose();
         _spaced.Dispose();
         _roundRect?.Dispose();
         _roundRect = null;
@@ -246,7 +309,7 @@ public sealed class PaintCache : IDisposable
     /// </summary>
     private sealed class TwoTables<TKey, TValue>(int size) : IDisposable
         where TKey : notnull
-        where TValue : class, IDisposable
+        where TValue : class
     {
         private Dictionary<TKey, TValue> _young = new();
         private Dictionary<TKey, TValue> _old = new();
@@ -272,7 +335,7 @@ public sealed class PaintCache : IDisposable
 
         private static void Forget(Dictionary<TKey, TValue> table)
         {
-            foreach (var value in table.Values) value.Dispose();
+            foreach (var value in table.Values) (value as IDisposable)?.Dispose();
             table.Clear();
         }
 
