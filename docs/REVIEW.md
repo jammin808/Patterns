@@ -5514,3 +5514,38 @@ is of use only where it can be mended and only while it is true: hence whose wor
 - **CI:** run 352 on the tree of 103.9 is red by five tests older than 103.8, on Ubuntu and on Windows. What it found is in PLAN §121.6; the mends are
   103.11 and 103.12. Run 353 on the tree of 103.14 is green on Windows and red on Ubuntu by one App test, mended in 103.15.
 - Walk: unwalked — names on an output, and which font answers for Chinese on the show laptop (`docs/QUALIFICATION.md` §30); a real MIDI surface switched, pulled and closed (§31); a planned stop with a standby on two machines (`docs/DRILL.md` 24).
+
+## Round 104 review — lower thirds out as files, and OGraf proved: a title that is the same picture wherever and whenever it is drawn
+
+### What was found, and fixed
+
+- **A title could not be drawn apart from the show (104.1, high for the round).** Six things of the running show reached the renderer, the sound a fractal listens to being the one the
+  design had missed. A field of particles gave up past 512 steps, so a late frame asked for first was another picture.
+- **A brand's logo from another machine drew discs in a field of logos (104.1, low; on the air).** Mended where the logo's own element already looked.
+- **A photograph cut short passed the check (104.3, medium, in the unit's first form).** Its header was good. Every picture is opened whole while the plan is made.
+- **`compare` ended in a fault on a box that touches the picture's edge from outside (104.8, low, in the unit's first form).** A box with no width was taken for one inside.
+- **The end of a large export held the desk's thread (104.7, medium, in the unit's first form; an independent review).** The result had a row for everybody, made in one turn: 0.7 to 0.8 s for 1,000 people here.
+  The list now makes the rows in view.
+- **A photograph replaced after START was in the later people's files (104.3 and 104.6, low, in their first form; the same review).** The export ended Done and said nothing. It now ends by the element's name.
+- **The proof's test held letters to one machine's widths (104.8, medium, in the unit's first form; the same review).** It would have failed on Windows, where a letter's width is not made a whole number of pixels.
+  It now allows for the rounding, and is run on this bench as such a machine reads the letters too.
+- **A shadow in the default colour is never drawn (104.8, low; older than the round).** Found by drawing the design a second time by its numbers. Not mended: it would change the air (L170).
+
+### The round's lesson
+
+What a picture depends on is found by drawing it twice: once later, once in another order, once by another hand. The renderer's readers of the show, the late particles and the shadow each
+showed in a comparison and in no reading of the code.
+
+### The review's items, answered
+
+- **The ecosystem plan's E7:** the tool, the desk's button on the same library, and the proof for OGraf. Fringes: over black, white and a blue each preset's file is within three levels of the title drawn there.
+- **Its count of 400 files** for two people, two sizes and 100 frames: held by a test.
+- **Does OGraf show the same title?** To a pixel, for the one design tried: outside the letters within one level of 255, the letters' boxes within a pixel, the same first and last frame. Not picture for picture (PLAN §122.6).
+- **What does an export cost a running show?** Not answered: the rig's row (`docs/QUALIFICATION.md` §32).
+
+### The ledger, and the suites
+
+- **Added:** L162 to L173. **Closed:** none. L137, L139, L144, L150, L157 and L158 were read again and stand: the round touches none of their causes. Open: one hundred and seventeen; closed: fifty-six.
+- On the finished tree: Core 2,310, Rendering 1,051, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,176 by twelfths: 4,656, all green, 309 more than round 103's. The module 3.25.0, 52 tests, green.
+- Walk: unwalked — an export beside a running show, held while the stack is armed, over a set Explorer holds open, and one file against the wall (`docs/QUALIFICATION.md` §32). The round has no verb an output can
+  show; its row is the journal's, read beside the folder.

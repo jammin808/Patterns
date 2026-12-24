@@ -10,6 +10,23 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 104 — 2026-12-24 — lower thirds out as files: transparent pictures of a title for each person, from the desk's page or a command line, and an OGraf graphic measured beside them
+
+`round-104` · PLAN §122 · REVIEW round 104 · 4,656 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's E7 and the owner's yes of 2026-12-22, measurements on this bench, the OGraf specification read at its home, no rig report · Walk: `unwalked` (an export beside a running show: QUALIFICATION §32)
+
+- **EXPORT FILES on the Lower thirds page (104.7).** The selected design as transparent PNG files, a sequence or a still, for everybody in the library or one person, at up to eight sizes. The panel says how
+  many files, about how long and what stands against it before START. A right-click on a design or a person, *Export as files*, opens the same panel.
+- **A file is what the outputs draw (104.1, 104.3).** Over black each preset's file is the output's picture, value for value. Moving parts start with the title in a file and follow the show's clock on a wall,
+  and light that adds is right over black alone: the panel says so.
+- **A set is whole or not there (104.4).** It takes its folder's place in one step when the last file is written. A folder with anything in it that no export wrote is never replaced. People are numbers in
+  every path; `people.csv` in the set says who is who.
+- **Refused before the start, by name (104.2):** a live clock or date, a clip, a picture that does not open, a name no font here draws or that runs past the edge.
+- **Never into a live show (104.6).** No export starts while the stack is armed and the outputs are live, and one under way waits between two pictures until DISARM or OUTPUTS OFF. One row in the journal says how it ended,
+  with no name and no path in it.
+- **The same from a command line (104.5):** `tools/Patterns.LowerThirds`, with no desk and no display. It is in the tree for whoever builds, and in no publish.
+- **OGraf measured (104.8).** The *Clean* title as an OGraf graphic, stepped in a browser, is the exported file to within one level of 255 outside the letters, and the letters' boxes to a pixel. The pictures are not equal, and one design was tried.
+- **Not reached, said:** the show laptop, and what an export costs a running show. The wire, the deck, STATE, the Eye and the assistant have no part in it (PLAN §122.7 says why).
+
 ## Round 103 — 2026-12-23 — every name draws, or the desk says so: Arabic, Hebrew, Hindi, Thai and Chinese on the air as they are read, and before doors each person whose name needs a look
 
 `round-103` · PLAN §121 · REVIEW round 103 · 4,347 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's trial and bench measurements, the owner's approved list of 2026-12-22, the online runs of `834014f` (red, on Linux and Windows) and `ec74fba` (red on Linux by one test, green on Windows), no rig report · Walk: `unwalked` (the names on an output: QUALIFICATION §30; a MIDI surface: §31; a planned stop with a standby: DRILL 24)
