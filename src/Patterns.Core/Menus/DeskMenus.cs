@@ -721,7 +721,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                     Because = design.IsDefault ? "It is the default." : "",
                 },
             }) { Note = "Edits the show file." },
-            new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the designer", "Lower thirds", design.Id) }),
+            new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the designer", "Lower thirds", design.Id), Export("lt.export", design.Id, d) }),
             new MenuGroup("ASK", MenuTone.Ask, new[]
             {
                 Ask("ask.lt", "Ask the assistant about this lower third", $"The lower third '{design.Name}' {(design.OnAir ? "is on air" : design.InPreview ? "is in the preview" : "is ready")}{(design.IsDefault ? " and is the show's default" : "")}. What would you check about it before it goes on, and who should it name?", d),
@@ -766,7 +766,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                     Because = defaultDesign is null ? "No lower-third designs yet — make one on the Lower thirds page." : "",
                 },
             }) { Note = LiveNote },
-            new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the library", "Lower thirds", p.Id) }),
+            new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the library", "Lower thirds", p.Id), Export("person.export", p.Id, d) }),
             new MenuGroup("ASK", MenuTone.Ask, new[]
             {
                 Ask("ask.person", "Ask the assistant about this name", $"The lower-thirds library has '{p.Name}'{(p.Summary.Length > 0 ? $" — {p.Summary}" : "")}. Which cues should name them, and what would you check on the card?", d),
@@ -1764,6 +1764,17 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
 
     private static MenuEntry Go(string id, string text, string page, string item = "")
         => new(id, text, MenuScope.Go, MenuTone.Go) { Route = new MenuRoute(page, item) };
+
+    /// <summary>The Lower thirds page's route item that opens its export on a design or a person (their id after this prefix).</summary>
+    public const string ExportRoute = "export:";
+
+    /// <summary>The way to the page's export. It starts none and has no line: files are written by the hand at the desk, never by a remote one.</summary>
+    private static MenuEntry Export(string id, string item, DeskFacts d)
+        => Go(id, "Export as files", "Lower thirds", ExportRoute + item) with
+        {
+            Detail = "Opens the page's export. Nothing changes on air or in the show.",
+            Because = d.IsNode ? "Files are the desk's to export." : "",
+        };
 
     private static MenuEntry Ask(string id, string text, string question, DeskFacts d)
         => new(id, text, MenuScope.Ask, MenuTone.Ask)

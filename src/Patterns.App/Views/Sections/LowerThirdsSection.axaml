@@ -99,7 +99,89 @@
       <Button Classes="mini" Content="Append" Margin="0,0,6,6" Command="{Binding ImportPeopleAppendCommand}" ToolTip.Tip="Add a list to the library; a name already there is updated, never doubled" />
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
+      <Button Classes="chip" Name="ExportFilesButton" Content="EXPORT FILES" Margin="0,0,6,6" Command="{Binding ExportFiles.ToggleCommand}" IsVisible="{Binding ExportFiles.IsOffered}"
+              ToolTip.Tip="The selected design as transparent PNG files, for everybody or one person, for another machine to play. Nothing changes on air or in the show" />
     </WrapPanel>
+    <Border Name="ExportPanel" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
+            DataContext="{Binding ExportFiles}" x:DataType="vm:LowerThirdExportPanel" IsVisible="{Binding IsOpen}" c:Reveal.Times="{Binding Opened}">
+      <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="*,8,Auto">
+          <TextBlock Name="ExportTitle" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="mini" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Puts the export away; one under way goes on" AutomationProperties.Name="Close the export" />
+        </Grid>
+        <TextBlock Classes="hint" TextWrapping="Wrap"
+                   Text="Exports the design as this page shows it, the preview's and not the air's, as it is when you press START. In a file, moving parts (particles, a chaser, a fractal) start with the title." />
+        <StackPanel Spacing="4" IsVisible="{Binding IsAsking}">
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Classes="label" Text="Who" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" Name="ExportWho" HorizontalAlignment="Stretch" ItemsSource="{Binding Who}" SelectedItem="{Binding PickedWho, Mode=TwoWay}" AutomationProperties.Name="Who to export" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Classes="label" Text="Sizes" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Name="ExportSizes" Text="{Binding SizesText, Mode=TwoWay}" Watermark="1920x1080, 3072x3072" ToolTip.Tip="Width x height in pixels, commas between two. The design keeps its shape and is fitted to each" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Classes="label" Text="What" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" Name="ExportShape" HorizontalAlignment="Stretch" ItemsSource="{Binding Shapes}" SelectedIndex="{Binding Shape, Mode=TwoWay}" AutomationProperties.Name="A sequence or a still" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Classes="label" Text="Frames a second" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" Name="ExportRate" HorizontalAlignment="Stretch" ItemsSource="{Binding Rates}" SelectedItem="{Binding Rate, Mode=TwoWay}" AutomationProperties.Name="Frames a second" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*" IsVisible="{Binding AsksHold}">
+            <TextBlock Classes="label" Text="Hold, seconds" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Name="ExportHold" Text="{Binding HoldText, Mode=TwoWay}" ToolTip.Tip="This design stays until hidden and a file has an end: how long the title stands between its way in and its way out" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*">
+            <TextBlock Classes="label" Text="Set's name" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Name="ExportName" Text="{Binding NameText, Mode=TwoWay}" Watermark="Empty = the design's" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*,8,Auto">
+            <TextBlock Classes="label" Text="Folder" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Name="ExportFolder" Text="{Binding FolderText, Mode=TwoWay}" ToolTip.Tip="The set gets a folder of its own in here; an older set of the same name is replaced when the new one is whole" />
+            <Button Grid.Column="3" Classes="mini" Content="Browse…" Command="{Binding BrowseCommand}" />
+          </Grid>
+          <TextBlock Name="ExportCounts" Text="{Binding Counts}" FontSize="13" TextWrapping="Wrap" />
+          <TextBlock Name="ExportNeeds" Classes="hint" Text="{Binding Needs}" TextWrapping="Wrap" IsVisible="{Binding Needs, Converter={StaticResource NotEmpty}}" />
+          <ItemsControl Name="ExportFindings" ItemsSource="{Binding Findings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="chip go" Name="ExportStart" Content="START" Command="{Binding StartCommand}" HorizontalAlignment="Left" ToolTip.Tip="Draws and writes the files on this machine, at the lowest priority; it waits while the show is live" />
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding IsRunning}">
+          <TextBlock Name="ExportProgress" Text="{Binding ProgressWords}" FontSize="13" TextWrapping="Wrap" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4" MinWidth="0" MinHeight="0" AutomationProperties.Name="{Binding ProgressWords}" />
+          <Button Classes="chip" Name="ExportCancel" Content="CANCEL" Command="{Binding CancelCommand}" HorizontalAlignment="Left" ToolTip.Tip="Stops after the picture under way; nothing of this export is kept, and an older set stands" />
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding ResultWords, Converter={StaticResource NotEmpty}}">
+          <TextBlock Name="ExportResultWords" Text="{Binding ResultWords}" FontSize="13" TextWrapping="Wrap" />
+          <Button Classes="mini" Content="OPEN FOLDER" Command="{Binding OpenFolderCommand}" IsVisible="{Binding HasFolder}" HorizontalAlignment="Left" />
+          <ScrollViewer MaxHeight="150" Focusable="True" AutomationProperties.Name="Who is in which folder" IsVisible="{Binding People.Count, Converter={StaticResource Positive}}">
+            <!-- the rows in view and no more: a set may have thousands of people, and the desk's thread makes the rows -->
+            <ItemsControl Name="ExportPeople" ItemsSource="{Binding People}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExportedPerson">
+                  <Grid ColumnDefinitions="*,8,Auto" Margin="0,0,0,2">
+                    <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="mini" Content="OPEN" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ExportFiles.OpenPersonCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <Border Name="ImportedNames" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
             IsVisible="{Binding ImportedNames.Count, Converter={StaticResource Positive}}">
       <StackPanel Spacing="2">

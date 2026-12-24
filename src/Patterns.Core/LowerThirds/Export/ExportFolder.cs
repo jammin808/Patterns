@@ -1,0 +1,415 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Patterns.Core.LowerThirds.Export;
+
+/// <summary>How an export ended.</summary>
+public enum ExportOutcome
+{
+    /// <summary>The set is in its place, whole.</summary>
+    Done,
+    /// <summary>The set is whole, and under another name: the one before it could not be moved out of its place.</summary>
+    Kept,
+    /// <summary>It stopped on the way. Whatever set was there is there still.</summary>
+    Failed,
+    /// <summary>A rule refused it before anything was written.</summary>
+    Refused,
+    /// <summary>It was told to stop.</summary>
+    Cancelled,
+}
+
+/// <summary>
+/// How an export ended and where. <paramref name="Folder"/> is where the finished set is, "" when there is none.
+/// <paramref name="Words"/> are the operator's and may name a person or a path; <paramref name="Why"/> says what stopped a
+/// failed one and names neither.
+/// </summary>
+public sealed record ExportResult(ExportOutcome Outcome, string Folder, string Words, long Files = 0, long Bytes = 0, string Why = "");
+
+/// <summary>
+/// The folder a set goes into: whole or not at all, never half. Everything is written to a folder of its own beside the
+/// final one and takes its place by a rename once the marker, which lists every file and its size, is on the disk. A folder
+/// that is there is replaced only when all of it is ours, and a set stands aside, never away, until the new one is in its
+/// place. What a crash leaves is put right by the next export of that name, under the same lock.
+/// </summary>
+public sealed class ExportFolder : IExportFiles, IDisposable
+{
+    /// <summary>The free room is read before every this many pictures.</summary>
+    public const int RoomEvery = 50;
+
+    /// <summary>What Windows and macOS put into a folder somebody looked at. No part of a set, and no reason to keep one.</summary>
+    private static readonly string[] Shells = { "Thumbs.db", "desktop.ini", ".DS_Store" };
+
+    /// <summary>What a folder is, seen from an export that wants its name.</summary>
+    private enum Standing
+    {
+        Absent,
+        /// <summary>Nothing in it that counts.</summary>
+        Empty,
+        /// <summary>Exactly what its marker lists.</summary>
+        Whole,
+        /// <summary>Ours with files gone: a removal that did not end.</summary>
+        Short,
+        /// <summary>Not ours, or no longer only ours.</summary>
+        Foreign,
+    }
+
+    private readonly ExportPlan _plan;
+    private readonly ExportDisk _disk;
+    private readonly string _part;
+    private readonly List<KeyValuePair<string, long>> _written = new();
+    private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
+    private readonly List<string> _left = new();
+    private readonly List<string> _kept = new();
+    private IDisposable? _lock;
+    private long _bytes;
+    private bool _open;
+
+    private ExportFolder(ExportPlan plan, ExportDisk disk)
+    {
+        _plan = plan;
+        _disk = disk;
+        _part = Beside("part");
+    }
+
+    /// <summary>
+    /// Makes the set of a plan: <paramref name="draw"/> writes its pictures, and everything else about the folder is done
+    /// here. Never throws for what a disk or a drawing can do; the words say what is there afterwards.
+    /// </summary>
+    public static ExportResult Make(ExportPlan plan, Action<IExportFiles> draw, ExportDisk? disk = null)
+    {
+        if (!plan.Ready) return new ExportResult(ExportOutcome.Refused, "", plan.Refusals[0].Words);
+        using var folder = new ExportFolder(plan, disk ?? ExportDisk.Real);
+        try
+        {
+            if (folder.Refusal() is { } refusal) return new ExportResult(ExportOutcome.Refused, "", refusal);
+            folder.Start();
+            draw(folder);
+            return folder.Finish();
+        }
+        catch (OperationCanceledException)
+        {
+            return folder.Stopped(ExportOutcome.Cancelled, "stopped");
+        }
+        catch (ExportDrawException ex)
+        {
+            return folder.Stopped(ExportOutcome.Failed, ex.Message, "a title did not draw whole");
+        }
+        catch (IOException ex)
+        {
+            var full = ExportDisk.IsFull(ex);
+            return folder.Stopped(ExportOutcome.Failed, full ? "the disk is full" : ex.Message, full ? "the disk is full" : "the disk did not take a file");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return folder.Stopped(ExportOutcome.Failed, ex.Message, "the folder may not be written to");
+        }
+    }
+
+    // ---- before ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Why the set of a plan would be refused its place as things stand, or null: what <see cref="Make"/> finds before it
+    /// writes, found by looking alone. Nothing is made, moved or locked, so an export under way there is not seen. The room on
+    /// the disk is the plan's to say.
+    /// </summary>
+    public static string? Against(ExportPlan plan)
+    {
+        if (plan.Folder.Length == 0) return null;                  // the plan is refused for having none
+        try
+        {
+            for (var at = plan.Folder; at is not null && !Directory.Exists(at); at = Path.GetDirectoryName(at))
+            {
+                if (File.Exists(at)) return $"'{Path.GetFileName(at)}' is a file, and no folder can be made in it";
+            }
+            return NotTheLock(plan) ?? NoPlace(plan);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Takes the lock, puts right what a crash left, and says why the set cannot be made here; null when it can.</summary>
+    private string? Refusal()
+    {
+        _disk.MakeFolder(_plan.Folder);
+        if (NotTheLock(_plan) is { } other) return other;
+        _lock = _disk.Lock(LockOf(_plan));
+        if (_lock is null) return $"another export is writing '{_plan.SetName}'";
+        PutRight();
+        if (_plan.Estimate is { } estimate && _disk.FreeBytes(_plan.Folder) is { } free && free < ExportLimits.Room(estimate.Bytes)) return ExportPlan.NoRoom(estimate.Bytes, free);
+        return NoPlace(_plan);
+    }
+
+    private static string LockOf(ExportPlan plan) => Path.Combine(plan.Folder, plan.SetName + ".lock");
+
+    private static string? NotTheLock(ExportPlan plan)
+    {
+        var file = new FileInfo(LockOf(plan));
+        return Directory.Exists(file.FullName) || (file.Exists && (file.Length > 0 || ExportDisk.IsLink(file)))
+            ? $"'{file.Name}' is there and is not the export's own: move it, or give the set another name"
+            : null;
+    }
+
+    private static string? NoPlace(ExportPlan plan) => Look(plan.SetFolder, out var first) is Standing.Foreign or Standing.Short ? NotOurs(plan, first) : null;
+
+    private static string NotOurs(ExportPlan plan, string first) => $"the folder '{plan.SetName}' is not only an export's own: {first}. Nothing in it is touched: give the set another name, or move that folder";
+
+    /// <summary>
+    /// What an export of this name that died left beside the set: the set it had moved aside goes back when nothing is in
+    /// its place, and is removed when a whole one is; a half-written one is removed. Only names that are exactly ours are
+    /// looked at, and <see cref="Remove"/> takes away no folder with anything in it that no export writes.
+    /// </summary>
+    private void PutRight()
+    {
+        foreach (var old in Leftovers("old"))
+        {
+            var aside = Look(old, out _);
+            var place = Look(_plan.SetFolder, out _);
+            if (place == Standing.Absent && aside == Standing.Whole) Try(() => _disk.Rename(old, _plan.SetFolder), old);
+            else if (aside == Standing.Empty || (place == Standing.Whole && aside is Standing.Whole or Standing.Short)) Remove(old);
+        }
+        foreach (var part in Leftovers("part"))
+        {
+            if (File.Exists(Path.Combine(part, ExportMarker.Begin)) || Look(part, out _) is Standing.Empty or Standing.Whole or Standing.Short) Remove(part);
+        }
+    }
+
+    /// <summary>The folders beside the set named ".set.part-" or ".set.old-" and eight hex digits, and none else.</summary>
+    private List<string> Leftovers(string what)
+    {
+        var head = $".{_plan.SetName}.{what}-";
+        var found = new List<string>();
+        foreach (var dir in new DirectoryInfo(_plan.Folder).EnumerateDirectories())
+        {
+            var tail = dir.Name.StartsWith(head, StringComparison.Ordinal) ? dir.Name[head.Length..] : "";
+            if (tail.Length == 8 && tail.All(char.IsAsciiHexDigitLower) && !ExportDisk.IsLink(dir)) found.Add(dir.FullName);
+        }
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
+    /// <summary>What a folder is; <paramref name="first"/> says the first thing in it that is not as a set of ours has it.</summary>
+    private static Standing Look(string folder, out string first)
+    {
+        first = "";
+        var dir = new DirectoryInfo(folder);
+        if (File.Exists(folder))
+        {
+            first = "it is a file";
+            return Standing.Foreign;
+        }
+        if (ExportDisk.IsLink(dir))
+        {
+            first = "it is a link to another place";
+            return Standing.Foreign;
+        }
+        if (!dir.Exists) return Standing.Absent;
+        var found = ExportDisk.Walk(folder).Where(e => e.IsLink || e.IsFolder || !Shells.Contains(NameOf(e.Path), StringComparer.OrdinalIgnoreCase)).OrderBy(e => e.Path, StringComparer.Ordinal).ToList();
+        if (found.Count == 0) return Standing.Empty;
+        var listed = ExportMarker.Read(folder);
+        if (listed is null)
+        {
+            first = File.Exists(Path.Combine(folder, ExportMarker.Name)) ? $"its '{ExportMarker.Name}' is not one this Patterns wrote" : $"'{found[0].Path}' is in it, and no '{ExportMarker.Name}'";
+            return Standing.Foreign;
+        }
+        var folders = listed.Keys.SelectMany(Above).ToHashSet(StringComparer.Ordinal);
+        var seen = 0;
+        foreach (var e in found)
+        {
+            if (e.IsLink) first = $"'{e.Path}' is a link to another place";
+            else if (e.IsFolder && !folders.Contains(e.Path)) first = $"the folder '{e.Path}' is no part of the set";
+            else if (!e.IsFolder && e.Path != ExportMarker.Name)
+            {
+                if (!listed.TryGetValue(e.Path, out var size)) first = $"'{e.Path}' is no part of the set";
+                else if (size != e.Size) first = $"'{e.Path}' is not as it was written";
+                else seen++;
+            }
+            if (first.Length > 0) return Standing.Foreign;
+        }
+        if (seen == listed.Count) return Standing.Whole;
+        var there = found.Select(e => e.Path).ToHashSet(StringComparer.Ordinal);
+        first = $"'{listed.Keys.Where(p => !there.Contains(p)).Order(StringComparer.Ordinal).First()}' is gone from it";
+        return Standing.Short;
+    }
+
+    private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];
+
+    /// <summary>The folders a file of the set is in: "p0001" and "p0001/1920x1080".</summary>
+    private static IEnumerable<string> Above(string path)
+    {
+        for (var at = path.IndexOf('/'); at >= 0; at = path.IndexOf('/', at + 1)) yield return path[..at];
+    }
+
+    // ---- while it is made --------------------------------------------------------------------------------
+
+    private void Start()
+    {
+        _open = true;                                             // from here there may be something to remove
+        _disk.MakeFolder(_part);
+        _disk.Write(Path.Combine(_part, ExportMarker.Begin), ExportMarker.BeginWords);
+    }
+
+    public void Write(string path, ReadOnlySpan<byte> bytes)
+    {
+        if (_written.Count % RoomEvery == 0 && _disk.FreeBytes(_part) is { } free && free - bytes.Length < ExportLimits.SpareBytes)
+        {
+            throw new IOException($"the disk has {ExportPlan.Megabytes(free)} MB free, and {ExportPlan.Megabytes(ExportLimits.SpareBytes)} MB is kept for the show");
+        }
+        foreach (var above in Above(path))
+        {
+            if (_folders.Add(above)) _disk.MakeFolder(ExportDisk.Below(_part, above));
+        }
+        _disk.Write(ExportDisk.Below(_part, path), bytes);
+        _written.Add(new KeyValuePair<string, long>(path, bytes.Length));
+        _bytes += bytes.Length;
+    }
+
+    /// <summary>The list of the people, the marker, and the set into its place.</summary>
+    private ExportResult Finish()
+    {
+        if (_written.Count != _plan.Files) throw new ExportDrawException($"{Count(_written.Count)} of {Count(_plan.Files)} pictures were made");
+        Write(ExportMarker.People, Encoding.UTF8.GetBytes(_plan.PeopleSheet()));
+        _disk.Write(Path.Combine(_part, ExportMarker.Name), ExportMarker.Of(_plan, _written));
+        // the marker says from here that the folder is ours; the begin-file never reaches a finished set
+        _disk.RemoveFile(Path.Combine(_part, ExportMarker.Begin));
+        var final = _plan.SetFolder;
+        var place = Look(final, out var first);                    // hours may have gone by since it was looked at
+        var before = place == Standing.Whole ? $", in place of a set of {Of(PeopleIn(final), "person", "people")}" : "";
+        if (place is Standing.Foreign or Standing.Short) return KeptBeside(NotOurs(_plan, first));
+        try
+        {
+            if (place == Standing.Absent) _disk.Rename(_part, final);
+            else Replace(final);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return KeptBeside($"the folder '{_plan.SetName}' could not be moved: a window of files or a player has it open. Close it");
+        }
+        _open = false;
+        return new ExportResult(ExportOutcome.Done, final, $"{Said()} into '{_plan.SetName}'{before}{Left()}", _plan.Files, _bytes);
+    }
+
+    /// <summary>How many people a set of ours has: the folders its files are in.</summary>
+    private static int PeopleIn(string set)
+        => ExportMarker.Read(set) is { } listed ? listed.Keys.Where(p => p.Contains('/', StringComparison.Ordinal)).Select(p => p[..p.IndexOf('/', StringComparison.Ordinal)]).Distinct(StringComparer.Ordinal).Count() : 0;
+
+    /// <summary>The set that is there stands aside, the new one takes its place, and only then is the one before it removed.</summary>
+    private void Replace(string final)
+    {
+        var old = Beside("old");
+        _disk.Rename(final, old);
+        try
+        {
+            _disk.Rename(_part, final);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Try(() => _disk.Rename(old, final), old);
+            throw;
+        }
+        Remove(old);
+    }
+
+    /// <summary>A finished set is not thrown away because its place is taken: it is kept under the next free name.</summary>
+    private ExportResult KeptBeside(string why)
+    {
+        _open = false;
+        for (var n = 1; n < 100; n++)
+        {
+            var name = _plan.SetName + (n == 1 ? " (new)" : $" (new {Count(n)})");
+            var at = Path.Combine(_plan.Folder, name);
+            if (Directory.Exists(at) || File.Exists(at)) continue;
+            try
+            {
+                _disk.Rename(_part, at);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                break;
+            }
+            return new ExportResult(ExportOutcome.Kept, at, $"{why}. The finished set is in '{name}': {Said()}{Left()}", _plan.Files, _bytes);
+        }
+        return new ExportResult(ExportOutcome.Kept, _part, $"{why}. The finished set is in '{Path.GetFileName(_part)}', and the next export of this name removes it: {Said()}{Left()}", _plan.Files, _bytes);
+    }
+
+    // ---- after --------------------------------------------------------------------------------------------
+
+    /// <summary>It ended before the set was whole: what was written of it goes, and the words say what is there.</summary>
+    private ExportResult Stopped(ExportOutcome outcome, string words, string why = "")
+    {
+        if (!_open) return new ExportResult(outcome, "", words + Left(), Why: why);
+        _open = false;
+        Remove(_part);
+        var before = Directory.Exists(_plan.SetFolder) ? $"; the set '{_plan.SetName}' that was there is as it was" : "";
+        var what = _kept.Contains(Path.GetFileName(_part)) ? "the set is not made" : "no file of this export is kept";
+        return new ExportResult(outcome, "", $"{words}: {what}{before}{Left()}", Why: why);
+    }
+
+    private string Left()
+    {
+        static string Named(List<string> folders) => string.Join(", ", folders.Select(l => $"'{l}'"));
+        return (_left.Count == 0 ? "" : $"; still there and safe to remove: {Named(_left)}")
+            + (_kept.Count == 0 ? "" : $"; left as it is, for something in it is not an export's: {Named(_kept)}");
+    }
+
+    private string Said() => ExportWords.Set(_plan);
+
+    private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);
+
+    private static string Count(long n) => ExportWords.Count(n);
+
+    /// <summary>A name beside the set that says whose it is and that no other export has.</summary>
+    private string Beside(string what)
+        => Path.Combine(_plan.Folder, $".{_plan.SetName}.{what}-{BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4)).ToString("x8", CultureInfo.InvariantCulture)}");
+
+    /// <summary>
+    /// A folder of ours and all in it, what says it is ours last: a removal that does not end leaves a folder the next one
+    /// still knows. One with anything in it that no export writes is somebody's too, and is left whole and said.
+    /// </summary>
+    private void Remove(string folder) => Try(() =>
+    {
+        if (!Directory.Exists(folder)) return;
+        var found = ExportDisk.Walk(folder);
+        if (!found.TrueForAll(IsOfAnExport))
+        {
+            _kept.Add(Path.GetFileName(folder));
+            return;
+        }
+        var last = new[] { ExportMarker.Name, ExportMarker.Begin };
+        foreach (var e in found.Where(e => !e.IsFolder && !last.Contains(e.Path))) _disk.RemoveFile(ExportDisk.Below(folder, e.Path));
+        foreach (var e in found.Where(e => e.IsFolder).OrderByDescending(e => e.Path.Length)) _disk.RemoveEmptyFolder(ExportDisk.Below(folder, e.Path));
+        foreach (var name in last.Where(n => found.Exists(e => e.Path == n))) _disk.RemoveFile(Path.Combine(folder, name));
+        _disk.RemoveEmptyFolder(folder);
+    }, folder);
+
+    /// <summary>Something an export writes, by its name and place, or that this one wrote or a shell does.</summary>
+    private bool IsOfAnExport(ExportEntry e)
+        => !e.IsLink && (e.IsFolder ? ExportNames.IsFolderOfASet(e.Path)
+            : ExportNames.IsPicture(e.Path) || e.Path is ExportMarker.Name or ExportMarker.Begin or ExportMarker.People || Shells.Contains(NameOf(e.Path), StringComparer.OrdinalIgnoreCase) || _written.Exists(w => w.Key == e.Path));
+
+    /// <summary>What can fail without failing the export; the name of what is left is said.</summary>
+    private void Try(Action act, string folder)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _left.Add(Path.GetFileName(folder));
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_open)
+        {
+            _open = false;
+            Remove(_part);
+        }
+        _lock?.Dispose();
+        _lock = null;
+    }
+}

@@ -1,0 +1,95 @@
+namespace Patterns.Core.LowerThirds.Export;
+
+/// <summary>One thing found in a folder: its path inside it with '/', and its size when it is a file.</summary>
+public readonly record struct ExportEntry(string Path, bool IsFolder, bool IsLink, long Size);
+
+/// <summary>
+/// What a set's folder asks of the disk, and nothing else touches it: one place where each write, flush, rename and
+/// removal can be refused, by the disk or by whoever wants to see what a refusal leaves behind.
+/// </summary>
+public class ExportDisk
+{
+    /// <summary>The machine's own disk.</summary>
+    public static readonly ExportDisk Real = new();
+
+    /// <summary>Holds the lock file until it is disposed, which removes it; null while another export holds it, in this program or in another.</summary>
+    public virtual IDisposable? Lock(string path)
+    {
+        try
+        {
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (IOException ex) when (IsHeld(ex))
+        {
+            return null;
+        }
+    }
+
+    public virtual void MakeFolder(string path) => Directory.CreateDirectory(path);
+
+    /// <summary>One whole new file. It is an error for it to be there already.</summary>
+    public void Write(string path, ReadOnlySpan<byte> bytes)
+    {
+        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1);
+        Fill(file, bytes);
+        Flush(file);
+    }
+
+    protected virtual void Fill(FileStream file, ReadOnlySpan<byte> bytes) => file.Write(bytes);
+
+    /// <summary>The bytes are on the disk, not on their way to it.</summary>
+    protected virtual void Flush(FileStream file) => file.Flush(flushToDisk: true);
+
+    /// <summary>Gives a folder another name beside itself.</summary>
+    public virtual void Rename(string from, string to) => Directory.Move(from, to);
+
+    public virtual void RemoveFile(string path) => File.Delete(path);
+
+    /// <summary>A folder with nothing left in it.</summary>
+    public virtual void RemoveEmptyFolder(string path) => Directory.Delete(path);
+
+    /// <summary>The bytes free to this user where the path is; null when nobody can tell.</summary>
+    public virtual long? FreeBytes(string path)
+    {
+        try
+        {
+            var at = path;
+            while (!Directory.Exists(at) && Path.GetDirectoryName(at) is { Length: > 0 } above) at = above;
+            return new DriveInfo(at).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;                                         // a share with no drive of its own, or one that is not there
+        }
+    }
+
+    /// <summary>Everything in a folder and below it. A link is named and never gone into.</summary>
+    public static List<ExportEntry> Walk(string folder)
+    {
+        var found = new List<ExportEntry>();
+        void Into(DirectoryInfo dir, string inside)
+        {
+            foreach (var info in dir.EnumerateFileSystemInfos())
+            {
+                var path = inside + info.Name;
+                var link = IsLink(info);
+                found.Add(new ExportEntry(path, info is DirectoryInfo, link, info is FileInfo { } file && !link ? file.Length : 0));
+                if (info is DirectoryInfo sub && !link) Into(sub, path + "/");
+            }
+        }
+        Into(new DirectoryInfo(folder), "");
+        return found;
+    }
+
+    /// <summary>A name that stands for something elsewhere.</summary>
+    public static bool IsLink(FileSystemInfo info) => info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+
+    /// <summary>The disk has no room left, in Windows' numbers and in the others'.</summary>
+    public static bool IsFull(IOException ex) => ex.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) or 28 or 122;
+
+    /// <summary>Another handle holds the file.</summary>
+    private static bool IsHeld(IOException ex) => ex.HResult is unchecked((int)0x80070020) or unchecked((int)0x80070021) or 11 or 35;
+
+    /// <summary>A path below a folder, from the '/' of the set's own names.</summary>
+    public static string Below(string folder, string inside) => Path.Combine(folder, inside.Replace('/', Path.DirectorySeparatorChar));
+}

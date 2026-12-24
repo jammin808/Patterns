@@ -14,6 +14,13 @@ public sealed class SinkState : IDisposable
     public PaintCache Paints { get; } = new();
     public FpsMeter Fps { get; } = new();
 
+    /// <summary>
+    /// The pictures of a sink that draws apart from the running show, or null, which every sink of the
+    /// desk is. One switch for the whole of it, so a sink is never half apart: what it draws depends on
+    /// the design and the instant and on nothing the show does, in whatever order the instants are asked.
+    /// </summary>
+    public Media.IOfflinePictures? Offline { get; init; }
+
     /// <summary>The frame being drawn, stage by stage: the slowest goes into the sink's frame budget.</summary>
     public FrameStages Stages { get; } = new();
 

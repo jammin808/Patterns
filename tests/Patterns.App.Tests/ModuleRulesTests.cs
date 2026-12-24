@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Xml.Linq;
 using Patterns.App.Services;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -83,6 +84,23 @@ public class ModuleRulesTests
         Assert.Equal(Modules.Known.Count, rows.Count);
         Assert.True(rows.Single(r => r.Name == "Core").Loaded);                                   // this test runs on it
         Assert.Contains("Modules loaded: Core", Modules.Words());
+    }
+
+    /// <summary>The lower thirds tool draws with no desk: its project names the core and the drawing alone, and nothing that is shipped names it.</summary>
+    [Fact]
+    public void TheLowerThirdsToolIsTheCoreAndTheDrawingAndShipsNowhere()
+    {
+        var root = RepoRoot();
+        if (root is null) return;                                                                 // published tests without the tree
+        var project = XDocument.Load(Path.Combine(root, "tools", "Patterns.LowerThirds", "Patterns.LowerThirds.csproj"));
+        string[] Named(string kind) => project.Descendants(kind).Select(e => e.Attribute("Include")!.Value.Split('\\', '/')[^1]).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "Patterns.Core.csproj", "Patterns.Rendering.csproj" }, Named("ProjectReference"));
+        Assert.Equal(new[] { "HarfBuzzSharp.NativeAssets.Linux", "SkiaSharp.NativeAssets.Linux.NoDependencies" }, Named("PackageReference"));
+
+        var shipping = Directory.GetFiles(Path.Combine(root, "build")).Concat(Directory.GetFiles(Path.Combine(root, ".github", "workflows"))).ToList();
+        Assert.Contains(shipping, f => Path.GetFileName(f) == "publish-win-x64.cmd");
+        Assert.Contains(shipping, f => Path.GetFileName(f) == "build.yml");
+        Assert.All(shipping, f => Assert.DoesNotContain("Patterns.LowerThirds", File.ReadAllText(f), StringComparison.Ordinal));
     }
 
     internal static string? RepoRoot()

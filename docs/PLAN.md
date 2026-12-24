@@ -18505,3 +18505,120 @@ the face's own header, so it fails on a machine that has an Inter of its own as 
 
 **What it does not say.** A width measured before this unit on a machine without Inter was another font's. No other test turned on it: App is green with
 DejaVu alone.
+
+## 122. Round 104 — lower thirds out as files, and OGraf proved
+
+### 122.1 What opened the round, and what the files said
+
+The ecosystem plan's E7, which the owner said yes to on 2026-12-22 (its O8: a command-line tool inside this tree; its O6: OGraf after a proof).
+The evidence is that plan's trial and what the round measured here. No rig report, and no new files in `docs/field/`. What was missing: the designer
+draws a title on a wall and nowhere else, so another machine, an editor or a media server got it as a screen capture or not at all.
+
+| Unit | What | Where |
+|---|---|---|
+| 104.1 | A title drawn as a function of its design and the instant | `SinkState.Offline`, `LowerThirdRenderer`, `ParticleSim` |
+| 104.2 | The plan of an export, decided before a picture is drawn | `Patterns.Core/LowerThirds/Export` |
+| 104.3 | The frames drawn into PNG files | `Patterns.Rendering/LowerThirds/Export` |
+| 104.4 | A set of files is in its folder whole or not at all | `ExportFolder`, `ExportMarker` |
+| 104.5 | The tool | `tools/Patterns.LowerThirds` |
+| 104.6 | The desk's job: off its thread, and never into a live show | `LowerThirdExportService`, `ExportWords` |
+| 104.7 | The page and the two menus | `LowerThirdExportPanel`, `LowerThirdsSection`, `DeskMenus` |
+| 104.8 | The OGraf proof, and `compare` | `tools/ograf-proof`, `Compare` |
+| 104.9 | These papers | — |
+
+### 122.2 The picture (104.1, 104.3)
+
+- **One instant, one picture.** A frame is drawn at `frame × denominator / numerator` seconds, never at the last one plus a step. The renderer read six
+  things of the running show: a sting's surge, the quality ladder, the live inputs, the sound, the picture cache and its own last frame.
+  `SinkState.Offline` is one switch for all of them, null on every sink of the desk.
+- **Equal to the air.** The surface is premultiplied BGRA, as the outputs' raster is; the file is PNG, 8 bits a channel, straight alpha, no colour
+  chunk. For each of the ten presets the file read back gives the drawn surface; over black it is what the whole engine draws, value for value; over
+  white and a blue it is within three levels.
+- **Where a file is not the wall.** Moving parts start with the title in a file and run on the show's clock on a wall. Light that adds is right over black
+  alone, and is noted (L162). A fractal in a file is the outputs' (L163).
+- **One change on the air:** a field of logo-shaped particles looks for the brand's logo where the logo's own element looks. A show from another
+  machine drew discs.
+
+### 122.3 What is refused, and where the files go (104.2, 104.4)
+
+- **Refused by name before the start:** a live date or time, a clip, sound, a picture that does not open whole, letters no font here draws, letters
+  past the picture's edge, a photograph that is somebody else's, a path past Windows' 259 characters, a set over the limits, less than two gigabytes
+  of disk left.
+- **Limits:** 16 to 8,192 pixels a side and 33,177,600 pixels (7680x4320), 8 sizes, 9,999 people, 1,000,000 files, ten minutes of hold.
+- **Rates:** 24, 25, 30, 50, 60, 24000/1001, 30000/1001 and 60000/1001, counted in whole numbers.
+- **The set:** `<folder>/<set>/p0001/1920x1080/p0001_1920x1080_00000.png`, `people.csv` and `patterns-export.json`, the marker that lists every file with its
+  size. No name of a person is in a path unless somebody types one as the set's name, which is noted: they stand in `people.csv` alone.
+- **Whole or not at all.** The set is written beside its place, each file flushed, the marker last, and takes the place by a rename. A folder that is not
+  exactly what its marker lists is never replaced. A crash or a kill leaves the old set or the new one; a power cut is not covered (L164).
+
+### 122.4 The desk's job (104.6)
+
+- **One export at a time,** on a thread of its own at the lowest priority that lives while there is work. What it draws is a copy taken at START, of the design as
+  the page shows it: the preview's, not the air's, and the panel says so.
+- **Pictures are not copied.** Each is read from the disk as its person is drawn. The plan made at START notes every picture's length and time; one that is another file by then
+  ends the export by its element's name, with nothing kept. A file replaced by one of the same length and the same time is not told apart.
+- **Never into a live show.** While the stack is armed and the outputs are live START is refused in `LivePolicy`'s sentence, and an export under way holds between two pictures
+  until DISARM or OUTPUTS OFF. It waits on a signal, not a poll. With the outputs live and the stack not armed it runs: the desk's rule for heavy work.
+- **Closing the desk** stops it and waits at most two seconds. The step is in the shutdown's report.
+- **What is kept:** one journal row when it ends, kind `LowerThirdExport`, "2 people, 2 sizes, 400 files into 'Clean'", and the same as a log line. Neither names
+  a person or a path; a set named after somebody is "a set named after a person". A refused START is no export and has no row.
+- **The page's plans** are made on the same thread, the latest asked for and no other, and none while the show is live.
+
+### 122.5 The page and the menus (104.7)
+
+- **EXPORT FILES** in the LIBRARY row opens a panel under it: who, sizes, a sequence or a still, the rate, the hold when the design stays until hidden, a name,
+  the folder. The counts, what it needs and what stands against it are worked out as they change; START is off while something does. Then the progress with
+  the time left and CANCEL, then the result, with each person's folder a press away. That list makes the rows in view and no more: with a row for each of 1,000 people the desk's
+  thread was held for 0.7 to 0.8 s as the result came up, and with this for about 30 ms (this bench, Debug, headless).
+- **Export as files** in a design's and a person's menu, under GO TO, opens the same panel with the choice made. It starts nothing and has no wire line.
+
+### 122.6 The OGraf proof (104.8)
+
+An OGraf graphic (EBU, Graphics Specification v1, read 2026-12-24) of the Clean preset, stepped with `goToTime` in a browser and laid beside the tool's
+files. `tools/ograf-proof` holds the graphic, its manifest, the design's numbers and the step script; nothing of EBU's, no browser and no picture is in the tree.
+Chromium's headless shell 159.0.8154.112 on this bench; Alex Morgan, Chief Example Officer; 1920x1080 at 50; a hold of 8 seconds. The mark was written before the run: the order exact, everything outside
+the two text boxes within 2 levels, each text's ink box within a pixel on every side, and the same first and last visible frame.
+
+| Frame | Outside the text boxes, at most | Largest anywhere | Mean where something is drawn | Ink boxes apart, at most |
+|---|---|---|---|---|
+| 0, 1 | 0 | 0 | — | nothing drawn, both |
+| 6 | 1 | 1 | 0.000 | 0, 0 (the panel's edge) |
+| 12 | 1 | 5 | 0.029 | 0, 0 (the panel's edge) |
+| 20 | 1 | 105 | 1.484 | 0, 0 (the panel's edge) |
+| 29 | 1 | 233 | 1.356 | 1, 1 |
+| 60, 300, 430 | 0 | 234 | 1.332 | 1, 1 |
+| 440 | 1 | 150 | 1.974 | 0, 0 (the panel's edge) |
+| 451 | 0 | 33 | 4.048 | 1, 1 |
+| 452 | 0 | 11 | 1.789 | 1, 1 |
+
+- **The mark is met.** The pictures were the same byte for byte in another order. Frame 3 is the first with anything in it and 452 the last, on both sides. In frames 6 to 20 and 440 the panel's edge crosses the text
+  boxes, so what is measured there is that edge and not the letters.
+- **What is not claimed:** that the pictures are equal. The letters differ along their edges by up to 234 levels: Patterns puts a line of letters on a whole pixel with the font's hinting, and the browser fills the
+  same outlines where they fall. With the browser's own text from the same font files the ink boxes were up to two pixels apart in width.
+- **What it says for the rounds to come:** an OGraf graphic can stand for a title whose parts are bars and words, as this one's are, to a pixel and at any instant. Fractals, particles, glows and pictures were not tried.
+- **By hand, not a gate.** `step.mjs --self-check` holds the interface and the order with no browser, and a test runs it. The letters' outlines in the
+  tree are this bench's, where a letter's width is a whole number of pixels. Windows leaves the width as the font has it, so there the second line ends about two pixels sooner; the test allows for exactly that. It has not
+  yet run on Windows. `Patterns.LowerThirds compare` says how far apart two folders are and judges nothing.
+
+### 122.7 The proof, every reader, and what the round did not do
+
+- **Suites:** Core 2,310, Rendering 1,051, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,176 by twelfths: 4,656, green on the finished tree; the module's 52, unchanged.
+- **Measured here** (Linux, four cores with other work on them, Debug): two people, Clean, 1920x1080 and 3072x3072, 100 frames at 50: 400 files and 52.2 MB in 15.6 s from the tool's start to its
+  exit. A frame drawn and packed: 16 ms and 90 ms. 976 to 1,344 managed bytes a frame.
+- **Faults put in on purpose, each caught by a test and taken out:** they are in each unit's commit. One stays green and is said there: one sink for two people, since a sink that draws
+  apart from the show gives the same picture whatever it drew before.
+- **Readers:** the page, both menus, the journal, the log, the help; `MENU LT` and `MENU PERSON` on the wire answer with the entry and an empty `wire`.
+- **Not reached, on purpose:** STATE, the Eye, the Run strip and the context, since nothing in the room changes; a wire verb and the Companion module, since a remote hand would write
+  files on the show machine's disk; the assistant, which neither knows nor proposes it (L168). A node has no export.
+- **Not done:** hashes, a contact sheet, `verify` and an approval, and OGraf in and out (E8); a layout per screen shape, an id of a person's own and rendering only what changed (E14); video files (E15);
+  Windows' background disk priority (no measurement). The tool is in no publish.
+- **Where the code differs from the plan it was built from:** the begin-file of a set is removed just after the marker is written, not before, so that no crash leaves a folder nothing claims; the
+  sound a design listens to was a sixth live input; a hold of 400, 5000 and 600 ms does not show a count in doubles, 0.28 s and 8.3 s do; quicker PNG packing saved a little over a quarter
+  of the time where half was expected.
+- **The owner's to say,** with the default taken: a design with adding light is exported with a note; `people.csv` stays in the set; the hold's box starts at five seconds; an export runs while the outputs are
+  live and the stack is not armed.
+
+### 122.8 The rig's reading
+
+The round has no verb an output can show. Its row is the journal's `LowerThirdExport` read beside the folder it names, with the output's rate and worst frame while it ran
+(`docs/QUALIFICATION.md` §32). Unwalked.

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "patterns.ograf-proof.clean",
+  "version": "1",
+  "name": "Clean, for the proof",
+  "description": "The Clean lower third of Patterns drawn in a browser, to compare its frames with the exported files. Not a product.",
+  "main": "clean.mjs",
+  "stepCount": 1,
+  "supportsRealTime": false,
+  "supportsNonRealTime": true,
+  "v_patterns_data": "clean.data.json"
+}

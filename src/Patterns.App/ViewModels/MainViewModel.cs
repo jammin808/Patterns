@@ -56,6 +56,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
         _statusTimer.Stop();
         _previewTimer?.Stop();
         _tallyTimer?.Stop();
+        ExportFiles.StopTimers();
         Run.StopTimers();
         Cues.StopTimers();
         Screens.StopTimers();
@@ -412,6 +413,7 @@ public sealed partial class MainViewModel : Observable, IArcadePage, INodesPage,
             if (e.PropertyName is nameof(BrandKit.FontFamily) or nameof(BrandKit.CompanyName)) RefreshElementName();
         };
         RefreshNamesBand();
+        ExportFiles = new LowerThirdExportPanel(this, _services);
         Cues.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CueEditor.SelectedCue)) RefreshPopOut();   // the settings column follows the selected cue

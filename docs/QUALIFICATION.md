@@ -959,6 +959,23 @@ what it waits for. Copy any "took N s in the driver", "has not answered for" or 
 |---|---|---|---|---|---|---|---|---|
 | | | | | | | | | unwalked |
 
+## 32. Lower thirds exported beside a running show (round 104)
+
+What the suites cannot say: what an export costs the outputs, how Windows treats a set that Explorer holds open, and whether a file lies over the wall's own picture.
+
+**Set up.** The show laptop, the TV on its HDMI, the outputs on, a clip playing, the stack not armed. On BUILD → Lower thirds the *Clean* design with a hold of eight seconds and two people in the library.
+
+**Do.** Let the clip run for a minute. Press EXPORT FILES, sizes `1920x1080, 3072x3072`, 50 frames a second, START, and let it run for a minute. ARM the stack and read the panel; DISARM and let it finish. Open the set's folder in
+Explorer, go into `p0001`, and export the same set again. Then show *Clean* for the first person on the output, and lay `p0001_1920x1080_00060.png` over a still of it.
+
+**Pass.** The clip and the outputs keep their rate. The panel says that it waits while the stack is armed, and no file is written in that time. The journal's `LowerThirdExport` row, read beside the folder, has the number of files that are in it. The second export
+replaces the set, or says that it is kept under another name; no folder is a mix. Write the outputs' frames a second and the worst frame from `patterns.metrics.csv` for the minute before and the minute with the export, and the largest difference
+between the file and the still (`Patterns.LowerThirds compare`).
+
+| Date | Commit | fps / worst frame before | fps / worst frame with it | Waited while armed | The journal's row | Files in the folder | Folder open in Explorer | File against the wall | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

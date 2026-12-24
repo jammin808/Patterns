@@ -97,6 +97,15 @@ public sealed class ParticleSim : IDisposable
 
     /// <summary>How many particles draw at the current quality — never fewer than one.</summary>
     public int ActiveCount => _count == 0 ? 0 : Math.Max(1, Math.Min(_count, (int)Math.Round(_count * _quality)));
+
+    /// <summary>
+    /// Set, the field is a function of the time asked and of nothing else: stepped from its seed to the
+    /// exact step whatever the distance, started again from the seed when the time went back, and moved by
+    /// no sting. The logo's picture is taken from here too. Null on every field of the desk. Set before
+    /// <see cref="Configure(ParticleOptions, ShowSnapshot, SKSizeI)"/>, which draws the sprite.
+    /// </summary>
+    public IOfflinePictures? Offline { get; set; }
+
     private long _doneSteps = -1;
     private float _w = 1920, _h = 1080;
     private ParticleOptions _o = new();
@@ -190,16 +199,22 @@ public sealed class ParticleSim : IDisposable
 
         lock (_gate)
         {
-            _rng = new Rng(o.Seed);
-            for (var i = 0; i < _count; i++)
-            {
-                Spawn(ref _pool[i], preWarm: true);
-            }
-            _doneSteps = -1;
-
-            // Settle the field so it never starts empty on screen.
-            for (var i = 0; i < 90; i++) StepFixed(1f / 30f);
+            Seed();
         }
+    }
+
+    /// <summary>The field as its seed makes it, before its first step on the clock. Under the gate.</summary>
+    private void Seed()
+    {
+        _rng = new Rng(_o.Seed);
+        for (var i = 0; i < _count; i++)
+        {
+            Spawn(ref _pool[i], preWarm: true);
+        }
+        _doneSteps = -1;
+
+        // Settle the field so it never starts empty on screen.
+        for (var i = 0; i < 90; i++) StepFixed(1f / 30f);
     }
 
     /// <summary>
@@ -213,6 +228,11 @@ public sealed class ParticleSim : IDisposable
         lock (_gate)
         {
             var target = (long)(time / StepSeconds);
+            if (Offline is not null)
+            {
+                AdvanceExactly(target);
+                return;
+            }
             if (_doneSteps < 0 || target < _doneSteps || target - _doneSteps > MaxBehindSteps)
             {
                 // Fresh sim, a clock that went back, or a sink that stalled far behind (e.g. a
@@ -229,6 +249,15 @@ public sealed class ParticleSim : IDisposable
             }
             _surge = EffectImpulses.SurgeAt(time);
         }
+    }
+
+    /// <summary>The field at a step counted from its seed, however far away and whichever way: no budget, no anchor but nought, no pulse. Under the gate.</summary>
+    private void AdvanceExactly(long target)
+    {
+        if (target < _doneSteps) Seed();                 // a field cannot run backwards: it runs again
+        _doneSteps = Math.Max(0, _doneSteps);
+        for (; _doneSteps < target; _doneSteps++) StepFixed(StepSeconds);
+        _surge = EffectSurge.Zero;
     }
 
     /// <summary>The step index the field has reached (tests, and the cache's join).</summary>
@@ -577,7 +606,8 @@ public sealed class ParticleSim : IDisposable
 
             case ParticleShape.Logo:
             {
-                var logo = ImageCache.Get(snap.State.Brand.LogoPath);
+                var logoPath = snap.State.Brand.LogoPath;
+                var logo = Offline is { } pictures ? pictures.PictureOf(logoPath) : ImageCache.Get(ShowFiles.Resolve(logoPath));
                 if (logo is not null)
                 {
                     var dest = DrawUtil.Fit(new SKSizeI(logo.Width, logo.Height),

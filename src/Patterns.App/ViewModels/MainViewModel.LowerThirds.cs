@@ -225,8 +225,12 @@ public sealed partial class MainViewModel
             Raise(nameof(HasLowerThird));
             Raise(nameof(LowerThirdPreviewTitle));
             Raise(nameof(PreviewLengthMs));
+            ExportFiles?.OnDesign();
         }
     }
+
+    /// <summary>The page's export: lower thirds out as files.</summary>
+    public LowerThirdExportPanel ExportFiles { get; }
 
     private void OnSelectedLowerThirdChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
