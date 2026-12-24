@@ -334,6 +334,7 @@ public sealed partial class MainViewModel : IDeskMenuHost
                 break;
             case "Lower thirds":
             {
+                if (item.StartsWith(DeskMenus.ExportRoute, StringComparison.Ordinal)) return OpenExport(item[DeskMenus.ExportRoute.Length..]);
                 var design = State.LowerThirds.Find(item);
                 if (design is not null) SelectedLowerThird = design;
                 var entry = State.LowerThirds.FindEntry(item);
@@ -343,6 +344,18 @@ public sealed partial class MainViewModel : IDeskMenuHost
         }
         SelectPage(Shell.IndexOf(route.Page));
         return $"{route.Page} page.";
+    }
+
+    /// <summary>The page with its export open on a design or a person. Nothing is exported.</summary>
+    private string OpenExport(string id)
+    {
+        var design = State.LowerThirds.Find(id);
+        var person = design is null ? State.LowerThirds.FindEntry(id) : null;
+        if (design is null && person is null) return "That lower third or person is no longer in the show.";
+        SelectPage(Shell.IndexOf("Lower thirds"));
+        if (person is not null) SelectedEntry = person;
+        ExportFiles.Open(design, person);
+        return "Lower thirds page, its export open.";
     }
 
     /// <summary>The question, with its facts, to the assistant — asked at once when a key is saved, typed in and waiting otherwise.</summary>

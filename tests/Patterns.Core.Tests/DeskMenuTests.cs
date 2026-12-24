@@ -207,6 +207,28 @@ public class DeskMenuTests
     }
 
     [Fact]
+    public void ExportAsFilesGoesToThePageAndHasNoLineForAnotherHandToSay()
+    {
+        var d = Facts() with { HasMidiSurface = true };
+        foreach (var (menu, id, item) in new[] { (DeskMenus.LowerThird(d, d.Designs[1]), "lt.export", "D2"), (DeskMenus.Person(d, d.People[1]), "person.export", "P2") })
+        {
+            var entry = menu.Find(id)!;
+            Assert.Equal(("Export as files", MenuScope.Go, "Opens the page's export. Nothing changes on air or in the show."), (entry.Text, entry.Scope, entry.Detail));
+            Assert.Equal(new MenuRoute("Lower thirds", "export:" + item), entry.Route);
+            Assert.True(entry.IsEnabled);
+            Assert.False(entry.HasWire);
+            Assert.Null(entry.Action);
+            Assert.Equal("", entry.Edit);
+            Assert.Same(menu.Groups.Single(g => g.Heading == "GO TO"), menu.Groups.Single(g => g.Entries.Contains(entry)));
+            var midi = Assert.Single(menu.Groups, g => g.Heading.Contains("MIDI", StringComparison.Ordinal));
+            Assert.DoesNotContain(midi.Entries.SelectMany(e => e.Children.Prepend(e)), e => e.Id.Contains("export", StringComparison.Ordinal) || e.Text.Contains("Export", StringComparison.Ordinal));
+        }
+        // a node has no show of its own to export
+        var node = d with { IsNode = true };
+        Assert.Equal("Files are the desk's to export.", DeskMenus.LowerThird(node, node.Designs[0]).Find("lt.export")!.Because);
+    }
+
+    [Fact]
     public void EveryMenuEndsWithAMidiGroupWhoseLinesArmLearnAndTickWhatIsBound()
     {
         // Round 73: a desk with a surface open, one control bound to the look on air, and a learn waiting for CUE GO.

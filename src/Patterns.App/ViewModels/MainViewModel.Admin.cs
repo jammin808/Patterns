@@ -760,6 +760,19 @@ public sealed partial class MainViewModel
     {
         var dir = _services.Store.BaseDirectory;
         StatusMessage = $"App folder: {dir}";
+        InExplorer(dir);
+    }
+
+    /// <summary>A set's folder in Explorer. The status line reaches the wire, and a set can be named after a person: it says no path.</summary>
+    internal void OpenFolder(string dir)
+    {
+        if (dir.Length == 0) return;
+        StatusMessage = OperatingSystem.IsWindows() ? "The folder opens in Explorer." : "A folder opens from here on Windows; the page says where it is.";
+        InExplorer(dir);
+    }
+
+    private static void InExplorer(string dir)
+    {
         if (!OperatingSystem.IsWindows()) return;
         try
         {
@@ -770,7 +783,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            Log.Warn("Could not open the app folder.", ex);
+            Log.Warn("Could not open a folder in Explorer.", ex);
         }
     }
 
