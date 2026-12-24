@@ -86,6 +86,79 @@ public sealed class LowerThirdDesigner
         return designs.Count == 0 ? null : designs[Math.Clamp(index, 0, designs.Count - 1)];
     }
 
+    // ---- layouts -------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Gives a design a layout of its own for a shape: the main layout's numbers, and its scale lowered where the box with its
+    /// margin does not fit that shape's stage. Null, and nothing changed, when it has one and for Wide, which is the design itself.
+    /// </summary>
+    public static LowerThirdLayout? AddLayout(LowerThirdDesign d, LowerThirdShape shape)
+    {
+        if (shape == LowerThirdShape.Wide || LowerThirdLayouts.For(d, shape) is not null) return null;
+        var layout = new LowerThirdLayout { Shape = shape };
+        CopyInto(d, null, layout);
+        // the list first and empty, then the layout into it: what a list holds as it is set on a design is not watched
+        d.Layouts ??= new ShowCollection<LowerThirdLayout>();
+        d.Layouts.Add(layout);
+        return layout;
+    }
+
+    /// <summary>Every number of one layout over another's, as <see cref="AddLayout"/> takes them; <paramref name="from"/> Wide is the main one. False, and nothing changed, when the design has not both of them or they are one.</summary>
+    public static bool CopyLayout(LowerThirdDesign d, LowerThirdShape from, LowerThirdShape to)
+    {
+        if (from == to || LowerThirdLayouts.For(d, to) is not { } into) return false;
+        var source = LowerThirdLayouts.For(d, from);
+        if (source is null && from != LowerThirdShape.Wide) return false;
+        CopyInto(d, source, into);
+        return true;
+    }
+
+    /// <summary>Takes a shape's layout out of a design, which draws its main one there from then on; false when it has none. Every layout of the shape goes: a file made by hand may hold two, and the second would take the first one's place.</summary>
+    public static bool RemoveLayout(LowerThirdDesign d, LowerThirdShape shape)
+    {
+        if (LowerThirdLayouts.For(d, shape) is null || d.Layouts is not { } layouts) return false;
+        for (var i = layouts.Count - 1; i >= 0; i--)
+        {
+            if (layouts[i]?.Shape == shape) layouts.RemoveAt(i);
+        }
+        if (layouts.Count == 0) d.Layouts = null;
+        return true;
+    }
+
+    private static void CopyInto(LowerThirdDesign d, LowerThirdLayout? from, LowerThirdLayout into)
+    {
+        ILowerThirdBox box = from is null ? d : from;
+        into.Width = box.Width;
+        into.Height = box.Height;
+        into.Anchor = box.Anchor;
+        into.MarginX = box.MarginX;
+        into.MarginY = box.MarginY;
+        into.ScalePct = LowerThirdGeometry.FittedScalePct(box, into.Shape);
+        into.Places ??= new ShowCollection<LowerThirdPlace>();
+        foreach (var e in d.Elements)
+        {
+            var place = LowerThirdLayouts.OwnPlaceOf(into, e);
+            if (place is null)
+            {
+                place = new LowerThirdPlace { ElementId = e.Id };
+                CopyPlace(LowerThirdLayouts.PlaceOf(from, e), place);
+                into.Places.Add(place);
+            }
+            else CopyPlace(LowerThirdLayouts.PlaceOf(from, e), place);
+        }
+    }
+
+    private static void CopyPlace(ILowerThirdPlace from, LowerThirdPlace into)
+    {
+        into.X = from.X;
+        into.Y = from.Y;
+        into.W = from.W;
+        into.H = from.H;
+        into.FontSizePx = from.FontSizePx;
+        into.Align = from.Align;
+        into.LineBreaks = from.LineBreaks;
+    }
+
     // ---- elements ------------------------------------------------------------------------------
 
     /// <summary>A new element of a kind, sized to the design and given a plain fade both ways, added.</summary>
@@ -106,14 +179,38 @@ public sealed class LowerThirdDesigner
         if (kind == LowerThirdElementKind.Text) e.Text = "Text";
         LowerThirdMotions.Apply(e, d, LowerThirdMotion.Fade, LowerThirdMotion.Fade);
         d.Elements.Add(e);
+        foreach (var layout in d.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+        {
+            if (layout is not null) (layout.Places ??= new ShowCollection<LowerThirdPlace>()).Add(PlaceInside(layout, e));
+        }
         return e;
     }
 
-    /// <summary>Takes an element out of its design; returns the neighbour to select in its place, null when none is left.</summary>
+    /// <summary>A place for an element new to a layout: its own numbers, brought inside that layout's box.</summary>
+    private static LowerThirdPlace PlaceInside(LowerThirdLayout layout, LowerThirdElement e)
+    {
+        var place = new LowerThirdPlace { ElementId = e.Id };
+        CopyPlace(e, place);
+        place.W = Math.Min(e.W, layout.Width);
+        place.H = Math.Min(e.H, layout.Height);
+        place.X = Math.Clamp(e.X, 0, layout.Width - place.W);
+        place.Y = Math.Clamp(e.Y, 0, layout.Height - place.H);
+        return place;
+    }
+
+    /// <summary>Takes an element out of its design, and its place out of every layout; returns the neighbour to select in its place, null when none is left.</summary>
     public static LowerThirdElement? RemoveElement(LowerThirdDesign d, LowerThirdElement e)
     {
         var index = d.Elements.IndexOf(e);
         d.Elements.Remove(e);
+        foreach (var layout in d.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+        {
+            if (layout?.Places is not { } places) continue;
+            for (var i = places.Count - 1; i >= 0; i--)
+            {
+                if (places[i]?.ElementId == e.Id) places.RemoveAt(i);
+            }
+        }
         return d.Elements.Count == 0 ? null : d.Elements[Math.Clamp(index, 0, d.Elements.Count - 1)];
     }
 

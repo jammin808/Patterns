@@ -132,7 +132,7 @@ public sealed class LowerThirdKeyframe : Observable
 }
 
 /// <summary>One thing on a lower third: where it sits in the design box, what it is, how it looks, how it moves.</summary>
-public sealed class LowerThirdElement : Observable
+public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 {
     private string _id = Guid.NewGuid().ToString("N");
     private string _name = "";
@@ -153,6 +153,7 @@ public sealed class LowerThirdElement : Observable
     private bool _uppercase;
     private bool _shrink = true;
     private LowerThirdAlign _align = LowerThirdAlign.Left;
+    private int _lineBreaks;
     private string _textColor = "#FFFFFF";
     private string _fontFamily = "";
 
@@ -208,6 +209,9 @@ public sealed class LowerThirdElement : Observable
     /// <summary>Shrink the text to fit the box rather than run out of it.</summary>
     public bool Shrink { get => _shrink; set => Set(ref _shrink, value); }
     public LowerThirdAlign Align { get => _align; set => Set(ref _align, value); }
+    /// <summary>How often the words may break at a space, 0 to 2: at most that many lines and one. Left out of the show while it is 0, so a show without it keeps its bytes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LineBreaks { get => _lineBreaks; set => Set(ref _lineBreaks, Math.Clamp(value, 0, LowerThirdLayouts.MostLineBreaks)); }
     /// <summary>A hex colour, or a brand word: primary, secondary, accent, text, background.</summary>
     public string TextColor { get => _textColor; set => Set(ref _textColor, value ?? ""); }
     /// <summary>System font family; empty = the brand kit's font (or the built-in Inter).</summary>
@@ -271,9 +275,10 @@ public sealed class LowerThirdElement : Observable
 /// <summary>
 /// A lower third: a box of elements, anchored on the canvas, with a way in, a hold and a way
 /// out, and the fields its text elements read (a name, a role, a company, a date, a time).
-/// Designed at 1080 lines and scaled to the canvas, so one design fits every screen.
+/// Its own numbers are its main layout, made at 1080 lines and scaled to the canvas; it may hold two more, for square
+/// canvases and for tall ones (<see cref="Layouts"/>).
 /// </summary>
-public sealed class LowerThirdDesign : Observable
+public sealed class LowerThirdDesign : Observable, ILowerThirdBox
 {
     private string _id = Guid.NewGuid().ToString("N");
     private string _name = "Untitled";
@@ -293,6 +298,7 @@ public sealed class LowerThirdDesign : Observable
     private string _company = "";
     private string _dateText = "";
     private string _timeText = "";
+    private ShowCollection<LowerThirdLayout>? _layouts;
 
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
@@ -366,6 +372,14 @@ public sealed class LowerThirdDesign : Observable
     public string TimeText { get => _timeText; set => Set(ref _timeText, value ?? ""); }
 
     public ShowCollection<LowerThirdElement> Elements { get; init; } = new();
+
+    /// <summary>
+    /// The layouts beside the main one, asked for through <see cref="LowerThirdLayouts"/>; null when there is none, and then
+    /// not in the show at all, so a design without any keeps its bytes. Set an empty list and add to it: what a list already
+    /// holds when it is set here is not watched for edits.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShowCollection<LowerThirdLayout>? Layouts { get => _layouts; set => Set(ref _layouts, value); }
 
     /// <summary>In, hold and out together, ms (the hold counts only when it ends by itself).</summary>
     [JsonIgnore]
@@ -441,7 +455,18 @@ public sealed class LowerThirdDesign : Observable
         if (newId)
         {
             copy.Id = Guid.NewGuid().ToString("N");
-            foreach (var e in copy.Elements) e.Id = Guid.NewGuid().ToString("N");
+            foreach (var e in copy.Elements)
+            {
+                var was = e.Id;
+                e.Id = Guid.NewGuid().ToString("N");
+                foreach (var layout in copy.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+                {
+                    foreach (var place in layout?.Places ?? Enumerable.Empty<LowerThirdPlace>())
+                    {
+                        if (place?.ElementId == was) place.ElementId = e.Id;
+                    }
+                }
+            }
         }
         return copy;
     }

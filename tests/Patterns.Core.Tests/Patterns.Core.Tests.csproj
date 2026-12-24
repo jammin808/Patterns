@@ -20,4 +20,9 @@
     <ProjectReference Include="..\..\src\Patterns.Core\Patterns.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A show with the ten presets as it was stored before a design could hold more than one layout: it opens and saves as the same bytes. -->
+    <EmbeddedResource Include="Assets\TenLowerThirds.json" LogicalName="TenLowerThirds.json" />
+  </ItemGroup>
+
 </Project>

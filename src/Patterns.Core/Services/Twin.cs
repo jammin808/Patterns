@@ -362,7 +362,7 @@ public static class TwinSync
 
     private static readonly IReadOnlyList<PropertyInfo> Roots = typeof(ShowState)
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-        .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead && p.GetCustomAttribute<JsonIgnoreAttribute>() is null)
+        .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead && !ShowProperty.IsRuntimeOnly(p))
         .ToList();
 
     /// <summary>Every section of the show file, in the file's order — the names the publish reports dirty.</summary>

@@ -75,7 +75,7 @@ public abstract class Observable : INotifyPropertyChanged
 /// With <c>trackSections</c> on it also remembers WHICH of the root's own properties each change
 /// landed under — its section — so a publish can copy only the sections that moved and share the
 /// rest with the snapshot before it (<see cref="Services.SnapshotBus"/>). A write to a
-/// <see cref="JsonIgnoreAttribute"/> property never reaches a snapshot, so it dirties nothing and
+/// runtime-only property (<see cref="ShowProperty.IsRuntimeOnly"/>) never reaches a snapshot, so it dirties nothing and
 /// goes to <c>onRuntimeOnlyChanged</c> instead — the desk's chrome (a tally, a status line, a
 /// device's counters) must never spend a publish, nor the snapshot version a look's own
 /// transition is riding on. Without that callback it raises <c>onChanged</c> as it always did.
@@ -98,12 +98,12 @@ public sealed class ChangeTracker
     /// <summary>
     /// Round 79: how many changes the tracker has seen. A reader keys a cache on it — the sandbox's picture identities
     /// are serialised once per change of a root, not once per ask — because the count moves exactly when the root does.
-    /// A runtime-only write (a [JsonIgnore] property) does not count: it reaches no snapshot and no saved picture.
+    /// A runtime-only write (<see cref="ShowProperty.IsRuntimeOnly"/>) does not count: it reaches no snapshot and no saved picture.
     /// </summary>
     public long Version { get; private set; }
 
     /// <param name="trackSections">Remember the root's top-level property under which each change landed, for <see cref="TakeDirty"/>.</param>
-    /// <param name="onRuntimeOnlyChanged">Raised instead of <paramref name="onChanged"/> for a write to a <see cref="JsonIgnoreAttribute"/> property; null = <paramref name="onChanged"/>.</param>
+    /// <param name="onRuntimeOnlyChanged">Raised instead of <paramref name="onChanged"/> for a write to a runtime-only property (<see cref="ShowProperty.IsRuntimeOnly"/>); null = <paramref name="onChanged"/>.</param>
     public ChangeTracker(object root, Action onChanged, bool trackSections = false, Action? onRuntimeOnlyChanged = null)
     {
         Root = root;
@@ -169,7 +169,7 @@ public sealed class ChangeTracker
                     // graph (e.g. loading a show file section) — wire the newcomer too.
                     if (pi.IsReference) Wire(pi.Property.GetValue(owner), changed);
                     // Runtime-only chrome never reaches a snapshot: the copy the sinks hold is right as it is.
-                    if (pi.IsJsonIgnored)
+                    if (pi.IsRuntimeOnly)
                     {
                         _onRuntimeOnlyChanged();
                         return;
@@ -210,7 +210,7 @@ public sealed class ChangeTracker
     /// <summary>What the tracker needs to know about a property, looked up once per type.</summary>
     private sealed class ConcurrentPropertyMeta
     {
-        public sealed record Info(PropertyInfo Property, bool IsReference, bool IsJsonIgnored);
+        public sealed record Info(PropertyInfo Property, bool IsReference, bool IsRuntimeOnly);
 
         private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Dictionary<string, Info>> _byType = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, PropertyInfo[]> _references = new();
@@ -239,7 +239,7 @@ public sealed class ChangeTracker
             {
                 if (p.GetIndexParameters().Length != 0) continue;
                 var pt = p.PropertyType;
-                map[p.Name] = new Info(p, !pt.IsValueType && pt != typeof(string), p.GetCustomAttribute<JsonIgnoreAttribute>() is not null);
+                map[p.Name] = new Info(p, !pt.IsValueType && pt != typeof(string), ShowProperty.IsRuntimeOnly(p));
             }
             return map;
         }
