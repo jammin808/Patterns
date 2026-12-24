@@ -161,6 +161,9 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
 
     /// <summary>Which of the names the lower thirds show will not draw or fit on this machine: read off the desk's thread, taken by every reader.</summary>
     public NameCheckService Names { get; }
+
+    /// <summary>The desk's lower thirds as picture files: one export at a time, off the desk's thread.</summary>
+    public LowerThirdExportService Exports { get; }
     public AudioAnalyserService Analyser { get; }
     public RecoveryStore Recovery { get; }
 
@@ -684,6 +687,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Stream = new StreamService(this);
         Names = new NameCheckService(Bus, IsDesk);
         Names.Changed += OnNamesRead;
+        Exports = new LowerThirdExportService(Kernel.Journal, IsDesk, () => LivePolicy.IsLive(CueStack?.Armed ?? false, OutputsLive));
         Metrics = new SystemMetricsService(this);
         Analyser = new AudioAnalyserService(this);
         Ownership = new OutputOwnershipService(this);
@@ -734,6 +738,8 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         // Standby moved (or the cue's look was edited): the pool opens the new standby's clips now, not at GO.
         CueStack.Changed += ReconcileInputs;
         CueStack.Changed += FollowPlan;
+        CueStack.Changed += Exports.Follow;                     // an export holds while the show is live, and goes on after it
+        Bus.SectionsPublished += (_, _) => Exports.Follow();    // another show opened is another stack, armed or not
         Stage = new StageService(this);
         _liveHook = () => OutputsLive || CueStack?.Armed == true;          // round 87: the watchdog's shorter hang rule while live
         WatchdogBeat.Live = _liveHook;                                      // round 88.1: released at shutdown, or it roots the closed desk
@@ -788,6 +794,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
             if (moved) PublishRuntime();   // a hot-plug moves no model: push the new shapes ourselves
         };
         Outputs.LiveChanged += UpdateRecovery;
+        Outputs.LiveChanged += Exports.Follow;
         Outputs.LiveChanged += ShowLock.OnOutputsLiveChanged;   // the machine held with the outputs, released with them
         Outputs.LiveChanged += ReconcileInputs;                 // round 77: the sound follows the live outputs — an output opening or closing re-routes the mounts now
         // The screens change hands the moment they open or close, not at the next poll: a start a
@@ -2705,6 +2712,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         ["video"] = ReleasedByItsOwnStep,
         ["thumbnails"] = ReleasedByItsOwnStep,
         ["names"] = ReleasedByItsOwnStep,
+        ["exports"] = ReleasedByItsOwnStep,
         ["metrics"] = ReleasedByItsOwnStep,
         ["analyser"] = ReleasedByItsOwnStep,
         ["tail"] = ReleasedByItsOwnStep,
@@ -2793,6 +2801,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Step("workers", "video", Video.Dispose);
         Step("workers", "thumbnails", Thumbnails.Dispose);
         Step("workers", "names", Names.Dispose);
+        Step("workers", "exports", Exports.Dispose);             // bounded: a large picture under way never holds the exit
         Step("workers", "metrics", Metrics.Dispose);
         Step("workers", "analyser", Analyser.Dispose);
         Step("workers", "tail", Tail.Dispose);

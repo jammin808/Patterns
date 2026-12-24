@@ -603,4 +603,51 @@ public sealed class LowerThirdExportTests : IDisposable
             Assert.Equal(0, Compared(want, Decoded(file, SKAlphaType.Premul)).Different);
         }
     }
+
+    // ---- a plan that is watched ---------------------------------------------------------------------
+
+    /// <summary>A plan opens files and draws pictures to tell what it needs: whoever holds it back or stops it does so at each of them.</summary>
+    [Fact]
+    public void APlanAsksBeforeEachPieceOfItsWorkAndAStopEndsIt()
+    {
+        var request = Ask(Ready("Headshot"), Person("Alex Morgan"), Person("Sam Patel"));
+        var steps = 0;
+        Assert.True(LowerThirdExport.Plan(request, null, () => steps++).Ready);
+        Assert.True(steps >= 6, $"{steps} steps");                         // two texts each, a photograph, an edge and a picture drawn for the estimate, at the least
+        for (var last = 1; last <= steps; last++)
+        {
+            var left = last;
+            ExportPlan? made = null;
+            Assert.True(Record.Exception(() => made = LowerThirdExport.Plan(request, null, () =>
+            {
+                if (--left <= 0) throw new OperationCanceledException();
+            })) is OperationCanceledException, $"a stop at step {last} of {steps} was not one: {left} left, {made?.Refusals.Count} refusals, {made?.Estimate}");
+        }
+    }
+
+    [Fact]
+    public void ASizeIsRememberedForTheFileAsItWas()
+    {
+        var file = Path.Combine(_dir, "photo.png");
+        void Write(int side)
+        {
+            using var bitmap = new SKBitmap(side, side);
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(file, data.ToArray());
+        }
+        var sizes = new ExportPictureSizes();
+        Assert.Null(sizes.Of(file));
+        Write(40);
+        Assert.Equal(new ExportSize(40, 40), sizes.Of(file));
+        Write(80);
+        File.SetLastWriteTimeUtc(file, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(new ExportSize(80, 80), sizes.Of(file));
+        // the same file by its length and time is not opened again
+        var length = (int)new FileInfo(file).Length;
+        File.WriteAllBytes(file, new byte[length]);
+        File.SetLastWriteTimeUtc(file, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(new ExportSize(80, 80), sizes.Of(file));
+        File.Delete(file);
+        Assert.Null(sizes.Of(file));
+    }
 }

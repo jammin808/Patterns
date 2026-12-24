@@ -15,15 +15,28 @@ public static class LowerThirdExport
     /// <summary>How often progress is said at most.</summary>
     public static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(100);
 
-    /// <summary>The plan of a request, with what it is thought to need: two frames of the first person are drawn at each size.</summary>
-    public static ExportPlan Plan(ExportRequest request)
+    /// <summary>
+    /// The plan of a request, with what it is thought to need: two frames of the first person are drawn at each size.
+    /// <paramref name="sizes"/> remembers the pictures a plan before this one opened. <paramref name="step"/> is called before
+    /// each text, picture, edge and frame, and gives the plan up by throwing from then on: the check of a text reads one that
+    /// throws as a line that cannot be laid out, and the next step ends the plan.
+    /// </summary>
+    public static ExportPlan Plan(ExportRequest request, ExportPictureSizes? sizes = null, Action? step = null)
     {
         using var paints = new PaintCache();
-        var plan = ExportPlan.Of(request, new ExportProbes(TextProbe.Ask, ExportPictures.SizeOf, (d, e, brand, size) => ExportEdges.Of(paints, d, e, brand, size)));
+        sizes ??= new ExportPictureSizes();
+        var plan = ExportPlan.Of(request, new ExportProbes(
+            TextProbe.Ask is { } ask ? Stepped(ask, step) : null,
+            Stepped<string, ExportSize?>(sizes.Of, step),
+            (d, e, brand, size) =>
+            {
+                step?.Invoke();
+                return ExportEdges.Of(paints, d, e, brand, size);
+            }));
         if (!plan.Ready) return plan;
         try
         {
-            return plan.With(Estimated(plan), ExportDisk.Real.FreeBytes(plan.Folder));
+            return plan.With(Estimated(plan, step), ExportDisk.Real.FreeBytes(plan.Folder));
         }
         catch (ExportDrawException ex)
         {
@@ -75,7 +88,7 @@ public static class LowerThirdExport
     /// Mid way in and the first of the hold, of the first person at each size, drawn and packed. No late frame is asked for: a
     /// field of particles is walked to a late instant from its start, which a run does once and this would do for each size.
     /// </summary>
-    private static ExportEstimate Estimated(ExportPlan plan)
+    private static ExportEstimate Estimated(ExportPlan plan, Action? step)
     {
         using var canvas = new ExportCanvas();
         using var pictures = new ExportPictures(plan.Pictures);
@@ -88,6 +101,7 @@ public static class LowerThirdExport
             var instants = new[] { person.Design.InMs / 2000.0, person.Design.InMs / 1000.0 };
             foreach (var at in instants)
             {
+                step?.Invoke();
                 var clock = Stopwatch.StartNew();
                 canvas.Draw(title, at, 0);
                 bytes += canvas.Encode().Length * files / instants.Length;
@@ -96,4 +110,10 @@ public static class LowerThirdExport
         }
         return new ExportEstimate((long)bytes, seconds);
     }
+
+    private static Func<TIn, TOut> Stepped<TIn, TOut>(Func<TIn, TOut> ask, Action? step) => asked =>
+    {
+        step?.Invoke();
+        return ask(asked);
+    };
 }

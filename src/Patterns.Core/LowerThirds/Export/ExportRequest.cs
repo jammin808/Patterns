@@ -1,5 +1,6 @@
 using System.Globalization;
 using Patterns.Core.Model;
+using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds.Export;
 
@@ -101,6 +102,17 @@ public sealed record ExportRequest
 
     /// <summary>The set's name as the operator typed it; null is the design's.</summary>
     public string? Name { get; init; }
+
+    /// <summary>The same request with copies of its own of everything somebody can edit: what is made of it later is of the show as it was here.</summary>
+    public ExportRequest Copy() => this with
+    {
+        Design = Design.Clone(newId: false),
+        Brand = JsonUtil.Clone(Brand),
+        People = People.Select(p => p.Clone()).ToList(),
+        Library = Library.Select(p => p.Clone()).ToList(),
+        Chosen = Chosen?.ToList(),
+        Sizes = Sizes.ToList(),
+    };
 
     /// <summary>The longest hold, as a run's (<see cref="LowerThirdHolds"/>).</summary>
     public const int LongestHoldMs = 600_000;

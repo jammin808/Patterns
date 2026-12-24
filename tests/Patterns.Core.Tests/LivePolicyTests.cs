@@ -28,6 +28,17 @@ public class LivePolicyTests
     }
 
     [Fact]
+    public void WorkThatIsNoVerbIsRefusedInTheSameSentence()
+    {
+        const string what = "an export draws and writes on the machine that runs it";
+        Assert.Null(LivePolicy.Refusal(what, armed: true, outputsLive: false));
+        Assert.Null(LivePolicy.Refusal(what, armed: false, outputsLive: true));
+        Assert.Equal($"Not while the stack is armed and the outputs are live: {what}. DISARM first (or OUTPUTS OFF), then again.", LivePolicy.Refusal(what, armed: true, outputsLive: true));
+        var verb = LivePolicy.Refusal(ShowActionKind.Restart, true, true)!;
+        Assert.Equal(verb, LivePolicy.Refusal("a restart takes the desk down and brings it back", true, true));
+    }
+
+    [Fact]
     public void TheTableNamesTheWorkThatIsNotTheShowAndNothingElse()
     {
         Assert.Equal(new[]

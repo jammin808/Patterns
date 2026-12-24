@@ -42,6 +42,9 @@ public sealed record ExportPlan
 
     public string SetName { get; private init; } = "";
 
+    /// <summary>The set's name holds a person's name: it was typed so. No row that is kept says it.</summary>
+    public bool NamesSomebody { get; private init; }
+
     /// <summary>The folder the set's own folder is made in, absolute.</summary>
     public string Folder { get; private init; } = "";
 
@@ -126,6 +129,7 @@ public sealed record ExportPlan
         private readonly IReadOnlyList<LowerThirdEntry> _library;
         private readonly LowerThirdElement? _photo;
         private List<LowerThirdEntry>? _facesOfDesign;
+        private bool _namesSomebody;
         private readonly List<ExportFinding> _refusals = new();
         private readonly List<ExportFinding> _notes = new();
         private readonly HashSet<string> _said = new(StringComparer.Ordinal);
@@ -188,7 +192,7 @@ public sealed record ExportPlan
             };
             if (plan.Files > ExportLimits.Files) Refuse(ExportMatter.Limit, $"that is {Count(plan.Files)} files: one export makes at most {Count(ExportLimits.Files)}");
             if (people.Count > 0 && sizes.Count > 0) LongestPath(plan);
-            return plan with { Refusals = _refusals, Notes = _notes };
+            return plan with { NamesSomebody = _namesSomebody, Refusals = _refusals, Notes = _notes };
         }
 
         // ---- what is asked for ------------------------------------------------------------------
@@ -251,6 +255,7 @@ public sealed record ExportPlan
             var safe = ExportNames.Safe(name);
             if (held && typed)
             {
+                _namesSomebody = true;
                 Note(ExportMatter.SetName, $"the set's name {NameChecks.Quoted(safe)} holds a person's name, and so does the path of every file in it", "the set's name holds a person's name");
             }
             else if (held)

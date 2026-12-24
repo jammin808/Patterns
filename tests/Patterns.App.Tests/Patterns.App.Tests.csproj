@@ -25,6 +25,15 @@
     <Compile Include="..\Patterns.Core.Tests\StagewatchMessageBytes.cs" Link="StagewatchMessageBytes.cs" />
   </ItemGroup>
 
+  <!-- The export's command line (tools/Patterns.LowerThirds), run as its own process beside the desk's own export of the same show. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\Patterns.LowerThirds\Patterns.LowerThirds.csproj" ReferenceOutputAssembly="false" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PatternsLowerThirds</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\..\tools\Patterns.LowerThirds\bin\$(Configuration)\$(TargetFramework)\Patterns.LowerThirds.dll'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <!-- The bench host (tools/Patterns.Bench): built before these tests, never linked into them. BenchHostTests start it
        as its own process from the build's output, whose path this build names in the assembly. -->
   <ItemGroup>

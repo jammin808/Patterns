@@ -38,6 +38,11 @@ public static class LivePolicy
             ShowActionKind.Restart => "a restart takes the desk down and brings it back",
             _ => null,
         };
-        return what is null ? null : $"Not while the stack is armed and the outputs are live: {what}. DISARM first (or OUTPUTS OFF), then again.";
+        return what is null ? null : Sentence(what);
     }
+
+    /// <summary>Why work that is no verb of the table does not start, or null: it may. <paramref name="what"/> says what the work would do to the show.</summary>
+    public static string? Refusal(string what, bool armed, bool outputsLive) => IsLive(armed, outputsLive) ? Sentence(what) : null;
+
+    private static string Sentence(string what) => $"Not while the stack is armed and the outputs are live: {what}. DISARM first (or OUTPUTS OFF), then again.";
 }

@@ -67,7 +67,7 @@ internal static class Program
         for (var i = 0; i < designs.Count; i++)
         {
             var d = designs[i];
-            var length = d.EffectiveHoldMs > 0 ? Seconds(d.InMs + d.EffectiveHoldMs + d.OutMs) : "stays until hidden";
+            var length = d.EffectiveHoldMs > 0 ? ExportWords.Seconds(d.InMs + d.EffectiveHoldMs + d.OutMs) : "stays until hidden";
             output.Line(string.Create(CultureInfo.InvariantCulture, $"design {i + 1}: {d.Name} ({length}, id {d.Id})"));
         }
         for (var i = 0; i < people.Count; i++)
@@ -120,7 +120,7 @@ internal static class Program
         // a dry run looks at the set's place too, which a run does itself with the place locked
         if (options.DryRun && ExportFolder.Against(plan) is { } against) plan = plan.Refused(ExportMatter.Place, against);
         Say(output, plan);
-        if (!plan.Ready) return Ended(output, Refused, $"nothing is exported: {Of(plan.Refusals.Count, "thing", "things")} to mend");
+        if (!plan.Ready) return Ended(output, Refused, ExportWords.ToMend(plan));
         if (options.DryRun) return Ended(output, Made, $"nothing is written: this was a dry run of {plan.SetFolder}");
 
         var result = LowerThirdExport.Run(plan, new Tenths(output, plan.Files), null, stop);
@@ -137,16 +137,13 @@ internal static class Program
     private static void Say(ToolOut output, ExportPlan plan)
     {
         foreach (var person in plan.People) output.Line($"{person.Folder}: {person.Name}");
-        var frames = plan.Still ? $"a still at {Seconds(plan.StillAt * 1000)}" : $"{Of(plan.Frames, "frame", "frames")} at {plan.Rate} a second";
-        output.Line($"{Of(plan.People.Count, "person", "people")}, {string.Join(" and ", plan.Sizes)}, {frames}: {Of(plan.Files, "file", "files")}");
-        if (plan.Estimate is { } estimate) output.Line($"about {ExportPlan.Megabytes(estimate.Bytes)} MB, about {Seconds(Math.Max(1000, estimate.Seconds * 1000), "0")}");
+        output.Line(ExportWords.Counts(plan));
+        if (ExportWords.Needs(plan) is { Length: > 0 } needs) output.Line(needs);
         foreach (var note in plan.Notes) output.Line("note: " + note.Words);
         foreach (var refusal in plan.Refusals) output.Line("refused: " + refusal.Words);
     }
 
-    private static string Of(long n, string one, string many) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? one : many)}";
-
-    private static string Seconds(double ms, string format = "0.###") => (ms / 1000).ToString(format, CultureInfo.InvariantCulture) + " s";
+    private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);
 
     /// <summary>Says each tenth of the way, on the thread that draws.</summary>
     private sealed class Tenths(ToolOut output, long files) : IProgress<ExportProgress>
@@ -158,7 +155,7 @@ internal static class Program
             var tenth = value.Done * 10 / files;
             if (tenth == _said) return;
             _said = tenth;
-            output.Line($"{value.Done.ToString(CultureInfo.InvariantCulture)} of {Of(files, "file", "files")}");
+            output.Line($"{ExportWords.Count(value.Done)} of {Of(files, "file", "files")}");
         }
     }
 }

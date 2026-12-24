@@ -19,8 +19,12 @@ public enum ExportOutcome
     Cancelled,
 }
 
-/// <summary>How an export ended and where. <paramref name="Folder"/> is where the finished set is, "" when there is none.</summary>
-public sealed record ExportResult(ExportOutcome Outcome, string Folder, string Words, long Files = 0, long Bytes = 0);
+/// <summary>
+/// How an export ended and where. <paramref name="Folder"/> is where the finished set is, "" when there is none.
+/// <paramref name="Words"/> are the operator's and may name a person or a path; <paramref name="Why"/> says what stopped a
+/// failed one and names neither.
+/// </summary>
+public sealed record ExportResult(ExportOutcome Outcome, string Folder, string Words, long Files = 0, long Bytes = 0, string Why = "");
 
 /// <summary>
 /// The folder a set goes into: whole or not at all, never half. Everything is written to a folder of its own beside the
@@ -89,15 +93,16 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         }
         catch (ExportDrawException ex)
         {
-            return folder.Stopped(ExportOutcome.Failed, ex.Message);
+            return folder.Stopped(ExportOutcome.Failed, ex.Message, "a title did not draw whole");
         }
         catch (IOException ex)
         {
-            return folder.Stopped(ExportOutcome.Failed, ExportDisk.IsFull(ex) ? "the disk is full" : ex.Message);
+            var full = ExportDisk.IsFull(ex);
+            return folder.Stopped(ExportOutcome.Failed, full ? "the disk is full" : ex.Message, full ? "the disk is full" : "the disk did not take a file");
         }
         catch (UnauthorizedAccessException ex)
         {
-            return folder.Stopped(ExportOutcome.Failed, ex.Message);
+            return folder.Stopped(ExportOutcome.Failed, ex.Message, "the folder may not be written to");
         }
     }
 
@@ -332,14 +337,14 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     // ---- after --------------------------------------------------------------------------------------------
 
     /// <summary>It ended before the set was whole: what was written of it goes, and the words say what is there.</summary>
-    private ExportResult Stopped(ExportOutcome outcome, string words)
+    private ExportResult Stopped(ExportOutcome outcome, string words, string why = "")
     {
-        if (!_open) return new ExportResult(outcome, "", words + Left());
+        if (!_open) return new ExportResult(outcome, "", words + Left(), Why: why);
         _open = false;
         Remove(_part);
         var before = Directory.Exists(_plan.SetFolder) ? $"; the set '{_plan.SetName}' that was there is as it was" : "";
         var what = _kept.Contains(Path.GetFileName(_part)) ? "the set is not made" : "no file of this export is kept";
-        return new ExportResult(outcome, "", $"{words}: {what}{before}{Left()}");
+        return new ExportResult(outcome, "", $"{words}: {what}{before}{Left()}", Why: why);
     }
 
     private string Left()
@@ -349,11 +354,11 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             + (_kept.Count == 0 ? "" : $"; left as it is, for something in it is not an export's: {Named(_kept)}");
     }
 
-    private string Said() => $"{Of(_plan.People.Count, "person", "people")}, {Of(_plan.Sizes.Count, "size", "sizes")}, {Of(_plan.Files, "file", "files")}";
+    private string Said() => ExportWords.Set(_plan);
 
-    private static string Of(long n, string one, string many) => $"{Count(n)} {(n == 1 ? one : many)}";
+    private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);
 
-    private static string Count(long n) => n.ToString(CultureInfo.InvariantCulture);
+    private static string Count(long n) => ExportWords.Count(n);
 
     /// <summary>A name beside the set that says whose it is and that no other export has.</summary>
     private string Beside(string what)
