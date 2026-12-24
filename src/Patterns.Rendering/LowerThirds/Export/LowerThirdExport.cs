@@ -8,7 +8,7 @@ namespace Patterns.Rendering.LowerThirds.Export;
 
 /// <summary>
 /// Lower thirds as picture files: what the desk and the tool both call. <see cref="Plan"/> decides everything that can be
-/// known before a frame is drawn, and <see cref="Draw"/> does what the plan says and has no rule of its own.
+/// known before a frame is drawn, and <see cref="Run"/> does what the plan says and has no rule of its own.
 /// </summary>
 public static class LowerThirdExport
 {
@@ -23,13 +23,20 @@ public static class LowerThirdExport
         if (!plan.Ready) return plan;
         try
         {
-            return plan.With(Estimated(plan), null);
+            return plan.With(Estimated(plan), ExportDisk.Real.FreeBytes(plan.Folder));
         }
         catch (ExportDrawException ex)
         {
             return plan.Refused(ExportMatter.Draw, ex.Message);
         }
     }
+
+    /// <summary>
+    /// The plan's set, drawn and in its folder whole, or not there at all. It never throws for what a disk, a picture or a
+    /// stop can do. <paramref name="beforeFrame"/> is as <see cref="Draw"/> has it.
+    /// </summary>
+    public static ExportResult Run(ExportPlan plan, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop)
+        => ExportFolder.Make(plan, files => Draw(plan, files, progress, beforeFrame, stop));
 
     /// <summary>
     /// Every picture of the plan, in its order. <paramref name="beforeFrame"/> is called before each and may hold it there for

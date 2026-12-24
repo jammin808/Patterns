@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Patterns.Core.LowerThirds.Export;
 
@@ -8,7 +9,7 @@ namespace Patterns.Core.LowerThirds.Export;
 /// The names in a set. A path holds a person's number and never their name. One set of rules on every system, Windows'
 /// own, so a set made on one can be moved to another.
 /// </summary>
-public static class ExportNames
+public static partial class ExportNames
 {
     /// <summary>The longest set name, in UTF-16 units.</summary>
     public const int SetNameLength = 64;
@@ -34,6 +35,18 @@ public static class ExportNames
         var at = frame is { } n ? "_" + n.ToString("D5", CultureInfo.InvariantCulture) : "";
         return $"{person}/{size}/{person}_{size}{at}.png";
     }
+
+    /// <summary>A path <see cref="PictureOf"/> gives, for some person, size and frame.</summary>
+    public static bool IsPicture(string path) => APicture().IsMatch(path);
+
+    /// <summary>A folder such a picture is in: "p0007" or "p0007/1920x1080".</summary>
+    public static bool IsFolderOfASet(string path) => AFolder().IsMatch(path);
+
+    [GeneratedRegex(@"\A(p[0-9]{4})/([0-9]{1,5}x[0-9]{1,5})/\1_\2(_[0-9]{5,})?\.png\z", RegexOptions.CultureInvariant)]
+    private static partial Regex APicture();
+
+    [GeneratedRegex(@"\Ap[0-9]{4}(/[0-9]{1,5}x[0-9]{1,5})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex AFolder();
 
     /// <summary>
     /// A name a folder can have: the characters Windows refuses and the marks that turn a line round become '_', the dots and

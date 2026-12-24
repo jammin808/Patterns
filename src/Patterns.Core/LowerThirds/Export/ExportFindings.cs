@@ -35,6 +35,8 @@ public enum ExportMatter
     Disk,
     /// <summary>A title that did not draw whole when it was tried.</summary>
     Draw,
+    /// <summary>What is already where the set would go.</summary>
+    Place,
 }
 
 /// <summary>
