@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Patterns.Core.LowerThirds;
 using Patterns.Rendering.Effects;
@@ -135,12 +136,16 @@ public sealed class LowerThirdElementCache : IDisposable
         return _upper;
     }
 
+    /// <summary>Gradients made for this element on this sink: one, while its box, colours and layout stand.</summary>
+    public int GradientsMade;
+
     public SKShader GradientFor(string key, Func<SKShader> make)
     {
         if (key != _gradientKey || _gradient is null)
         {
             _gradient?.Dispose();
             _gradient = make();
+            GradientsMade++;
             _gradientKey = key;
         }
         return _gradient;
@@ -162,38 +167,43 @@ public sealed class LowerThirdElementCache : IDisposable
     }
 }
 
+/// <summary>An element in one of the design's layouts beside the main one, as a sink keeps what it made for it.</summary>
+public readonly record struct LowerThirdLayoutKey(string ElementId, LowerThirdShape Shape);
+
 /// <summary>
 /// Draws the lower third on air over the canvas — the same on every sink, so a span, an NDI
-/// send and the stream all carry it. Elements draw in design pixels inside a box that is
+/// send and the stream all carry it, each in the layout of its own canvas. Elements draw in design pixels inside a box that is
 /// anchored and scaled to the canvas; each is moved by its pose (its keys at this instant),
 /// and one element's failure never takes the others down.
 /// </summary>
 public static class LowerThirdRenderer
 {
-    /// <summary>Designs are drawn at this many lines and scaled to the canvas.</summary>
-    public const double ReferenceHeight = 1080;
-
-    /// <summary>The design box on a canvas, and the scale the elements draw at.</summary>
+    /// <summary>The design's box on a canvas, in the layout that canvas draws, and the scale its elements draw at.</summary>
     public static SKRect BoxOf(LowerThirdDesign d, SKSizeI canvas, out float scale)
+        => BoxOf(d, LowerThirdLayouts.On(d, canvas.Width, canvas.Height), canvas, out scale);
+
+    private static SKRect BoxOf(LowerThirdDesign d, LowerThirdLayout? layout, SKSizeI canvas, out float scale)
     {
-        scale = (float)(canvas.Height / ReferenceHeight * d.ScalePct / 100.0);
-        var w = (float)d.Width * scale;
-        var h = (float)d.Height * scale;
-        var mx = (float)d.MarginX * scale;
-        var my = (float)d.MarginY * scale;
-        float x = d.Anchor switch
-        {
-            Anchor9.TopLeft or Anchor9.MiddleLeft or Anchor9.BottomLeft => mx,
-            Anchor9.TopRight or Anchor9.MiddleRight or Anchor9.BottomRight => canvas.Width - mx - w,
-            _ => (canvas.Width - w) / 2f,
-        };
-        float y = d.Anchor switch
-        {
-            Anchor9.TopLeft or Anchor9.TopCenter or Anchor9.TopRight => my,
-            Anchor9.BottomLeft or Anchor9.BottomCenter or Anchor9.BottomRight => canvas.Height - my - h,
-            _ => (canvas.Height - h) / 2f,
-        };
-        return SKRect.Create(x, y, w, h);
+        var at = LowerThirdGeometry.BoxOf(d, layout, canvas.Width, canvas.Height);
+        scale = at.Scale;
+        return SKRect.Create(at.X, at.Y, at.Width, at.Height);
+    }
+
+    /// <summary>The element's box in the design's own pixels, with an edge of one at least.</summary>
+    internal static SKRect RectOf(ILowerThirdPlace place)
+        => SKRect.Create((float)place.X, (float)place.Y, MathF.Max(1, (float)place.W), MathF.Max(1, (float)place.H));
+
+    /// <summary>What this sink keeps of an element in a layout (null: the main one); false when it has drawn none of it yet.</summary>
+    internal static bool TryCacheOf(SinkState sink, LowerThirdLayout? layout, LowerThirdElement e, [NotNullWhen(true)] out LowerThirdElementCache? cache)
+        => layout is null ? sink.LowerThirds.TryGetValue(e.Id, out cache) : sink.LowerThirdLayouts.TryGetValue(new LowerThirdLayoutKey(e.Id, layout.Shape), out cache);
+
+    private static LowerThirdElementCache CacheOf(SinkState sink, LowerThirdLayout? layout, LowerThirdElement e)
+    {
+        if (TryCacheOf(sink, layout, e, out var cache)) return cache;
+        cache = new LowerThirdElementCache();
+        if (layout is null) sink.LowerThirds[e.Id] = cache;
+        else sink.LowerThirdLayouts[new LowerThirdLayoutKey(e.Id, layout.Shape)] = cache;
+        return cache;
     }
 
     /// <summary>The lower third on air, at the frame's instant.</summary>
@@ -210,9 +220,9 @@ public static class LowerThirdRenderer
     {
         var timing = LowerThirdClock.Evaluate(design, shownAt, hiddenAt, time, runHoldMs);
         if (!timing.Visible) return;
-        var box = BoxOf(design, f.Canvas, out var scale);
+        var layout = LowerThirdLayouts.On(design, f.Canvas.Width, f.Canvas.Height);
+        var box = BoxOf(design, layout, f.Canvas, out var scale);
         var surge = f.Sink.Offline is null ? EffectImpulses.SurgeAt(time) : EffectSurge.Zero;
-        var caches = f.Sink.LowerThirds;
         Sweep(f.Sink, design, f.Snapshot.Version);
 
         var save = c.Save();
@@ -223,16 +233,12 @@ public static class LowerThirdRenderer
             if (!e.Enabled) continue;
             var pose = LowerThirdClock.PoseOf(e, design, in timing);
             if (pose.Opacity <= 0.002f || pose.Scale <= 0.001f || pose.Reveal <= 0.001f) continue;
-            if (!caches.TryGetValue(e.Id, out var cache))
-            {
-                cache = new LowerThirdElementCache();
-                caches[e.Id] = cache;
-            }
+            var cache = CacheOf(f.Sink, layout, e);
             if (cache.FailedVersion == f.Snapshot.Version) continue;
             var elementSave = c.Save();
             try
             {
-                DrawElement(c, in f, design, e, cache, in pose, time, in surge, timing.Phase == LowerThirdPhase.Out);
+                DrawElement(c, in f, design, e, LowerThirdLayouts.PlaceOf(layout, e), cache, in pose, time, in surge, timing.Phase == LowerThirdPhase.Out);
             }
             catch (Exception ex)
             {
@@ -282,11 +288,16 @@ public static class LowerThirdRenderer
         };
     }
 
+    /// <summary>
+    /// Lets go what is kept of elements and layouts the design has no more. Every layout it still has keeps its own, drawn just
+    /// now or not: this sink's other canvases draw them. Not while one picture turns into the next: a frame then draws two
+    /// shows, and each would throw away what the other is about to draw with. The first frame after it lets go for both.
+    /// </summary>
     private static void Sweep(SinkState sink, LowerThirdDesign design, long version)
     {
-        if (sink.LowerThirdsSweptVersion == version) return;
+        if (sink.LowerThirdsSweptVersion == version || sink.TransitionFrom is not null) return;
         sink.LowerThirdsSweptVersion = version;
-        if (sink.LowerThirds.Count == 0) return;
+        if (sink.LowerThirds.Count == 0 && sink.LowerThirdLayouts.Count == 0) return;
         var keep = new HashSet<string>();
         foreach (var e in design.Elements) keep.Add(e.Id);
         foreach (var id in sink.LowerThirds.Keys.ToList())
@@ -295,6 +306,12 @@ public static class LowerThirdRenderer
             sink.LowerThirds[id].Dispose();
             sink.LowerThirds.Remove(id);
         }
+        foreach (var key in sink.LowerThirdLayouts.Keys.ToList())
+        {
+            if (keep.Contains(key.ElementId) && LowerThirdLayouts.For(design, key.Shape) is not null) continue;
+            sink.LowerThirdLayouts[key].Dispose();
+            sink.LowerThirdLayouts.Remove(key);
+        }
     }
 
     // ---- one element ----------------------------------------------------------------------------
@@ -302,10 +319,10 @@ public static class LowerThirdRenderer
     private static float Reach(LowerThirdElement e)
         => MathF.Max((float)e.GlowPx, (float)e.ShadowPx + MathF.Max(MathF.Abs((float)e.ShadowDx), MathF.Abs((float)e.ShadowDy))) * 1.5f + 6;
 
-    private static void DrawElement(SKCanvas c, in PatternFrame f, LowerThirdDesign d, LowerThirdElement e, LowerThirdElementCache cache,
+    private static void DrawElement(SKCanvas c, in PatternFrame f, LowerThirdDesign d, LowerThirdElement e, ILowerThirdPlace place, LowerThirdElementCache cache,
         in ElementPose pose, double time, in EffectSurge surge, bool leaving)
     {
-        var rect = SKRect.Create((float)e.X, (float)e.Y, MathF.Max(1, (float)e.W), MathF.Max(1, (float)e.H));
+        var rect = RectOf(place);
         var alpha = Math.Clamp(pose.Opacity * (float)e.Opacity, 0f, 1f);
 
         c.Translate(pose.X, pose.Y);
@@ -336,7 +353,7 @@ public static class LowerThirdRenderer
         switch (e.Kind)
         {
             case LowerThirdElementKind.Text:
-                DrawText(c, in f, d, e, cache, rect, in surge);
+                DrawText(c, in f, d, e, place, cache, rect, in surge);
                 break;
             case LowerThirdElementKind.Image:
             case LowerThirdElementKind.Logo:
@@ -446,13 +463,13 @@ public static class LowerThirdRenderer
     }
 
     /// <summary>A line as it is drawn in its element's box, before it moves: the letters, and where and how they are set.</summary>
-    internal static (TextLine Line, float X, float Baseline, SKTextAlign Align) Place(PaintCache pc, string text, LowerThirdElement e, string brandFamily, SKRect rect)
+    internal static (TextLine Line, float X, float Baseline, SKTextAlign Align) Place(PaintCache pc, string text, LowerThirdElement e, ILowerThirdPlace place, string brandFamily, SKRect rect)
     {
         var font = pc.FontFor(e.FontFamily.Length > 0 ? e.FontFamily : brandFamily, e.Bold);
-        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)e.FontSizePx, rect.Width, e.Shrink, e.Align);
+        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)place.FontSizePx, rect.Width, e.Shrink, place.Align);
         var m = font.Metrics;
         var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
-        return e.Align switch
+        return place.Align switch
         {
             LowerThirdAlign.Center => (line, rect.MidX, baseline, SKTextAlign.Center),
             LowerThirdAlign.Right => (line, rect.Right - padX, baseline, SKTextAlign.Right),
@@ -460,13 +477,13 @@ public static class LowerThirdRenderer
         };
     }
 
-    private static void DrawText(SKCanvas c, in PatternFrame f, LowerThirdDesign d, LowerThirdElement e, LowerThirdElementCache cache, SKRect rect, in EffectSurge surge)
+    private static void DrawText(SKCanvas c, in PatternFrame f, LowerThirdDesign d, LowerThirdElement e, ILowerThirdPlace place, LowerThirdElementCache cache, SKRect rect, in EffectSurge surge)
     {
         var text = TextOf(e, d, f.Ctx.Now, f.Snapshot.State.Brand.CompanyName);
         if (text.Length == 0) return;
         if (e.Uppercase) text = cache.Upper(text);
         var pc = f.Paints;
-        var (line, x, baseline, align) = Place(pc, text, e, f.Snapshot.State.Brand.FontFamily, rect);
+        var (line, x, baseline, align) = Place(pc, text, e, place, f.Snapshot.State.Brand.FontFamily, rect);
         var color = ColorOf(in f, e.TextColor, f.Palette.Text);
         if (!e.HasBox)
         {

@@ -6,8 +6,9 @@ using SkiaSharp;
 namespace Patterns.Rendering.LowerThirds.Export;
 
 /// <summary>
-/// What of an element is past the edge of a picture once the design has come to rest. A design is scaled by the picture's
-/// height alone, so a wide one leaves a square or an upright picture by its side. The letters are asked for by their ink:
+/// What of an element is past the edge of a picture once the design has come to rest, in the layout a picture of that size is
+/// drawn in. The main one is scaled by the picture's height alone, so a wide design leaves a square or an upright picture by
+/// its side where it has no layout for it. The letters are asked for by their ink:
 /// the box round a line is wider than what is seen of it.
 /// </summary>
 internal static class ExportEdges
@@ -26,11 +27,12 @@ internal static class ExportEdges
         var picture = new SKSizeI(size.Width, size.Height);
         var pose = LowerThirdClock.PoseOf(e, d, new LowerThirdTiming(LowerThirdPhase.Hold, 1));
         if (pose.Opacity <= 0.002f || pose.Scale <= 0.001f || pose.Reveal <= 0.001f) return new EdgeVerdict("", false);
-        var rect = SKRect.Create((float)e.X, (float)e.Y, MathF.Max(1, (float)e.W), MathF.Max(1, (float)e.H));
+        var place = LowerThirdLayouts.PlaceOf(LowerThirdLayouts.On(d, size.Width, size.Height), e);
+        var rect = LowerThirdRenderer.RectOf(place);
         var at = At(d, picture, rect, in pose);
         var seenAsBox = e.Kind != LowerThirdElementKind.Text || e.HasBox;
         var box = seenAsBox && Past(at.MapRect(rect), picture, Slack).Length > 0;
-        return new EdgeVerdict(e.Kind == LowerThirdElementKind.Text ? Letters(paints, d, e, brand, rect, in at, picture) : "", box);
+        return new EdgeVerdict(e.Kind == LowerThirdElementKind.Text ? Letters(paints, d, e, place, brand, rect, in at, picture) : "", box);
     }
 
     /// <summary>From the design's own pixels to the picture's, as the renderer moves an element.</summary>
@@ -42,12 +44,12 @@ internal static class ExportEdges
             .PreConcat(SKMatrix.CreateScale(pose.Scale, pose.Scale)).PreConcat(SKMatrix.CreateTranslation(-rect.MidX, -rect.MidY));
     }
 
-    private static string Letters(PaintCache paints, LowerThirdDesign d, LowerThirdElement e, BrandKit brand, SKRect rect, in SKMatrix at, SKSizeI picture)
+    private static string Letters(PaintCache paints, LowerThirdDesign d, LowerThirdElement e, ILowerThirdPlace place, BrandKit brand, SKRect rect, in SKMatrix at, SKSizeI picture)
     {
         var text = LowerThirdRenderer.TextOf(e, d, default, brand.CompanyName);
         if (text.Length == 0) return "";
         if (e.Uppercase) text = text.ToUpperInvariant();
-        var line = LowerThirdRenderer.Place(paints, text, e, brand.FontFamily, rect);
+        var line = LowerThirdRenderer.Place(paints, text, e, place, brand.FontFamily, rect);
         var left = line.Align switch
         {
             SKTextAlign.Center => line.X - line.Line.Width / 2,

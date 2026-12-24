@@ -184,8 +184,14 @@ public sealed class SinkState : IDisposable
     /// <summary>What a multiview's tiles say, worked out once per snapshot rather than per tile per frame.</summary>
     public MultiviewWords MultiviewWords { get; } = new();
 
-    /// <summary>The lower third's per-element caches on this sink (sims, rasters, gradients, blurs), by element id.</summary>
+    /// <summary>The lower third's per-element caches on this sink (sims, rasters, gradients, blurs), by element id: of the main layout, which is also what a canvas with no layout of its own draws.</summary>
     public Dictionary<string, Patterns.Rendering.LowerThirds.LowerThirdElementCache> LowerThirds { get; } = new();
+
+    /// <summary>
+    /// The same for a design's other layouts. A sink that draws a wide canvas and a tall one in one frame (a multiview, a wall's
+    /// tiles) draws an element at two sizes and two places: with one entry each would undo the other's on every frame.
+    /// </summary>
+    public Dictionary<Patterns.Rendering.LowerThirds.LowerThirdLayoutKey, Patterns.Rendering.LowerThirds.LowerThirdElementCache> LowerThirdLayouts { get; } = new();
 
     /// <summary>The snapshot version the lower-third caches were last swept for gone elements at.</summary>
     public long LowerThirdsSweptVersion { get; set; } = -1;
@@ -285,6 +291,8 @@ public sealed class SinkState : IDisposable
         DropFrozen();
         foreach (var cache in LowerThirds.Values) cache.Dispose();
         LowerThirds.Clear();
+        foreach (var cache in LowerThirdLayouts.Values) cache.Dispose();
+        LowerThirdLayouts.Clear();
         foreach (var fx in FractalEffects.Values) fx.Dispose();
         foreach (var fx in ReactiveEffects.Values) fx.Dispose();
         Reactives.Dispose();
