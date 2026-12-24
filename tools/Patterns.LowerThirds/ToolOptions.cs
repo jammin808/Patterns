@@ -15,7 +15,7 @@ internal sealed record ToolOptions
         "Patterns.LowerThirds export --show <file> --design <name, id or number> --out <folder> " +
         "[--people <csv or xlsx>] [--person <name or number>]... [--size <W>x<H>]... " +
         "[--rate 24|25|30|50|60|24000/1001|30000/1001|60000/1001] [--as sequence|still] [--at <frame>|hold] " +
-        "[--hold <seconds>] [--media <folder>] [--name <set name>] [--dry-run]";
+        "[--hold <seconds>] [--media <folder>] [--name <set name>] [--dry-run] | " + Compare.Usage;
 
     private static readonly string[] OfList = { "--show" };
 
@@ -60,7 +60,7 @@ internal sealed record ToolOptions
         refusal = "";
         if (args.Count == 0 || args[0] is not ("list" or "export"))
         {
-            refusal = $"the first word is list or export — {Usage}";
+            refusal = $"the first word is list, export or compare — {Usage}";
             return null;
         }
         var o = new ToolOptions { List = args[0] == "list" };

@@ -10,7 +10,7 @@ using Patterns.Rendering.LowerThirds.Export;
 namespace Patterns.LowerThirds;
 
 /// <summary>
-/// Lower thirds of a show as picture files, with no desk and no display. The plan and the run are the ones the desk calls;
+/// Lower thirds of a show as picture files, with no desk and no display, and two folders of them against each other. The plan and the run are the ones the desk calls;
 /// here are only the words of the command line. The show is read and never written.
 /// </summary>
 internal static class Program
@@ -47,6 +47,7 @@ internal static class Program
 
     private static int Run(ToolOut output, string[] args, CancellationToken stop)
     {
+        if (args is ["compare", ..]) return Compare.Run(output, args, stop);
         var options = ToolOptions.Parse(args, out var refusal);
         if (options is null) return Ended(output, BadCommand, refusal);
         var show = ShowReader.Read(options.Show, out var problem);

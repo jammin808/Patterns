@@ -140,8 +140,8 @@ public sealed class LowerThirdToolTests : IDisposable
 
     public static TheoryData<string[], string> Mistyped => new()
     {
-        { Array.Empty<string>(), "the first word is list or export" },
-        { new[] { Typed }, "the first word is list or export" },
+        { Array.Empty<string>(), "the first word is list, export or compare" },
+        { new[] { Typed }, "the first word is list, export or compare" },
         { new[] { "export", Typed }, "argument 2 is not an option of export" },
         { new[] { "list", "--show", "SHOW", "--out", Typed }, "argument 4 is not an option of list" },
         { new[] { "export", "--show", "SHOW", "--" + Typed, "x" }, "argument 4 is not an option of export" },
@@ -156,6 +156,10 @@ public sealed class LowerThirdToolTests : IDisposable
         { new[] { "export", "--show", "SHOW", "--design", Typed, "--out", "OUT" }, "--design: the show has no lower third of that name, id or number: it has 2" },
         { new[] { "export", "--show", "SHOW", "--design", "Clean", "--out", "OUT", "--person", Typed }, "--person: nobody has that name or number: there are 2 people" },
         { new[] { "list", "--show", "GONE" }, "--show: 'gone.json' is not there" },
+        { new[] { "compare", Typed }, "compare takes two folders" },
+        { new[] { "compare", Typed, "OUT" }, "the first folder is not there" },
+        { new[] { "compare", "OUT", "OUT", Typed }, "argument 4 is not an option of compare" },
+        { new[] { "compare", "OUT", "OUT", "--box", Typed }, "--box takes a place and a size in pixels" },
         { new[] { "list", "--show", "TEXT" }, "--show: 'people.csv' cannot be read as a show" },
         { new[] { "export", "--show", "SHOW", "--design", "Clean", "--out", "OUT", "--people", "GONE" }, "--people: 'gone.json' is not there" },
     };
@@ -172,6 +176,46 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.StartsWith("ERR " + said, ended.Last, StringComparison.Ordinal);
         Assert.DoesNotContain(Typed, ended.Words + ended.Warned, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Out));
+    }
+
+    private static void Picture(string file, int width, int height, params (SKRect Rect, SKColor Color)[] drawn)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(SKColors.Transparent);
+        foreach (var (rect, color) in drawn)
+        {
+            using var paint = new SKPaint { Color = color, BlendMode = SKBlendMode.Src };
+            surface.Canvas.DrawRect(rect, paint);
+        }
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(file, data.ToArray());
+    }
+
+    [Fact]
+    public async Task CompareSaysHowFarApartTwoFoldersAreAndJudgesNothing()
+    {
+        var (a, b) = (Path.Combine(_dir, "a"), Path.Combine(_dir, "b"));
+        var white = new SKColor(240, 240, 240);
+        // the same panel but for one level, and a word two pixels further right in the second; one folder keeps its pictures deeper
+        Picture(Path.Combine(a, "p0001", "64x40", "one.png"), 64, 40, (SKRect.Create(4, 4, 50, 30), white), (SKRect.Create(10, 10, 20, 8), SKColors.Black));
+        Picture(Path.Combine(b, "one.png"), 64, 40, (SKRect.Create(4, 4, 50, 30), new SKColor(239, 240, 240)), (SKRect.Create(12, 10, 20, 8), SKColors.Black));
+        Picture(Path.Combine(a, "same.png"), 8, 8, (SKRect.Create(0, 0, 4, 4), new SKColor(200, 100, 50, 128)));
+        Picture(Path.Combine(b, "same.png"), 8, 8, (SKRect.Create(0, 0, 4, 4), new SKColor(200, 100, 50, 128)));
+        Picture(Path.Combine(b, "extra.png"), 8, 8);
+        Picture(Path.Combine(a, "size.png"), 8, 8);
+        Picture(Path.Combine(b, "size.png"), 9, 8);
+        var ended = await Run("compare", a, b, "--box", "8,8,30,12");
+        Assert.True(ended.Code == 0, ended.Words);
+        Assert.Contains("one.png: largest 240, mean 6.003 over 1500 pixels; drawn 4,4,50,30 against 4,4,50,30; outside the boxes 1\n  8,8,30,12: 10,10,20,8 against 12,10,20,8\n", ended.Words, StringComparison.Ordinal);
+        Assert.Contains("same.png: largest 0, mean 0.000 over 16 pixels; drawn 0,0,4,4 against 0,0,4,4; outside the boxes 0\n  8,8,30,12: outside the picture\n", ended.Words, StringComparison.Ordinal);
+        Assert.Contains("size.png: 8x8 against 9x8, not compared\n", ended.Words, StringComparison.Ordinal);
+        Assert.Equal("OK 3 pictures in both folders, 0 only in the first folder, 1 only in the second", ended.Last);
+
+        Directory.CreateDirectory(Path.Combine(_dir, "empty"));
+        var none = await Run("compare", a, Path.Combine(_dir, "empty"));
+        Assert.Equal((1, "ERR no picture is in both folders: 3 only in the first folder, 0 only in the second"), (none.Code, none.Last));
     }
 
     [Fact]
