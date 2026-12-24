@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lower thirds as picture files from the command line, with no desk and no display: the core and the drawing, and
+       nothing else of the build. Its name does not end in .Tests, so the banned-API list and every analyzer fence it as
+       they fence src/ (Directory.Build.props). It ships in no publish. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(PatternsTfm)</TargetFramework>
+    <RootNamespace>Patterns.LowerThirds</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
+    <!-- The shaper's package brings its Windows and macOS natives only. -->
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Patterns.Core\Patterns.Core.csproj" />
+    <ProjectReference Include="..\..\src\Patterns.Rendering\Patterns.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

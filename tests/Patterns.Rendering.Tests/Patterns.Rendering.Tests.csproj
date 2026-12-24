@@ -24,6 +24,16 @@
     <ProjectReference Include="..\..\src\Patterns.Audio\Patterns.Audio.csproj" />
   </ItemGroup>
 
+  <!-- The lower thirds tool (tools/Patterns.LowerThirds): built before these tests, never linked into them.
+       LowerThirdToolTests start it as its own process from the build's output, whose path this build names in the assembly. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\Patterns.LowerThirds\Patterns.LowerThirds.csproj" ReferenceOutputAssembly="false" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PatternsLowerThirds</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\..\tools\Patterns.LowerThirds\bin\$(Configuration)\$(TargetFramework)\Patterns.LowerThirds.dll'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <!-- The text tests' own files, each with its licence beside it: none of them ships. -->
     <EmbeddedResource Include="Assets\NotoSansSC-Test.otf" LogicalName="NotoSansSC-Test.otf" />
