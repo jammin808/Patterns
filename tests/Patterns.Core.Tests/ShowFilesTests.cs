@@ -1,4 +1,5 @@
 using Patterns.Core.LowerThirds;
+using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Xunit;
@@ -167,5 +168,32 @@ public class ShowFilesTests : IDisposable
         File.WriteAllBytes(Path.Combine(_media, "speaker.jpg"), new byte[8]);
         Assert.DoesNotContain(CueValidator.Validate(state, stack, CueValidationContext.Default).Issues,
             i => i.Text.Contains("speaker.jpg"));
+    }
+
+    /// <summary>The desk may open another show while an export of this one runs: the export keeps the files it found.</summary>
+    [Fact]
+    public void AnExportsPlanKeepsTheFilesItFoundWhenAnotherShowIsOpened()
+    {
+        Directory.CreateDirectory(_media);
+        var there = Path.Combine(_media, "face.png");
+        File.WriteAllText(there, "x");
+        var picture = new LowerThirdElement { Name = "Photo", Kind = LowerThirdElementKind.Image, Path = "/nowhere/face.png" };
+        var design = new LowerThirdDesign();
+        design.Elements.Add(picture);
+        var plan = ExportPlan.Of(new ExportRequest
+        {
+            Design = design,
+            Brand = new BrandKit { LogoPath = "/nowhere/face.png" },
+            People = new[] { new LowerThirdEntry { Name = "Sam Patel" } },
+            Folder = _dir,
+        }, new ExportProbes(_ => new TextVerdict("", false, true, 0), _ => new ExportSize(8, 8), (_, _, _, _) => new EdgeVerdict("", false)));
+        Assert.True(plan.Ready);
+
+        var another = Path.Combine(_dir, "another");
+        Directory.CreateDirectory(another);
+        File.WriteAllText(Path.Combine(another, "face.png"), "y");
+        ShowFiles.MediaDirectory = another;
+        Assert.Equal(there, plan.People[0].Design.Elements[0].Path);
+        Assert.Equal(there, plan.Brand.LogoPath);
     }
 }
