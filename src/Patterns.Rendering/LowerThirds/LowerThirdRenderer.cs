@@ -211,7 +211,7 @@ public static class LowerThirdRenderer
         var timing = LowerThirdClock.Evaluate(design, shownAt, hiddenAt, time, runHoldMs);
         if (!timing.Visible) return;
         var box = BoxOf(design, f.Canvas, out var scale);
-        var surge = EffectImpulses.SurgeAt(time);
+        var surge = f.Sink.Offline is null ? EffectImpulses.SurgeAt(time) : EffectSurge.Zero;
         var caches = f.Sink.LowerThirds;
         Sweep(f.Sink, design, f.Snapshot.Version);
 
@@ -507,10 +507,14 @@ public static class LowerThirdRenderer
         }
     }
 
+    /// <summary>A still picture for this sink: the shared cache's on the air, its own on a sink that draws apart from the show.</summary>
+    private static SKImage? PictureOf(in PatternFrame f, string path)
+        => f.Sink.Offline is { } offline ? offline.PictureOf(path) : ImageCache.Get(ShowFiles.Resolve(path));
+
     private static void DrawImage(SKCanvas c, in PatternFrame f, LowerThirdElement e, SKRect rect)
     {
         var path = e.Kind == LowerThirdElementKind.Logo ? f.Snapshot.State.Brand.LogoPath : e.Path;
-        var img = ImageCache.Get(ShowFiles.Resolve(path));
+        var img = PictureOf(in f, path);
         c.Save();
         ClipBox(c, rect, e.CornerPx);
         if (img is null)
@@ -529,7 +533,8 @@ public static class LowerThirdRenderer
     private static void DrawMedia(SKCanvas c, in PatternFrame f, LowerThirdElement e, SKRect rect, bool leaving)
     {
         var pc = f.Paints;
-        var key = InputKeys.Video(ShowFiles.Resolve(e.Path));
+        // A sink apart from the show takes no live frame: what plays under this path is the show's.
+        var key = f.Sink.Offline is null ? InputKeys.Video(ShowFiles.Resolve(e.Path)) : "";
         // On the way out the clip may already be unmounted: the retired source still has its last frames.
         var source = key.Length > 0 ? InputBus.Resolve(key, f.Ctx.IsFadeSource || leaving) : null;
         c.Save();
@@ -542,7 +547,7 @@ public static class LowerThirdRenderer
         }
         if (!drawn)
         {
-            var img = e.Path.Length > 0 && !PlaylistSequencer.IsVideoPath(e.Path) ? ImageCache.Get(ShowFiles.Resolve(e.Path)) : null;
+            var img = e.Path.Length > 0 && !PlaylistSequencer.IsVideoPath(e.Path) ? PictureOf(in f, e.Path) : null;
             if (img is not null)
             {
                 var dest = DrawUtil.Fit(new SKSizeI(img.Width, img.Height), rect, e.Fit);
@@ -556,9 +561,17 @@ public static class LowerThirdRenderer
         c.Restore();
     }
 
+    /// <summary>The quality ladder's factor for this sink: a drawing apart from the show is never thinned for the frame rate.</summary>
+    private static double QualityOf(in PatternFrame f) => f.Sink.Offline is null ? QualityLadder.Shared.Factor : 1;
+
+    /// <summary>The sound a fractal listens to; a drawing apart from the show hears none.</summary>
+    private static AudioLevelFrame AudioOf(in PatternFrame f, FractalOptions o)
+        => o.AudioSource == AudioSourceKind.None || f.Sink.Offline is not null ? AudioLevelFrame.Zero : AudioLevels.Read(f.Ctx.UtcNow);
+
     private static void DrawParticles(SKCanvas c, in PatternFrame f, LowerThirdElement e, LowerThirdElementCache cache, SKRect rect, double time)
     {
         var sim = cache.Sim ??= new ParticleSim();
+        sim.Offline = f.Sink.Offline;
         var canvas = new SKSizeI(Math.Max(8, (int)rect.Width), Math.Max(8, (int)rect.Height));
         if (cache.SimVersion != f.Snapshot.Version || cache.SimCanvas != canvas)
         {
@@ -566,7 +579,7 @@ public static class LowerThirdRenderer
             cache.SimVersion = f.Snapshot.Version;
             cache.SimCanvas = canvas;
         }
-        sim.Quality = QualityLadder.Shared.Factor;
+        sim.Quality = QualityOf(in f);
         sim.Advance(time);
         c.Save();
         ClipBox(c, rect, e.CornerPx);
@@ -584,7 +597,7 @@ public static class LowerThirdRenderer
             cache.FractalColorsKey = o.ColorsCsv;
             cache.RedrawFractal();                          // a new palette draws at once
         }
-        var quality = QualityLadder.Shared.Factor;
+        var quality = QualityOf(in f);
         var box = new SKSizeI(Math.Max(8, (int)rect.Width), Math.Max(8, (int)rect.Height));
 
         // The outputs, the preview and the monitors draw the element through the fractal's runtime
@@ -592,7 +605,7 @@ public static class LowerThirdRenderer
         // nothing uploaded — the way the Fractal pattern has since its first round.
         if (FractalPattern.UsesShader(f.Ctx.Sink))
         {
-            var audio = o.AudioSource == AudioSourceKind.None ? AudioLevelFrame.Zero : AudioLevels.Read(f.Ctx.UtcNow);
+            var audio = AudioOf(in f, o);
             var view = FractalView.Of(o, time, audio, FractalPattern.ShaderIterationCap, surge, quality);
             c.Save();
             ClipBox(c, rect, e.CornerPx);
@@ -609,12 +622,13 @@ public static class LowerThirdRenderer
         // would be the one thing on a lower third that could crowd out the decoders on a small
         // machine. It gets a new frame FractalFps times a second and the same picture between —
         // a size, kind or palette change, or a time that jumped back (a fresh show), draws at once.
+        // A sink apart from the show holds no picture over: each instant asked is drawn.
         var frame = cache.FractalFrameFor(size);
-        var due = frame.Image is null || frame.Kind != o.Kind
+        var due = f.Sink.Offline is not null || frame.Image is null || frame.Kind != o.Kind
                   || time < frame.Time || time - frame.Time >= FractalFrameSeconds;
         if (due)
         {
-            var audio = o.AudioSource == AudioSourceKind.None ? AudioLevelFrame.Zero : AudioLevels.Read(f.Ctx.UtcNow);
+            var audio = AudioOf(in f, o);
             var view = FractalView.Of(o, time, audio, surge: surge, quality: quality);
             frame.Surface = FractalRaster.Render(frame.Surface, size, o.Kind, cache.FractalColors, view);
             frame.Image?.Dispose();
