@@ -5,7 +5,7 @@ namespace Patterns.Rendering.LowerThirds;
 /// <summary>
 /// Answers the core's question about a name (<see cref="TextProbe"/>) by fitting it as the air does. The
 /// lines and fonts are its own, never a sink's, which belong to that sink's thread; the lock is held for
-/// one line at a time, so the page that asks at a keystroke never waits for a whole read.
+/// one text at a time, so the page that asks at a keystroke never waits for a whole read.
 /// </summary>
 public static class TextFitProbe
 {
@@ -22,7 +22,13 @@ public static class TextFitProbe
     public static TextVerdict Fit(PaintCache paints, bool familyFound, TextAsk asked)
     {
         var font = paints.FontFor(asked.Family, asked.Bold);
-        var fit = TextFit.Of(paints, asked.Text, font, (float)asked.SizePx, MathF.Max(1, (float)asked.WidthPx), asked.Shrink, asked.Align);
-        return new TextVerdict(fit.Line.Missing, fit.Line.Failed, familyFound, fit.OverPx);
+        var fit = TextFit.Of(paints, asked.Text, font, (float)asked.SizePx, MathF.Max(1, (float)asked.WidthPx), asked.Shrink, asked.Align, (float)asked.HeightPx, asked.Lines);
+        var (missing, failed) = (fit.Line.Missing, fit.Line.Failed);
+        for (var i = 1; i < fit.Count; i++)
+        {
+            missing = string.Concat(missing.EnumerateRunes().Union(fit[i].Missing.EnumerateRunes()));
+            failed |= fit[i].Failed;
+        }
+        return new TextVerdict(missing, failed, familyFound, fit.OverPx);
     }
 }

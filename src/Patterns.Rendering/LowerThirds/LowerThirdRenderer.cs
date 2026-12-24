@@ -462,18 +462,18 @@ public static class LowerThirdRenderer
         c.DrawPath(run, pc.StrokeAA(color, width));
     }
 
-    /// <summary>A line as it is drawn in its element's box, before it moves: the letters, and where and how they are set.</summary>
-    internal static (TextLine Line, float X, float Baseline, SKTextAlign Align) Place(PaintCache pc, string text, LowerThirdElement e, ILowerThirdPlace place, string brandFamily, SKRect rect)
+    /// <summary>A text as it is drawn in its element's box, before it moves: its lines, and where and how they are set. The lines stand round the middle of the box, where one line stands.</summary>
+    internal static PlacedText Place(PaintCache pc, string text, LowerThirdElement e, ILowerThirdPlace place, string brandFamily, SKRect rect)
     {
         var font = pc.FontFor(e.FontFamily.Length > 0 ? e.FontFamily : brandFamily, e.Bold);
-        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)place.FontSizePx, rect.Width, e.Shrink, place.Align);
+        var fit = TextFit.Of(pc, text, font, (float)place.FontSizePx, rect.Width, e.Shrink, place.Align, rect.Height, place.LineBreaks + 1);
         var m = font.Metrics;
-        var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
+        var baseline = rect.MidY - (m.Ascent + m.Descent) / 2 - (fit.Count - 1) * fit.Step / 2;
         return place.Align switch
         {
-            LowerThirdAlign.Center => (line, rect.MidX, baseline, SKTextAlign.Center),
-            LowerThirdAlign.Right => (line, rect.Right - padX, baseline, SKTextAlign.Right),
-            _ => (line, rect.Left + padX, baseline, SKTextAlign.Left),
+            LowerThirdAlign.Center => new PlacedText(fit, rect.MidX, baseline, SKTextAlign.Center),
+            LowerThirdAlign.Right => new PlacedText(fit, rect.Right - fit.PadX, baseline, SKTextAlign.Right),
+            _ => new PlacedText(fit, rect.Left + fit.PadX, baseline, SKTextAlign.Left),
         };
     }
 
@@ -483,16 +483,16 @@ public static class LowerThirdRenderer
         if (text.Length == 0) return;
         if (e.Uppercase) text = cache.Upper(text);
         var pc = f.Paints;
-        var (line, x, baseline, align) = Place(pc, text, e, place, f.Snapshot.State.Brand.FontFamily, rect);
+        var placed = Place(pc, text, e, place, f.Snapshot.State.Brand.FontFamily, rect);
         var color = ColorOf(in f, e.TextColor, f.Palette.Text);
         if (!e.HasBox)
         {
-            // A plain text element wears its glow and shadow on the letters.
+            // A plain text element wears its glow and shadow on the letters: under every line, before the first letter.
             if (e.ShadowPx > 0 || e.ShadowDx != 0 || e.ShadowDy != 0)
             {
                 var shadow = cache.ShadowPaint((float)e.ShadowPx);
                 shadow.Color = ColorOf(in f, e.ShadowColor, new SKColor(0, 0, 0, 0xA0));
-                pc.DrawLine(c, line, x + (float)e.ShadowDx, baseline + (float)e.ShadowDy, align, shadow, LowerThirdElementCache.ShadowSigma((float)e.ShadowPx));
+                placed.Draw(c, pc, shadow, LowerThirdElementCache.ShadowSigma((float)e.ShadowPx), (float)e.ShadowDx, (float)e.ShadowDy);
             }
             if (e.GlowPx > 0)
             {
@@ -500,10 +500,10 @@ public static class LowerThirdRenderer
                 var gc = ColorOf(in f, e.GlowColor, f.Palette.Accent);
                 var boost = Math.Clamp(0.9f + 0.7f * surge.Glow, 0f, 1.6f);
                 glow.Color = gc.WithAlpha((byte)Math.Clamp(gc.Alpha * boost, 0, 255));
-                pc.DrawLine(c, line, x, baseline, align, glow, LowerThirdElementCache.TextGlowSigma((float)e.GlowPx));
+                placed.Draw(c, pc, glow, LowerThirdElementCache.TextGlowSigma((float)e.GlowPx));
             }
         }
-        pc.DrawLine(c, line, x, baseline, align, pc.Text(color));
+        placed.Draw(c, pc, pc.Text(color));
     }
 
     private static void ClipBox(SKCanvas c, SKRect rect, double cornerPx)
@@ -659,4 +659,29 @@ public static class LowerThirdRenderer
     public const double FractalFps = 25;
 
     public const double FractalFrameSeconds = 1 / FractalFps;
+}
+
+/// <summary>A text's lines where they are drawn: the first one's baseline, and each other a step under the one before.</summary>
+internal readonly record struct PlacedText(FitResult Fit, float X, float Baseline, SKTextAlign Align)
+{
+    public float BaselineOf(int line) => Baseline + line * Fit.Step;
+
+    /// <summary>The loose boxes round the lines' glyphs, in one.</summary>
+    public SKRect Loose()
+    {
+        var all = SKRect.Empty;
+        for (var i = 0; i < Fit.Count; i++)
+        {
+            var line = Fit[i];
+            var loose = line.Blob.Bounds;
+            loose.Offset(Align switch { SKTextAlign.Center => X - line.Width / 2, SKTextAlign.Right => X - line.Width, _ => X }, BaselineOf(i));
+            all = i == 0 ? loose : SKRect.Union(all, loose);
+        }
+        return all;
+    }
+
+    public void Draw(SKCanvas c, PaintCache pc, SKPaint paint, float blurSigma = 0, float dx = 0, float dy = 0)
+    {
+        for (var i = 0; i < Fit.Count; i++) pc.DrawLine(c, Fit[i], X + dx, BaselineOf(i) + dy, Align, paint, blurSigma);
+    }
 }

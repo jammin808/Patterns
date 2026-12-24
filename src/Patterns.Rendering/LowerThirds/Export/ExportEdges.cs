@@ -49,16 +49,8 @@ internal static class ExportEdges
         var text = LowerThirdRenderer.TextOf(e, d, default, brand.CompanyName);
         if (text.Length == 0) return "";
         if (e.Uppercase) text = text.ToUpperInvariant();
-        var line = LowerThirdRenderer.Place(paints, text, e, place, brand.FontFamily, rect);
-        var left = line.Align switch
-        {
-            SKTextAlign.Center => line.X - line.Line.Width / 2,
-            SKTextAlign.Right => line.X - line.Line.Width,
-            _ => line.X,
-        };
-        var loose = line.Line.Blob.Bounds;
-        loose.Offset(left, line.Baseline);
-        var mapped = at.MapRect(loose);
+        var lines = LowerThirdRenderer.Place(paints, text, e, place, brand.FontFamily, rect);
+        var mapped = at.MapRect(lines.Loose());
         if (Past(mapped, picture, 0).Length == 0) return "";
 
         // the loose box is past the edge: look at the letters themselves, as large as they will be drawn
@@ -70,7 +62,7 @@ internal static class ExportEdges
         surface.Canvas.Scale(look);
         surface.Canvas.Translate(-mapped.Left, -mapped.Top);
         surface.Canvas.Concat(in at);
-        paints.DrawLine(surface.Canvas, line.Line, line.X, line.Baseline, line.Align, paints.Text(SKColors.White));
+        lines.Draw(surface.Canvas, paints, paints.Text(SKColors.White));
         surface.Canvas.Flush();
         using var pixels = surface.PeekPixels();
         if (Ink(pixels) is not { } ink) return "";

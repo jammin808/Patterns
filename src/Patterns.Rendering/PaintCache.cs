@@ -189,6 +189,27 @@ public sealed class PaintCache(FontBook? book = null) : IDisposable
         return lines;
     }
 
+    private readonly TwoTables<(string Text, SKFont Font, float Size, float Width, float Height, int Most, bool Shrink), BrokenText> _broken = new(LinesKept);
+
+    /// <summary>
+    /// The lines a text stands on in a box of this room, at most so many, and the size they are drawn at: chosen once
+    /// (<see cref="LineBreaker"/>) and kept, so the air asks at every frame for nothing. The words are kept and not their
+    /// glyphs, which <see cref="Line"/> holds. The font is at the size asked for, and is left there.
+    /// </summary>
+    public BrokenText Broken(string text, SKFont font, float width, float height, int most, bool shrink)
+    {
+        var key = (text, font, font.Size, width, height, most, shrink);
+        return _broken.Find(key) ?? _broken.Keep(key, LineBreaker.Of(this, text, font, width, height, most, shrink, LowerThirds.TextFit.Floor));
+    }
+
+    /// <summary>How wide a text is, laid out for the answer alone and not kept in any script: a word asked about once, to be drawn with others round it.</summary>
+    internal float MeasureOnce(string text, SKFont font)
+    {
+        if (DrawsPlainly(text, font)) return font.MeasureText(text);
+        using var line = LineShaper.Build(LineShaper.Lay(text, FaceOf(font), _book), font);
+        return line.Width;
+    }
+
     /// <summary>Whether a text draws right one glyph after another in this font, as the canvas's own string draw puts it.</summary>
     public static bool DrawsPlainly(string text, SKFont font) => FaceTables.Of(FaceOf(font)).IsSimple(text);
 
@@ -296,6 +317,7 @@ public sealed class PaintCache(FontBook? book = null) : IDisposable
         _lines.Dispose();
         _longLines.Dispose();
         _wraps.Dispose();
+        _broken.Dispose();
         _spaced.Dispose();
         _roundRect?.Dispose();
         _roundRect = null;

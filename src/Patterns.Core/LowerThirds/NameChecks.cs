@@ -4,10 +4,14 @@ using Patterns.Core.Model;
 
 namespace Patterns.Core.LowerThirds;
 
-/// <summary>One text as an element would draw it: the words, the family by name ("" the built-in), its size and the width of its box in design pixels.</summary>
-public readonly record struct TextAsk(string Text, string Family, bool Bold, double SizePx, double WidthPx, bool Shrink, LowerThirdAlign Align);
+/// <summary>
+/// One text as an element would draw it: the words, the family by name ("" the built-in), its size and the width of its box in
+/// design pixels, and how many lines it may stand on. The box's height counts for more than one line only, and is nought for
+/// one: a box made higher asks nothing again.
+/// </summary>
+public readonly record struct TextAsk(string Text, string Family, bool Bold, double SizePx, double WidthPx, bool Shrink, LowerThirdAlign Align, double HeightPx = 0, int Lines = 1);
 
-/// <summary>What the drawing side makes of it: the letters no font here draws, whether it could not be laid out, whether the family is on this machine, and how far it runs out of its box.</summary>
+/// <summary>What the drawing side makes of it: the letters no font here draws, whether it could not be laid out, whether the family is on this machine, and how far its longest line runs out of its box.</summary>
 public sealed record TextVerdict(string Missing, bool Failed, bool FamilyFound, double OverPx);
 
 /// <summary>
@@ -242,8 +246,8 @@ public static class NameChecks
         return stale() ? null : read.Report();
     }
 
-    /// <summary>What is wrong with one text element as it stands, for the page that edits it: its words, its fit and its font. "" when nothing is, or when no probe can tell. <paramref name="people"/> is the library: words of somebody in it that it does not hold are said to be the design's.</summary>
-    public static string OfElement(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, Func<TextAsk, TextVerdict>? ask, IEnumerable<LowerThirdEntry>? people = null)
+    /// <summary>What is wrong with one text element as it stands, for the page that edits it: its words, its fit and its font. "" when nothing is, or when no probe can tell. <paramref name="people"/> is the library: words of somebody in it that it does not hold are said to be the design's. <paramref name="layout"/> is the layout it is asked in; null is the main one.</summary>
+    public static string OfElement(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, Func<TextAsk, TextVerdict>? ask, IEnumerable<LowerThirdEntry>? people = null, LowerThirdLayout? layout = null)
     {
         if (ask is null || e.Kind != LowerThirdElementKind.Text) return "";
         // A live date or time has no words of its own to check; its font is still the design's.
@@ -256,7 +260,7 @@ public static class NameChecks
             _ => LowerThirdWords.Of(e.TextKind, d.PersonName, d.PersonRole, d.Company, brand.CompanyName ?? ""),
         };
         var words = new List<string>(2);
-        var verdict = Answer(ask, AskOf(e, text, brand), out _);
+        var verdict = Answer(ask, AskOf(e, layout, text, brand), out _);
         var lost = LostLetters(text, e.TextKind == LowerThirdTextKind.Name);
         var carried = people is null ? new List<LowerThirdEntry>() : Carried(d, people);
         var stale = StaleOf(d, e.TextKind, text, carried);
@@ -266,7 +270,7 @@ public static class NameChecks
             var brands = e.TextKind == LowerThirdTextKind.Company && d.Company.Length == 0;
             words.Add(LostWords(e.TextKind, text, inSheet) + (inSheet || stale is not null ? "" : brands ? BrandWords : TypeWords(d)));
         }
-        else foreach (var (_, said) in Troubles(d, e, text, verdict)) words.Add(said);
+        else foreach (var (_, said) in Troubles(d, e, layout, text, verdict)) words.Add(said);
         if (words.Count > 0 && stale is not null) words[^1] += FillWords(d, stale);
         if (!verdict.FamilyFound) words.Add(FontWords(d, FamilyOf(e, brand)));
         return string.Join("; ", words);
@@ -402,12 +406,21 @@ public static class NameChecks
 
     private static string FamilyOf(LowerThirdElement e, BrandKit brand) => e.FontFamily.Length > 0 ? e.FontFamily : brand.FontFamily ?? "";
 
-    private static TextAsk AskOf(LowerThirdElement e, string text, BrandKit brand)
-        => new(e.Uppercase ? text.ToUpperInvariant() : text, FamilyOf(e, brand), e.Bold, e.FontSizePx, e.W, e.Shrink, e.Align);
+    private static TextAsk AskOf(LowerThirdElement e, LowerThirdLayout? layout, string text, BrandKit brand)
+    {
+        var place = LowerThirdLayouts.PlaceOf(layout, e);
+        return new(e.Uppercase ? text.ToUpperInvariant() : text, FamilyOf(e, brand), e.Bold, place.FontSizePx, place.W, e.Shrink, place.Align,
+            place.LineBreaks > 0 ? place.H : 0, place.LineBreaks + 1);
+    }
+
+    /// <summary>Where in a design the words run out: the design alone while it has one layout, else the layout too.</summary>
+    private static string PlaceIn(LowerThirdDesign d, LowerThirdLayout? layout)
+        => layout is not null ? $"the {LowerThirdShapes.Word(layout.Shape)} layout of '{Cut(d.Name, QuotedLength)}'"
+            : d.Layouts is { Count: > 0 } ? $"the main layout of '{Cut(d.Name, QuotedLength)}'" : $"'{Cut(d.Name, QuotedLength)}'";
 
     // ---- what is said ---------------------------------------------------------------------------
 
-    private static IEnumerable<(NameTrouble Trouble, string Words)> Troubles(LowerThirdDesign d, LowerThirdElement e, string text, TextVerdict v)
+    private static IEnumerable<(NameTrouble Trouble, string Words)> Troubles(LowerThirdDesign d, LowerThirdElement e, LowerThirdLayout? layout, string text, TextVerdict v)
     {
         if (v.Missing.Length == 0 && !v.Failed && v.OverPx <= OverPxAllowed) yield break;      // nearly every text: no words are made for it
         var who = $"{Label(e.TextKind)} '{Cut(text, QuotedLength)}'";
@@ -416,7 +429,7 @@ public static class NameChecks
         if (v.OverPx > OverPxAllowed)
         {
             var px = Math.Max(1, Math.Round(v.OverPx)).ToString("0", CultureInfo.InvariantCulture);
-            yield return (NameTrouble.RunsOut, $"{who} runs {px} px out of its box in '{Cut(d.Name, QuotedLength)}'{(e.Shrink ? " at its smallest size" : " — Shrink to fit is off")}");
+            yield return (NameTrouble.RunsOut, $"{who} runs {px} px out of its box in {PlaceIn(d, layout)}{(e.Shrink ? " at its smallest size" : " — Shrink to fit is off")}");
         }
     }
 
@@ -548,6 +561,16 @@ public static class NameChecks
 
         public NameReport Report() => new(_names.Count, _worst.Values, _fonts.Count, _findings, _more, _places, _people, _fault);
 
+        /// <summary>Every layout a design can be drawn in: the main one (null), and those of the shapes it has.</summary>
+        private static IEnumerable<LowerThirdLayout?> LayoutsOf(LowerThirdDesign d)
+        {
+            yield return null;
+            foreach (var shape in LowerThirdShapes.Extra)
+            {
+                if (LowerThirdLayouts.For(d, shape) is { } layout) yield return layout;
+            }
+        }
+
         /// <summary>One entry of the library in each of the designs. Letters lost are lost in all of them: they are said once and nothing more is asked of those words.</summary>
         public void Person(LowerThirdEntry entry, List<LowerThirdDesign> designs, BrandKit brand)
         {
@@ -570,10 +593,14 @@ public static class NameChecks
                         continue;
                     }
                     _names.Add(who.Key);
-                    var verdict = Ask(AskOf(e, text, brand));
-                    if (!verdict.FamilyFound) SayFont(design, e, brand, onAir: false);
-                    if (Lost(e.TextKind, text)) continue;
-                    foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, entry.Id));
+                    var lost = Lost(e.TextKind, text);
+                    foreach (var layout in LayoutsOf(design))
+                    {
+                        var verdict = Ask(AskOf(e, layout, text, brand));
+                        if (!verdict.FamilyFound) SayFont(design, e, brand, onAir: false);
+                        if (lost) break;
+                        foreach (var (trouble, words) in Troubles(design, e, layout, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, entry.Id));
+                    }
                 }
             }
         }
@@ -599,8 +626,8 @@ public static class NameChecks
                     if (e.TextKind == LowerThirdTextKind.Company) BrandCompany(design, e, brand, "", onAir);
                     continue;
                 }
-                var verdict = Ask(AskOf(e, text, brand));
-                if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
+                var main = Ask(AskOf(e, null, text, brand));
+                if (!main.FamilyFound) SayFont(design, e, brand, onAir);
                 var owner = OwnerOf(e.TextKind, text, carried);
                 if (e.TextKind == LowerThirdTextKind.Name && !named && carried.Count == 0) continue;
                 if (e.TextKind == LowerThirdTextKind.Role && owner is null && text == Untouched.PersonRole) continue;
@@ -609,7 +636,10 @@ public static class NameChecks
                 var stale = StaleOf(design, e.TextKind, text, carried);
                 var mend = stale is null ? "" : FillWords(design, stale);
                 if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, owner is not null), (design.Id, ""), onAir, owner is null && stale is null ? TypeWords(design) : mend);
-                else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, ""), onAir, mend);
+                else foreach (var layout in LayoutsOf(design))
+                {
+                    foreach (var (trouble, words) in Troubles(design, e, layout, text, layout is null ? main : Ask(AskOf(e, layout, text, brand)))) Say(trouble, who, design, e.Id, words, (design.Id, ""), onAir, mend);
+                }
             }
         }
 
@@ -622,10 +652,17 @@ public static class NameChecks
             var text = brand.CompanyName ?? "";
             if (text.Length == 0) return;
             var who = new Subject("brand", "", "");
-            var verdict = Ask(AskOf(e, text, brand));
-            if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
-            if (Lost(e.TextKind, text)) Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, inSheet: false), (design.Id, personId), onAir, BrandWords);
-            else foreach (var (trouble, words) in Troubles(design, e, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, personId), onAir);
+            foreach (var layout in LayoutsOf(design))
+            {
+                var verdict = Ask(AskOf(e, layout, text, brand));
+                if (!verdict.FamilyFound) SayFont(design, e, brand, onAir);
+                if (Lost(e.TextKind, text))
+                {
+                    Say(NameTrouble.LostLetters, who, design, e.Id, LostWords(e.TextKind, text, inSheet: false), (design.Id, personId), onAir, BrandWords);
+                    break;
+                }
+                foreach (var (trouble, words) in Troubles(design, e, layout, text, verdict)) Say(trouble, who, design, e.Id, words, (design.Id, personId), onAir);
+            }
         }
 
         private static bool Lost(LowerThirdTextKind kind, string text) => LostLetters(text, kind == LowerThirdTextKind.Name);

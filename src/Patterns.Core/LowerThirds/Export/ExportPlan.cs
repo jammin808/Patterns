@@ -373,17 +373,28 @@ public sealed record ExportPlan
             if (photo is not null && entry.Photo.Length > 0) photo.Path = OnDisk(entry.Photo);
             if (photo is { Enabled: true }) Photograph(photo, entry, number);
 
+            // the layouts the sizes asked for are drawn in, and no other: a name too long for the tall one stops no set of wide pictures
+            var layouts = sizes.GroupBy(size => LowerThirdLayouts.On(filled, size.Width, size.Height)).ToList();
             foreach (var e in filled.Elements)
             {
                 if (!e.Enabled) continue;
-                if (_probes.Text is not null && NameChecks.OfElement(filled, e, _brand, _probes.Text, own) is { Length: > 0 } words)
-                {
-                    Refuse(ExportMatter.Words, $"{Who(number)}, {Called(e)}: {words}", e, number);
-                }
+                Worded(filled, e, layouts, own, number);
                 foreach (var size in sizes) Edge(filled, e, size, number);
             }
             Pixels(filled, number);
             return new ExportPerson(number, entry.Name, entry.Role, entry.Company, filled);
+        }
+
+        /// <summary>What is wrong with an element's words in the layouts asked for. What is wrong in every one, or in the main one alone, is said as the desk says it; what is wrong in one of them names the sizes drawn in it.</summary>
+        private void Worded(LowerThirdDesign filled, LowerThirdElement e, List<IGrouping<LowerThirdLayout?, ExportSize>> layouts, LowerThirdEntry[] own, int number)
+        {
+            if (_probes.Text is not { } probe) return;
+            var said = layouts.Select(sizes => (Sizes: sizes, Words: NameChecks.OfElement(filled, e, _brand, probe, own, sizes.Key))).ToList();
+            var unnamed = said.TrueForAll(s => s.Words == said[0].Words) && (said.Count != 1 || said[0].Sizes.Key is null);
+            foreach (var (sizes, words) in said)
+            {
+                if (words.Length > 0) Refuse(ExportMatter.Words, $"{Who(number)}, {Called(e)}: {(unnamed ? "" : $"at {string.Join(", ", sizes)}: ")}{words}", e, number);
+            }
         }
 
         /// <summary>A person with no photo keeps the design's picture. When that is somebody else's face it is the wrong face.</summary>
