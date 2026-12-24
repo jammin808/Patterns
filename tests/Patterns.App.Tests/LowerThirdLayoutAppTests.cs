@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Patterns.App.Services;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -10,6 +11,47 @@ namespace Patterns.App.Tests;
 /// <summary>A design's layouts at the desk: what is published and saved, and how they are made and edited.</summary>
 public class LowerThirdLayoutAppTests
 {
+    [AvaloniaTheory]
+    [InlineData("\"Layouts\": [null]")]
+    [InlineData("\"Layouts\": [{ \"Shape\": \"Tall\", \"Width\": 800, \"Places\": null }]")]
+    [InlineData("\"Layouts\": [{ \"Shape\": \"Tall\", \"Width\": 800, \"Places\": [null] }]")]
+    public void AShowWithAHoleInItsLayoutsGoesOnAirAndEveryReaderReadsIt(string layouts)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var made = vm.NewLowerThird("Clean");
+            made.Layouts = new ShowCollection<LowerThirdLayout>();
+            var file = Path.Combine(b.Dir, "holes.patshow.json");
+            var whole = JsonUtil.Serialize(vm.State);
+            Assert.Contains("\"Layouts\": []", whole, StringComparison.Ordinal);
+            File.WriteAllText(file, whole.Replace("\"Layouts\": []", layouts, StringComparison.Ordinal));
+            Assert.Equal("Show loaded: holes.patshow.json", TestApp.Pump(vm.LoadShowFromAsync(file)));
+            Dispatcher.UIThread.RunJobs();
+
+            var d = vm.State.LowerThirds.Find(made.Id)!;
+            vm.SelectedLowerThird = d;
+            var said = b.Services.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdShow, d.Id, ""), ActionOrigin.Desk);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(said.Ok, said.Message);
+            Assert.StartsWith("Lower third 'Clean' on", said.Message, StringComparison.Ordinal);
+            Assert.Contains("\"lowerThird\":\"Clean\"", new CommandRouter(b.Services).StateJson(), StringComparison.Ordinal);
+            Assert.NotEmpty(b.Services.AttentionRows());
+            Assert.Equal("Clean", b.Services.GatherFacts().LowerThirdOnAir);
+            vm.LayoutShape = LowerThirdShape.Tall;
+            var before = vm.State.LowerThirds.Designs.Count;
+            vm.DuplicateLowerThirdCommand.Execute(d);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(before + 1, vm.State.LowerThirds.Designs.Count);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void TheDesksOwnPublishAndItsSavedShowCarryEveryEditOfALayout()
     {

@@ -175,6 +175,7 @@ public sealed record ExportPlan
             if (_probes.Text is null) Refuse(ExportMatter.Request, "nothing here can tell whether the names can be drawn, so nothing is exported");
 
             foreach (var e in _design.Elements.Where(e => e.Enabled)) OfDesign(e);
+            Layouts(sizes);
             if (!_design.Elements.Any(e => e.Enabled)) Refuse(ExportMatter.Request, $"{Title} has nothing to draw: it has no element that is on");
 
             var people = new List<ExportPerson>(numbers.Count);
@@ -193,6 +194,23 @@ public sealed record ExportPlan
             if (plan.Files > ExportLimits.Files) Refuse(ExportMatter.Limit, $"that is {Count(plan.Files)} files: one export makes at most {Count(ExportLimits.Files)}");
             if (people.Count > 0 && sizes.Count > 0) LongestPath(plan);
             return plan with { NamesSomebody = _namesSomebody, Refusals = _refusals, Notes = _notes };
+        }
+
+        /// <summary>The sizes drawn in the main layout for want of their shape's own: said once for each shape, and the export goes on.</summary>
+        private void Layouts(List<ExportSize> sizes)
+        {
+            foreach (var shape in sizes.Where(size => Lacked(size) is not null).GroupBy(size => LowerThirdShapes.Of(size.Width, size.Height)))
+            {
+                var words = $"no {LowerThirdShapes.Word(shape.Key)} layout, so {string.Join(", ", shape)} {(shape.Count() == 1 ? "is" : "are")} drawn in the main one";
+                Note(ExportMatter.Layout, $"{Title} has {words}: {LayoutFinding.AddWords(shape.Key)} for one", words);
+            }
+        }
+
+        /// <summary>The shape a size would have a layout for and the design has none; null where it draws its own.</summary>
+        private LowerThirdShape? Lacked(ExportSize size)
+        {
+            var shape = LowerThirdShapes.Of(size.Width, size.Height);
+            return size.Width > 0 && size.Height > 0 && shape != LowerThirdShape.Wide && LowerThirdLayouts.For(_design, shape) is null ? shape : null;
         }
 
         // ---- what is asked for ------------------------------------------------------------------
@@ -420,7 +438,7 @@ public sealed record ExportPlan
         {
             if (size.Width < 1 || size.Height < 1) return;
             var edge = _probes.Edge(filled, e, _brand, size);
-            if (edge.LettersPast.Length > 0) Refuse(ExportMatter.Edge, $"{Who(number)}, {Called(e)}: at {size} its letters run past the {edge.LettersPast} edge of the picture", e, number);
+            if (edge.LettersPast.Length > 0) Refuse(ExportMatter.Edge, $"{Who(number)}, {Called(e)}: at {size} its letters run past the {edge.LettersPast} edge of the picture{(Lacked(size) is { } shape ? ": " + LayoutFinding.AddWords(shape) : "")}", e, number);
             else if (edge.BoxPast) Note(ExportMatter.Box, $"{Called(e)}: at {size} its box runs past the edge of the picture", $"at {size} its box runs past the edge of the picture", e);
         }
 

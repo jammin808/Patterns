@@ -50,6 +50,7 @@
         <Slider Grid.Column="4" Minimum="0" Maximum="{Binding PreviewLengthMs}" Value="{Binding PreviewTimeMs, Mode=TwoWay}" />
         <TextBlock Grid.Column="6" Classes="label" Text="{Binding PreviewTimeMs, StringFormat={}{0:0} ms}" VerticalAlignment="Center" HorizontalAlignment="Right" />
       </Grid>
+      <TextBlock Name="LayoutNote" Classes="hint" Text="{Binding LowerThirdLayoutNote}" TextWrapping="Wrap" IsVisible="{Binding LowerThirdLayoutNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="1" Name="PageScroll">

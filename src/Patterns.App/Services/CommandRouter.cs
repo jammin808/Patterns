@@ -1,5 +1,6 @@
 using Patterns.Audience;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Avalonia.Threading;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -555,6 +556,19 @@ public sealed class CommandRouter : IRouter
         return Patterns.Core.LowerThirds.LowerThirdClock.HoldMsOf(design, air.RunHoldMs);
     }
 
+    /// <summary>A design's row: its number, its name, and the shapes it has a layout of its own for, left out when it has none.</summary>
+    private sealed record LowerThirdRow(
+        [property: JsonPropertyName("n")] int N,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("layouts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Layouts);
+
+    /// <summary>What the desk says of how the lower third on screen sits on the outputs that are on, read from the air and never from the edit; "" when none is on or it is where it should be.</summary>
+    private string LowerThirdNote()
+    {
+        var air = _services.AirState.LowerThirds;
+        return LowerThirdOnAir().Length > 0 && air.Active is { } on ? _services.Layouts.Report.OnAir(on.Id) : "";
+    }
+
     /// <summary>The name the lower third on screen carries (a library entry's, or the design's own); "" when none is on.</summary>
     private string LowerThirdPersonOnAir()
     {
@@ -687,7 +701,7 @@ public sealed class CommandRouter : IRouter
                 items = s.Spotify.Items.Select((i, n) => new { n = n + 1, name = i.DisplayName }).ToArray(),
             },
             tone = s.Tone.Enabled,
-            lowerThirds = s.LowerThirds.Designs.Select((d, n) => new { n = n + 1, name = d.Name }).ToArray(),
+            lowerThirds = s.LowerThirds.Designs.Select((d, n) => new LowerThirdRow(n + 1, d.Name, Patterns.Core.LowerThirds.LowerThirdLayouts.ShapesOf(d)?.Select(Patterns.Core.LowerThirds.LowerThirdShapes.Word).ToArray())).ToArray(),
             lowerThird = LowerThirdOnAir(),                                // the design on screen right now, or ""
             people = s.LowerThirds.Entries.Select((e, n) => new { n = n + 1, name = e.Name, role = e.Role }).ToArray(),
             lowerThirdPerson = LowerThirdPersonOnAir(),                    // the name on screen right now, or ""
@@ -698,6 +712,7 @@ public sealed class CommandRouter : IRouter
             lowerThirdTimed = LowerThirdLeavesIn() is not null,            // round 73: the design on screen leaves by itself
             lowerThirdLeavesIn = LowerThirdLeavesIn(),                     // round 73: seconds before it starts to leave; null when it stays until hidden, or none is on
             lowerThirdHoldMs = LowerThirdHoldMs(),                         // round 73: this run's hold in ms (0 = until hidden)
+            lowerThirdNote = LowerThirdNote(),                             // where the design on screen has no layout for a screen's shape, or runs past its side; "" when neither
             web = WebRow(),                                                // the web page on air and its service's actions, or null
             webArmed = WebArmedRow(),                                      // the armed web VT anywhere on the desk (its page, its mark, its words), or null
             audioRouting = AudioRoutingRow(),                              // the routing matrix: on/off, the sources, each destination with its lanes and live gains

@@ -181,6 +181,8 @@ public class AssistantTests
             AudioNow = "playing 'Walk-in music'",
             VogOnAir = "Doors closing",
             LowerThirdOnAir = "Speaker",
+            LowerThirdLayouts = new[] { "'Speaker' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side." },
+            LowerThirdLayoutRemedies = new[] { "add a tall layout on the Lower thirds page" },
             NdiSendsRunning = 1,
             StreamStatus = "LIVE",
             ClipNow = "a playlist item · 1:02 / 3:30 · 2:28 left · paused — held, and the playlist holds with it; VIDEO PLAY runs both on",
@@ -197,6 +199,7 @@ public class AssistantTests
         Assert.Contains("Sound now: audio playlist playing 'Walk-in music'; VOG on air 'Doors closing'.", brief);
         Assert.Contains("Clip on air: a playlist item · 1:02 / 3:30 · 2:28 left · paused — held, and the playlist holds with it; VIDEO PLAY runs both on.", brief);
         Assert.Contains("Lower third on air: 'Speaker'.", brief);
+        Assert.Contains("Lower thirds on the screens: 'Speaker' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side. The operator can mend it: add a tall layout on the Lower thirds page. Where a box sits is judged by eye", brief);
         Assert.Contains("Inputs mounted (live sources the engine has open): Camera 1 (capture input), a web page.", brief);
         Assert.Contains("Media library: 12 files — named: Sponsor reel, Walk-in loop (the operator picks files by hand).", brief);
         Assert.Contains("Outputs: NDI sends 0 (1 running); stream LIVE.", brief);

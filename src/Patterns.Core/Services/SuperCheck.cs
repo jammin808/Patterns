@@ -343,6 +343,9 @@ public sealed class CheckFacts
     /// <summary>Whether that read is of the show as it stands: one overtaken by an edit, or one that failed, is never the show's green.</summary>
     public LowerThirds.NameStanding NamesStanding { get; init; }
 
+    /// <summary>How the lower thirds sit on the outputs that are on; null on a build that cannot tell (no row).</summary>
+    public LowerThirds.LayoutReport? Layouts { get; init; }
+
     public IReadOnlyList<HealthSuggestion> Advice { get; init; } = Array.Empty<HealthSuggestion>();
 }
 
@@ -729,6 +732,22 @@ public static class SuperCheck
         if (f.ShowLock is { } held) rows.Add(new CheckRow(s, "Show lock", held.Light(f.OutputsLive), held.Value, held.Summary));
         PrivatePages(f, rows, s);
         Names(f, rows, s);
+        Layouts(f, rows, s);
+    }
+
+    /// <summary>
+    /// The lower thirds the show uses on the outputs that are on: amber where one runs past the side, green otherwise, with
+    /// where a design draws its main layout for want of the screen's own. No row with no design in use, or no output on.
+    /// </summary>
+    private static void Layouts(CheckFacts f, List<CheckRow> rows, string s)
+    {
+        if (f.Layouts is not { } layouts || layouts.Show.Count + layouts.Air.Count == 0) return;
+        var past = layouts.Sentences(pastAlone: true);
+        var said = past.Count > 0 ? past : layouts.Sentences(pastAlone: false);
+        var words = string.Join(" ", said.Take(LowerThirds.LayoutReport.Named)) + (said.Count > LowerThirds.LayoutReport.Named ? $" And {said.Count - LowerThirds.LayoutReport.Named} more." : "");
+        rows.Add(past.Count > 0
+            ? new CheckRow(s, "Layouts", CheckLight.Amber, past.Count == 1 ? "1 lower third past the side" : $"lower thirds past the side in {past.Count} places", $"{words} FIX: {string.Join("; ", layouts.Remedies(pastAlone: true))}.")
+            : new CheckRow(s, "Layouts", CheckLight.Green, "every lower third inside its screens", words));
     }
 
     /// <summary>

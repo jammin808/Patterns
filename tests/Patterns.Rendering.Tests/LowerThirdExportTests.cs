@@ -397,7 +397,7 @@ public sealed class LowerThirdExportTests : IDisposable
 
         design.Elements[1].Align = LowerThirdAlign.Right;
         var cut = LowerThirdExport.Plan(Ask(design, Person("Sam Patel")) with { Sizes = new[] { square, Small }, Still = true });
-        Assert.Equal("Sam Patel (p0001), 'Name': at 1080x1080 its letters run past the right edge of the picture", Assert.Single(cut.Refusals).Words);
+        Assert.Equal("Sam Patel (p0001), 'Name': at 1080x1080 its letters run past the right edge of the picture: add a square layout on the Lower thirds page", Assert.Single(cut.Refusals).Words);
     }
 
     [Fact]

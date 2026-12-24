@@ -1060,6 +1060,16 @@ test('round 96 — a Stagewatch window granted to the desk: staged on a PVW or l
 	assert.deepEqual(preset.steps.map((st) => st.down[0].actionId), ['screen_window', 'screen_take'])
 })
 
+test('where the lower third on screen sits is a variable: the desk\'s sentence, and empty with none, with nothing on air and from an older desk', () => {
+	const words = "'Name strap' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side."
+	assert.equal(variableValues(sampleState()).lower_third_note, words)
+	assert.equal(variableValues({ ...sampleState(), lowerThirdNote: '' }).lower_third_note, '')
+	const { lowerThirdNote: _, ...older } = sampleState()
+	assert.equal(variableValues(older).lower_third_note, '')
+	assert.equal(variableValues(emptyState()).lower_third_note, '')
+	assert.ok('lower_third_note' in variableDefinitions(), 'it is defined')
+})
+
 test("round 99 — the God's Eye's show network on the deck: the line and the worst link as variables, the worst link light as a feedback, a NETWORK key and lens; an older desk reads empty", async () => {
 	const b = await boot()
 	const v = variableValues(sampleState())

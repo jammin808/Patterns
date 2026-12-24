@@ -47,6 +47,12 @@ public sealed class CueValidationContext
     /// that does not draw never stops a GO.
     /// </summary>
     public Func<string, string, string>? NameTrouble { get; init; }
+
+    /// <summary>
+    /// Where a design runs past the side of an output that is on, by its id: the desk's sentence, "" where it does not. Null
+    /// means "this build cannot tell". Asked, like the names, only while a whole list is checked, and never stops a GO.
+    /// </summary>
+    public Func<string, string>? LayoutTrouble { get; init; }
 }
 
 /// <summary>The result of validating one list.</summary>
@@ -126,6 +132,10 @@ public static class CueValidator
         {
             if (!simulate || ctx.NameTrouble is not { } trouble) return;
             if (trouble(designId, personId) is { Length: > 0 } words) Soft($"{where}: {words}");
+        }
+        void SoftLayout(string where, string designId)
+        {
+            if (simulate && ctx.LayoutTrouble?.Invoke(designId) is { Length: > 0 } words) Soft($"{where}: {words}");
         }
 
         if (cue.PlannedStart.Length > 0 && CueTiming.ParseClock(cue.PlannedStart) is null)
@@ -497,6 +507,7 @@ public static class CueValidator
                             if (el.Path.Length == 0 || ctx.FileExists(ShowFiles.ResolveExact(el.Path))) continue;
                             Soft($"{where}: lower third '{design.Name}' — '{Path.GetFileName(el.Path)}' on '{el.Name}' is missing; it draws a blank.");
                         }
+                        SoftLayout(where, design.Id);
                     }
                     if (a.Value.Length > 0)
                     {
@@ -520,7 +531,11 @@ public static class CueValidator
                     // Round 73: the timed forms name a design and a number of seconds (or STAY).
                     var design = a.Target.Length == 0 ? state.LowerThirds.DefaultDesign : state.LowerThirds.Find(a.Target);
                     if (design is null) Hard(a.Target.Length == 0 ? $"{where}: no lower third design in the show." : $"{where}: lower third '{a.Target}' not found.");
-                    else SoftName(where, design.Id, "");
+                    else
+                    {
+                        SoftName(where, design.Id, "");
+                        if (a.Kind == ShowActionKind.LowerThirdShowFor) SoftLayout(where, design.Id);
+                    }
                     if (!LowerThirds.LowerThirdHolds.TryParse(a.Value, out _)) Hard($"{where}: '{a.Value}' is not a number of seconds (or STAY).");
                     break;
                 }

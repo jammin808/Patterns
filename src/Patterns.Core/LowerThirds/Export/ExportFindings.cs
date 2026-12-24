@@ -37,6 +37,8 @@ public enum ExportMatter
     Draw,
     /// <summary>What is already where the set would go.</summary>
     Place,
+    /// <summary>A size drawn in the main layout, for the design has none of that shape.</summary>
+    Layout,
 }
 
 /// <summary>

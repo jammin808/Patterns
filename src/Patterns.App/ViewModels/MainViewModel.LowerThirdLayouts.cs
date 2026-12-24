@@ -172,11 +172,14 @@ public sealed partial class MainViewModel
         RefreshElementName();
     }
 
+    /// <summary>What a screen that is on makes of the selected design: no layout for its shape, or a box past its side; "" when there is nothing to say. Read when the page asks, and asked again at every publish.</summary>
+    public string LowerThirdLayoutNote => _selectedLowerThird is { } d ? _services.Layouts.Report.For(d.Id) : "";
+
     private static readonly string[] LayoutNames =
     {
         nameof(LayoutIsWide), nameof(LayoutIsSquare), nameof(LayoutIsTall), nameof(HasSquareLayout), nameof(HasTallLayout), nameof(SquareChip), nameof(TallChip), nameof(HasLayouts),
         nameof(SelectedBox), nameof(SelectedPlace), nameof(CanEditBox), nameof(CanEditPlace), nameof(LacksLayout), nameof(EditsLayout), nameof(LacksLayoutWords), nameof(PlaceWords),
-        nameof(AddLayoutText), nameof(AddLayoutTip), nameof(CanCopyOther), nameof(CopyOtherText), nameof(RemoveLayoutText),
+        nameof(AddLayoutText), nameof(AddLayoutTip), nameof(CanCopyOther), nameof(CopyOtherText), nameof(RemoveLayoutText), nameof(LowerThirdLayoutNote),
     };
 
     private void Watch(ShowCollection<LowerThirdLayout>? layouts)

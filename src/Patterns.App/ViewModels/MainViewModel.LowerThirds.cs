@@ -220,6 +220,7 @@ public sealed partial class MainViewModel
             if (old is not null) old.PropertyChanged -= OnSelectedLowerThirdChanged;
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
             _services.Names.SelectedDesignId = value?.Id ?? "";
+            _services.Layouts.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
             RefreshLayout();
             PreviewTimeMs = value?.InMs ?? 0;

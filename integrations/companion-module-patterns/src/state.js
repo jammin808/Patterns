@@ -146,6 +146,7 @@ export function variableValues(s) {
 		lower_third_edited: s.lowerThirdEdited ? 'EDITED' : 'off',
 		lower_third_timed: s.lowerThirdTimed ? 'TIMED' : 'off',
 		lower_third_leaves_in: s.lowerThirdLeavesIn == null ? '' : String(s.lowerThirdLeavesIn),
+		lower_third_note: s.lowerThirdNote ?? '',
 		midi_learning: s.midi?.wire ?? '',
 		midi_bindings: String(s.midi?.count ?? 0),
 		midi_surfaces: (s.midi?.surfaces ?? []).map((x) => (x.open ? `${x.name} (open)` : x.name)).join(' · '),

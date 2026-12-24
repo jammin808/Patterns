@@ -483,6 +483,7 @@ public sealed partial class MainViewModel
         Raise(nameof(ShowCanvasPanel));
         Media.RaiseInputNickname();
         RaiseArrangement();
+        Raise(nameof(LowerThirdLayoutNote)); // the rig, a screen switched or a layout edited moved it
         Raise(nameof(IsBlackout)); // Space, Shift+F8, a remote or an output-window key moved it
         RefreshSwitcherTiles(); // tally: blackout, a screen switched, the sandbox opened or closed
         // A page's line that takes more rows of words or fewer when a switch moves is written as the switch moves: one that waited

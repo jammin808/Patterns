@@ -253,6 +253,8 @@
   "lowerThirdPreviewPerson": "",
   "lowerThirdDefault": "Name strap",
   "lowerThirdEdited": false,
+  "lowerThirdHoldMs": 0,
+  "lowerThirdNote": "'Name strap' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side.",
   "web": null,
   "deck": {
     "file": "deck.pdf",
