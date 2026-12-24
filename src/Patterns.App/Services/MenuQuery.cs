@@ -102,7 +102,7 @@ public static class MenuQuery
                     problem = $"no lower third '{rest}'";
                     return null;
                 }
-                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? new MenuDesign(design.Id, design.Name, design.IsDefault, design.IsOnAir, design.IsInPreview);
+                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? MenuDesign.Of(design);
                 return DeskMenus.LowerThird(facts, d);
             }
             case "PERSON":

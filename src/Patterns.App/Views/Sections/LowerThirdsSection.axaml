@@ -16,13 +16,32 @@
         <TextBlock Classes="h2" Text="PREVIEW" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Classes="label" Text="{Binding LowerThirdPreviewTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </Grid>
+      <!-- Which shape of screen the stage stands for, and what the boxes below edit: a desk setting, not in the show. -->
+      <WrapPanel Name="LayoutChips" IsEnabled="{Binding HasLowerThird}">
+        <c:ChoiceChip Classes="chip" Name="LayoutWide" Content="WIDE (main)" Margin="0,0,6,4" IsChecked="{Binding LayoutIsWide, Mode=TwoWay}"
+                      ToolTip.Tip="The main layout: landscape screens, walls and strips draw it, and every shape that has no layout of its own" />
+        <c:ChoiceChip Classes="chip" Name="LayoutSquare" Content="{Binding SquareChip}" Margin="0,0,6,4" IsChecked="{Binding LayoutIsSquare, Mode=TwoWay}" Classes.none="{Binding !HasSquareLayout}"
+                      ToolTip.Tip="What a square screen draws, on a 1080x1080 stage" />
+        <c:ChoiceChip Classes="chip" Name="LayoutTall" Content="{Binding TallChip}" Margin="0,0,6,4" IsChecked="{Binding LayoutIsTall, Mode=TwoWay}" Classes.none="{Binding !HasTallLayout}"
+                      ToolTip.Tip="What a portrait screen draws, on a 1080x1920 stage" />
+        <Button Classes="mini" Name="LayoutCopyMain" Content="COPY FROM MAIN" Margin="6,0,6,4" IsVisible="{Binding EditsLayout}" Command="{Binding LayoutEditCommand}" CommandParameter="copy"
+                ToolTip.Tip="Every number of the main layout over this one's, as ADD takes them; after that they part again" />
+        <Button Classes="mini" Name="LayoutCopyOther" Content="{Binding CopyOtherText}" Margin="0,0,6,4" IsVisible="{Binding CanCopyOther}" Command="{Binding LayoutEditCommand}" CommandParameter="copyother"
+                ToolTip.Tip="Every number of the other layout over this one's; after that they part again" />
+        <Button Classes="mini" Name="LayoutRemove" Content="{Binding RemoveLayoutText}" Margin="0,0,6,4" IsVisible="{Binding EditsLayout}" Command="{Binding LayoutEditCommand}" CommandParameter="remove"
+                ToolTip.Tip="These screens draw the main layout again; asked once more when the design is on air" />
+      </WrapPanel>
       <Border Background="#0B0C10" CornerRadius="8" ClipToBounds="True">
         <Panel>
           <c:LowerThirdPreview Name="DesignPreview" Design="{Binding SelectedLowerThird}" State="{Binding State}" TimeMs="{Binding PreviewTimeMs}" Height="250"
-                               SelectedElement="{Binding SelectedElement, Mode=TwoWay}"
+                               SelectedElement="{Binding SelectedElement, Mode=TwoWay}" Shape="{Binding LayoutShape}" Box="{Binding SelectedBox}"
                                ToolTip.Tip="Click an element to select it; drag it to move it" />
           <TextBlock Classes="hint" Text="No design selected — pick one under DESIGNS, or + New." HorizontalAlignment="Center" VerticalAlignment="Center"
                      IsVisible="{Binding !HasLowerThird}" />
+          <StackPanel Name="LacksLayout" IsVisible="{Binding LacksLayout}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,8" Spacing="6" MaxWidth="170">
+            <TextBlock Classes="label" Text="{Binding LacksLayoutWords}" TextWrapping="Wrap" />
+            <Button Classes="chip" Name="LayoutAdd" Content="{Binding AddLayoutText}" Command="{Binding LayoutEditCommand}" CommandParameter="add" ToolTip.Tip="{Binding AddLayoutTip}" />
+          </StackPanel>
         </Panel>
       </Border>
       <Grid ColumnDefinitions="Auto,6,Auto,8,*,8,60" Margin="0,4,0,0" IsVisible="{Binding HasLowerThird}">
@@ -311,12 +330,21 @@
                 <TextBox Grid.Column="1" Text="{Binding DateText, Mode=TwoWay}" Watermark="Empty = today" />
                 <TextBox Grid.Column="3" Text="{Binding TimeText, Mode=TwoWay}" Watermark="Empty = the time now" />
               </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <!-- The box of the layout the stage shows. -->
+      <ContentControl Name="BoxFields" Content="{Binding SelectedBox}" IsEnabled="{Binding CanEditBox}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:ILowerThirdBox">
+            <StackPanel Classes="form">
               <Grid ColumnDefinitions="110,86,8,86,8,*" Margin="0,8,0,0">
                 <TextBlock Classes="label" Text="Box (px)" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Minimum="40" Maximum="8192" Increment="10" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding Width, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's width at 1080 lines" />
+                               Value="{Binding Width, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's width, in the pixels of the stage above" />
                 <NumericUpDown Grid.Column="3" Minimum="20" Maximum="4320" Increment="10" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding Height, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's height at 1080 lines" />
+                               Value="{Binding Height, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's height, in the pixels of the stage above" />
                 <ComboBox Grid.Column="5" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:Lists.Anchors}"
                           SelectedValue="{Binding Anchor, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
                           ToolTip.Tip="Where the box sits on the screen" />
@@ -328,8 +356,18 @@
                 <NumericUpDown Grid.Column="3" Minimum="-2048" Maximum="4096" Increment="10" FormatString="0" ShowButtonSpinner="False"
                                Value="{Binding MarginY, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="From the top or bottom edge" />
                 <NumericUpDown Grid.Column="5" Minimum="10" Maximum="400" Increment="5" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding ScalePct, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="Scale, percent (100 = the design's own size at 1080 lines)" />
+                               Value="{Binding ScalePct, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="Scale, percent (100 = the box at the size it has on the stage above)" />
               </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <TextBlock Classes="hint" Text="{Binding LacksLayoutWords}" TextWrapping="Wrap" IsVisible="{Binding LacksLayout}" />
+      <TextBlock Classes="hint" Text="Words, colours and motion are the same in every layout" TextWrapping="Wrap" IsVisible="{Binding HasLayouts}" />
+      <ContentControl Content="{Binding SelectedLowerThird}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:LowerThirdDesign">
+            <StackPanel Classes="form">
               <Grid ColumnDefinitions="110,86,8,86,*" Margin="0,4,0,0">
                 <TextBlock Classes="label" Text="In · out (ms)" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Minimum="0" Maximum="20000" Increment="50" FormatString="0" ShowButtonSpinner="False"

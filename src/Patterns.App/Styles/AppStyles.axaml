@@ -621,6 +621,10 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
+  <!-- A shape's chip whose design has no layout of its own for it: there, dimmed, and its words say "main". -->
+  <Style Selector="ToggleButton.chip.none">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
   <!-- The tally on the Show panel's chips: green in the preview, red on air (air wins when both). -->
   <Style Selector="Button.chip.pvw">
     <Setter Property="Background" Value="#10241B" />

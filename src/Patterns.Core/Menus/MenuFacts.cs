@@ -1,3 +1,4 @@
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Services;
 using System.Text.RegularExpressions;
 using Patterns.Core.Model;
@@ -14,8 +15,13 @@ public sealed record MenuLook(string Id, string Name, int Hotkey, bool OnAir, bo
 /// <summary>A kind of picture: the enum's word (what the wire takes) and the desk's label.</summary>
 public sealed record MenuKind(string Word, string Label);
 
-/// <summary>A lower-third design as a menu sees it.</summary>
-public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview);
+/// <summary>A lower-third design as a menu sees it; <paramref name="Shapes"/> are the canvases it has a layout of its own for, beside the main one, null for none.</summary>
+public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview, IReadOnlyList<LowerThirdShape>? Shapes = null)
+{
+    public static MenuDesign Of(LowerThirdDesign d) => new(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview, LowerThirdLayouts.ShapesOf(d));
+
+    public bool Has(LowerThirdShape shape) => Shapes?.Contains(shape) ?? false;
+}
 
 /// <summary>A person of the lower-thirds library; <paramref name="Trouble"/> is what this machine found wrong with how their words draw, "" with nothing. It leads what a menu says of them and is in no question to the assistant.</summary>
 public sealed record MenuPerson(string Id, string Name, string Summary, string Trouble = "")

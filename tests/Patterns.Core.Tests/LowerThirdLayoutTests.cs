@@ -304,6 +304,7 @@ public class LowerThirdLayoutTests
         var whole = layouts != "null";
         var tall = LowerThirdLayouts.On(d, 1080, 1920);
         Assert.Equal(whole ? 222 : null, tall?.Width);
+        Assert.Equal(whole ? new[] { LowerThirdShape.Tall } : null, LowerThirdLayouts.ShapesOf(d));
         Assert.All(d.Elements, e => Assert.Same(e, LowerThirdLayouts.PlaceOf(tall, e)));                    // its own numbers
 
         var copy = d.Clone();
@@ -318,6 +319,7 @@ public class LowerThirdLayoutTests
         var made = LowerThirdLayouts.For(d, LowerThirdShape.Tall)!;
         Assert.All(d.Elements, e => Assert.NotNull(LowerThirdLayouts.OwnPlaceOf(made, e)));
         Assert.True(LowerThirdDesigner.RemoveLayout(d, LowerThirdShape.Tall));
+        Assert.Null(LowerThirdLayouts.ShapesOf(d));
 
         var straight = Read();
         if (whole) Assert.True(LowerThirdDesigner.CopyLayout(straight, LowerThirdShape.Wide, LowerThirdShape.Tall));   // before anything else gave it a list

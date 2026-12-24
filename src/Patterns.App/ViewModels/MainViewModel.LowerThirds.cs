@@ -208,7 +208,7 @@ public sealed partial class MainViewModel
     public string ElementNameTrouble { get => _elementNameTrouble; private set => Set(ref _elementNameTrouble, value); }
 
     private void RefreshElementName()
-        => ElementNameTrouble = _selectedLowerThird is { } d && _selectedElement is { } e ? NameChecks.OfElement(d, e, State.Brand, _services.Names.Ask, State.LowerThirds.Entries) : "";
+        => ElementNameTrouble = _selectedLowerThird is { } d && _selectedElement is { } e ? NameChecks.OfElement(d, e, State.Brand, _services.Names.Ask, State.LowerThirds.Entries, ShownLayout) : "";
 
     public LowerThirdDesign? SelectedLowerThird
     {
@@ -221,6 +221,7 @@ public sealed partial class MainViewModel
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
             _services.Names.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
+            RefreshLayout();
             PreviewTimeMs = value?.InMs ?? 0;
             Raise(nameof(HasLowerThird));
             Raise(nameof(LowerThirdPreviewTitle));
@@ -244,6 +245,10 @@ public sealed partial class MainViewModel
         {
             RefreshElementName();
         }
+        else if (e.PropertyName == nameof(LowerThirdDesign.Layouts))
+        {
+            RefreshLayout();
+        }
     }
 
     public bool HasLowerThird => _selectedLowerThird is not null;
@@ -257,6 +262,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _selectedElement, value)) return;
             if (old is not null) old.PropertyChanged -= OnSelectedElementChanged;
             if (value is not null) value.PropertyChanged += OnSelectedElementChanged;
+            RefreshLayout();
             RaiseElementKind();
             RefreshPopOut();
         }
@@ -269,8 +275,7 @@ public sealed partial class MainViewModel
         // keystroke, in the designer, and not in front of the room.
         else if (e.PropertyName == nameof(LowerThirdElement.Path)) Raise(nameof(ElementFileTrouble));
         else if (e.PropertyName is nameof(LowerThirdElement.Text) or nameof(LowerThirdElement.TextKind) or nameof(LowerThirdElement.FontFamily)
-            or nameof(LowerThirdElement.Bold) or nameof(LowerThirdElement.Uppercase) or nameof(LowerThirdElement.FontSizePx)
-            or nameof(LowerThirdElement.W) or nameof(LowerThirdElement.Shrink) or nameof(LowerThirdElement.Align))
+            or nameof(LowerThirdElement.Bold) or nameof(LowerThirdElement.Uppercase) or nameof(LowerThirdElement.Shrink))
         {
             RefreshElementName();
         }

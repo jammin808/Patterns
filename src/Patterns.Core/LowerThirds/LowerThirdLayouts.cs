@@ -136,6 +136,10 @@ public static class LowerThirdLayouts
         return null;
     }
 
+    /// <summary>The shapes a design has a layout of its own for; null when it has none.</summary>
+    public static IReadOnlyList<LowerThirdShape>? ShapesOf(LowerThirdDesign design)
+        => design.Layouts is null ? null : LowerThirdShapes.Extra.Where(s => For(design, s) is not null).ToList() is { Count: > 0 } shapes ? shapes : null;
+
     /// <summary>The layout a canvas of this size draws; null for the main one.</summary>
     public static LowerThirdLayout? On(LowerThirdDesign design, int width, int height)
         => design.Layouts is null ? null : For(design, LowerThirdShapes.Of(width, height));

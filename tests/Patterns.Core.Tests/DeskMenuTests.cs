@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Menus;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -590,6 +591,34 @@ public class DeskMenuTests
         Assert.Equal(new ShowAction(ShowActionKind.LowerThirdPreview, "", "Jane Doe"), ControlProtocol.Parse(person.Find("person.preview")!.Wire).Action);
         Assert.Equal(new ShowAction(ShowActionKind.LowerThirdPreview, "D2", "P1"), person.Find("person.preview.with:D2")!.Action);
         Assert.Contains("'Neon'", person.Find("person.preview")!.Text);
+    }
+
+    [Fact]
+    public void ADesignsLayoutsAreSixEntriesAndOneThatCannotBeDoneSaysWhy()
+    {
+        var verbs = new[] { LayoutEdits.Add, LayoutEdits.Copy, LayoutEdits.Remove };
+        var ids = new[] { LowerThirdShape.Tall, LowerThirdShape.Square }.SelectMany(shape => verbs.Select(verb => LayoutEdits.Of(verb, shape))).ToArray();
+        foreach (var shapes in new[] { null, new[] { LowerThirdShape.Tall }, new[] { LowerThirdShape.Square, LowerThirdShape.Tall } })
+        {
+            var menu = DeskMenus.LowerThird(Facts(), new MenuDesign("d", "Neon", false, false, false, shapes));
+            Assert.Equal(ids, menu.Groups.Single(g => g.Entries.Any(e => e.Id == "lt.default")).Entries.Select(e => e.Id).Where(LayoutEdits.Is));
+            foreach (var shape in LowerThirdShapes.Extra)
+            {
+                var (has, word) = (shapes?.Contains(shape) ?? false, LowerThirdShapes.Word(shape));
+                foreach (var verb in verbs)
+                {
+                    var entry = menu.Find(LayoutEdits.Of(verb, shape))!;
+                    var works = verb == LayoutEdits.Add ? !has : has;
+                    Assert.Equal((works, works ? "" : has ? $"It has a {word} layout." : $"It has no {word} layout."), (entry.IsEnabled, entry.Because));
+                    Assert.Equal((entry.Id, ""), (entry.Edit, entry.Wire));
+                    Assert.Equal((verb, shape), LayoutEdits.Parse(entry.Edit));
+                    Assert.Contains(word, entry.Text, StringComparison.Ordinal);
+                }
+            }
+            Assert.Equal(shapes is null ? "" : shapes.Length == 1 ? "layouts: wide, tall" : "layouts: wide, square, tall", menu.Subtitle);
+        }
+        Assert.Contains("asked twice", DeskMenus.LowerThird(Facts(), new MenuDesign("d", "Neon", false, true, false, new[] { LowerThirdShape.Tall })).Find("lt.layout.remove:tall")!.Detail, StringComparison.Ordinal);
+        Assert.Equal(("", LowerThirdShape.Wide), LayoutEdits.Parse("lt.layout.add:wide"));
     }
 
     [Fact]

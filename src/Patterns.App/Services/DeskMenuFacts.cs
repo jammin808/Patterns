@@ -344,7 +344,7 @@ public static class DeskMenuFacts
     }
 
     private static List<MenuDesign> Designs(ShowState state)
-        => state.LowerThirds.Designs.Select(d => new MenuDesign(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview)).ToList();
+        => state.LowerThirds.Designs.Select(MenuDesign.Of).ToList();
 
     private static List<MenuPerson> People(ShowState state, Patterns.Core.LowerThirds.NameStanding names)
         => state.LowerThirds.Entries.Select(e => MenuPerson.Of(e, names)).ToList();

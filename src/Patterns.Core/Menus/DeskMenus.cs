@@ -1,4 +1,5 @@
 using System.Globalization;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
@@ -720,15 +721,35 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                     Edit = "lt.default",
                     Because = design.IsDefault ? "It is the default." : "",
                 },
-            }) { Note = "Edits the show file." },
+            }.Concat(LayoutsOf(design)).ToList()) { Note = "Edits the show file." },
             new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the designer", "Lower thirds", design.Id), Export("lt.export", design.Id, d) }),
             new MenuGroup("ASK", MenuTone.Ask, new[]
             {
                 Ask("ask.lt", "Ask the assistant about this lower third", $"The lower third '{design.Name}' {(design.OnAir ? "is on air" : design.InPreview ? "is in the preview" : "is ready")}{(design.IsDefault ? " and is the show's default" : "")}. What would you check about it before it goes on, and who should it name?", d),
             }),
         };
-        var subtitle = Join(design.OnAir ? "ON AIR" : "", design.InPreview ? "in the preview" : "", design.IsDefault ? "★ the default" : "");
+        var subtitle = Join(design.OnAir ? "ON AIR" : "", design.InPreview ? "in the preview" : "", design.IsDefault ? "★ the default" : "",
+            design.Shapes is { Count: > 0 } shapes ? $"layouts: {string.Join(", ", shapes.Select(LowerThirdShapes.Word).Prepend("wide"))}" : "");
         return WithMidi(d, new DeskMenu("lowerthird", design.Id, design.Name, subtitle, design.OnAir ? MenuTone.Live : design.InPreview ? MenuTone.Preview : MenuTone.Plain, groups));
+    }
+
+    /// <summary>A design's layouts for tall and for square screens: add, copy and remove, all always there, and one that cannot be done is off with its reason.</summary>
+    private static IEnumerable<MenuEntry> LayoutsOf(MenuDesign design)
+    {
+        foreach (var shape in new[] { LowerThirdShape.Tall, LowerThirdShape.Square })
+        {
+            var (word, screens, has) = (LowerThirdShapes.Word(shape), shape == LowerThirdShape.Tall ? "Portrait screens" : "Square screens", design.Has(shape));
+            var none = has ? "" : $"It has no {word} layout.";
+            MenuEntry Entry(string verb, string label, string detail, string because) => new(LayoutEdits.Of(verb, shape), label, MenuScope.Stack, MenuTone.Stack)
+            {
+                Detail = detail,
+                Edit = LayoutEdits.Of(verb, shape),
+                Because = because,
+            };
+            yield return Entry(LayoutEdits.Add, $"Add a {word} layout", $"{screens} draw it from then on: the main layout's numbers, sized to fit", has ? $"It has a {word} layout." : "");
+            yield return Entry(LayoutEdits.Copy, $"Copy the main layout to {word}", "Every number of the main one over it", none);
+            yield return Entry(LayoutEdits.Remove, $"Remove the {word} layout", $"{screens} draw the main one again{(design.OnAir ? "; on air, so asked twice" : "")}", none);
+        }
     }
 
     public static DeskMenu Person(DeskFacts d, MenuPerson p)
