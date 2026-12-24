@@ -140,6 +140,28 @@ public static class ImageCache
         if (gone.Image is not null) RetiredFrames.Retire(gone.Image, gone.DrewAt, RetiredFrames.Kind.Picture);
     }
 
+    /// <summary>The picture in a file as every surface draws it, opened whole; null when it does not open. It takes no lock and keeps nothing.</summary>
+    internal static SKImage? Decode(string path)
+    {
+        try
+        {
+            using var data = SKData.Create(path);
+            if (data is null) return null;
+            using var codec = SKCodec.Create(data);
+            if (codec is null) return null;
+            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var bmp = new SKBitmap(info);
+            if (codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success) return null;
+            bmp.SetImmutable();
+            return SKImage.FromBitmap(bmp);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Image '{path}' could not be decoded.", ex);
+            return null;
+        }
+    }
+
     public static SKImage? Get(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
@@ -180,31 +202,7 @@ public static class ImageCache
                 return e.Image;
             }
 
-            SKImage? image = null;
-            try
-            {
-                using var data = SKData.Create(path);
-                if (data is not null)
-                {
-                    using var codec = SKCodec.Create(data);
-                    if (codec is not null)
-                    {
-                        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-                        var bmp = new SKBitmap(info);
-                        if (codec.GetPixels(info, bmp.GetPixels()) == SKCodecResult.Success)
-                        {
-                            bmp.SetImmutable();
-                            image = SKImage.FromBitmap(bmp);
-                        }
-                        bmp.Dispose();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"Image '{path}' could not be decoded.", ex);
-            }
-
+            var image = Decode(path);
             Entries.TryGetValue(path, out var old);
             if (old is not null)
             {

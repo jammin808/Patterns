@@ -103,6 +103,9 @@ public sealed record ExportPlan
         return plan with { Refusals = Refusals.Append(new ExportFinding(ExportMatter.Disk, 0, "", NoRoom(estimate.Bytes, free))).ToList() };
     }
 
+    /// <summary>The same plan, refused for what was found once it was made: by a drawing side that tried it, or where it would go.</summary>
+    public ExportPlan Refused(ExportMatter matter, string words) => this with { Refusals = Refusals.Append(new ExportFinding(matter, 0, "", words)).ToList() };
+
     /// <summary>Why a disk with so much free is not enough for files of about so many bytes.</summary>
     public static string NoRoom(long bytes, long free)
         => $"about {Megabytes(bytes)} MB of files do not fit: the disk has {Megabytes(free)} MB free, and {Megabytes(ExportLimits.SpareBytes)} MB of it is kept for the show";

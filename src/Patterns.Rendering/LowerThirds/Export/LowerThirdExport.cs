@@ -1,0 +1,92 @@
+using System.Diagnostics;
+using Patterns.Core.LowerThirds;
+using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.Model;
+using SkiaSharp;
+
+namespace Patterns.Rendering.LowerThirds.Export;
+
+/// <summary>
+/// Lower thirds as picture files: what the desk and the tool both call. <see cref="Plan"/> decides everything that can be
+/// known before a frame is drawn, and <see cref="Draw"/> does what the plan says and has no rule of its own.
+/// </summary>
+public static class LowerThirdExport
+{
+    /// <summary>How often progress is said at most.</summary>
+    public static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>The plan of a request, with what it is thought to need: two frames of the first person are drawn at each size.</summary>
+    public static ExportPlan Plan(ExportRequest request)
+    {
+        using var paints = new PaintCache();
+        var plan = ExportPlan.Of(request, new ExportProbes(TextProbe.Ask, ExportPictures.SizeOf, (d, e, brand, size) => ExportEdges.Of(paints, d, e, brand, size)));
+        if (!plan.Ready) return plan;
+        try
+        {
+            return plan.With(Estimated(plan), null);
+        }
+        catch (ExportDrawException ex)
+        {
+            return plan.Refused(ExportMatter.Draw, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Every picture of the plan, in its order. <paramref name="beforeFrame"/> is called before each and may hold it there for
+    /// as long as it likes: that is how an export waits for the show. A title that does not draw whole throws
+    /// <see cref="ExportDrawException"/>; a stop is taken between two frames.
+    /// </summary>
+    public static void Draw(ExportPlan plan, IExportFiles into, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop)
+    {
+        using var canvas = new ExportCanvas();
+        var said = Stopwatch.StartNew();
+        long done = 0, bytes = 0;
+        foreach (var person in plan.People)
+        {
+            using var pictures = new ExportPictures(plan.Pictures);
+            foreach (var size in plan.Sizes)
+            {
+                using var title = new ExportCanvas.Title(plan, person, size, pictures);
+                for (var n = 0L; n < plan.Frames; n++)
+                {
+                    beforeFrame?.Invoke(stop);
+                    stop.ThrowIfCancellationRequested();
+                    canvas.Draw(title, plan.SecondsOf(n), n);
+                    var file = canvas.Encode();
+                    into.Write(plan.PictureOf(person, size, n), file);
+                    done++;
+                    bytes += file.Length;
+                    if (progress is null || (said.Elapsed < ProgressEvery && done < plan.Files)) continue;
+                    said.Restart();
+                    progress.Report(new ExportProgress(done, plan.Files, bytes));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Mid way in and the first of the hold, of the first person at each size, drawn and packed. No late frame is asked for: a
+    /// field of particles is walked to a late instant from its start, which a run does once and this would do for each size.
+    /// </summary>
+    private static ExportEstimate Estimated(ExportPlan plan)
+    {
+        using var canvas = new ExportCanvas();
+        using var pictures = new ExportPictures(plan.Pictures);
+        var person = plan.People[0];
+        double bytes = 0, seconds = 0;
+        foreach (var size in plan.Sizes)
+        {
+            using var title = new ExportCanvas.Title(plan, person, size, pictures);
+            var files = (double)plan.Frames * plan.People.Count;
+            var instants = new[] { person.Design.InMs / 2000.0, person.Design.InMs / 1000.0 };
+            foreach (var at in instants)
+            {
+                var clock = Stopwatch.StartNew();
+                canvas.Draw(title, at, 0);
+                bytes += canvas.Encode().Length * files / instants.Length;
+                seconds += clock.Elapsed.TotalSeconds * files / instants.Length;
+            }
+        }
+        return new ExportEstimate((long)bytes, seconds);
+    }
+}

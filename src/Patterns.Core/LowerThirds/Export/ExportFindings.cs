@@ -33,6 +33,8 @@ public enum ExportMatter
     SetName,
     /// <summary>Not enough room on the disk.</summary>
     Disk,
+    /// <summary>A title that did not draw whole when it was tried.</summary>
+    Draw,
 }
 
 /// <summary>

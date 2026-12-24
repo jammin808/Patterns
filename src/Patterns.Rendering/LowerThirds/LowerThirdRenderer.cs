@@ -445,34 +445,28 @@ public static class LowerThirdRenderer
         c.DrawPath(run, pc.StrokeAA(color, width));
     }
 
+    /// <summary>A line as it is drawn in its element's box, before it moves: the letters, and where and how they are set.</summary>
+    internal static (TextLine Line, float X, float Baseline, SKTextAlign Align) Place(PaintCache pc, string text, LowerThirdElement e, string brandFamily, SKRect rect)
+    {
+        var font = pc.FontFor(e.FontFamily.Length > 0 ? e.FontFamily : brandFamily, e.Bold);
+        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)e.FontSizePx, rect.Width, e.Shrink, e.Align);
+        var m = font.Metrics;
+        var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
+        return e.Align switch
+        {
+            LowerThirdAlign.Center => (line, rect.MidX, baseline, SKTextAlign.Center),
+            LowerThirdAlign.Right => (line, rect.Right - padX, baseline, SKTextAlign.Right),
+            _ => (line, rect.Left + padX, baseline, SKTextAlign.Left),
+        };
+    }
+
     private static void DrawText(SKCanvas c, in PatternFrame f, LowerThirdDesign d, LowerThirdElement e, LowerThirdElementCache cache, SKRect rect, in EffectSurge surge)
     {
         var text = TextOf(e, d, f.Ctx.Now, f.Snapshot.State.Brand.CompanyName);
         if (text.Length == 0) return;
         if (e.Uppercase) text = cache.Upper(text);
         var pc = f.Paints;
-        var family = e.FontFamily.Length > 0 ? e.FontFamily : f.Snapshot.State.Brand.FontFamily;
-        var font = pc.FontFor(family, e.Bold);
-        var (line, _, padX, _) = TextFit.Of(pc, text, font, (float)e.FontSizePx, rect.Width, e.Shrink, e.Align);
-        var m = font.Metrics;
-        var baseline = rect.MidY - (m.Ascent + m.Descent) / 2;
-        float x;
-        SKTextAlign align;
-        switch (e.Align)
-        {
-            case LowerThirdAlign.Center:
-                x = rect.MidX;
-                align = SKTextAlign.Center;
-                break;
-            case LowerThirdAlign.Right:
-                x = rect.Right - padX;
-                align = SKTextAlign.Right;
-                break;
-            default:
-                x = rect.Left + padX;
-                align = SKTextAlign.Left;
-                break;
-        }
+        var (line, x, baseline, align) = Place(pc, text, e, f.Snapshot.State.Brand.FontFamily, rect);
         var color = ColorOf(in f, e.TextColor, f.Palette.Text);
         if (!e.HasBox)
         {
