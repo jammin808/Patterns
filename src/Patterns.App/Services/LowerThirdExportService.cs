@@ -262,7 +262,7 @@ public sealed class LowerThirdExportService : IDisposable
             {
                 Hold(job, token);
                 job.Drawing.Start();
-            }, stop);
+            }, stop, beforeFile: token => Hold(job, token));
         }
         catch (OperationCanceledException)
         {

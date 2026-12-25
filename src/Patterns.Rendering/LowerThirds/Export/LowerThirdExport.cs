@@ -53,39 +53,48 @@ public static class LowerThirdExport
 
     /// <summary>
     /// The plan's set, drawn and in its folder whole, or not there at all. It never throws for what a disk, a picture or a
-    /// stop can do. <paramref name="beforeFrame"/> is as <see cref="Draw"/> has it.
+    /// stop can do. <paramref name="beforeFrame"/> is as <see cref="Draw"/> has it, and <paramref name="beforeFile"/> the same for
+    /// each file of the set that is there, which is read and may be copied before the first frame: that is how an export waits for
+    /// the show. <paramref name="found"/> hears what changes before the first of them.
     /// </summary>
-    public static ExportResult Run(ExportPlan plan, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop)
-        => ExportFolder.Make(plan, files => Draw(plan, files, progress, beforeFrame, stop));
+    public static ExportResult Run(ExportPlan plan, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop,
+        Action<CancellationToken>? beforeFile = null, Action<ExportChanges>? found = null)
+        => ExportFolder.Make(plan, (files, outputs) => Draw(plan, files, progress, beforeFrame, stop, outputs), beforeFile: () =>
+        {
+            beforeFile?.Invoke(stop);
+            stop.ThrowIfCancellationRequested();
+        }, found: found);
 
     /// <summary>
-    /// Every picture of the plan, in its order. <paramref name="beforeFrame"/> is called before each and may hold it there for
-    /// as long as it likes: that is how an export waits for the show. A title that does not draw whole throws
+    /// Every picture of the plan, or of <paramref name="only"/> these outputs of it, in the order they are given.
+    /// <paramref name="beforeFrame"/> is called before each and may hold it there. A title that does not draw whole throws
     /// <see cref="ExportDrawException"/>; a stop is taken between two frames.
     /// </summary>
-    public static void Draw(ExportPlan plan, IExportFiles into, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop)
+    public static void Draw(ExportPlan plan, IExportFiles into, IProgress<ExportProgress>? progress, Action<CancellationToken>? beforeFrame, CancellationToken stop, IReadOnlyList<ExportOutput>? only = null)
     {
+        var outputs = only ?? plan.Outputs;
+        var files = plan.Frames * outputs.Count;
         using var canvas = new ExportCanvas();
         var said = Stopwatch.StartNew();
         long done = 0, bytes = 0;
-        foreach (var person in plan.People)
+        foreach (var of in outputs.GroupBy(o => o.Person.Folder))
         {
             using var pictures = new ExportPictures(plan.Pictures);
-            foreach (var size in plan.Sizes)
+            foreach (var output in of)
             {
-                using var title = new ExportCanvas.Title(plan, person, size, pictures);
+                using var title = new ExportCanvas.Title(plan, output.Person, output.Size, pictures);
                 for (var n = 0L; n < plan.Frames; n++)
                 {
                     beforeFrame?.Invoke(stop);
                     stop.ThrowIfCancellationRequested();
                     canvas.Draw(title, plan.SecondsOf(n), n);
                     var file = canvas.Encode();
-                    into.Write(plan.PictureOf(person, size, n), file);
+                    into.Write(plan.PictureOf(output.Person, output.Size, n), file);
                     done++;
                     bytes += file.Length;
-                    if (progress is null || (said.Elapsed < ProgressEvery && done < plan.Files)) continue;
+                    if (progress is null || (said.Elapsed < ProgressEvery && done < files)) continue;
                     said.Restart();
-                    progress.Report(new ExportProgress(done, plan.Files, bytes));
+                    progress.Report(new ExportProgress(done, files, bytes));
                 }
             }
         }

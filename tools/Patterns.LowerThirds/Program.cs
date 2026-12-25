@@ -124,10 +124,10 @@ internal static class Program
         if (!plan.Ready) return Ended(output, Refused, ExportWords.ToMend(plan));
         if (options.DryRun) return Ended(output, Made, $"nothing is written: this was a dry run of {plan.SetFolder}");
 
-        var result = LowerThirdExport.Run(plan, new Tenths(output, plan.Files), null, stop);
+        var result = LowerThirdExport.Run(plan, new Tenths(output), null, stop);
         return result.Outcome switch
         {
-            ExportOutcome.Done => Ended(output, Made, $"{result.Words}: {result.Folder}"),
+            ExportOutcome.Done or ExportOutcome.Unchanged => Ended(output, Made, $"{result.Words}: {result.Folder}"),
             ExportOutcome.Refused => Ended(output, Refused, result.Words),
             ExportOutcome.Cancelled => Ended(output, Cancelled, result.Words),
             _ => Ended(output, Failed, result.Words),
@@ -147,16 +147,16 @@ internal static class Program
     private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);
 
     /// <summary>Says each tenth of the way, on the thread that draws.</summary>
-    private sealed class Tenths(ToolOut output, long files) : IProgress<ExportProgress>
+    private sealed class Tenths(ToolOut output) : IProgress<ExportProgress>
     {
         private long _said;
 
         public void Report(ExportProgress value)
         {
-            var tenth = value.Done * 10 / files;
+            var tenth = value.Done * 10 / value.Files;
             if (tenth == _said) return;
             _said = tenth;
-            output.Line($"{ExportWords.Count(value.Done)} of {Of(files, "file", "files")}");
+            output.Line($"{ExportWords.Count(value.Done)} of {Of(value.Files, "file", "files")}");
         }
     }
 }

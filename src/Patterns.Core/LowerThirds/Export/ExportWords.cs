@@ -53,6 +53,7 @@ public static class ExportWords
         return result.Outcome switch
         {
             ExportOutcome.Done => set,
+            ExportOutcome.Unchanged => $"{set}: nothing changed",
             ExportOutcome.Kept => $"{set}: its place was taken, and the finished set is beside it under another name",
             ExportOutcome.Cancelled => $"{set}: stopped after {Of(done, "file", "files")}",
             ExportOutcome.Refused => $"{set}: refused its place",

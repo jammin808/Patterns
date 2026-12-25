@@ -54,7 +54,7 @@ public sealed class LowerThirdExportRecordTests : IDisposable
     private static void Make(ExportPlan plan, bool sizesFirst = false, string run = "one")
     {
         var order = sizesFirst ? plan.Outputs.OrderBy(o => o.Size.ToString(), StringComparer.Ordinal).ToList() : plan.Outputs;
-        var result = ExportFolder.Make(plan, files =>
+        var result = ExportFolder.Make(plan, (files, _) =>
         {
             foreach (var path in order.SelectMany(plan.PicturesOf)) files.Write(path, Encoding.UTF8.GetBytes($"{run} {path}"));
         });
@@ -93,16 +93,22 @@ public sealed class LowerThirdExportRecordTests : IDisposable
         Make(Plan());
         var first = File.ReadAllText(Marker);
         foreach (var secret in new[] { Canary, "Clean", _dir.ToString()!, Environment.MachineName, Environment.UserName, "Speaker", "a maker", "Inter" }.Where(s => s.Length > 3)) Assert.DoesNotContain(secret, first, StringComparison.OrdinalIgnoreCase);
-        Make(Plan(), sizesFirst: true);
+        // each of them where no set is: over the first one nothing would be made again
+        void Anew(ExportPlan plan, bool sizesFirst = false, string run = "one")
+        {
+            if (Directory.Exists(Set)) Directory.Delete(Set, recursive: true);
+            Make(plan, sizesFirst, run);
+        }
+        Anew(Plan(), sizesFirst: true);
         Assert.Equal(first, File.ReadAllText(Marker));
         var elsewhere = Path.Combine(_dir, "elsewhere");
         Directory.Move(Out, elsewhere);
         Make(Plan());
         Assert.Equal(first, File.ReadAllText(Marker));
         // the pictures are in it by what they are, and what somebody is called by nothing but a hash
-        Make(Plan(), run: "two");
+        Anew(Plan(), run: "two");
         Assert.NotEqual(first, File.ReadAllText(Marker));
-        Make(Plan(role: "Chair"));
+        Anew(Plan(role: "Chair"));
         Assert.NotEqual(first, File.ReadAllText(Marker));
     }
 

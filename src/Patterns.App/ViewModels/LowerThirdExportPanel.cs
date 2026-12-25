@@ -216,7 +216,7 @@ public sealed class LowerThirdExportPanel : Observable
 
     private static string Mark(ExportOutcome outcome) => outcome switch
     {
-        ExportOutcome.Done => "✓",
+        ExportOutcome.Done or ExportOutcome.Unchanged => "✓",
         ExportOutcome.Kept => "△",
         ExportOutcome.Cancelled => "○",
         _ => "✕",
