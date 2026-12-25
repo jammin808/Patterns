@@ -474,6 +474,15 @@ hue, and an Encoders section: `audio_level_knob` and `music_level_knob` for a St
 `music_level_step`; absolute, clamped, nothing while disconnected) and a press is STOP ALL. Tick
 **Navigator** in the connection's preset groups. A 3.13.0 deck ignores the rows.
 
+## Round 105 — where the lower third on screen sits, on a key (module 3.26.0)
+
+- **`$(patterns:lower_third_note)`** (3.26.0) is STATE's `lowerThirdNote`: the desk's sentence when the design on screen has no layout for the shape of an output that is on, or runs past its side
+  there — *'Clean' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side.* — and empty when neither, or when none is on. It is read from what the
+  audience sees, never from an edit under EDIT SAFE. The keys that fire a lower third are as they were: their reply says how far a title runs past a side, and still says Done.
+- **A design's row in `lowerThirds` may end with `layouts`** (`square`, `tall`), left out when it has none. The module reads the row's number and name alone.
+- **No action, feedback or wire line is new:** `lines.txt` is unchanged. A layout is made at the desk, because where a box sits is judged by eye, and an export has no verb, because a remote hand would
+  write files on the show machine.
+
 ## Round 101 — a speaker message that never left reads `not-sent` (module 3.25.0, unchanged)
 
 - **`$(patterns:stage_speaker_ack)` and the `stage_speaker_ack_is` feedback** read the same words; what moved is when the desk

@@ -5549,3 +5549,48 @@ showed in a comparison and in no reading of the code.
 - On the finished tree: Core 2,310, Rendering 1,051, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,176 by twelfths: 4,656, all green, 309 more than round 103's. The module 3.25.0, 52 tests, green.
 - Walk: unwalked — an export beside a running show, held while the stack is armed, over a set Explorer holds open, and one file against the wall (`docs/QUALIFICATION.md` §32). The round has no verb an output can
   show; its row is the journal's, read beside the folder.
+
+## Round 105 review — a lower third for each shape of screen, and a set of files made again only where it changed
+
+### What was found, and fixed
+
+- **A field left out of a file while it is empty was no field of the show (105.1, high for the round).** The tracker, the clone, the copier and the twin's walk each took any condition on its saving for "never
+  saved". A layout made at the desk would have reached neither the air nor the show file. One rule, `ShowProperty.IsRuntimeOnly`, now answers all four, and a fence names every property written on a condition.
+- **A sink that draws two shapes in one frame kept one entry for an element (105.2, medium).** The two would have undone each other on every frame. And a sweep in the middle of a crossfade threw away what the other side
+  had just made. Both are held by tests.
+- **A wall was read only while every screen of it was on (105.5, medium, in the unit's first form; an independent review, as the next three).** With one screen of the wall off, a title that ran off the portrait screen beside it was reported by
+  nobody. The canvases are now what is left of the wall, and a test holds them against the windows the desk opens, over nine rigs.
+- **A hole in a hand-made file's layouts took the title off the air (105.1, medium, in its first form).** A null layout or place loaded as good and then threw in every reader. It counts as not there, and the file is kept as it was read.
+- **The remedy could not work on a wide screen (105.5, medium, in its first form).** It said to add a layout where a wide screen can have none. Each finding now has its own.
+- **A title that had left by itself was still said to be past the side (105.5, low, in its first form).** The Super Check and the assistant now go by the clock, as STATE did.
+- **Two people of one name were one person to an import (105.6, high for the unit).** The second row took the first one's place, id or none. With ids each is their own.
+- **Of two people of one name the wrong one was named by what left the desk (105.6, high; an independent review of the finished round, as the next five).** A cue sheet and a line recorded for a deck wrote the name, and the name finds the first. The cue for
+  the second came back as the first and put them on the air. Both write a word that is one person's alone now, and so do the menus' lines.
+- **One row put in at the top of a sheet with a running number moved every cue to somebody else (105.6, high).** The id won whatever the name said. A sheet that is numbered anew is now seen for what it is, and the names decide.
+- **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
+- **A picture retouched while the new set was being drawn was replaced unseen, at the same size (105.8, medium).** Drawing takes minutes. What was read is held against its time before the old set goes, and the new one is set beside it.
+- **After a kill between the two renames the list said a new set and the run kept most of the old (105.9, low).** One rule now says for both which folder is the set.
+- **A set of round 104 cannot say that a picture was retouched, and nothing said that (105.9, low).** The list says it first, and the README and the CHANGELOG no longer promise it.
+- **The longest path was asked of the first person (105.6, medium).** Right while every folder's name is as long, wrong with ids: a set could have failed part way on Windows for one person's file.
+- **A picture retouched to the same size was replaced unseen (105.8, medium; in the export since round 104).** The marker knew names and sizes. It now has a hash for each output, and the export stops and names it.
+- **The wait for a live show stood before a drawn picture alone (105.8, medium for the unit).** Reading and copying a set is disk work too, and waits as well.
+- **A font with none of a name's letters was no part of what the name was made of (105.7, medium for the unit).** It says where the line sits all the same. The same family from another file, reissued with other
+  measures, was one fingerprint and two pictures. The face a text asks for is now named first, whatever letters it has; the fault was found by a test that drew it.
+
+### The round's lesson
+
+What a file was made of is asked of the whole object, less what is shown not to matter, and never as a list of what does. A list written from the code would have missed the font
+that stands in for a letter, the picture a field of particles is made of, and whatever is added next year.
+
+### The review's items, answered
+
+- **The ecosystem plan's E14:** a layout for wide, square and tall screens, on the air and in the files; a size with no layout uses the main one and says so; nothing is stretched. An optional id, a repeated one refused. The list before the work. Its
+  proof holds: one person's role changed makes that person's files alone, and the others are the same to the byte.
+- **What the plan has wrong:** a design is past the side of a portrait screen well before 607 pixels, for its margin counts too; and "the output's shape" is the canvas's, for a wall is several outputs with one picture.
+- **Does it need the machine?** A portrait output beside a wide one on a graphics card, and what copying a large set costs a running show, are the rig's (`docs/QUALIFICATION.md` §33).
+
+### The ledger, and the suites
+
+- **Added:** L174 to L182. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-four; closed: fifty-eight.
+- On the finished tree: Core 2,487, Rendering 1,124, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,207 by twelfths: 4,937, all green, 281 more than round 104's. The module 3.26.0, 53 tests, green.
+- Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).
