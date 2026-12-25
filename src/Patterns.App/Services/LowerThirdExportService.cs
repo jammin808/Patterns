@@ -225,7 +225,7 @@ public sealed class LowerThirdExportService : IDisposable
         var stop = look.Stop.Token;
         try
         {
-            plan = LowerThirdExport.Plan(look.Request, _sizes, stop.ThrowIfCancellationRequested);
+            plan = LowerThirdExport.Plan(look.Request, _sizes, stop.ThrowIfCancellationRequested, look: true);
             if (ExportFolder.Against(plan) is { } against) plan = plan.Refused(ExportMatter.Place, against);
         }
         catch (OperationCanceledException)

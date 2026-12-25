@@ -210,6 +210,13 @@ public sealed class PaintCache(FontBook? book = null) : IDisposable
         return line.Width;
     }
 
+    /// <summary>The faces a text's line is drawn in, in this font and out of this cache's book: the font's own first, which says where the line sits even when it has none of its letters, then one for each stretch.</summary>
+    internal IEnumerable<SKTypeface> FacesOf(string text, SKFont font)
+    {
+        var asked = FaceOf(font);
+        return LineShaper.Lay(text, asked, _book).Runs.Select(run => run.Face).Prepend(asked).Distinct();
+    }
+
     /// <summary>Whether a text draws right one glyph after another in this font, as the canvas's own string draw puts it.</summary>
     public static bool DrawsPlainly(string text, SKFont font) => FaceTables.Of(FaceOf(font)).IsSimple(text);
 

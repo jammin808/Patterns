@@ -86,4 +86,14 @@ public readonly record struct EdgeVerdict(string LettersPast, bool BoxPast);
 public sealed record ExportProbes(
     Func<TextAsk, TextVerdict>? Text,
     Func<string, ExportSize?> Picture,
-    Func<LowerThirdDesign, LowerThirdElement, Model.BrandKit, ExportSize, EdgeVerdict> Edge);
+    Func<LowerThirdDesign, LowerThirdElement, Model.BrandKit, ExportSize, EdgeVerdict> Edge)
+{
+    /// <summary>The faces a text is set in, borrowed ones too, each by all that is in it; null for a text one of whose faces cannot be read.</summary>
+    public Func<TextAsk, IReadOnlyCollection<string>?>? Faces { get; init; }
+
+    /// <summary>All of the drawing side and the machine that a picture hangs on and no show holds. Without it or <see cref="Faces"/> no output is said to be the same as another.</summary>
+    public string Maker { get; init; } = "";
+
+    /// <summary>A hash of all that is in a file, "" for one that does not open.</summary>
+    public Func<string, string> Content { get; init; } = ExportHash.OfFile;
+}

@@ -21,12 +21,18 @@ public static class ExportMarker
     public const string People = "people.csv";
 
     private const string Kind = "patterns lower thirds";
-    private const int Version = 1;
+
+    /// <summary>What this build writes. The one before it is read too: a set of it is ours, and says nothing of what it was made of.</summary>
+    private const int Version = 2;
+    private const int Oldest = 1;
 
     /// <summary>A list of a million files is some 60 MB; past this it is no list of ours.</summary>
     private const long LargestBytes = 256_000_000;
 
-    public static byte[] Of(ExportPlan plan, IReadOnlyList<KeyValuePair<string, long>> files)
+    /// <param name="plan">The set's plan. Its order is the marker's, whatever order the files were written in.</param>
+    /// <param name="files">Every file of the set and its size.</param>
+    /// <param name="hashes">Of each output by its folder, and of the list of the people by its name: one hash over its files' names, lengths and bytes in order.</param>
+    public static byte[] Of(ExportPlan plan, IReadOnlyDictionary<string, long> files, IReadOnlyDictionary<string, string> hashes)
     {
         using var bytes = new MemoryStream();
         using (var json = new Utf8JsonWriter(bytes, new JsonWriterOptions { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
@@ -54,13 +60,55 @@ public static class ExportMarker
             json.WriteStartArray("notes");
             foreach (var words in plan.Notes.Select(n => n.Listed).Where(w => w.Length > 0).Distinct()) json.WriteStringValue(words);
             json.WriteEndArray();
+            Made(json, plan);
+            json.WriteStartObject("outputs");
+            foreach (var output in plan.Outputs)
+            {
+                json.WriteStartObject(output.Folder);
+                if (output.Parts is { } parts)
+                {
+                    json.WriteString("fingerprint", output.Fingerprint);
+                    json.WriteString("fonts", parts.Fonts);
+                }
+                json.WriteString("files", hashes[output.Folder]);
+                json.WriteEndObject();
+            }
+            json.WriteEndObject();
+            json.WriteString("sheet", hashes[People]);
             json.WriteStartObject("files");
-            foreach (var (path, size) in files) json.WriteNumber(path, size);
+            foreach (var path in plan.Outputs.SelectMany(plan.PicturesOf).Append(People)) json.WriteNumber(path, files[path]);
             json.WriteEndObject();
             json.WriteEndObject();
         }
         bytes.WriteByte((byte)'\n');
         return bytes.ToArray();
+    }
+
+    /// <summary>What the set's pictures are made of, each part once: a hash, and never what it is of.</summary>
+    private static void Made(Utf8JsonWriter json, ExportPlan plan)
+    {
+        json.WriteStartObject("made");
+        var told = plan.Outputs.Where(o => o.Parts is not null).ToList();
+        if (told.Count > 0)
+        {
+            var one = told[0].Parts!;
+            json.WriteStartObject("designs");
+            foreach (var of in told.GroupBy(o => LowerThirdShapes.Of(o.Size.Width, o.Size.Height)).OrderBy(g => g.Key)) json.WriteString(LowerThirdShapes.Word(of.Key), of.First().Parts!.Design);
+            json.WriteEndObject();
+            json.WriteString("brand", one.Brand);
+            json.WriteString("frames", one.Frames);
+            json.WriteString("maker", one.Maker);
+            json.WriteStartObject("people");
+            foreach (var of in told.GroupBy(o => o.Person.Folder))
+            {
+                json.WriteStartObject(of.Key);
+                json.WriteString("words", of.First().Parts!.Person);
+                json.WriteString("pictures", of.First().Parts!.Pictures);
+                json.WriteEndObject();
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndObject();
     }
 
     private static void Frame(Utf8JsonWriter json, string name, long? frame)
@@ -70,7 +118,10 @@ public static class ExportMarker
     }
 
     /// <summary>The files a folder's marker lists, by path and size; null when it has no marker, or one that is not ours.</summary>
-    public static IReadOnlyDictionary<string, long>? Read(string folder)
+    public static IReadOnlyDictionary<string, long>? Read(string folder) => Record(folder)?.Files;
+
+    /// <summary>All a folder's marker says; null when it has no marker, one of a later version, or one that is not as an export writes it.</summary>
+    public static ExportRecord? Record(string folder)
     {
         var file = new FileInfo(Path.Combine(folder, Name));
         if (!file.Exists || ExportDisk.IsLink(file) || file.Length > LargestBytes) return null;
@@ -80,14 +131,8 @@ public static class ExportMarker
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String || kind.GetString() != Kind
-                || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v != Version
-                || !root.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Object) return null;
-            var listed = new Dictionary<string, long>(StringComparer.Ordinal);
-            foreach (var row in files.EnumerateObject())
-            {
-                if (row.Value.ValueKind != JsonValueKind.Number || !row.Value.TryGetInt64(out var size) || !listed.TryAdd(row.Name, size)) return null;
-            }
-            return listed;
+                || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v is < Oldest or > Version) return null;
+            return ExportRecord.Of(root, v);
         }
         catch (JsonException)
         {

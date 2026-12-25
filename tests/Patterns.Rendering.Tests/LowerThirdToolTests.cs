@@ -6,6 +6,7 @@ using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
+using Patterns.Rendering.LowerThirds.Export;
 using Patterns.Tests;
 using SkiaSharp;
 using Xunit;
@@ -272,6 +273,30 @@ public sealed class LowerThirdToolTests : IDisposable
         File.Delete(Path.Combine(Set, "work.txt"));
         Assert.Equal(0, (await Run(args.Append("--dry-run").ToArray())).Code);
         Assert.Empty(Directory.GetFileSystemEntries(Set));
+    }
+
+    /// <summary>The desk makes its plans in its own process: one build has one word for what a picture is made of, whichever program asks.</summary>
+    [Fact]
+    public async Task TheToolAndAnotherProgramOfTheSameBuildTellTheSamePictures()
+    {
+        var show = Show(s => s.LowerThirds.Entries[0].SheetId = "42");
+        var ended = await Run("export", "--show", show, "--design", "Clean", "--out", Out, "--size", "320x180", "--size", "180x320", "--as", "still");
+        Assert.True(ended.Code == 0, ended.Words + ended.Warned);
+        var state = JsonUtil.Deserialize<ShowState>(File.ReadAllText(show))!;
+        var plan = LowerThirdExport.Plan(new ExportRequest
+        {
+            Design = state.LowerThirds.Designs[0],
+            Brand = state.Brand,
+            People = state.LowerThirds.Entries,
+            Sizes = new[] { new ExportSize(320, 180), new ExportSize(180, 320) },
+            Still = true,
+            Folder = Path.Combine(_dir, "elsewhere"),
+        });
+        Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
+        var made = ExportMarker.Record(Set)!.Outputs;
+        Assert.Equal(new[] { "id-42/320x180", "id-42/180x320", "p0002/320x180", "p0002/180x320" }, plan.Outputs.Select(o => o.Folder));
+        Assert.All(plan.Outputs, o => Assert.NotEqual("", o.Fingerprint));
+        Assert.Equal(plan.Outputs.ToDictionary(o => o.Folder, o => o.Fingerprint), made.ToDictionary(o => o.Key, o => o.Value.Fingerprint));
     }
 
     /// <summary>A show with a hole in it, by hand or by another program, ends in words like any file that is not a show.</summary>

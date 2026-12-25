@@ -73,6 +73,9 @@ public sealed record ExportPlan
     /// <summary>Every picture of the set.</summary>
     public long Files => Frames * People.Count * Sizes.Count;
 
+    /// <summary>Every person at every size, in the order they are drawn and listed in. Each is one folder of the set.</summary>
+    public IReadOnlyList<ExportOutput> Outputs { get; private init; } = Array.Empty<ExportOutput>();
+
     /// <summary>What stops the export. One left is enough.</summary>
     public IReadOnlyList<ExportFinding> Refusals { get; private init; } = Array.Empty<ExportFinding>();
 
@@ -89,6 +92,12 @@ public sealed record ExportPlan
 
     /// <summary>A picture's path inside the set, with '/'.</summary>
     public string PictureOf(ExportPerson person, ExportSize size, long frame) => ExportNames.PictureOf(person.Folder, size, Still ? null : frame);
+
+    /// <summary>The paths of an output's pictures inside the set, in their order.</summary>
+    public IEnumerable<string> PicturesOf(ExportOutput output)
+    {
+        for (var n = 0L; n < Frames; n++) yield return PictureOf(output.Person, output.Size, n);
+    }
 
     /// <summary>The set's list of its people: the one file in it that holds a name.</summary>
     public string PeopleSheet()
@@ -137,6 +146,7 @@ public sealed record ExportPlan
         private readonly Dictionary<string, string> _paths = new(StringComparer.Ordinal);
         private readonly Dictionary<string, ExportSize?> _pictures = new(StringComparer.Ordinal);
         private readonly Dictionary<string, FileMark> _marks = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _contents = new(StringComparer.Ordinal);
 
         public Maker(ExportRequest request, ExportProbes probes)
         {
@@ -199,8 +209,77 @@ public sealed record ExportPlan
             };
             if (plan.Files > ExportLimits.Files) Refuse(ExportMatter.Limit, $"that is {Count(plan.Files)} files: one export makes at most {Count(ExportLimits.Files)}");
             if (people.Count > 0 && sizes.Count > 0) LongestPath(plan);
-            return plan with { NamesSomebody = _namesSomebody, Refusals = _refusals, Notes = _notes };
+            return plan with { NamesSomebody = _namesSomebody, Outputs = Outputs(plan), Refusals = _refusals, Notes = _notes };
         }
+
+        // ---- what the pictures are made of ----------------------------------------------------------
+
+        /// <summary>Each person at each size with what their pictures are made of: of a plan that will be made, by a drawing side that can tell its fonts and itself.</summary>
+        private List<ExportOutput> Outputs(ExportPlan plan)
+        {
+            var outputs = new List<ExportOutput>(plan.People.Count * plan.Sizes.Count);
+            var told = _refusals.Count == 0 && _probes.Faces is not null && _probes.Maker.Length > 0;
+            var designs = told ? plan.Sizes.ToDictionary(size => size, size => ExportFingerprint.Design(_design, size)) : new Dictionary<ExportSize, string>();
+            var brand = told ? ExportFingerprint.Brand(_brand, ContentOf(_brand.LogoPath)) : "";
+            var frames = told ? ExportFingerprint.Frames(plan) : "";
+            var maker = told ? ExportHash.Of(_probes.Maker) : "";
+            foreach (var person in plan.People)
+            {
+                var pictures = told ? PicturesOf(person.Design) : "";
+                var words = told ? ExportFingerprint.Person(_people[person.Number - 1]) : "";
+                foreach (var size in plan.Sizes)
+                {
+                    var fonts = pictures.Length > 0 ? FontsOf(person.Design, size) : "";
+                    outputs.Add(new ExportOutput(person, size, fonts.Length > 0 ? new ExportParts(designs[size], words, pictures, brand, fonts, frames, maker) : null));
+                }
+            }
+            return outputs;
+        }
+
+        /// <summary>The pictures a filled design shows, each by the place of its element and by what is in it; "" when one cannot be read.</summary>
+        private string PicturesOf(LowerThirdDesign filled)
+        {
+            var shown = new List<string>();
+            for (var i = 0; i < filled.Elements.Count; i++)
+            {
+                if (!filled.Elements[i].Enabled || PictureOf(filled.Elements[i]) is not { Length: > 0 } path) continue;
+                if (ContentOf(path) is not { Length: > 0 } content) return "";
+                shown.Add(Count(i));
+                shown.Add(content);
+            }
+            return ExportHash.Of(shown.ToArray());
+        }
+
+        /// <summary>Every face the words of a filled design are set in at a size, whatever stands in it; "" when one cannot be read.</summary>
+        private string FontsOf(LowerThirdDesign filled, ExportSize size)
+        {
+            var layout = LowerThirdLayouts.On(filled, size.Width, size.Height);
+            var faces = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var e in filled.Elements)
+            {
+                if (!e.Enabled || e.Kind != LowerThirdElementKind.Text) continue;
+                if (NameChecks.AskOf(filled, e, _brand, layout) is not { Text.Length: > 0 } asked) continue;
+                if (_probes.Faces!(asked) is not { } of) return "";
+                faces.UnionWith(of);
+            }
+            return ExportHash.Of(faces.ToArray());
+        }
+
+        private string ContentOf(string path)
+        {
+            if (path.Length == 0) return "";
+            if (_contents.TryGetValue(path, out var known)) return known;
+            return _contents[path] = _probes.Content(path);
+        }
+
+        /// <summary>The file of the picture an element shows; "" for one that shows none.</summary>
+        private string PictureOf(LowerThirdElement e) => e.Kind switch
+        {
+            LowerThirdElementKind.Image or LowerThirdElementKind.Media => e.Path,
+            LowerThirdElementKind.Logo => _brand.LogoPath,
+            LowerThirdElementKind.Particles when e.Particles.Shape == ParticleShape.Logo => _brand.LogoPath,
+            _ => "",
+        };
 
         /// <summary>The sizes drawn in the main layout for want of their shape's own: said once for each shape, and the export goes on.</summary>
         private void Layouts(List<ExportSize> sizes)
@@ -483,11 +562,7 @@ public sealed record ExportPlan
         private void Pixels(LowerThirdDesign filled, int number)
         {
             var files = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var e in filled.Elements.Where(e => e.Enabled))
-            {
-                if (e.Kind is LowerThirdElementKind.Image or LowerThirdElementKind.Media) files.Add(e.Path);
-                else if (e.Kind == LowerThirdElementKind.Logo || (e.Kind == LowerThirdElementKind.Particles && e.Particles.Shape == ParticleShape.Logo)) files.Add(_brand.LogoPath);
-            }
+            foreach (var e in filled.Elements.Where(e => e.Enabled)) files.Add(PictureOf(e));
             var pixels = files.Where(f => f.Length > 0 && !PlaylistSequencer.IsVideoPath(f)).Sum(f => SizeOf(f)?.Pixels ?? 0);
             if (pixels > ExportLimits.PicturePixels)
             {

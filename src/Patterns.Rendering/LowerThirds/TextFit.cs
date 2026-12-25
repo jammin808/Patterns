@@ -30,8 +30,7 @@ public static class TextFit
     public static FitResult Of(PaintCache pc, string text, SKFont font, float size, float boxW, bool shrink, LowerThirdAlign align, float boxH = 0, int lines = 1)
     {
         font.Size = size;
-        var padX = MathF.Min(boxW * 0.1f, size * 0.35f);
-        var avail = MathF.Max(1, boxW - 2 * padX);
+        var avail = Room(size, boxW, out var padX);
         if (lines > 1 && pc.Broken(text, font, avail, boxH, lines, shrink) is { Lines.Count: > 1 } broken) return Of(pc, broken, font, boxW, padX, align);
         var line = pc.Line(text, font);
         if (shrink && line.Width > avail)
@@ -41,6 +40,20 @@ public static class TextFit
             line = pc.Line(text, font);
         }
         return new FitResult(line, size, padX, Over(line.Width, boxW, padX, align));
+    }
+
+    /// <summary>The words of each line <see cref="Of(PaintCache, string, SKFont, float, float, bool, LowerThirdAlign, float, int)"/> draws of the same text in the same box.</summary>
+    public static IReadOnlyList<string> LinesOf(PaintCache pc, string text, SKFont font, float size, float boxW, bool shrink, float boxH = 0, int lines = 1)
+    {
+        font.Size = size;
+        return lines > 1 ? pc.Broken(text, font, Room(size, boxW, out _), boxH, lines, shrink).Lines : new[] { text };
+    }
+
+    /// <summary>How wide a line may be in a box, inside the padding at its sides.</summary>
+    private static float Room(float size, float boxW, out float padX)
+    {
+        padX = MathF.Min(boxW * 0.1f, size * 0.35f);
+        return MathF.Max(1, boxW - 2 * padX);
     }
 
     private static FitResult Of(PaintCache pc, BrokenText broken, SKFont font, float boxW, float padX, LowerThirdAlign align)

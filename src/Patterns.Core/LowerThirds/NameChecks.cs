@@ -250,15 +250,7 @@ public static class NameChecks
     public static string OfElement(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, Func<TextAsk, TextVerdict>? ask, IEnumerable<LowerThirdEntry>? people = null, LowerThirdLayout? layout = null)
     {
         if (ask is null || e.Kind != LowerThirdElementKind.Text) return "";
-        // A live date or time has no words of its own to check; its font is still the design's.
-        var text = e.TextKind switch
-        {
-            LowerThirdTextKind.Date => d.DateText,
-            LowerThirdTextKind.Time => d.TimeText,
-            LowerThirdTextKind.DateAndTime => d.DateText.Length > 0 && d.TimeText.Length > 0 ? $"{d.DateText} · {d.TimeText}" : "",
-            LowerThirdTextKind.Custom => e.Text,
-            _ => LowerThirdWords.Of(e.TextKind, d.PersonName, d.PersonRole, d.Company, brand.CompanyName ?? ""),
-        };
+        var text = TextOf(d, e, brand);
         var words = new List<string>(2);
         var verdict = Answer(ask, AskOf(e, layout, text, brand), out _);
         var lost = LostLetters(text, e.TextKind == LowerThirdTextKind.Name);
@@ -403,6 +395,19 @@ public static class NameChecks
         if (air.LowerThirds.IsShowing) Add(lowers.Find(air.LowerThirds.ActiveId));
         return designs;
     }
+
+    /// <summary>The words of a text element as the design stands. A live date or time has none of its own to check; its font is still the design's.</summary>
+    private static string TextOf(LowerThirdDesign d, LowerThirdElement e, BrandKit brand) => e.TextKind switch
+    {
+        LowerThirdTextKind.Date => d.DateText,
+        LowerThirdTextKind.Time => d.TimeText,
+        LowerThirdTextKind.DateAndTime => d.DateText.Length > 0 && d.TimeText.Length > 0 ? $"{d.DateText} · {d.TimeText}" : "",
+        LowerThirdTextKind.Custom => e.Text,
+        _ => LowerThirdWords.Of(e.TextKind, d.PersonName, d.PersonRole, d.Company, brand.CompanyName ?? ""),
+    };
+
+    /// <summary>What a layout asks of the drawing side for a text element of a filled design.</summary>
+    internal static TextAsk AskOf(LowerThirdDesign d, LowerThirdElement e, BrandKit brand, LowerThirdLayout? layout) => AskOf(e, layout, TextOf(d, e, brand), brand);
 
     private static string FamilyOf(LowerThirdElement e, BrandKit brand) => e.FontFamily.Length > 0 ? e.FontFamily : brand.FontFamily ?? "";
 

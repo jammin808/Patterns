@@ -266,7 +266,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
                 File.WriteAllText(marker, File.ReadAllText(marker)[..^20]);
                 break;
             case "newer marker":
-                File.WriteAllText(marker, File.ReadAllText(marker).Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal));
+                File.WriteAllText(marker, File.ReadAllText(marker).Replace("\"version\": 2", "\"version\": 3", StringComparison.Ordinal));
                 break;
             case "somebody's folder":
                 Directory.CreateDirectory(Set);

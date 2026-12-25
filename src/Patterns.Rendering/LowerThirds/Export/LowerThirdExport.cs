@@ -19,11 +19,13 @@ public static class LowerThirdExport
     /// The plan of a request, with what it is thought to need: two frames of the first person are drawn at each size.
     /// <paramref name="sizes"/> remembers the pictures a plan before this one opened. <paramref name="step"/> is called before
     /// each text, picture, edge and frame, and gives the plan up by throwing from then on: the check of a text reads one that
-    /// throws as a line that cannot be laid out, and the next step ends the plan.
+    /// throws as a line that cannot be laid out, and the next step ends the plan. A <paramref name="look"/> takes a picture it has
+    /// read before for the same by its length and its time; the plan of a run reads every one.
     /// </summary>
-    public static ExportPlan Plan(ExportRequest request, ExportPictureSizes? sizes = null, Action? step = null)
+    public static ExportPlan Plan(ExportRequest request, ExportPictureSizes? sizes = null, Action? step = null, bool look = false)
     {
         using var paints = new PaintCache();
+        var faces = new ExportFaces(paints);
         sizes ??= new ExportPictureSizes();
         var plan = ExportPlan.Of(request, new ExportProbes(
             TextProbe.Ask is { } ask ? Stepped(ask, step) : null,
@@ -32,7 +34,12 @@ public static class LowerThirdExport
             {
                 step?.Invoke();
                 return ExportEdges.Of(paints, d, e, brand, size);
-            }));
+            })
+        {
+            Faces = Stepped<TextAsk, IReadOnlyCollection<string>?>(faces.Of, step),
+            Maker = ExportMaker.Here,
+            Content = Stepped<string, string>(look ? sizes.ContentOf : ExportHash.OfFile, step),
+        });
         if (!plan.Ready) return plan;
         try
         {

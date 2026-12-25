@@ -57,7 +57,10 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     private readonly ExportPlan _plan;
     private readonly ExportDisk _disk;
     private readonly string _part;
-    private readonly List<KeyValuePair<string, long>> _written = new();
+    private readonly Dictionary<string, long> _written = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _hashes = new(StringComparer.Ordinal);
+    private readonly ExportFilesHash _hash = new();
+    private string _hashed = "";
     private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
     private readonly List<string> _left = new();
     private readonly List<string> _kept = new();
@@ -262,16 +265,35 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             if (_folders.Add(above)) _disk.MakeFolder(ExportDisk.Below(_part, above));
         }
         _disk.Write(ExportDisk.Below(_part, path), bytes);
-        _written.Add(new KeyValuePair<string, long>(path, bytes.Length));
+        _written.Add(path, bytes.Length);
         _bytes += bytes.Length;
+        Hashed(path, bytes);
+    }
+
+    /// <summary>Takes a file into the hash of its output: the files of one come one after the other, in their order.</summary>
+    private void Hashed(string path, ReadOnlySpan<byte> bytes)
+    {
+        var end = path.LastIndexOf('/');
+        var output = end < 0 ? path : path[..end];
+        if (output != _hashed) HashedWhole();
+        _hashed = output;
+        _hash.Add(path, bytes);
+    }
+
+    private void HashedWhole()
+    {
+        if (_hashed.Length > 0) _hashes[_hashed] = _hash.Taken();
+        _hashed = "";
     }
 
     /// <summary>The list of the people, the marker, and the set into its place.</summary>
     private ExportResult Finish()
     {
-        if (_written.Count != _plan.Files) throw new ExportDrawException($"{Count(_written.Count)} of {Count(_plan.Files)} pictures were made");
+        var made = _plan.Outputs.SelectMany(_plan.PicturesOf).LongCount(_written.ContainsKey);
+        if (made != _plan.Files || _written.Count != made) throw new ExportDrawException($"{Count(made)} of {Count(_plan.Files)} pictures were made");
         Write(ExportMarker.People, Encoding.UTF8.GetBytes(_plan.PeopleSheet()));
-        _disk.Write(Path.Combine(_part, ExportMarker.Name), ExportMarker.Of(_plan, _written));
+        HashedWhole();
+        _disk.Write(Path.Combine(_part, ExportMarker.Name), ExportMarker.Of(_plan, _written, _hashes));
         // the marker says from here that the folder is ours; the begin-file never reaches a finished set
         _disk.RemoveFile(Path.Combine(_part, ExportMarker.Begin));
         var final = _plan.SetFolder;
@@ -387,7 +409,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     /// <summary>Something an export writes, by its name and place, or that this one wrote or a shell does.</summary>
     private bool IsOfAnExport(ExportEntry e)
         => !e.IsLink && (e.IsFolder ? ExportNames.IsFolderOfASet(e.Path)
-            : ExportNames.IsPicture(e.Path) || e.Path is ExportMarker.Name or ExportMarker.Begin or ExportMarker.People || Shells.Contains(NameOf(e.Path), StringComparer.OrdinalIgnoreCase) || _written.Exists(w => w.Key == e.Path));
+            : ExportNames.IsPicture(e.Path) || e.Path is ExportMarker.Name or ExportMarker.Begin or ExportMarker.People || Shells.Contains(NameOf(e.Path), StringComparer.OrdinalIgnoreCase) || _written.ContainsKey(e.Path));
 
     /// <summary>What can fail without failing the export; the name of what is left is said.</summary>
     private void Try(Action act, string folder)
@@ -409,6 +431,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             _open = false;
             Remove(_part);
         }
+        _hash.Dispose();
         _lock?.Dispose();
         _lock = null;
     }
