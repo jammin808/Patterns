@@ -485,7 +485,9 @@ public sealed class LowerThirdEntry : Observable
     private string _company = "";
     private string _photo = "";
     private string _note = "";
+    private string? _sheetId;
 
+    /// <summary>The desk's own id, which a cue holds.</summary>
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
 
     /// <summary>What the Name element shows: a person, or a headline ("Doors open 19:00").</summary>
@@ -520,6 +522,13 @@ public sealed class LowerThirdEntry : Observable
 
     /// <summary>For the operator: pronunciation, the session, anything — never drawn.</summary>
     public string Note { get => _note; set => Set(ref _note, value ?? ""); }
+
+    /// <summary>
+    /// Their id in the people sheet (<see cref="PersonIds"/>), as it was given; null for none, and then a saved show says
+    /// nothing of it. It stays theirs when the list is sorted, and names their folder in an export.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SheetId { get => _sheetId; set => Set(ref _sheetId, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
 
     /// <summary>"Chief Executive · Acme Ltd" — the role and the company, whichever are there.</summary>
     [JsonIgnore]
@@ -595,10 +604,13 @@ public sealed class LowerThirdEntry : Observable
         : _isInPreview && _previewText.Length > 0 ? _previewText
         : _role;
 
+    /// <summary>A copy; with an id of its own it is somebody else, and has none of the sheet's.</summary>
     public LowerThirdEntry Clone(bool newId = false)
     {
         var copy = JsonUtil.Clone(this);
-        if (newId) copy.Id = Guid.NewGuid().ToString("N");
+        if (!newId) return copy;
+        copy.Id = Guid.NewGuid().ToString("N");
+        copy.SheetId = null;
         return copy;
     }
 }
@@ -697,7 +709,7 @@ public sealed class LowerThirdsConfig : Observable
         return null;
     }
 
-    /// <summary>A library entry by id, then by name (case-insensitive), then by 1-based number (page order).</summary>
+    /// <summary>A library entry by id, then by name (case-insensitive), then by the sheet's id behind its prefix ("id-1042"), then by 1-based number (page order).</summary>
     public LowerThirdEntry? FindEntry(string idOrName)
     {
         if (string.IsNullOrWhiteSpace(idOrName)) return null;
@@ -710,9 +722,32 @@ public sealed class LowerThirdsConfig : Observable
         {
             if (string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) return e;
         }
+        if (PersonIds.IsWord(key))
+        {
+            foreach (var e in Entries)
+            {
+                if (PersonIds.Same(e.SheetId, key[PersonIds.Prefix.Length..])) return e;
+            }
+        }
         if (int.TryParse(key, out var n) && n >= 1 && n <= Entries.Count) return Entries[n - 1];
         return null;
     }
+
+    /// <summary>
+    /// The word that <see cref="FindEntry"/> takes for this person and for nobody else, as a cue sheet, a recorded line and a
+    /// menu write it: the name while they alone have it, else the sheet's id behind its prefix, else the desk's own id.
+    /// </summary>
+    public string WordFor(LowerThirdEntry person)
+    {
+        if (!IsShared(person.Name) && ReferenceEquals(FindEntry(person.Name), person)) return person.Name;
+        return person.SheetId is { } id && ReferenceEquals(FindEntry(PersonIds.Prefix + id), person) ? PersonIds.Prefix + id : person.Id;
+    }
+
+    /// <summary>How many people of the library have this name, by the letters alone.</summary>
+    public int PeopleCalled(string name)
+        => Entries.Count(e => string.Equals(e.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private bool IsShared(string name) => PeopleCalled(name) > 1;
 
     /// <summary>
     /// The design carries this person: its name field reads the entry's name (any case, spaces
@@ -724,15 +759,26 @@ public sealed class LowerThirdsConfig : Observable
            && entry.Name.Trim().Length > 0
            && string.Equals(design.PersonName.Trim(), entry.Name.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The library entry a design carries — the first whose name it reads — or null (no design, no name, nobody's).</summary>
+    /// <summary>
+    /// The library entry a design carries: the one whose name it reads. Of several of one name it is the one whose role and
+    /// company it reads too, and nobody when that is none of them or more than one: a light on the wrong person is worse than none.
+    /// Null as well for no design, no name, and a name that is nobody's.
+    /// </summary>
     public static LowerThirdEntry? PersonOf(LowerThirdDesign? design, IEnumerable<LowerThirdEntry> entries)
     {
         if (design is null || design.PersonName.Trim().Length == 0) return null;
+        LowerThirdEntry? called = null, whole = null;
+        var (names, wholes) = (0, 0);
         foreach (var e in entries)
         {
-            if (Carries(design, e)) return e;
+            if (!Carries(design, e)) continue;
+            called = e;
+            names++;
+            if (!string.Equals(design.PersonRole, e.Role, StringComparison.Ordinal) || !string.Equals(design.Company, e.Company, StringComparison.Ordinal)) continue;
+            whole = e;
+            wholes++;
         }
-        return null;
+        return names == 1 ? called : wholes == 1 ? whole : null;
     }
 
     private static readonly string[] PhotoWords = { "photo", "headshot", "picture", "portrait", "face", "mug" };

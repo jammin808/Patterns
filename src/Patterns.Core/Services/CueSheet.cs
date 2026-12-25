@@ -157,7 +157,7 @@ public static class CueSheet
                     var after = table.Get(r, AfterHeaders);
                     var wait = after.Length > 0 && double.TryParse(after.TrimEnd('s', 'S', ' '),
                         System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0;
-                    cue.Actions.Add(new CueActionConfig { Kind = kind, Target = resolved, Value = value, DelaySeconds = wait });
+                    cue.Actions.Add(new CueActionConfig { Kind = kind, Target = resolved, Value = PersonValue(state, kind, value), DelaySeconds = wait });
                     if (note is not null) result.Notes.Add($"Row {rowNo}: {note}");
                 }
                 else
@@ -413,13 +413,17 @@ public static class CueSheet
         };
     }
 
-    /// <summary>A value as a person reads it: a library entry's id goes out as its name, a look's id as the look's name.</summary>
+    /// <summary>A person named by their sheet's id is held as the person, whose id here stays when the sheet's numbers move; a name is held as written.</summary>
+    private static string PersonValue(ShowState state, ShowActionKind kind, string value)
+        => ActionSpec.For(kind).Value == ValueKind.Person && LowerThirds.PersonIds.IsWord(value) && state.LowerThirds.FindEntry(value) is { } person ? person.Id : value;
+
+    /// <summary>A value as a person reads it: a library entry's id goes out as its name, or as the word that is theirs alone when several have it, a look's id as the look's name.</summary>
     private static string ValueName(ShowState state, CueActionConfig a)
     {
         if (a.Value.Length == 0) return a.Value;
         return ActionSpec.For(a.Kind).Value switch
         {
-            ValueKind.Person => state.LowerThirds.FindEntry(a.Value)?.Name ?? a.Value,
+            ValueKind.Person => state.LowerThirds.FindEntry(a.Value) is { } person ? state.LowerThirds.WordFor(person) : a.Value,
             ValueKind.Look => LookService.Find(state, a.Value)?.Name ?? a.Value,
             _ => a.Value,
         };

@@ -657,7 +657,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
         {
             Detail = Join(p.Trouble, p.Summary),
             Action = action(p.Id),
-            Wire = wire(p.Name),
+            Wire = wire(p.Word),
         }).ToList();
         var groups = new[]
         {
@@ -673,7 +673,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 new MenuEntry("lt.preview.with", "Into the preview with a person", MenuScope.Preview, MenuTone.Preview)
                 {
                     Detail = "Filled from the library first — name, role, company, photo",
-                    Children = People("lt.preview.with", id => new ShowAction(ShowActionKind.LowerThirdPreview, design.Id, id), name => $"LT PVW {design.Name} WITH {name}"),
+                    Children = People("lt.preview.with", id => new ShowAction(ShowActionKind.LowerThirdPreview, design.Id, id), word => $"LT PVW {design.Name} WITH {word}"),
                     Because = d.People.Count == 0 ? "The library is empty — add people on the Lower thirds page." : "",
                 },
             }) { Note = PreviewNote },
@@ -688,7 +688,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 },
                 new MenuEntry("lt.air.with", "On air with a person", MenuScope.Live, MenuTone.Live)
                 {
-                    Children = People("lt.air.with", id => new ShowAction(ShowActionKind.LowerThirdShow, design.Id, id), name => $"LT {design.Name} WITH {name}").Select(e => e with { Scope = MenuScope.Live, Tone = MenuTone.Live }).ToList(),
+                    Children = People("lt.air.with", id => new ShowAction(ShowActionKind.LowerThirdShow, design.Id, id), word => $"LT {design.Name} WITH {word}").Select(e => e with { Scope = MenuScope.Live, Tone = MenuTone.Live }).ToList(),
                     Because = d.People.Count == 0 ? "The library is empty — add people on the Lower thirds page." : "",
                 },
                 new MenuEntry("lt.take", "Take the preview's lower third to air", MenuScope.Live, MenuTone.Live)
@@ -758,7 +758,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
         var designs = d.Designs.Select(x => new MenuEntry($"person.preview.with:{x.Id}", (x.IsDefault ? "★ " : "") + x.Name, MenuScope.Preview, MenuTone.Preview)
         {
             Action = new ShowAction(ShowActionKind.LowerThirdPreview, x.Id, p.Id),
-            Wire = $"LT PVW {x.Name} WITH {p.Name}",
+            Wire = $"LT PVW {x.Name} WITH {p.Word}",
         }).ToList();
         var groups = new[]
         {
@@ -767,7 +767,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 new MenuEntry("person.preview", defaultDesign is null ? "Into the preview" : $"Into the preview with '{defaultDesign.Name}'", MenuScope.Preview, MenuTone.Preview)
                 {
                     Detail = "The default design filled with this person, for a sign-off",
-                    Wire = $"LT PVW WITH {p.Name}",
+                    Wire = $"LT PVW WITH {p.Word}",
                     Action = new ShowAction(ShowActionKind.LowerThirdPreview, "", p.Id),
                     Because = defaultDesign is null ? "No lower-third designs yet — make one on the Lower thirds page." : "",
                 },
@@ -782,7 +782,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 new MenuEntry("person.air", defaultDesign is null ? "On air now" : $"On air now with '{defaultDesign.Name}'", MenuScope.Live, MenuTone.Live)
                 {
                     Detail = "What the wire's PERSON does",
-                    Wire = $"PERSON {p.Name}",
+                    Wire = $"PERSON {p.Word}",
                     Action = new ShowAction(ShowActionKind.LowerThirdShow, "", p.Id),
                     Because = defaultDesign is null ? "No lower-third designs yet — make one on the Lower thirds page." : "",
                 },
@@ -1545,9 +1545,9 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                 var people = d.People.Select(x => new MenuEntry("person:" + x.Id, x.Name, MenuScope.Live, MenuTone.Live)
                 {
                     Detail = Join(x.Trouble, x.Summary.Length > 0 ? x.Summary : "On air now, in the show's default design"),
-                    Wire = $"PERSON {x.Name}",
-                    Action = new ShowAction(ShowActionKind.LowerThirdShow, "", x.Name),
-                    Menu = $"PERSON {x.Name}",
+                    Wire = $"PERSON {x.Word}",
+                    Action = new ShowAction(ShowActionKind.LowerThirdShow, "", x.Word),
+                    Menu = $"PERSON {x.Word}",
                     Because = d.PrepMode ? "PREP mode — the show is not live." : "",
                 }).ToList();
                 if (people.Count > 0) groups.Add(new MenuGroup("PEOPLE", MenuTone.Live, people) { Note = LiveNote });

@@ -26,9 +26,13 @@ public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnA
 /// <summary>A person of the lower-thirds library; <paramref name="Trouble"/> is what this machine found wrong with how their words draw, "" with nothing. It leads what a menu says of them and is in no question to the assistant.</summary>
 public sealed record MenuPerson(string Id, string Name, string Summary, string Trouble = "")
 {
+    /// <summary>What a line calls them by, on the wire and on a deck: the name, or the word that is theirs alone when several people have it.</summary>
+    public string Word { get; init; } = Name;
+
     /// <param name="standing">How the read the entry's words came from stands to the show: one the show has moved past is said as the last read's.</param>
-    public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing)
-        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble);
+    /// <param name="word">The library's word for them (<see cref="LowerThirds.LowerThirdsConfig.WordFor"/>); null for the name.</param>
+    public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing, string? word = null)
+        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble) { Word = word ?? entry.Name };
 }
 
 /// <summary>A picture of the media library a layer can take.</summary>

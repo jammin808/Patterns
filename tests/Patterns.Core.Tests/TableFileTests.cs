@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Services;
 using Xunit;
 
@@ -58,6 +59,21 @@ public class TableFileTests
         Assert.Equal("Bars", t.Get(1, "Look"));
         Assert.Equal(27, XlsxTable.ColumnIndex("AB7"));
         Assert.Equal(-1, XlsxTable.ColumnIndex(null));
+    }
+
+    /// <summary>An id typed as a number comes out as it stands in the cell, and one the sheet holds only in part is refused rather than guessed.</summary>
+    [Theory]
+    [InlineData("1042", "1042")]
+    [InlineData("1042.0", "1042")]
+    [InlineData("7", "7")]
+    [InlineData("10.5", null)]
+    public void ANumberInAWorkbookIsAnId(string cell, string? id)
+    {
+        var bytes = BuildXlsx(new[] { "Id", "Name", "Alex Morgan" }, "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row>"
+            + $"<row r=\"2\"><c r=\"A2\"><v>{cell}</v></c><c r=\"B2\" t=\"s\"><v>2</v></c></row></sheetData>");
+        var read = LowerThirdLibrary.Import(XlsxTable.Read(bytes));
+        Assert.Equal(id is null, read.Refusal.Length > 0);
+        Assert.Equal(id, read.Entries.SingleOrDefault()?.SheetId);
     }
 
     /// <summary>The smallest workbook Excel would recognise: a workbook, its relationships, one sheet and the shared strings.</summary>

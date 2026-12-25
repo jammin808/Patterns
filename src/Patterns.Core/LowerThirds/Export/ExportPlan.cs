@@ -4,10 +4,10 @@ using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds.Export;
 
-/// <summary>One person of a set: their number, their words, and the design with those words and their photograph in it.</summary>
-public sealed record ExportPerson(int Number, string Name, string Role, string Company, LowerThirdDesign Design)
+/// <summary>One person of a set: their number, their words, the design with those words and their photograph in it, and their id in the sheet, null for none.</summary>
+public sealed record ExportPerson(int Number, string Name, string Role, string Company, LowerThirdDesign Design, string? Id = null)
 {
-    public string Folder => ExportNames.PersonFolder(Number);
+    public string Folder { get; } = ExportNames.PersonFolder(Number, Id);
 }
 
 /// <summary>A file as it stood when it was looked at: its length, -1 when it is not there, and when it was last written.</summary>
@@ -88,7 +88,7 @@ public sealed record ExportPlan
     public double SecondsOf(long frame) => Still ? StillAt : Clock.SecondsOf(frame);
 
     /// <summary>A picture's path inside the set, with '/'.</summary>
-    public string PictureOf(ExportPerson person, ExportSize size, long frame) => ExportNames.PictureOf(person.Number, size, Still ? null : frame);
+    public string PictureOf(ExportPerson person, ExportSize size, long frame) => ExportNames.PictureOf(person.Folder, size, Still ? null : frame);
 
     /// <summary>The set's list of its people: the one file in it that holds a name.</summary>
     public string PeopleSheet()
@@ -129,6 +129,7 @@ public sealed record ExportPlan
         private readonly IReadOnlyList<LowerThirdEntry> _library;
         private readonly LowerThirdElement? _photo;
         private List<LowerThirdEntry>? _facesOfDesign;
+        private readonly Dictionary<int, string> _idTroubles;
         private bool _namesSomebody;
         private readonly List<ExportFinding> _refusals = new();
         private readonly List<ExportFinding> _notes = new();
@@ -145,6 +146,7 @@ public sealed record ExportPlan
             _brand = JsonUtil.Clone(request.Brand);
             _people = request.People.Select(p => p.Clone()).ToList();
             _library = request.Library.Select(p => p.Clone()).ToList();
+            _idTroubles = IdTroubles(_people);
             // one look at the disk for each path, here: the drawing takes them as they are
             _brand.LogoPath = OnDisk(_brand.LogoPath);
             foreach (var e in _design.Elements)
@@ -179,7 +181,11 @@ public sealed record ExportPlan
             if (!_design.Elements.Any(e => e.Enabled)) Refuse(ExportMatter.Request, $"{Title} has nothing to draw: it has no element that is on");
 
             var people = new List<ExportPerson>(numbers.Count);
-            foreach (var n in numbers) people.Add(Person(n, sizes));
+            foreach (var n in numbers)
+            {
+                Id(n);
+                people.Add(Person(n, sizes));
+            }
 
             var plan = new ExportPlan(_brand, rate, clock)
             {
@@ -282,7 +288,37 @@ public sealed record ExportPlan
                 Note(ExportMatter.SetName, $"{Title} holds a person's name, so the set is called '{safe}'", "the design's name holds a person's name and is left out of the set's");
             }
             // some people taken out of a list never land on the set of them all, nor on the set of some others
-            return typed || numbers.Count == 0 || numbers.Count == _people.Count ? safe : ExportNames.ForSome(safe, numbers);
+            if (typed || numbers.Count == 0 || numbers.Count == _people.Count) return safe;
+            _namesSomebody |= numbers.Any(n => _people[n - 1] is { SheetId: { } id } p && ExportNames.Holds(id, p.Name));
+            return ExportNames.ForSome(safe, numbers, _people);
+        }
+
+        /// <summary>What is wrong with whose id, by their number. One no folder can have is taken off them, so no path of this plan has it.</summary>
+        private static Dictionary<int, string> IdTroubles(IReadOnlyList<LowerThirdEntry> people)
+        {
+            var troubles = new Dictionary<int, string>();
+            foreach (var shared in Enumerable.Range(1, people.Count).Where(n => people[n - 1].SheetId is not null)
+                .GroupBy(n => people[n - 1].SheetId!, StringComparer.OrdinalIgnoreCase).Where(g => g.Skip(1).Any() || !PersonIds.May(g.Key)))
+            {
+                foreach (var n in shared)
+                {
+                    var trouble = PersonIds.Trouble(people[n - 1], shared.Select(other => people[other - 1]));
+                    troubles[n] = PersonIds.May(shared.Key) ? trouble : $"their id is {NameChecks.Quoted(shared.Key)}, and {trouble}";
+                }
+                if (PersonIds.May(shared.Key)) continue;
+                foreach (var n in shared) people[n - 1].SheetId = null;
+            }
+            return troubles;
+        }
+
+        /// <summary>Their id is one a folder can have and nobody else's in the list; one that holds their name goes wherever the files go, and is said.</summary>
+        private void Id(int number)
+        {
+            if (_idTroubles.TryGetValue(number, out var trouble)) Refuse(ExportMatter.Id, $"{Who(number)}: {trouble}", person: number);
+            else if (_people[number - 1] is { SheetId: { } id } person && ExportNames.Holds(id, person.Name))
+            {
+                Note(ExportMatter.Id, $"{Who(number)}: their id holds their name, and it is in the path of every file of theirs", "an id holds a person's name", person: number);
+            }
         }
 
         private string Folder()
@@ -301,7 +337,8 @@ public sealed record ExportPlan
         private void LongestPath(ExportPlan plan)
         {
             var longest = 0;
-            foreach (var size in plan.Sizes) longest = Math.Max(longest, Path.Combine(plan.SetFolder, plan.PictureOf(plan.People[0], size, 0)).Length);
+            var person = plan.People.MaxBy(p => p.Folder.Length)!;
+            foreach (var size in plan.Sizes) longest = Math.Max(longest, Path.Combine(plan.SetFolder, plan.PictureOf(person, size, 0)).Length);
             if (longest > ExportNames.LongestPath)
             {
                 Refuse(ExportMatter.Path, $"the longest path in the set would be {Count(longest)} characters, and Windows opens {Count(ExportNames.LongestPath)}: choose a folder nearer the drive, or a shorter name");
@@ -400,7 +437,7 @@ public sealed record ExportPlan
                 foreach (var size in sizes) Edge(filled, e, size, number);
             }
             Pixels(filled, number);
-            return new ExportPerson(number, entry.Name, entry.Role, entry.Company, filled);
+            return new ExportPerson(number, entry.Name, entry.Role, entry.Company, filled, entry.SheetId);
         }
 
         /// <summary>What is wrong with an element's words in the layouts asked for. What is wrong in every one, or in the main one alone, is said as the desk says it; what is wrong in one of them names the sizes drawn in it.</summary>
@@ -488,9 +525,9 @@ public sealed record ExportPlan
 
         private string Who(int number)
         {
-            var name = _people[number - 1].Name;
+            var (name, id) = (_people[number - 1].Name, _people[number - 1].SheetId);
             var starts = StringInfo.ParseCombiningCharacters(name);
-            return $"{(starts.Length > QuotedPerson ? name[..starts[QuotedPerson]] + "…" : name)} ({ExportNames.PersonFolder(number)})";
+            return $"{(starts.Length > QuotedPerson ? name[..starts[QuotedPerson]] + "…" : name)} ({ExportNames.PersonFolder(number, id)})";
         }
 
         private static string Called(LowerThirdElement e) => NameChecks.Quoted(e.Name.Trim().Length > 0 ? e.Name.Trim() : e.Kind.ToString());

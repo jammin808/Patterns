@@ -129,24 +129,41 @@ public sealed record ExportRequest
         return false;
     }
 
-    /// <summary>One person of a list by name, or by number (their place in it, from 1). A name two people share is nobody until a number says which.</summary>
+    /// <summary>
+    /// One person of a list by name, by number (their place in it, from 1) or by the sheet's id: "1042", or "id-1042", which is
+    /// always the id. A name two people share is nobody until a number says which, and words that are one person's one way
+    /// and another's another way are nobody's.
+    /// </summary>
     public static int? NumberOf(IReadOnlyList<LowerThirdEntry> people, string words, out string problem)
     {
         problem = "";
         var key = words.Trim();
+        var ids = Enumerable.Range(1, people.Count).Where(n => people[n - 1].SheetId is not null).ToList();
+        int? WithId(string id) => ids.Find(n => PersonIds.Same(people[n - 1].SheetId, id)) is > 0 and var n ? n : null;
+        if (key.StartsWith(ExportNames.IdPrefix, StringComparison.OrdinalIgnoreCase) && WithId(key[ExportNames.IdPrefix.Length..]) is { } theirs) return theirs;
+
         var same = new List<int>();
         for (var i = 0; i < people.Count; i++)
         {
             if (key.Length > 0 && string.Equals(people[i].Name.Trim(), key, StringComparison.OrdinalIgnoreCase)) same.Add(i + 1);
         }
-        if (same.Count == 1) return same[0];
         if (same.Count > 1)
         {
             problem = $"{same.Count} people have that name: give the number of one of them, {Numbers(same)}";
             return null;
         }
-        if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1 && n <= people.Count) return n;
-        problem = $"nobody has that name or number: there {(people.Count == 1 ? "is 1 person" : $"are {people.Count.ToString(CultureInfo.InvariantCulture)} people")}";
+        var readings = new List<(int Number, string As)>();
+        if (same.Count == 1) readings.Add((same[0], "name"));
+        if (WithId(key) is { } id) readings.Add((id, "id"));
+        if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var place) && place >= 1 && place <= people.Count) readings.Add((place, "number"));
+        if (readings.Select(r => r.Number).Distinct().Count() == 1) return readings[0].Number;
+        if (readings.Count > 1)
+        {
+            string Whose(int n, string what) => $"the {what} of {NameChecks.Quoted(people[n - 1].Name)} ({ExportNames.PersonFolder(n, people[n - 1].SheetId)})";
+            problem = $"that is {string.Join(" and ", readings.Select(r => Whose(r.Number, r.As)))}: give another of the name, the number and the id, or the id as '{ExportNames.IdPrefix}…'";
+            return null;
+        }
+        problem = $"nobody has that name{(ids.Count > 0 ? ", number or id" : " or number")}: there {(people.Count == 1 ? "is 1 person" : $"are {people.Count.ToString(CultureInfo.InvariantCulture)} people")}";
         return null;
     }
 

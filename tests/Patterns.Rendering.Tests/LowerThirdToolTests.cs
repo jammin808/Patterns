@@ -321,6 +321,34 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Out, "Clean 0003", "p0003", "640x360", "p0003_640x360.png")));
     }
 
+    /// <summary>A sheet's id names the folder and every file in it, in a sorted sheet as in the first one; ids that cannot stand are a sheet that is refused.</summary>
+    [Fact]
+    public async Task AnIdIsTheFolderHoweverTheSheetIsSorted()
+    {
+        var sheet = Path.Combine(_dir, "people.csv");
+        var args = new[] { "export", "--show", Show(), "--design", "Clean", "--out", Out, "--people", sheet, "--as", "still", "--size", "640x360" };
+        File.WriteAllText(sheet, "Id,Name\n1042,Jo Bloggs\n1077,Sam Patel\n,Kim Lee\n");
+        var ended = await Run(args);
+        Assert.True(ended.Code == 0, ended.Words + ended.Warned);
+        Assert.Contains("id-1042: Jo Bloggs\nid-1077: Sam Patel\np0003: Kim Lee\n", ended.Words, StringComparison.Ordinal);
+        Assert.Contains("id-1077,Sam Patel", File.ReadAllText(Path.Combine(Set, ExportMarker.People)), StringComparison.Ordinal);
+        var jo = File.ReadAllBytes(Path.Combine(Set, "id-1042", "640x360", "id-1042_640x360.png"));
+
+        File.WriteAllText(sheet, "Id,Name\n1077,Sam Patel\n1042,Jo Bloggs\n");
+        Assert.Equal(0, (await Run(args)).Code);
+        Assert.True(Whole(Set));
+        Assert.Equal(new[] { "id-1042", "id-1077" }, Directory.GetDirectories(Set).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(jo, File.ReadAllBytes(Path.Combine(Set, "id-1042", "640x360", "id-1042_640x360.png")));
+
+        var one = await Run(args.Concat(new[] { "--person", "id-1077" }).ToArray());
+        Assert.EndsWith($"into 'Clean 1077': {Path.Combine(Out, "Clean 1077")}", one.Last, StringComparison.Ordinal);
+
+        File.WriteAllText(sheet, "Id,Name\n1077,Sam Patel\n1077,Jo Bloggs\n");
+        var refused = await Run(args);
+        Assert.Equal(2, refused.Code);
+        Assert.Contains("--people: 'people.csv' is not read: Rows 2 and 3 have the same id '1077'", refused.Last, StringComparison.Ordinal);
+    }
+
     /// <summary>Killed half way over a good set, the good set is there; started again, the new one is, and nothing else.</summary>
     [Fact]
     public async Task KilledOnTheWayAndStartedAgain()

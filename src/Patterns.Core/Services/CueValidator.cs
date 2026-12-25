@@ -517,6 +517,10 @@ public static class CueValidator
                         {
                             if (who.Photo.Length > 0 && !ctx.FileExists(who.Photo)) Soft($"{where}: {who.Name}'s photo '{who.Photo}' is missing — the design's picture stays.");
                             if (design is not null) SoftName(where, design.Id, who.Id);
+                            if (string.Equals(who.Name.Trim(), a.Value.Trim(), StringComparison.OrdinalIgnoreCase) && state.LowerThirds.PeopleCalled(who.Name) is > 1 and var called)
+                            {
+                                Soft($"{where}: {called} people are called '{who.Name.Trim()}' and this shows the first — pick the one you mean.");
+                            }
                         }
                     }
                     else if (design is not null)

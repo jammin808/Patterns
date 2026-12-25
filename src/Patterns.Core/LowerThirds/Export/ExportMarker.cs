@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Patterns.Core.LowerThirds.Export;
 
 /// <summary>
-/// The file that makes a folder a finished set: what is in it, by name and size, and how it was made. It names no person,
+/// The file that makes a folder a finished set: what is in it, by name and size, and how it was made. It holds no name of a person,
 /// no design, no machine, no path outside the set and no time, so the same export twice gives the same bytes and the list
 /// can go wherever the pictures go.
 /// </summary>

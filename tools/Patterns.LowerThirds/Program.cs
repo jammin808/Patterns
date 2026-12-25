@@ -74,7 +74,7 @@ internal static class Program
         for (var i = 0; i < people.Count; i++)
         {
             var p = people[i];
-            output.Line($"{ExportNames.PersonFolder(i + 1)}: {string.Join(", ", new[] { p.Name, p.Role, p.Company }.Where(w => w.Length > 0))}");
+            output.Line($"{ExportNames.PersonFolder(i + 1, p.SheetId)}: {string.Join(", ", new[] { p.Name, p.Role, p.Company }.Where(w => w.Length > 0))}");
         }
         return Ended(output, Made, $"{Of(designs.Count, "lower third", "lower thirds")}, {Of(people.Count, "person", "people")}");
     }

@@ -284,7 +284,7 @@ public sealed class LowerThirdExportPanel : Observable
     {
         var people = _vm.State.LowerThirds.Entries;
         var wanted = new List<PickItem>(people.Count + 1) { new("", $"Everybody ({ExportWords.Count(people.Count)})") };
-        for (var i = 0; i < people.Count; i++) wanted.Add(new PickItem(people[i].Id, $"{ExportNames.PersonFolder(i + 1)}, {people[i].Name}"));
+        for (var i = 0; i < people.Count; i++) wanted.Add(new PickItem(people[i].Id, $"{ExportNames.PersonFolder(i + 1, people[i].SheetId)}, {people[i].Name}"));
         PickList.Fill(Who, wanted);
     }
 

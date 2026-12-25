@@ -537,6 +537,8 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(part, "p0001", "32x18"));
         File.WriteAllText(Path.Combine(part, ExportMarker.Begin), "x");
         File.WriteAllText(Path.Combine(part, "p0001", "32x18", "p0001_32x18_00000.png"), "half");
+        Directory.CreateDirectory(Path.Combine(part, "id-1042", "32x18"));
+        File.WriteAllText(Path.Combine(part, "id-1042", "32x18", "id-1042_32x18_00000.png"), "half");
         Good("two");
         Assert.Equal("two", RunOf(Set));
         Assert.Equal(others.Append("Clean").Order(StringComparer.Ordinal), Names());
@@ -549,6 +551,8 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     [InlineData("p0001/32x18/notes.png")]
     [InlineData("p0001/32x18/p0001_32x18_00000.txt")]
     [InlineData("mine/")]
+    [InlineData("id-10 42/")]
+    [InlineData("p0001/32x18/copy of id-1042_32x18_00000.png")]
     public void AHalfWrittenFolderWithSomebodysFileInItIsLeftAndSaid(string theirs)
     {
         var name = ".Clean.part-deadbeef";

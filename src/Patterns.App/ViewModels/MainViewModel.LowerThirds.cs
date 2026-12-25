@@ -80,6 +80,7 @@ public sealed partial class MainViewModel
             if (value is not null) value.PropertyChanged += OnSelectedEntryChanged;
             Raise(nameof(HasEntry));
             Raise(nameof(EntryMoreHeader));
+            Raise(nameof(EntryIdTrouble));
         }
     }
 
@@ -87,7 +88,7 @@ public sealed partial class MainViewModel
 
     private bool _entryMoreExpanded;
 
-    /// <summary>The entry editor's drop-down (company, photo, note) — folded by default so the list keeps its room; a desk setting, never saved.</summary>
+    /// <summary>The entry editor's drop-down (company, photo, note, id) — folded by default so the list keeps its room; a desk setting, never saved.</summary>
     public bool EntryMoreExpanded { get => _entryMoreExpanded; set => Set(ref _entryMoreExpanded, value); }
 
     /// <summary>The drop-down's header reads what is folded inside it: "More — Acme Ltd · photo · note", or what is missing.</summary>
@@ -95,17 +96,22 @@ public sealed partial class MainViewModel
     {
         get
         {
-            if (_selectedEntry is not { } e) return "More — company, photo, note";
+            if (_selectedEntry is not { } e) return "More — company, photo, note, id";
             var company = e.Company.Length > 0 ? e.Company : "no company (the brand kit's)";
             var photo = e.Photo.Length > 0 ? "photo" : "no photo";
             var note = e.Note.Length > 0 ? "note" : "no note";
-            return $"More — {company} · {photo} · {note}";
+            var id = e.SheetId is { } own ? $" · id {own}" : "";
+            return $"More — {company} · {photo} · {note}{id}";
         }
     }
 
+    /// <summary>What is wrong with the selected person's id, said under its box, or "": it is kept as typed, and the export refuses it.</summary>
+    public string EntryIdTrouble => _selectedEntry is { } e ? PersonIds.Trouble(e, State.LowerThirds.Entries) : "";
+
     private void OnSelectedEntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryIdTrouble));
     }
 
     /// <summary>Over the pinned preview: the selected design's name and what it holds, or that none is selected.</summary>
@@ -618,7 +624,7 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled); returns the words for the status line. The person
+    /// (somebody already there is updated, never doubled); returns the words for the status line. The person
     /// selected stays selected while the list has them; the library and the cues that pick from it go out as one edit.
     /// </summary>
     public string ImportPeopleFrom(string path, bool append)
@@ -629,6 +635,7 @@ public sealed partial class MainViewModel
         var entries = State.LowerThirds.Entries;
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
+        Raise(nameof(EntryIdTrouble));
         if (import is { Names.Count: > 0 }) ImportedNames = import.Names.Concat(ImportedNames).Distinct().ToList();
         return import?.Words ?? "";
     }
@@ -681,7 +688,7 @@ public sealed partial class MainViewModel
             d.IsDefault = d.Id == defaultId;
         }
 
-        // The people: the entry whose name the design on air (or in the preview) reads lights, with the design named on its line.
+        // The people: the entry whose words the design on air (or in the preview) reads lights, with the design named on its line.
         var airPerson = airLive ? LowerThirdsConfig.PersonOf(onAir, preview.Entries) : null;
         var previewPerson = previewLive ? LowerThirdsConfig.PersonOf(inPreview, preview.Entries) : null;
         foreach (var e in preview.Entries)

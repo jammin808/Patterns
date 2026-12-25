@@ -137,14 +137,14 @@ public sealed partial class ShowActions
     /// The action as a deck should read it: the desk's own buttons name looks, designs, people,
     /// tracks, music, stingers and cues by id (stable across a rename) and screens by target id, and
     /// a line recorded from those would work but read as a hash. The recorder writes the operator's
-    /// words instead — the look's name, the screen's number, the cue's number — which the parser
-    /// resolves the same way. A word that resolves to nothing is kept as it was.
+    /// words instead — the look's name, the screen's number, the cue's number, of two people of one
+    /// name the word that is one's alone — which the parser resolves the same way. A word that resolves to nothing is kept as it was.
     /// </summary>
     public ShowAction Readable(ShowAction a)
     {
         string Look(string word) => word.Length == 0 ? word : ResolveLook(word, out _)?.Name ?? word;
         string Design(string word) => word.Length == 0 ? word : State.LowerThirds.Find(word)?.Name ?? word;
-        string Person(string word) => word.Length == 0 ? word : State.LowerThirds.FindEntry(word)?.Name ?? word;
+        string Person(string word) => word.Length == 0 ? word : State.LowerThirds.FindEntry(word) is { } person ? State.LowerThirds.WordFor(person) : word;
         string Screen(string word)
         {
             if (word.Length == 0 || ContentTargets.IsProgramTarget(word)) return word;
