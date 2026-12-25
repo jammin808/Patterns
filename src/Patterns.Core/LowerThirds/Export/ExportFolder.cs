@@ -65,6 +65,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     private readonly ExportDisk _disk;
     private readonly Action? _beforeFile;
     private readonly string _part;
+    private string _there;
     private readonly Dictionary<string, long> _written = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _hashes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _read = new(StringComparer.Ordinal);
@@ -86,6 +87,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         _disk = disk;
         _beforeFile = beforeFile;
         _part = Beside("part");
+        _there = plan.SetFolder;
     }
 
     /// <summary>
@@ -103,8 +105,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         {
             if (folder.Refusal() is { } refusal) return new ExportResult(ExportOutcome.Refused, "", refusal);
             // compared here, with the place locked: whatever was looked at before may have changed since
-            folder._record = ExportMarker.Record(plan.SetFolder);
-            var changes = folder._changes = ExportChanges.Of(plan, folder._record);
+            var changes = folder.Compare();
             found?.Invoke(changes);
             var same = folder.IsTheSame();
             if (!same) folder.Start();
@@ -139,21 +140,40 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     /// writes, found by looking alone. Nothing is made, moved or locked, so an export under way there is not seen. The room on
     /// the disk is the plan's to say.
     /// </summary>
-    public static string? Against(ExportPlan plan)
+    public static string? Against(ExportPlan plan) => Looked(plan).Against;
+
+    /// <summary>
+    /// <see cref="Against"/>, and what the export would change. <paramref name="read"/> has every file of the set that is there read,
+    /// as an export reads them, with <paramref name="beforeFile"/> before each; without it they are known by their names and sizes.
+    /// Where the last export died with the set moved aside, that is the set: the next one puts it back first.
+    /// </summary>
+    public static ExportLook Looked(ExportPlan plan, bool read = false, Action? beforeFile = null)
     {
-        if (plan.Folder.Length == 0) return null;                  // the plan is refused for having none
+        if (plan.Folder.Length == 0) return new ExportLook(null);  // the plan is refused for having none
         try
         {
             for (var at = plan.Folder; at is not null && !Directory.Exists(at); at = Path.GetDirectoryName(at))
             {
-                if (File.Exists(at)) return $"'{Path.GetFileName(at)}' is a file, and no folder can be made in it";
+                if (File.Exists(at)) return new ExportLook($"'{Path.GetFileName(at)}' is a file, and no folder can be made in it");
             }
-            return NotTheLock(plan) ?? NoPlace(plan);
+            if ((NotTheLock(plan) ?? NoPlace(plan)) is { } against) return new ExportLook(against);
+            if (!plan.Ready) return new ExportLook(null);
+            using var folder = new ExportFolder(plan, ExportDisk.Real, beforeFile);
+            if (Directory.Exists(plan.Folder) && folder.Leftovers("old").Find(folder.GoesBack) is { } aside) folder._there = aside;
+            folder.Compare();
+            if (read && folder.Bring() is { } spoiled) return new ExportLook(spoiled);
+            return new ExportLook(null, folder._changes, folder.IsTheSame());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return ex.Message;
+            return new ExportLook(ex.Message);
         }
+    }
+
+    private ExportChanges Compare()
+    {
+        _record = ExportMarker.Record(_there);
+        return _changes = ExportChanges.Of(_plan, _record);
     }
 
     /// <summary>Takes the lock, puts right what a crash left, and says why the set cannot be made here; null when it can.</summary>
@@ -191,16 +211,22 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     {
         foreach (var old in Leftovers("old"))
         {
+            if (GoesBack(old))
+            {
+                Try(() => _disk.Rename(old, _plan.SetFolder), old);
+                continue;
+            }
             var aside = Look(old, out _);
-            var place = Look(_plan.SetFolder, out _);
-            if (place == Standing.Absent && aside == Standing.Whole) Try(() => _disk.Rename(old, _plan.SetFolder), old);
-            else if (aside == Standing.Empty || (place == Standing.Whole && aside is Standing.Whole or Standing.Short)) Remove(old);
+            if (aside == Standing.Empty || (Look(_plan.SetFolder, out _) == Standing.Whole && aside is Standing.Whole or Standing.Short)) Remove(old);
         }
         foreach (var part in Leftovers("part"))
         {
             if (File.Exists(Path.Combine(part, ExportMarker.Begin)) || Look(part, out _) is Standing.Empty or Standing.Whole or Standing.Short) Remove(part);
         }
     }
+
+    /// <summary>The set the last export had moved aside when it died, whole, with nothing in its place: the next one goes by it.</summary>
+    private bool GoesBack(string old) => Look(_plan.SetFolder, out _) == Standing.Absent && Look(old, out _) == Standing.Whole;
 
     /// <summary>The folders beside the set named ".set.part-" or ".set.old-" and eight hex digits, and none else.</summary>
     private List<string> Leftovers(string what)
@@ -286,7 +312,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         if (sheet.Taken() != _record.Sheet) return false;
         var hashes = _record.Outputs.ToDictionary(o => o.Key, o => o.Value.Files, StringComparer.Ordinal);
         hashes[ExportMarker.People] = _record.Sheet;
-        return _disk.Read(Path.Combine(_plan.SetFolder, ExportMarker.Name), ref _buffer, out _).SequenceEqual(ExportMarker.Of(_plan, _record.Files, hashes));
+        return _disk.Read(Path.Combine(_there, ExportMarker.Name), ref _buffer, out _).SequenceEqual(ExportMarker.Of(_plan, _record.Files, hashes));
     }
 
     private ExportResult AsItWas()
@@ -319,7 +345,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     private ReadOnlySpan<byte> Taken(string path, out DateTime written)
     {
         _beforeFile?.Invoke();
-        var bytes = _disk.Read(ExportDisk.Below(_plan.SetFolder, path), ref _buffer, out written);
+        var bytes = _disk.Read(ExportDisk.Below(_there, path), ref _buffer, out written);
         _hash.Add(path, bytes);
         _read[path] = written;
         return bytes;
@@ -403,7 +429,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         _disk.RemoveFile(Path.Combine(_part, ExportMarker.Begin));
         var final = _plan.SetFolder;
         var place = Look(final, out var first);                    // hours may have gone by since it was looked at
-        var before = place == Standing.Whole ? $", in place of a set of {Of(PeopleIn(final), "person", "people")}" : "";
+        var before = place == Standing.Whole && _changes is not { Kept.Count: > 0 } ? $", in place of a set of {Of(PeopleIn(final), "person", "people")}" : "";
         if (place is Standing.Foreign or Standing.Short) return KeptBeside(NotOurs(_plan, first));
         if (place == Standing.Whole && Retouched() is { } since) return KeptBeside(NotOurs(_plan, since));
         try
@@ -483,7 +509,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             + (_kept.Count == 0 ? "" : $"; left as it is, for something in it is not an export's: {Named(_kept)}");
     }
 
-    private string Said() => ExportWords.Set(_plan);
+    private string Said() => ExportList.Made(_plan, _changes);
 
     private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);
 

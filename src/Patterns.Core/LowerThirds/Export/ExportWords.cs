@@ -49,11 +49,12 @@ public static class ExportWords
     {
         if (plan is null) return result.Outcome == ExportOutcome.Cancelled ? "stopped before a picture was drawn" : $"ended before a picture was drawn: {result.Why}";
         if (!plan.Ready) return $"{ToMend(plan)}: {string.Join(", ", plan.Refusals.Select(r => r.Matter).Distinct())}";
-        var set = $"{Set(plan)} into {(plan.NamesSomebody ? OfAPerson : $"'{plan.SetName}'")}";
+        var into = plan.NamesSomebody ? OfAPerson : $"'{plan.SetName}'";
+        var set = $"{(result.Outcome is ExportOutcome.Done or ExportOutcome.Kept ? ExportList.Made(plan, result.Changes) : Set(plan))} into {into}";
         return result.Outcome switch
         {
             ExportOutcome.Done => set,
-            ExportOutcome.Unchanged => $"{set}: nothing changed",
+            ExportOutcome.Unchanged => $"nothing changed in {into}: {Of(plan.Outputs.Count, "output", "outputs")} kept, {Of(plan.Files, "file", "files")}, nothing written",
             ExportOutcome.Kept => $"{set}: its place was taken, and the finished set is beside it under another name",
             ExportOutcome.Cancelled => $"{set}: stopped after {Of(done, "file", "files")}",
             ExportOutcome.Refused => $"{set}: refused its place",

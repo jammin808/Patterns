@@ -261,6 +261,56 @@ public sealed class LowerThirdExportPanelTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public void WhatWillBeMadeAgainStandsOnThePanelBeforeStart()
+    {
+        var b = Boot();
+        try
+        {
+            var (vm, panel) = (b.Vm, b.Vm.ExportFiles);
+            var people = vm.State.LowerThirds.Entries;
+            void Export()
+            {
+                Assert.True(panel.CanStart, string.Join(" · ", panel.Findings));
+                panel.StartCommand.Execute(null);
+                Until(() => !panel.IsRunning, "the end");
+                Assert.StartsWith("✓ ", panel.ResultWords, StringComparison.Ordinal);
+                Settled(panel);
+            }
+
+            panel.Open(vm.State.LowerThirds.Designs[0], null);
+            Settled(panel);
+            var frames = Frames(vm.State.LowerThirds.Designs[0]);
+            Assert.Equal("", panel.ChangesTitle);                                 // no set is there: nothing is made again
+            Assert.Empty(panel.Changes);
+            Export();
+
+            // the same set asked for once more
+            Assert.Equal("Nothing changed: START reads the set and writes nothing", panel.ChangesTitle);
+            Assert.Equal(new[] { "nothing changed: 2 outputs kept" }, panel.Changes);
+            Export();
+            Assert.Equal($"Lower thirds as files, Unchanged: nothing changed in 'Clean': 2 outputs kept, {2 * frames} files, nothing written", vm.StatusMessage);
+
+            people[1].Role = "Chair";
+            b.Services.Bus.Publish(vm.State);
+            Until(() => panel.ChangesTitle == "Will be made again", "the role");
+            Assert.Equal(new[] { $"1 output to make ({frames} files), 1 kept", "p0002 (Sam Patel): their words changed" }, panel.Changes);
+            Export();
+            Assert.Equal($"Lower thirds as files, Done: 1 output made again, 1 kept, {2 * frames} files into 'Clean'", vm.StatusMessage);
+
+            // more to say than there are rows for
+            for (var n = 0; n < LowerThirdExportPanel.MostFindings + 2; n++) people.Add(new LowerThirdEntry { Name = $"Guest {n}", Role = "Guest" });
+            b.Services.Bus.Publish(vm.State);
+            Until(() => panel.Changes.Count > 1, "the guests");
+            Assert.Equal(LowerThirdExportPanel.MostFindings + 2, panel.Changes.Count);
+            Assert.Equal("… and 2 more", panel.Changes[^1]);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     /// <summary>The desk's thread makes the rows in one turn, with every press and every line of the wire behind it: a long list costs it what a short one does.</summary>
     [AvaloniaFact]
     public void AThousandPeopleCostTheDeskTheRowsInViewAndNoMore()

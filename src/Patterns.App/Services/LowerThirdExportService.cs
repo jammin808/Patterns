@@ -12,6 +12,8 @@ public enum ExportPhase
     /// <summary>None has been started since the desk opened.</summary>
     None,
     Planning,
+    /// <summary>The set that is there is read, and what is unchanged copied out of it.</summary>
+    Copying,
     Drawing,
     /// <summary>The show is live: it holds between two pictures until the stack is disarmed or the outputs are off.</summary>
     Waiting,
@@ -23,6 +25,12 @@ public enum ExportPhase
 /// <summary>The desk's export as it stands. <paramref name="Left"/> is null until there is something to tell it by; <paramref name="Result"/> until it has ended.</summary>
 public sealed record ExportStatus(ExportPhase Phase, ExportPlan? Plan = null, long Done = 0, TimeSpan? Left = null, ExportResult? Result = null)
 {
+    /// <summary>What it makes, keeps and leaves out; null until it has the set's place.</summary>
+    public ExportChanges? Changes { get; init; }
+
+    /// <summary>The pictures it draws: <see cref="Done"/> is out of these.</summary>
+    public long ToMake => Plan is null ? 0 : ExportList.ToMake(Plan, Changes);
+
     public static readonly ExportStatus None = new(ExportPhase.None);
 
     public bool Running => Phase is not (ExportPhase.None or ExportPhase.Ended);
@@ -71,6 +79,8 @@ public sealed class LowerThirdExportService : IDisposable
         public bool Taken { get; set; }
         public bool Waiting { get; set; }
         public ExportPlan? Plan { get; set; }
+        public ExportChanges? Changes { get; set; }
+        public bool Drew { get; set; }
         public long Done { get; set; }
         public ExportResult? Result { get; set; }
     }
@@ -226,7 +236,7 @@ public sealed class LowerThirdExportService : IDisposable
         try
         {
             plan = LowerThirdExport.Plan(look.Request, _sizes, stop.ThrowIfCancellationRequested, look: true);
-            if (ExportFolder.Against(plan) is { } against) plan = plan.Refused(ExportMatter.Place, against);
+            if (plan.There?.Against is { } against) plan = plan.Refused(ExportMatter.Place, against);
         }
         catch (OperationCanceledException)
         {
@@ -262,7 +272,14 @@ public sealed class LowerThirdExportService : IDisposable
             {
                 Hold(job, token);
                 job.Drawing.Start();
-            }, stop, beforeFile: token => Hold(job, token));
+                if (job.Drew) return;
+                lock (_gate) job.Drew = true;
+                Say();
+            }, stop, beforeFile: token => Hold(job, token), found: changes =>
+            {
+                lock (_gate) job.Changes = changes;
+                Say();
+            });
         }
         catch (OperationCanceledException)
         {
@@ -331,19 +348,21 @@ public sealed class LowerThirdExportService : IDisposable
             var phase = job.Result is not null ? ExportPhase.Ended
                 : job.Stop.IsCancellationRequested ? ExportPhase.Stopping
                 : job.Waiting ? ExportPhase.Waiting
-                : job.Plan is null ? ExportPhase.Planning : ExportPhase.Drawing;
-            Status = new ExportStatus(phase, job.Plan, job.Done, LeftOf(job), job.Result);
+                : job.Plan is null ? ExportPhase.Planning
+                : job.Drew || job.Changes is null or { IsNew: true } ? ExportPhase.Drawing : ExportPhase.Copying;
+            Status = new ExportStatus(phase, job.Plan, job.Done, LeftOf(job), job.Result) { Changes = job.Changes };
         }
         Changed?.Invoke();
     }
 
     private static TimeSpan? LeftOf(Job job)
     {
-        if (job.Plan is not { Files: > 0 } plan || job.Result is not null) return null;
-        var share = (double)(plan.Files - job.Done) / plan.Files;
+        if (job.Plan is not { } plan || job.Result is not null) return null;
+        var left = ExportList.ToMake(plan, job.Changes) - job.Done;
         var drawing = job.Drawing.Elapsed;
-        if (job.Done > 0 && drawing >= PaceAfter) return drawing / job.Done * (plan.Files - job.Done);
-        return plan.Estimate is { } estimate ? TimeSpan.FromSeconds(estimate.Seconds * share) : null;
+        if (job.Done > 0 && drawing >= PaceAfter) return drawing / job.Done * left;
+        // by the picture: the set may have changed between the plan's look and the lock
+        return plan.Estimate is { Files: > 0 } estimate ? TimeSpan.FromSeconds(estimate.Seconds / estimate.Files * left) : null;
     }
 
     public void Dispose()

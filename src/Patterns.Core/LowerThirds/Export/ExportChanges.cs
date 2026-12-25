@@ -27,6 +27,13 @@ public enum ExportReason
 public sealed record ExportChange(ExportOutput Output, IReadOnlyList<ExportReason> Why);
 
 /// <summary>
+/// What stands in the place of a set, seen without a lock: <paramref name="Against"/> is why the set would be refused it, or null,
+/// <paramref name="Changes"/> what the plan changes there, null when it is refused or nobody could tell, and <paramref name="Same"/>
+/// that the set is by its own words the one asked for. A look is true for the moment it was taken; the export takes its own.
+/// </summary>
+public sealed record ExportLook(string? Against, ExportChanges? Changes = null, bool Same = false);
+
+/// <summary>
 /// What a plan changes in the set that is there: the one comparison the desk's list, the tool's and the export itself go by.
 /// An output is kept only when all it is made of is known on both sides and the same, and the files of it are the ones this plan
 /// would make; anything less is made again.
@@ -44,11 +51,17 @@ public sealed class ExportChanges
     /// <summary>There is no set in the place this one goes to.</summary>
     public bool IsNew { get; }
 
+    /// <summary>The set that is there has no hash of its pictures, so nobody can tell whether one of them was retouched.</summary>
+    public bool Unhashed { get; private init; }
+
     /// <summary>What is drawn, in the plan's order.</summary>
     public IReadOnlyList<ExportChange> Make { get; }
 
     /// <summary>What is taken over as it is, in the plan's order.</summary>
     public IReadOnlyList<ExportOutput> Kept { get; }
+
+    /// <summary>What the files that are taken over come to.</summary>
+    public long KeptBytes { get; private init; }
 
     /// <summary>The folders of the set that nobody asked for this time. A set is what was asked for, so they are not taken over.</summary>
     public IReadOnlyList<string> Gone { get; }
@@ -73,7 +86,11 @@ public sealed class ExportChanges
             if (why.Count == 0) kept.Add(output);
             else make.Add(new ExportChange(output, why));
         }
-        return new ExportChanges(false, make, kept, was.Where(folder => !asked.Contains(folder)).ToList());
+        return new ExportChanges(false, make, kept, was.Where(folder => !asked.Contains(folder)).ToList())
+        {
+            Unhashed = record.Outputs.Count == 0,
+            KeptBytes = kept.Sum(o => record.Outputs[o.Folder].Pictures.Sum(p => p.Value)),
+        };
     }
 
     private static List<ExportReason> Why(ExportPlan plan, ExportOutput output, ExportRecord record, HashSet<string> known, HashSet<string> numbered)

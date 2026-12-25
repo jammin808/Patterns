@@ -21,7 +21,7 @@ public readonly record struct FileMark(long Length, DateTime Written)
 }
 
 /// <summary>What an export is thought to need, from a few frames drawn before it starts.</summary>
-public readonly record struct ExportEstimate(long Bytes, double Seconds);
+public readonly record struct ExportEstimate(long Bytes, double Seconds, long Files = 0);
 
 /// <summary>
 /// An export as it will be done, decided whole before a frame is drawn: who, at which sizes, which frames, under which
@@ -86,6 +86,9 @@ public sealed record ExportPlan
 
     /// <summary>Null until a drawing side has drawn its few frames.</summary>
     public ExportEstimate? Estimate { get; private init; }
+
+    /// <summary>What stood in the set's place when the plan was made, by names and sizes; null when nobody looked.</summary>
+    public ExportLook? There { get; init; }
 
     /// <summary>The instant frame <paramref name="frame"/> is drawn at; a still has the one.</summary>
     public double SecondsOf(long frame) => Still ? StillAt : Clock.SecondsOf(frame);

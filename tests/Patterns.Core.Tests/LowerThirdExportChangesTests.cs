@@ -491,4 +491,156 @@ public sealed class LowerThirdExportChangesTests : IDisposable
     }
 
     private static int FilesTouched(Disk disk) => disk.Asked.Count(a => a.StartsWith("read ", StringComparison.Ordinal) && !a.EndsWith(ExportMarker.Name, StringComparison.Ordinal));
+
+    // ---- the list, before the work --------------------------------------------------------------------------------
+
+    private static ExportChanges Against(ExportPlan plan) => ExportFolder.Looked(plan).Changes!;
+
+    [Fact]
+    public void WhatIsTrueOfEverybodyIsSaidOnceAndFirst()
+    {
+        var asked = new Asked(4);
+        First(asked);
+        var plan = asked.Plan(Out);
+        Assert.Empty(ExportList.Why(plan, Against(plan), names: true));
+        Assert.Equal("nothing changed: 8 outputs kept", ExportList.Counts(plan, Against(plan), ExportFolder.Looked(plan).Same));
+
+        asked.HoldMs = 80;
+        asked.People[1].Role = "Chair";
+        asked.People.Add(new LowerThirdEntry { Name = "Quillfeather 5", Role = "Speaker" });
+        plan = asked.Plan(Out);
+        Assert.Equal(new[] { "everybody: the rate or the hold changed", "p0002 (Quillfeather 2): their words changed", "p0005 (Quillfeather 5): new to the set" }, ExportList.Why(plan, Against(plan), names: true));
+        Assert.Equal("10 outputs to make (40 files), 0 kept", ExportList.Counts(plan, Against(plan), same: false));
+
+        // by folder where the words are kept
+        Assert.DoesNotContain("Quillfeather", string.Join('\n', ExportList.Why(plan, Against(plan), names: false)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AReasonOfOneSizeSaysWhich()
+    {
+        var asked = new Asked(3);
+        First(asked);
+        asked.Sizes.Remove(Tall);
+        asked.Sizes.Add(new ExportSize(20, 20));
+        asked.People[2].Role = "Chair";
+        var plan = asked.Plan(Out);
+        Assert.Equal(new[] { "everybody: 20x20 is new to them", "p0003: their words changed at 32x18", "18x32: taken out" }, ExportList.Why(plan, Against(plan), names: false));
+        Assert.Equal("4 outputs to make (12 files), 2 kept, 3 taken out", ExportList.Counts(plan, Against(plan), same: false));
+
+        asked.People.RemoveAt(2);
+        plan = asked.Plan(Out);
+        Assert.Equal(new[] { "everybody: 20x20 is new to them", "p0003: taken out", "18x32: taken out" }, ExportList.Why(plan, Against(plan), names: false));
+    }
+
+    /// <summary>One person is not everybody: what changed is theirs.</summary>
+    [Fact]
+    public void OfOnePersonNothingIsEverybodys()
+    {
+        var asked = new Asked(1);
+        First(asked);
+        asked.Brand.AccentColor = "#FF102030";
+        var plan = asked.Plan(Out);
+        Assert.StartsWith("p0001: ", Assert.Single(ExportList.Why(plan, Against(plan), names: false)), StringComparison.Ordinal);
+    }
+
+    /// <summary>What is found before the work is what the work goes by, and it stands before the first picture and the first copy are asked for.</summary>
+    [Fact]
+    public void TheListIsToldBeforeAnythingIsReadOrDrawnAndIsTheLooksOwn()
+    {
+        var asked = new Asked(3);
+        First(asked);
+        asked.People[1].Role = "Chair";
+        var plan = asked.Plan(Out);
+        var look = ExportList.Why(plan, ExportFolder.Looked(plan, read: true).Changes!, names: true);
+        var order = new List<string>();
+        var result = ExportFolder.Make(plan, (files, outputs) =>
+        {
+            order.Add("draw");
+            foreach (var path in outputs.SelectMany(plan.PicturesOf)) files.Write(path, Encoding.UTF8.GetBytes(path));
+        }, new Disk(), () => order.Add("read"), changes => order.Add(string.Join('\n', ExportList.Why(plan, changes, names: true))));
+        Assert.Equal(ExportOutcome.Done, result.Outcome);
+        Assert.Equal(string.Join('\n', look), order[0]);
+        Assert.Contains("read", order);
+        Assert.Contains("draw", order);
+        Assert.Equal("2 outputs made again, 4 kept, 18 files into 'Clean'", ExportWords.Row(plan, result, 6));
+        Assert.StartsWith("2 outputs made again, 4 kept, 18 files", result.Words, StringComparison.Ordinal);
+    }
+
+    /// <summary>A set the last export had moved aside when it died is the one the next goes by, so it is the one the list is of; the look leaves it where it is.</summary>
+    [Fact]
+    public void TheListIsOfTheSetThatStandsAsideWhenNothingIsInItsPlace()
+    {
+        var asked = new Asked(2);
+        First(asked);
+        Directory.Move(Set, Path.Combine(Out, ".Clean.old-0123abcd"));
+        var before = Seen(Out);
+        var plan = asked.Plan(Out);
+        foreach (var read in new[] { false, true })
+        {
+            var same = ExportFolder.Looked(plan, read);
+            Assert.Equal((null, true, 0, 4), (same.Against, same.Same, same.Changes!.Make.Count, same.Changes.Kept.Count));
+        }
+        asked.People[1].Role = "Chair";
+        plan = asked.Plan(Out);
+        var look = ExportFolder.Looked(plan, read: true).Changes!;
+        Assert.Equal(before, Seen(Out));
+        var told = new List<ExportChanges>();
+        Assert.Equal(ExportOutcome.Done, Run(plan, found: told.Add).Outcome);
+        Assert.Equal("2 outputs to make (6 files), 2 kept", ExportList.Counts(plan, look, same: false));
+        Assert.Equal(ExportList.Counts(plan, told[0], same: false), ExportList.Counts(plan, look, same: false));
+        Assert.Equal(ExportList.Why(plan, told[0], names: true), ExportList.Why(plan, look, names: true));
+        Assert.Equal(Fresh(asked), Seen(Set));
+
+        // one that is no longer only ours does not go back, and is no set of ours to anybody
+        Directory.Move(Set, Path.Combine(Out, ".Clean.old-0123abcd"));
+        File.WriteAllText(Path.Combine(Out, ".Clean.old-0123abcd", "notes.txt"), "mine");
+        Assert.True(ExportFolder.Looked(plan).Changes!.IsNew);
+    }
+
+    /// <summary>A set of the version before has no hash of its pictures: that it cannot tell a retouched one is said before it is replaced.</summary>
+    [Theory]
+    [InlineData(1, "p0001: ")]
+    [InlineData(3, "everybody: ")]
+    public void ASetThatCannotTellARetouchedPictureSaysSo(int people, string who)
+    {
+        var asked = new Asked(people);
+        First(asked);
+        var marker = JsonNode.Parse(File.ReadAllText(Path.Combine(Set, ExportMarker.Name)))!.AsObject();
+        foreach (var later in new[] { "made", "outputs", "sheet" }) marker.Remove(later);
+        marker["version"] = 1;
+        File.WriteAllText(Path.Combine(Set, ExportMarker.Name), marker.ToJsonString());
+        var plan = asked.Plan(Out);
+        Assert.Equal(new[] { "the set is of an older Patterns and cannot tell whether a picture in it was retouched: all of it is replaced", who + "the set does not say what it was made of" },
+            ExportList.Why(plan, Against(plan), names: false));
+
+        // one that has its hashes, and was made where the fonts could not be told, can
+        asked.Faces = false;
+        Run(asked.Plan(Out));
+        plan = asked.Plan(Out);
+        Assert.Equal(who + "the set does not say what it was made of", Assert.Single(ExportList.Why(plan, Against(plan), names: false)));
+    }
+
+    /// <summary>A look reads names and sizes and no more; asked to read, it finds what an export would stop at.</summary>
+    [Fact]
+    public void ALookTouchesNothingAndReadsWhenItIsAskedTo()
+    {
+        var asked = new Asked(2);
+        First(asked);
+        var picture = ExportDisk.Below(Set, "p0002/32x18/p0002_32x18_00001.png");
+        var bytes = File.ReadAllBytes(picture);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(picture, bytes);
+        var plan = asked.Plan(Out);
+        var before = Seen(Out);
+        Assert.Null(ExportFolder.Looked(plan).Against);
+        Assert.True(ExportFolder.Looked(plan).Same);
+        var files = 0;
+        var read = ExportFolder.Looked(plan, read: true, () => files++);
+        Assert.Contains("a picture in 'p0002/32x18' is not as it was written", read.Against, StringComparison.Ordinal);
+        Assert.Null(read.Changes);
+        Assert.InRange(files, 1, 12);
+        Assert.Equal(before, Seen(Out));
+        Assert.Equal(ExportOutcome.Refused, Run(plan).Outcome);
+    }
 }

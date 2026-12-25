@@ -16,7 +16,8 @@ public static class LowerThirdExport
     public static readonly TimeSpan ProgressEvery = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// The plan of a request, with what it is thought to need: two frames of the first person are drawn at each size.
+    /// The plan of a request, with what stands in its place and what it is thought to need: two frames are drawn at each size of
+    /// the first person who is not kept.
     /// <paramref name="sizes"/> remembers the pictures a plan before this one opened. <paramref name="step"/> is called before
     /// each text, picture, edge and frame, and gives the plan up by throwing from then on: the check of a text reads one that
     /// throws as a line that cannot be laid out, and the next step ends the plan. A <paramref name="look"/> takes a picture it has
@@ -40,6 +41,7 @@ public static class LowerThirdExport
             Maker = ExportMaker.Here,
             Content = Stepped<string, string>(look ? sizes.ContentOf : ExportHash.OfFile, step),
         });
+        plan = plan with { There = ExportFolder.Looked(plan) };
         if (!plan.Ready) return plan;
         try
         {
@@ -101,19 +103,21 @@ public static class LowerThirdExport
     }
 
     /// <summary>
-    /// Mid way in and the first of the hold, of the first person at each size, drawn and packed. No late frame is asked for: a
-    /// field of particles is walked to a late instant from its start, which a run does once and this would do for each size.
+    /// Mid way in and the first of the hold, of the first person at each size whose pictures are made, drawn and packed. No late
+    /// frame is asked for: a field of particles is walked to a late instant from its start, which a run does once and this would do
+    /// for each size. What is kept takes the room it takes now, and no time.
     /// </summary>
     private static ExportEstimate Estimated(ExportPlan plan, Action? step)
     {
         using var canvas = new ExportCanvas();
-        using var pictures = new ExportPictures(plan.Pictures);
-        var person = plan.People[0];
-        double bytes = 0, seconds = 0;
-        foreach (var size in plan.Sizes)
+        var changes = plan.There?.Changes;
+        double bytes = changes?.KeptBytes ?? 0, seconds = 0;
+        foreach (var of in (changes is null ? plan.Outputs : changes.Make.Select(c => c.Output)).GroupBy(o => o.Size))
         {
-            using var title = new ExportCanvas.Title(plan, person, size, pictures);
-            var files = (double)plan.Frames * plan.People.Count;
+            var person = of.First().Person;
+            using var pictures = new ExportPictures(plan.Pictures);
+            using var title = new ExportCanvas.Title(plan, person, of.Key, pictures);
+            var files = (double)plan.Frames * of.Count();
             var instants = new[] { person.Design.InMs / 2000.0, person.Design.InMs / 1000.0 };
             foreach (var at in instants)
             {
@@ -124,7 +128,7 @@ public static class LowerThirdExport
                 seconds += clock.Elapsed.TotalSeconds * files / instants.Length;
             }
         }
-        return new ExportEstimate((long)bytes, seconds);
+        return new ExportEstimate((long)bytes, seconds, ExportList.ToMake(plan, changes));
     }
 
     private static Func<TIn, TOut> Stepped<TIn, TOut>(Func<TIn, TOut> ask, Action? step) => asked =>

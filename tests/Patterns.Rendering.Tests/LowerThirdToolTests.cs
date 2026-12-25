@@ -299,6 +299,44 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.Equal(plan.Outputs.ToDictionary(o => o.Folder, o => o.Fingerprint), made.ToDictionary(o => o.Key, o => o.Value.Fingerprint));
     }
 
+    /// <summary>What is made again is said before it is, and a dry run says what the run does.</summary>
+    [Fact]
+    public async Task ADryRunAndTheRunSayTheSameListAndNothingChangedIsNoFailure()
+    {
+        var args = new[] { "--design", "Clean", "--out", Out, "--as", "still", "--size", "320x180", "--size", "180x320" };
+        Task<Ended> Asked(string show, params string[] more) => Run(new[] { "export", "--show", show }.Concat(args).Concat(more).ToArray());
+        var first = await Asked(Show());
+        Assert.True(first.Code == 0, first.Words + first.Warned);
+        Assert.DoesNotContain("to make", first.Words, StringComparison.Ordinal);
+
+        var same = await Asked(Show());
+        Assert.Equal((0, $"OK nothing changed: 'Clean' is as it was: {Set}"), (same.Code, same.Last));
+
+        var show = Show(s =>
+        {
+            s.LowerThirds.Entries[1].Role = "Chair";
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee", Role = "Guest" });
+        });
+        static string[] List(Ended ended) => ended.Words.Split('\n').SkipWhile(l => !l.StartsWith("p0002 (", StringComparison.Ordinal)).TakeWhile(l => !l.Contains(" of ", StringComparison.Ordinal) && !l.StartsWith("OK ", StringComparison.Ordinal)).ToArray();
+        var dry = await Asked(show, "--dry-run");
+        Assert.True(dry.Code == 0, dry.Words + dry.Warned);
+        Assert.Equal(new[] { "p0002 (Sam Patel): their words changed", "p0003 (Kim Lee): new to the set", "4 outputs to make (4 files), 2 kept" }, List(dry));
+        Assert.True(Whole(Set));
+        var run = await Asked(show);
+        Assert.Equal((0, $"OK 4 outputs made again, 2 kept, 6 files into 'Clean': {Set}"), (run.Code, run.Last));
+        Assert.Equal(List(dry), List(run));
+
+        // and a dry run stops at what the run would
+        var picture = Directory.GetFiles(Path.Combine(Set, "p0001"), "*.png", SearchOption.AllDirectories)[0];
+        var bytes = File.ReadAllBytes(picture);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(picture, bytes);
+        var spoiled = await Asked(show, "--dry-run");
+        Assert.Equal(3, spoiled.Code);
+        Assert.Contains("is not as it was written", spoiled.Words, StringComparison.Ordinal);
+        Assert.Equal(3, (await Asked(show)).Code);
+    }
+
     /// <summary>A show with a hole in it, by hand or by another program, ends in words like any file that is not a show.</summary>
     [Theory]
     [InlineData("LowerThirds", "\"LowerThirds\": null")]

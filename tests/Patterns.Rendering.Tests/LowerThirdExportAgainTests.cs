@@ -119,4 +119,41 @@ public sealed class LowerThirdExportAgainTests : IDisposable
         Assert.All(result.Changes!.Make, c => Assert.Equal(new[] { ExportReason.Picture }, c.Why));
         Assert.Equal(before, Files(Set));
     }
+
+    /// <summary>The time is that of what is drawn, and the room that of the whole set: what is kept takes what it takes.</summary>
+    [Fact]
+    public void WhatItNeedsIsWhatIsMadeAndWhatIsKeptTakesItsOwnRoom()
+    {
+        Assert.Equal(ExportOutcome.Done, LowerThirdExport.Run(Planned(Ask(Out, 8)), null, null, CancellationToken.None).Outcome);
+        var same = Planned(Ask(Out, 8));
+        var pictures = Directory.GetFiles(Set, "*.png", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        Assert.True(same.There!.Same);
+        Assert.Equal(new ExportEstimate(pictures, 0, 0), same.Estimate!.Value);
+
+        var ask = Ask(Out, 8);
+        ask.People[7].Role = "Head of Product";
+        var one = Planned(ask);
+        Assert.Equal(2 * one.Frames, one.Estimate!.Value.Files);
+        Assert.InRange(one.Estimate.Value.Bytes, pictures * 9 / 10, pictures * 11 / 10);
+        Assert.True(one.Estimate.Value.Seconds > 0);
+    }
+
+    /// <summary>The first who is made is the one who is tried: whoever is kept is not drawn, not for the estimate either.</summary>
+    [Fact]
+    public void TheEstimateDrawsSomebodyWhoIsMade()
+    {
+        var ask = Ask(Out, 2) with { Sizes = new[] { new ExportSize(640, 360) } };
+        (ask.People[0].Name, ask.People[0].Role) = ("Al", "");
+        Assert.Equal(ExportOutcome.Done, LowerThirdExport.Run(Planned(ask), null, null, CancellationToken.None).Outcome);
+        // a longer name makes larger files than the first's
+        ask.People[1].Name = "Alexandra Montgomery-Fitzwilliam";
+        ask.People[1].Company = "Consolidated Engineering";
+        var plan = Planned(ask);
+        var made = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
+        var real = Directory.GetFiles(Path.Combine(Set, "p0002"), "*.png", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        var first = Directory.GetFiles(Path.Combine(Set, "p0001"), "*.png", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        Assert.Equal(ExportOutcome.Done, made.Outcome);
+        Assert.True(real > first * 4 / 3, $"{real} against {first}: the two must differ for this to tell");
+        Assert.InRange(plan.Estimate!.Value.Bytes - first, real * 4 / 5, real * 6 / 5);
+    }
 }

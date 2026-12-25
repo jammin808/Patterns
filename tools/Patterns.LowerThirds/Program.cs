@@ -119,12 +119,14 @@ internal static class Program
             Name = options.Name,
         });
         // a dry run looks at the set's place too, which a run does itself with the place locked
-        if (options.DryRun && ExportFolder.Against(plan) is { } against) plan = plan.Refused(ExportMatter.Place, against);
+        var look = options.DryRun ? ExportFolder.Looked(plan, read: true, stop.ThrowIfCancellationRequested) : null;
+        if (look?.Against is { } against) plan = plan.Refused(ExportMatter.Place, against);
         Say(output, plan);
         if (!plan.Ready) return Ended(output, Refused, ExportWords.ToMend(plan));
+        if (look is { Changes: { } would }) Changes(output, plan, would);
         if (options.DryRun) return Ended(output, Made, $"nothing is written: this was a dry run of {plan.SetFolder}");
 
-        var result = LowerThirdExport.Run(plan, new Tenths(output), null, stop);
+        var result = LowerThirdExport.Run(plan, new Tenths(output), null, stop, found: changes => Changes(output, plan, changes));
         return result.Outcome switch
         {
             ExportOutcome.Done or ExportOutcome.Unchanged => Ended(output, Made, $"{result.Words}: {result.Folder}"),
@@ -142,6 +144,14 @@ internal static class Program
         if (ExportWords.Needs(plan) is { Length: > 0 } needs) output.Line(needs);
         foreach (var note in plan.Notes) output.Line("note: " + note.Words);
         foreach (var refusal in plan.Refusals) output.Line("refused: " + refusal.Words);
+    }
+
+    /// <summary>What it changes in the set that is there, the same words before a run and in a dry one.</summary>
+    private static void Changes(ToolOut output, ExportPlan plan, ExportChanges changes)
+    {
+        if (changes.IsNew) return;
+        foreach (var line in ExportList.Why(plan, changes, names: true)) output.Line(line);
+        output.Line(ExportList.Counts(plan, changes, same: false));
     }
 
     private static string Of(long n, string one, string many) => ExportWords.Of(n, one, many);

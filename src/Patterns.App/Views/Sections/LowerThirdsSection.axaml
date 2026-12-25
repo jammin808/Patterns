@@ -172,6 +172,16 @@
           </ItemsControl>
           <Button Classes="chip go" Name="ExportStart" Content="START" Command="{Binding StartCommand}" HorizontalAlignment="Left" ToolTip.Tip="Draws and writes the files on this machine, at the lowest priority; it waits while the show is live" />
         </StackPanel>
+        <StackPanel Spacing="2" IsVisible="{Binding ChangesTitle, Converter={StaticResource NotEmpty}}">
+          <TextBlock Name="ExportChangesTitle" Text="{Binding ChangesTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <ItemsControl Name="ExportChanges" ItemsSource="{Binding Changes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
         <StackPanel Spacing="4" IsVisible="{Binding IsRunning}">
           <TextBlock Name="ExportProgress" Text="{Binding ProgressWords}" FontSize="13" TextWrapping="Wrap" />
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4" MinWidth="0" MinHeight="0" AutomationProperties.Name="{Binding ProgressWords}" />

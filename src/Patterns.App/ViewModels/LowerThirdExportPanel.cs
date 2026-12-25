@@ -172,11 +172,24 @@ public sealed class LowerThirdExportPanel : Observable
         get
         {
             if (!IsAsking || Plan is not { } plan) return Array.Empty<string>();
-            var all = plan.Refusals.Select(r => "✕ " + r.Words).Concat(plan.Notes.Select(n => "△ " + n.Words)).ToList();
-            if (all.Count <= MostFindings) return all;
-            return all.Take(MostFindings).Append($"… and {ExportWords.Count(all.Count - MostFindings)} more").ToList();
+            return AtMost(plan.Refusals.Select(r => "✕ " + r.Words).Concat(plan.Notes.Select(n => "△ " + n.Words)).ToList());
         }
     }
+
+    /// <summary>What an export would change in the set that is there, or what the one under way does, held by the show or not.</summary>
+    private (ExportPlan Plan, ExportChanges Changes, bool Same)? Against
+        => _exports.Status is { Running: true, Plan: { } plan, Changes: { } changes } ? (plan, changes, false)
+            : IsAsking && Plan is { Ready: true, There: { Changes: { } looked } there } asked ? (asked, looked, there.Same) : null;
+
+    /// <summary>The head of <see cref="Changes"/>: there is something to say of a set that is there, and nothing of a new one.</summary>
+    public string ChangesTitle => Against is not { Changes.IsNew: false } a ? "" : a.Same ? "Nothing changed: START reads the set and writes nothing" : a.Changes.Make.Count > 0 ? "Will be made again" : "No picture is made again";
+
+    /// <summary>The counts, then why, a line for each.</summary>
+    public IReadOnlyList<string> Changes
+        => Against is not { Changes.IsNew: false } a ? Array.Empty<string>() : AtMost(ExportList.Why(a.Plan, a.Changes, names: true)).Prepend(ExportList.Counts(a.Plan, a.Changes, a.Same)).ToList();
+
+    private static IReadOnlyList<string> AtMost(IReadOnlyList<string> all)
+        => all.Count <= MostFindings ? all : all.Take(MostFindings).Append($"… and {ExportWords.Count(all.Count - MostFindings)} more").ToList();
 
     private ExportPlan? Plan => _timer.IsEnabled || _trouble.Length > 0 || _exports.Live ? null : _exports.Looked;
 
@@ -188,18 +201,19 @@ public sealed class LowerThirdExportPanel : Observable
     public bool IsRunning => _exports.Status.Running;
 
     /// <summary>0 to 100.</summary>
-    public double Progress => _exports.Status is { Plan.Files: > 0 } s ? 100.0 * s.Done / s.Plan.Files : 0;
+    public double Progress => _exports.Status is { ToMake: > 0 } s ? 100.0 * s.Done / s.ToMake : 0;
 
     public string ProgressWords
     {
         get
         {
             var s = _exports.Status;
-            var far = s.Plan is { Files: > 0 } plan ? $"{ExportWords.Count(s.Done)} of {ExportWords.Of(plan.Files, "file", "files")}" : "";
+            var far = s.ToMake > 0 ? $"{ExportWords.Count(s.Done)} of {ExportWords.Of(s.ToMake, "file", "files")}" : "";
             return s.Phase switch
             {
                 ExportPhase.Planning => "Getting ready…",
-                ExportPhase.Drawing => far + (s.Left is { } left && s.Done < s.Plan!.Files ? ", " + ExportWords.Left(left) : ""),
+                ExportPhase.Copying => s.Changes!.Kept.Count > 0 && s.Changes.Make.Count + s.Changes.Gone.Count > 0 ? "Copying what is unchanged…" : "Reading the set that is there…",
+                ExportPhase.Drawing => far + (s.Left is { } left && s.Done < s.ToMake ? ", " + ExportWords.Left(left) : ""),
                 ExportPhase.Waiting => $"Waiting: the show is live. It goes on after DISARM (or OUTPUTS OFF).{(far.Length > 0 ? " " + far : "")}",
                 ExportPhase.Stopping => "Stopping after the picture under way…",
                 _ => "",
@@ -389,6 +403,7 @@ public sealed class LowerThirdExportPanel : Observable
     private static readonly string[] Told =
     {
         nameof(Title), nameof(PickedWho), nameof(AsksHold), nameof(IsAsking), nameof(Counts), nameof(Needs), nameof(Findings), nameof(CanStart),
+        nameof(ChangesTitle), nameof(Changes),
         nameof(IsRunning), nameof(Progress), nameof(ProgressWords), nameof(ResultWords), nameof(HasFolder),
     };
 
