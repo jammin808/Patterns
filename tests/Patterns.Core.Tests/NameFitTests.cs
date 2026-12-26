@@ -481,7 +481,7 @@ public class NameFitTests
         var sixth = show.Cue("6");
         var words = show.Import(false, "Name\nDvořák\nModrić\n");
         Assert.StartsWith("names in the cues: 5 to pick again — pick '?b', '?c', '?d' and 2 more again: nobody in the sheet is surely them — 2 entries", words, StringComparison.Ordinal);
-        Assert.EndsWith("(people.csv) — 2 names mended, no cue names them", words, StringComparison.Ordinal);
+        Assert.EndsWith("(people.csv) — 2 names mended, no cue names them — a line by number shows somebody else from place 1 on", words, StringComparison.Ordinal);
         Assert.Equal("6", sixth.Actions[0].Value);
 
         // A file with nobody in it changes nothing and says nothing of anybody.

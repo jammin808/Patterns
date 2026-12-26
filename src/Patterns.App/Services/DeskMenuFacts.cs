@@ -348,9 +348,8 @@ public static class DeskMenuFacts
 
     private static List<MenuPerson> People(ShowState state, Patterns.Core.LowerThirds.NameStanding names)
     {
-        // the library is asked for a word only where a name is several people's: a menu opens over any number of people
-        var called = state.LowerThirds.Entries.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        return state.LowerThirds.Entries.Select(e => MenuPerson.Of(e, names, called[e.Name.Trim()].Skip(1).Any() ? state.LowerThirds.WordFor(e) : null)).ToList();
+        var words = state.LowerThirds.Words();
+        return state.LowerThirds.Entries.Select((e, i) => MenuPerson.Of(e, names, words[i])).ToList();
     }
 
     private static List<MenuMedia> Media(ShowState state)

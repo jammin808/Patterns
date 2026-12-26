@@ -375,7 +375,7 @@ public sealed class LowerThirdDesigner
         var perhaps = PerhapsAnother(before, picks, mends, renumbered);
         var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)}){mends.Counted}";
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
-        words += perhaps + mends.ReadAsOne() + NamesThatMoved(before) + Namesakes(entries, report.Entries);
+        words += perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
         return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names);
     }
@@ -488,6 +488,20 @@ public sealed class LowerThirdDesigner
 
     private static IEnumerable<string> SharedNames(IEnumerable<LowerThirdEntry> people)
         => people.GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Skip(1).Any()).Select(g => g.Key);
+
+    /// <summary>
+    /// A line by number shows whoever stands in that place, and nothing can say whom it was recorded for: where people who were
+    /// here stand elsewhere now, the first place that is somebody else's is said, once for them all.
+    /// </summary>
+    private string PlacesThatMoved(List<LowerThirdEntry> before)
+    {
+        var entries = _lowers.Entries;
+        var were = before.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        bool Stayed(int i) => i < before.Count && before[i].Id == entries[i].Id;
+        if (!Enumerable.Range(0, entries.Count).Any(i => !Stayed(i) && were.Contains(entries[i].Id))) return "";
+        var first = Enumerable.Range(0, Math.Min(before.Count, entries.Count)).FirstOrDefault(i => !Stayed(i), -1);
+        return first < 0 ? "" : $" — a line by number shows somebody else from place {first + 1} on";
+    }
 
     /// <summary>
     /// The names that were here and find somebody else from now on. A line a deck holds went out with the name alone, and no import

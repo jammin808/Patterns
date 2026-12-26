@@ -93,7 +93,7 @@ export function bankVariables(s) {
 export function showSignature(s) {
 	const names = (list) => (list ?? []).map((x) => x.name ?? x.label ?? '').join('|')
 	return [
-		names(s.looks), names(s.lowerThirds), names(s.people), (s.stingers ?? []).map((x) => `${x.kind}:${x.name}`).join('|'),
+		names(s.looks), names(s.lowerThirds), (s.people ?? []).map((p) => `${p.name}:${p.role}:${p.word}`).join('|'), (s.stingers ?? []).map((x) => `${x.kind}:${x.name}`).join('|'),
 		names(s.music?.items), names(s.audio?.items), names(s.sections), names(s.screens), upcoming(s).map((c) => `${c.number} ${c.name}`).join('|'),
 		(s.patternKinds ?? []).join('|'), (s.nodes ?? []).map((n) => `${n.kind}:${n.name}`).join('|'),
 	].join('#')

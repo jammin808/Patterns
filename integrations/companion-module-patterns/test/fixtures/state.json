@@ -245,7 +245,8 @@
     {
       "n": 1,
       "name": "Jane Doe",
-      "role": "CEO"
+      "role": "CEO",
+      "word": "Jane Doe"
     }
   ],
   "lowerThirdPerson": "Jane Doe",

@@ -1060,6 +1060,28 @@ test('round 96 — a Stagewatch window granted to the desk: staged on a PVW or l
 	assert.deepEqual(preset.steps.map((st) => st.down[0].actionId), ['screen_window', 'screen_take'])
 })
 
+test("a 'this show' key that prints a person's name sends that person's word, wherever they stand in the list, and never a place", async () => {
+	const show = (people) => ({ ...sampleState(), people })
+	const press = (b, preset) => preset.steps[0].down.flatMap((a) => pressAction(b, a.actionId, a.options))
+	const kim = { name: 'Kim Lee', role: 'Chair', word: 'Kim Lee' }
+	const b = await boot({ state: show([{ n: 1, name: 'Zoe Hart', role: '', word: 'Zoe Hart' }, { n: 2, ...kim }]) })
+	const keyOf = (name) => Object.entries(b.ctx.presets).filter(([id]) => id.startsWith('show_person_')).map(([, p]) => p).filter((p) => p.style.text.split('\n')[0] === name)
+	const dragged = keyOf('Kim Lee')[0]
+	assert.deepEqual(press(b, dragged), ['PERSON Kim Lee'])
+	// somebody is put in above: the key dragged before it and the one built after it both call Kim Lee
+	b.socket.receive('STATE ' + JSON.stringify(show([{ n: 1, name: 'New Guy', role: '', word: 'New Guy' }, { n: 2, name: 'Zoe Hart', role: '', word: 'Zoe Hart' }, { n: 3, ...kim }])) + '\n')
+	assert.deepEqual(press(b, dragged), ['PERSON Kim Lee'])
+	assert.deepEqual(press(b, keyOf('Zoe Hart')[0]), ['PERSON Zoe Hart'])
+	// two of one name: each key has the word the desk gives for one of them, and prints the role that tells them apart
+	b.socket.receive('STATE ' + JSON.stringify(show([{ n: 1, ...kim, word: 'a1b2' }, { n: 2, name: 'Kim Lee', role: 'Guest', word: 'c3d4' }])) + '\n')
+	assert.deepEqual(keyOf('Kim Lee').map((p) => [p.style.text, press(b, p)]), [['Kim Lee\nChair', ['PERSON a1b2']], ['Kim Lee\nGuest', ['PERSON c3d4']]])
+	// the word alone moves when one of them leaves: the keys are built again
+	b.socket.receive('STATE ' + JSON.stringify(show([{ n: 1, ...kim, word: 'a1b2' }])) + '\n')
+	assert.deepEqual(press(b, keyOf('Kim Lee')[0]), ['PERSON a1b2'])
+	b.socket.receive('STATE ' + JSON.stringify(show([{ n: 1, ...kim }])) + '\n')
+	assert.deepEqual(press(b, keyOf('Kim Lee')[0]), ['PERSON Kim Lee'])
+})
+
 test('where the lower third on screen sits is a variable: the desk\'s sentence, and empty with none, with nothing on air and from an older desk', () => {
 	const words = "'Name strap' has no tall layout: on 2 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side."
 	assert.equal(variableValues(sampleState()).lower_third_note, words)

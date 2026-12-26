@@ -752,6 +752,14 @@ public sealed class LowerThirdsConfig : Observable
     public string WordFor(LowerThirdEntry person)
         => !IsShared(person.Name) && ReferenceEquals(FindEntry(person.Name), person) ? person.Name : person.Id;
 
+    /// <summary><see cref="WordFor"/> of everybody, in the page's order: the list is read once, however many there are.</summary>
+    public IReadOnlyList<string> Words()
+    {
+        var ids = Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var called = Entries.CountBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        return Entries.Select(e => e.Name.Trim() is { Length: > 0 } name && called[name] == 1 && (!ids.Contains(name) || e.Id == name) ? e.Name : e.Id).ToList();
+    }
+
     /// <summary>How many people of the library have this name, by the letters alone.</summary>
     public int PeopleCalled(string name)
         => Entries.Count(e => string.Equals(e.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));

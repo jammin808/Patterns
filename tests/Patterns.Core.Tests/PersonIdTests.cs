@@ -88,7 +88,7 @@ public class PersonIdTests
         Assert.Equal(0, show.Broken());
         Assert.Equal(new[] { "'Alex Morgan' is now 'Alex Morgan-Hale' — cue 1", "'Sam Patel' is now 'Sam Patel-Rao' — cue 2" }, show.Names.Order(StringComparer.Ordinal));
         Assert.StartsWith("names in the cues: 2 changed — ", words, StringComparison.Ordinal);
-        Assert.EndsWith(" — 1 more name changed, no cue names it", words, StringComparison.Ordinal);
+        Assert.EndsWith(" — 1 more name changed, no cue names it" + (append ? "" : " — a line by number shows somebody else from place 1 on"), words, StringComparison.Ordinal);
     }
 
     /// <summary>Two people of one name are two rows, two people and two cues, and stay so when the sheet comes in again in another order.</summary>
@@ -572,7 +572,7 @@ public class PersonIdTests
             var cues = show.Entries.ToList().ConvertAll(e => (Cue: show.Cue(e.Id), e.Id));
             var words = show.Import(append, sheet);
             Assert.Empty(show.Names);
-            Assert.Matches(@"^[0-9] entries from [0-9] rows: [0-9] added, [0-9] updated \(people\.csv\)( — [0-9] ids? changed)? — another role or company now: '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+'[^—]*$", words);
+            Assert.Matches(@"^[0-9] entries from [0-9] rows: [0-9] added, [0-9] updated \(people\.csv\)( — [0-9] ids? changed)? — another role or company now: '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+'[^—]*( — a line by number shows somebody else from place [0-9] on)?$", words);
             Assert.All(cues, c => Assert.Equal(c.Id, Shown(show, c.Cue).Id));
         }
     }
@@ -646,6 +646,30 @@ public class PersonIdTests
         show.Import(append: false, "Id,Name\n1,Zoe Hart\n2,Tom Baker\n3,Jo Bloggs");
         foreach (var i in new[] { 0, 1, 3 }) Assert.Equal(cues[i].Id, Shown(show, cues[i].Cue).Id);
         Assert.Equal(new[] { "pick 'Una Reid' again — cue 3" }, show.Names);
+    }
+
+    /// <summary>The words of a whole list are each person's own word.</summary>
+    [Fact]
+    public void TheWordsOfAListAreEachPersonsWord()
+    {
+        var people = new Show(":Zoe Hart", "1:Kim Lee", "2:kim lee ", ":", ":", ":3", ":id-1", ":Sam Patel").State.LowerThirds;
+        people.Entries.Add(new LowerThirdEntry { Name = people.Entries[0].Id });
+        Assert.Equal(people.Entries.Select(people.WordFor), people.Words());
+        Assert.All(people.Entries.Zip(people.Words()), p => Assert.Same(p.First, people.FindEntry(p.Second)));
+    }
+
+    /// <summary>Where a number stands in a line, whoever is in that place shows, and people who were here are in other places now: said once, with the first place. A list that only grew says nothing.</summary>
+    [Fact]
+    public void PlacesThatMovedAreSaidOnce()
+    {
+        const string said = " — a line by number shows somebody else from place 2 on";
+        const string list = "Name\nZoe Hart\nKim Lee\nSam Patel";
+        Assert.EndsWith(said, Show.Of(list).Import(append: false, "Name\nZoe Hart\nNew Guy\nKim Lee\nSam Patel"), StringComparison.Ordinal);
+        Assert.EndsWith(said, Show.Of(list).Import(append: false, "Name\nZoe Hart\nSam Patel"), StringComparison.Ordinal);
+        foreach (var (append, sheet) in new[] { (false, list), (false, list + "\nNew Guy"), (true, "Name\nNew Guy\nKim Lee"), (false, "Name\nZoe Hart\nKim Lee\nNew Guy"), (false, "Name\nAnn New\nBen Shaw") })
+        {
+            Assert.DoesNotContain("by number", Show.Of(list).Import(append, sheet), StringComparison.Ordinal);
+        }
     }
 
     private static (string Name, string Id) Shown(Show show, RunCueConfig cue)

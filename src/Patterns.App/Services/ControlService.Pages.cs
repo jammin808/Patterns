@@ -560,7 +560,7 @@ function render(s) {
   document.getElementById('peoplesec').hidden = peopleList.length === 0;
   peopleList.forEach(function(x){
     var cls = s.lowerThirdPerson === x.name ? 'lit' : (s.lowerThirdPreviewPerson === x.name ? 'pvw' : '');
-    pe.appendChild(btn(esc(x.name) + (x.role ? '<br><span class="k">' + esc(x.role) + '</span>' : ''), cls, function(){ cmd(ltPvw ? 'LT PREVIEW WITH ' + x.n : 'PERSON ' + x.n); }));
+    pe.appendChild(btn(esc(x.name) + (x.role ? '<br><span class="k">' + esc(x.role) + '</span>' : ''), cls, function(){ cmd((ltPvw ? 'LT PREVIEW WITH ' : 'PERSON ') + x.word); }));
   });
 
   // OVERLAYS — the clock, the message, the countdown, the logo and the PiP: every key reads the air.

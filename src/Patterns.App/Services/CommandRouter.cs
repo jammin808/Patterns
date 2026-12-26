@@ -562,6 +562,13 @@ public sealed class CommandRouter : IRouter
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("layouts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Layouts);
 
+    /// <summary>The library's rows. A key that prints a name sends the row's word: the place is somebody else's when the list is sorted or added to above.</summary>
+    private static object[] PeopleRows(ShowState s)
+    {
+        var words = s.LowerThirds.Words();
+        return s.LowerThirds.Entries.Select((e, i) => (object)new { n = i + 1, name = e.Name, role = e.Role, word = words[i] }).ToArray();
+    }
+
     /// <summary>What the desk says of how the lower third on screen sits on the outputs that are on, read from the air and never from the edit; "" when none is on or it is where it should be.</summary>
     private string LowerThirdNote()
     {
@@ -703,7 +710,7 @@ public sealed class CommandRouter : IRouter
             tone = s.Tone.Enabled,
             lowerThirds = s.LowerThirds.Designs.Select((d, n) => new LowerThirdRow(n + 1, d.Name, Patterns.Core.LowerThirds.LowerThirdLayouts.ShapesOf(d)?.Select(Patterns.Core.LowerThirds.LowerThirdShapes.Word).ToArray())).ToArray(),
             lowerThird = LowerThirdOnAir(),                                // the design on screen right now, or ""
-            people = s.LowerThirds.Entries.Select((e, n) => new { n = n + 1, name = e.Name, role = e.Role }).ToArray(),
+            people = PeopleRows(s),                                        // the library in the page's order: n is a place, whoever stands there; word is the person's, whom PERSON finds by it wherever they stand
             lowerThirdPerson = LowerThirdPersonOnAir(),                    // the name on screen right now, or ""
             lowerThirdPreview = LowerThirdInPreview(),                     // the design in the preview for a sign-off, or ""
             lowerThirdPreviewPerson = LowerThirdPersonInPreview(),

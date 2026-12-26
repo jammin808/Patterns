@@ -320,16 +320,16 @@ export function buildActions(ctx) {
 		// The library: a person by number (Lower thirds page order) or name into a design — the one on air when
 		// blank (else the first) — and on air. A name that is not in the library is refused: it never reaches the screen.
 		lower_third_person: {
-			name: 'Lower third — a person from the library (by number)',
+			name: 'Lower third — whoever is at a place in the library (by number)',
 			options: [
-				{ type: 'number', id: 'n', label: 'Person number (Lower thirds page order)', default: 1, min: 1, max: 200 },
+				{ type: 'number', id: 'n', label: 'Place in the list (Lower thirds page order; an import may put somebody else there)', default: 1, min: 1, max: 200 },
 				text('design', 'Design (number or name; blank = the one on air, else the first)'),
 			],
 			callback: (a) => { const d = clean(a.options.design); send(d ? `LT ${d} WITH ${a.options.n}` : `PERSON ${a.options.n}`) },
 		},
 		lower_third_person_name: {
 			name: 'Lower third — a person from the library (by name)',
-			options: [text('name', 'Person name'), text('design', 'Design (number or name; blank = the one on air, else the first)')],
+			options: [text('name', "Person name (or the word a 'this show' key holds for one of several of a name)"), text('design', 'Design (number or name; blank = the one on air, else the first)')],
 			callback: (a) => {
 				const n = clean(a.options.name)
 				if (!n) return

@@ -72,7 +72,7 @@ public class LowerThirdLibraryAppTests
             Assert.StartsWith("ERR", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse("PERSON nobody"))));
             Assert.Equal("Sam Patel", tag.PersonName);
             var state = router.StateJson();
-            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Jane Doe\",\"role\":\"Chief Executive\"},{\"n\":2,\"name\":\"Sam Patel\",\"role\":\"Head of Product\"}]", state);
+            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Jane Doe\",\"role\":\"Chief Executive\",\"word\":\"Jane Doe\"},{\"n\":2,\"name\":\"Sam Patel\",\"role\":\"Head of Product\",\"word\":\"Sam Patel\"}]", state);
             Assert.Contains("\"lowerThirdPerson\":\"Sam Patel\"", state);
 
             // The page hosts the library with the selection; the Show panel has a chip per person that fills the design on air.
@@ -267,6 +267,47 @@ public class LowerThirdLibraryAppTests
             Assert.True(picked.Ok, picked.Message);
             Assert.StartsWith("Lower third 'Clean' on — Kim Lee, Speaker.", picked.Message, StringComparison.Ordinal);
             Assert.Equal("Speaker", services.AirState.LowerThirds.Active!.PersonRole);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A key that prints a name sends the word STATE's row ends with, and it is that person's wherever they stand in the list: a
+    /// sheet with somebody put in above moves the place and not the word. A key whose person is gone is refused with the reason.
+    /// </summary>
+    [AvaloniaFact]
+    public void AKeysWordInStateStaysThePersonsWhenTheirPlaceMoves()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm) = (b.Services, b.Vm);
+            vm.IsSandboxActive = false;
+            vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n3,Ana Cole,Chair\n4,Ana Cole,Guest\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Dispatcher.UIThread.RunJobs();
+            var router = new CommandRouter(services);
+            string Send(string wire) => TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire)));
+            var keys = System.Text.Json.Nodes.JsonNode.Parse(router.StateJson())!["people"]!.AsArray().Select(p => (Word: (string?)p!["word"], Role: (string?)p["role"])).ToList();
+            Assert.Equal(new[] { "Zoe Hart", "Kim Lee", vm.State.LowerThirds.Entries[2].Id, vm.State.LowerThirds.Entries[3].Id }, keys.Select(k => k.Word));
+
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n5,New Guy,\n2,Kim Lee,Speaker\n3,Ana Cole,Chair\n4,Ana Cole,Guest\n");
+            Assert.EndsWith(" — a line by number shows somebody else from place 2 on", vm.ImportPeopleFrom(list, append: false).Split(" — 2 people are called")[0], StringComparison.Ordinal);
+            foreach (var (word, role) in keys)
+            {
+                Assert.Equal("OK", Send("PERSON " + word));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(role, services.AirState.LowerThirds.Active!.PersonRole);
+            }
+
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n3,Ana Cole,Chair\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.StartsWith("ERR 'Kim Lee' is not in the lower-thirds library", Send("PERSON Kim Lee"), StringComparison.Ordinal);
         }
         finally
         {
