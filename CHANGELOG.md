@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
 
-`round-105` · PLAN §123 · REVIEW round 105 · 4,959 tests · module 3.26.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
+`round-105` · PLAN §123 · REVIEW round 105 · 4,977 tests · module 3.26.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
 
 - **One title, a layout for each shape of screen (105.1, 105.2, 105.4).** A design may hold a layout for square canvases and one for tall ones, beside its main one. Every output, wall, feed and exported size draws the
   one of its own shape at the same instant, with the same words, colours and motion. WIDE, SQUARE and TALL over the designer's stage choose what the boxes edit. A design without one is drawn as it was.
@@ -22,6 +22,8 @@ is the Bitfocus Companion module, where its version moved.
 - **An id for each person (105.6, closes OPEN L165).** An `Id` column in the sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a person's folder in an exported set keeps its name when
   the sheet is sorted. A sheet with an id twice is refused whole. Where the column only counts the rows and the numbers have moved, the names say who is who; where two people share one, their role and company do, and a sheet that leaves it open is refused or the cue is to be picked again (105.11). A cue sheet, a recorded line and a menu's line name one of two people by the desk's own id, and
   an import keeps the lines of the desk's devices on their people as it keeps the cues.
+- **Never a namesake in silence (105.15).** Where the person a cue shows after an import may be another one of the name, the status line and the list say both: *"'Alex Morgan, Guest' is now 'Alex Morgan, Chair'"*. Whoever is not in the new list is to be picked again. A name that several people have is refused, by the
+  wire, a pad and a cue, until one of them is meant, and the cue's row says which of them it shows.
 - **An export draws only what changed (105.7 to 105.9).** One role changed in a list of eight, at two sizes: two folders are drawn and fourteen copied, the same to the byte. The panel and the tool list what will be made again
   and why, before anything is. A picture somebody retouched is found by what is in it, and stops the export; one retouched while the set is drawn has the new set put beside it. A set of round 104 cannot say, so the first export
   replaces all of it, and the list says that first.

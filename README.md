@@ -31,7 +31,8 @@ fault containment, and settings that can never brick startup.
 - **An id for each person (round 105)** — an `Id` column in a speaker sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a
   person's folder in an exported set (`id-1042`) keeps its name when the sheet is sorted. A sheet with an id twice is refused whole and changes nothing.
   Where the column only counts the rows and somebody was put in above, the names say who is who, and whoever cannot be told is to be picked again. Two people of one name are told apart by role and company, and
-  carry the desk's own id in a cue sheet, a recorded line and a pad's. The wire takes `id-1042` too: it is whoever has that number in the sheet read last.
+  carry the desk's own id in a cue sheet, a recorded line and a pad's. The wire takes `id-1042` too: it is whoever has that number in the sheet read last. A name several people have is nobody's: a cue or a line that
+  holds the name alone is refused until one of them is picked. Where the one a cue shows may be the namesake now, because the number or the name stayed and the role did not, the status line and the list under the import name both.
 - **An export draws only what changed (round 105)** — change one role and export again, and that person's files are drawn; everybody else's are copied as they are, to the byte and with their
   times. The panel, before START, and the tool, before the first picture, list what will be made again and why. A picture somebody retouched stops the export and is named. The first export after a new
   build of Patterns makes the whole set again. A set made by round 104 cannot tell whether a picture in it was retouched: the list says so, and all of it is replaced.
@@ -1423,8 +1424,8 @@ fault containment, and settings that can never brick startup.
   screen's switch and lock — so a fader page or a tally reads the show.
 - **The lower-thirds library** — every person the show will name kept ready on the Lower thirds
   page (LIBRARY: a name, a role, a company, a photo, a note), imported from a speaker list in Excel
-  or a CSV (Name or First / Last name, Role, Company, Photo, Note — by header; Append updates a name
-  that is already there, or one that comes back with its lost letters; Template and Export CSV) and recalled into any design in one press: USE
+  or a CSV (Name or First / Last name, Role, Company, Photo, Note, Id — by header; Append updates
+  whoever is already there, by their Id or else by name, or a name that comes back with its lost letters; Template and Export CSV) and recalled into any design in one press: USE
   fills the design's fields and its picture element, SHOW puts it on air; a cue names the design and
   the person, and a person who is not in the library is refused before the show — a wrong name never
   reaches the screen; a band under the import buttons says before doors how many names need a look and

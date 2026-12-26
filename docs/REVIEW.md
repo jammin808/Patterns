@@ -5572,6 +5572,14 @@ showed in a comparison and in no reading of the code.
 - **Ids that came in for the first time gave the namesake above the place of the one who was here (105.11, high).** The same rule.
 - **The sheet's id was written into pads, recorded lines, menus' lines and cue sheets (105.11, high).** It is somebody else's once the sheet is numbered anew, and no import can reach a deck. What leaves the desk carries the desk's own id. The lines of the desk's own devices are kept by an import as its cues are.
 - **A cue's word was read after people had been renamed (105.11, low).** It is read before.
+- **A person renamed as a namesake came in under the old name lost their cues to the namesake (105.15, high; a second independent review, as the next seven).** One such row made the whole sheet count as numbered anew. The number stands now, where the role and company that were theirs alone stand beside it.
+- **Two namesakes changed places under a column that counts the rows, and the line said to pick them, which they were (105.15, high).** Nobody can tell that from two new roles, so both are named, with the cues.
+- **Two rows of one name without ids were one person, and nothing said so (105.15, high).** The line names them and says what keeps them apart.
+- **A namesake with another number took the cue of the one who left (105.15, medium).** Named, where the others' numbers stayed.
+- **A cue by the sheet's id went to a stranger two sheets later (105.15, medium),** and one whose person was gone showed a long id and was not listed (low). Whoever is not in the new list is to be picked again under their name.
+- **A line recorded while one person had the name put a namesake on the air (105.15, medium).** No import reaches a deck, so the name is refused once it is several people's, and a cue that types it is held back too, where it had shown the first.
+- **A half empty column filled in for the first time took one person for another (105.15, low).** The name of somebody with no id yet is a witness as well.
+- **Two cues of two namesakes read the same (105.15, low).** The row and the reply say the role beside the name.
 - **What was left of a wall was read without the gaps it is drawn with (105.13, low).** The reading takes them from the whole rig, as the window does.
 - **Four faults of the export's edges (105.12, low).** A set in which nothing changed was refused for want of room; the only copy of a set was called safe to remove when it could not go back into its place; a marker with bytes that are no text stopped the reader; and so did one that names no list of the people.
 - **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
@@ -5599,5 +5607,5 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 ### The ledger, and the suites
 
 - **Added:** L174 to L183. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-five; closed: fifty-eight.
-- On the finished tree: Core 2,508, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,207 by twelfths: 4,959, all green, 303 more than round 104's. The module 3.26.0, 53 tests, green.
+- On the finished tree: Core 2,524, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,209 by twelfths: 4,977, all green, 321 more than round 104's. The module 3.26.0, 53 tests, green.
 - Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).
