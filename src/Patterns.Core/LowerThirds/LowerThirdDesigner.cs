@@ -385,7 +385,7 @@ public sealed class LowerThirdDesigner
         var perhaps = PerhapsAnother(before, picks, mends, renumbered);
         var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)}){mends.Counted}";
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
-        words += perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
+        words += NumberThatMoved(before, picks) + perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
         return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names) { Settled = mends.Settled };
     }
@@ -471,7 +471,7 @@ public sealed class LowerThirdDesigner
         {
             if (!people.TryGetValue(was.Id, out var now) || !SameName(was.Name, now.Name)) continue;
             var called = shared.Contains(was.Name.Trim());
-            var pictures = called && was.HasWordsOf(now) && was.Photo.Trim().Length > 0 && now.Photo.Trim().Length > 0 && !was.LooksLike(now);
+            var pictures = called && was.HasWordsOf(now) && !was.LooksLike(now);
             if (was.HasWordsOf(now) && !pictures) continue;
             var numbered = few && was.SheetId is not null && now.SheetId is not null && !PersonIds.Same(was.SheetId, now.SheetId);
             if (!called && !numbered && !mends.OneOfSeveralRows.Contains(now.Id) && !mends.Contested.Contains(was.Id))
@@ -479,13 +479,15 @@ public sealed class LowerThirdDesigner
                 told.Add(NameChecks.Quoted(now.InFull));
                 continue;
             }
-            var said = pictures ? IsNow($"{was.InFull}, {Path.GetFileName(was.Photo)}", $"{now.InFull}, {Path.GetFileName(now.Photo)}") : IsNow(was.InFull, now.InFull);
+            var said = pictures ? IsNow(WithPicture(was), WithPicture(now)) : IsNow(was.InFull, now.InFull);
             var of = picks.FindAll(p => p.Person is not null && p.Id == was.Id);
             if (of.Count > 0) mends.Now(said, of);
             else quiet.Add(said);
         }
         return (quiet.Count == 0 ? "" : $" — {FirstOf(quiet)}, and no cue names them") + (told.Count == 0 ? "" : $" — another role or company now: {FirstOf(told)}");
     }
+
+    private static string WithPicture(LowerThirdEntry e) => $"{e.InFull}, {(e.Photo.Trim() is { Length: > 0 } photo ? Path.GetFileName(photo) : "no photo")}";
 
     /// <summary>Both in quotation marks, and where they are too long for the line, cut to where they begin to differ.</summary>
     private static string IsNow(string was, string now)
@@ -498,6 +500,22 @@ public sealed class LowerThirdDesigner
 
     private static IEnumerable<string> SharedNames(IEnumerable<LowerThirdEntry> people)
         => people.GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Skip(1).Any()).Select(g => g.Key);
+
+    /// <summary>
+    /// The first number of the sheet that is somebody else's from now on, or that of somebody under another name, where no name in
+    /// the cues says so: a line a deck holds may go by it, and a count of ids names nobody. A name that had lost letters is the same one.
+    /// </summary>
+    private string NumberThatMoved(List<LowerThirdEntry> before, List<Pick> picks)
+    {
+        var now = _lowers.Entries.Where(e => e.SheetId is not null).GroupBy(e => e.SheetId!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var shown = picks.Where(p => p.Person is not null).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var was in before)
+        {
+            if (was.SheetId is not { } id || NameFit.HoldsMarks(was.Name) || !now.TryGetValue(id, out var has) || (has.Id == was.Id ? SameName(was.Name, has.Name) || shown.Contains(was.Id) : SameName(was.Name, has.Name) && was.LooksLike(has))) continue;
+            return $" — {PersonIds.Prefix}{id} is now {NameChecks.Quoted(has.InFull)}";
+        }
+        return "";
+    }
 
     /// <summary>
     /// A line by number shows whoever stands in that place, and nothing can say whom it was recorded for: where people who were

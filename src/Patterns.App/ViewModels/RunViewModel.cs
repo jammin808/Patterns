@@ -467,7 +467,13 @@ public sealed class RunViewModel : Observable
         {
             var total = _s.CueStack.Stack.Cues.Count;
             var broken = _report?.BrokenCount ?? 0;
-            return total == 0 ? "No cues — build the stack on the Cues page." : broken == 0 ? $"{total} cues, all can run" : $"{broken} of {total} broken";
+            var cues = total == 0 ? "No cues — build the stack on the Cues page." : broken == 0 ? $"{total} cues, all can run" : $"{broken} of {total} broken";
+            return (_report?.DeviceNotes.Count ?? 0) switch
+            {
+                0 => cues,
+                1 => $"{cues} · a device's line names nobody",
+                var lines => $"{cues} · {lines} devices' lines name nobody",
+            };
         }
     }
 

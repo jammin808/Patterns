@@ -327,6 +327,51 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>
+    /// A pad's line that names nobody is said where the cues are checked, before anybody presses it, and leaves the check with the
+    /// person's return. What was to be picked again leaves the page's list with it.
+    /// </summary>
+    [AvaloniaFact]
+    public void ADevicesLineThatNamesNobodyIsSaidWithTheCueCheck()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n3,Kim Lee,Guest\n");
+            vm.ImportPeopleFrom(list, append: false);
+            var pads = new DeviceConfig { Name = "APC40", Link = DeviceLink.Midi, Enabled = false };
+            foreach (var (pad, line) in new[] { ("NOTE 1", "PERSON Kim Lee"), ("NOTE 2", "PERSON Zoe Hart"), ("NOTE 3", "PERSON *"), ("NOTE 4", "LOOK Nobody") }) pads.Triggers.Add(new DeviceTriggerConfig { Match = pad, Command = line });
+            vm.State.Interactive.Devices.Add(pads);
+            string Notes()
+            {
+                vm.Cues.Refresh();
+                vm.Run.Refresh();
+                return vm.Cues.StackNotesText;
+            }
+
+            Assert.Equal("Device APC40 NOTE 1: 2 people are called 'Kim Lee', and the name does not say which: pick the one you mean, or record the line again.", Notes());
+            Assert.EndsWith(" · a device's line names nobody", vm.Run.ValidationSummary, StringComparison.Ordinal);
+
+            pads.Triggers.RemoveAt(0);
+            Assert.Equal("", Notes());
+            File.WriteAllText(list, "Id,Name,Role\n9,Ann New,Host\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.StartsWith("Device APC40 NOTE 2: 'Zoe Hart' is not surely in the list any more", Notes(), StringComparison.Ordinal);
+            Assert.Equal(new[] { "pick 'Zoe Hart' again — device APC40 NOTE 2" }, vm.ImportedNames);
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n");
+            Assert.StartsWith("names in the devices' lines: 1 back — 1 entry", vm.ImportPeopleFrom(list, append: false), StringComparison.Ordinal);
+            Assert.Equal("", Notes());
+            Assert.Empty(vm.ImportedNames);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     /// <summary>The menus a deck asks for carry each of two people of one name in their own line.</summary>
     [AvaloniaFact]
     public void AMenuOnTheWireNamesTheOneOfTwoItIsOf()

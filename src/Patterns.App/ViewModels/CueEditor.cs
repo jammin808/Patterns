@@ -1087,6 +1087,12 @@ public sealed class CueEditor : Observable
         _revalidate.Stop();
     }
 
+    /// <summary>How many of the devices' lines are named before the rest are counted.</summary>
+    private const int DeviceNotesNamed = 3;
+
+    private static IEnumerable<string> DeviceNotes(List<string> notes)
+        => notes.Take(DeviceNotesNamed).Select(n => "Device " + n).Concat(notes.Count > DeviceNotesNamed ? [$"{notes.Count - DeviceNotesNamed} more devices' lines name nobody."] : []);
+
     /// <summary>Brings the rows level with the list and runs the validator now.</summary>
     public void Refresh()
     {
@@ -1110,7 +1116,7 @@ public sealed class CueEditor : Observable
             : broken == 0
                 ? $"All {total} cue{(total == 1 ? "" : "s")} can run."
                 : $"{broken} of {total} cue{(total == 1 ? "" : "s")} broken — the rest still run.";
-        StackNotesText = string.Join("  ", _report.StackNotes);
+        StackNotesText = string.Join("  ", _report.StackNotes.Concat(DeviceNotes(_report.DeviceNotes)));
         RefreshMarkers();
         foreach (var row in ActionRows) row.RefreshChoices();
         if (PickList.Fill(QuickLooks, _s.State.LooksAndCues.Looks.Select(l => new PickItem(l.Id, l.Name)).ToList()))

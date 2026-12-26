@@ -71,6 +71,9 @@ public sealed class CueValidationReport
     /// <summary>List-level notes: numbering that repeats or runs backwards.</summary>
     public List<string> StackNotes { get; } = new();
 
+    /// <summary>The devices' lines that name a person who is nobody: a surface's pad is refused at the press, and this is where that is said before it.</summary>
+    public List<string> DeviceNotes { get; } = new();
+
     public bool IsBroken(string cueId) => Broken.ContainsKey(cueId);
 
     public string? ReasonFor(string cueId) => Broken.TryGetValue(cueId, out var r) ? r : null;
@@ -112,6 +115,10 @@ public static class CueValidator
             ValidateCue(state, sim, cue, ctx, report, simulate: true);
         }
         foreach (var note in CueNumber.Warnings(stack.Cues)) report.StackNotes.Add(note);
+        foreach (var line in LowerThirds.PersonLine.Of(state.Interactive.Devices))
+        {
+            if (state.LowerThirds.FindEntry(line.Word) is null) report.DeviceNotes.Add($"{line.Where}: {state.LowerThirds.WhyNobody(line.Word)}.");
+        }
         return report;
     }
 

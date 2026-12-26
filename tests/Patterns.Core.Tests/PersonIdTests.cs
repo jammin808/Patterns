@@ -88,7 +88,7 @@ public class PersonIdTests
         Assert.Equal(0, show.Broken());
         Assert.Equal(new[] { "'Alex Morgan' is now 'Alex Morgan-Hale' — cue 1", "'Sam Patel' is now 'Sam Patel-Rao' — cue 2" }, show.Names.Order(StringComparer.Ordinal));
         Assert.StartsWith("names in the cues: 2 changed — ", words, StringComparison.Ordinal);
-        Assert.EndsWith(" — 1 more name changed, no cue names it" + (append ? "" : " — a line by number shows somebody else from place 1 on"), words, StringComparison.Ordinal);
+        Assert.EndsWith(" — 1 more name changed, no cue names it — id-9 is now 'Kim Lee-Ross'" + (append ? "" : " — a line by number shows somebody else from place 1 on"), words, StringComparison.Ordinal);
     }
 
     /// <summary>Two people of one name are two rows, two people and two cues, and stay so when the sheet comes in again in another order.</summary>
@@ -572,7 +572,7 @@ public class PersonIdTests
             var cues = show.Entries.ToList().ConvertAll(e => (Cue: show.Cue(e.Id), e.Id));
             var words = show.Import(append, sheet);
             Assert.Empty(show.Names);
-            Assert.Matches(@"^[0-9] entries from [0-9] rows: [0-9] added, [0-9] updated \(people\.csv\)( — [0-9] ids? changed)? — another role or company now: '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+'[^—]*( — a line by number shows somebody else from place [0-9] on)?$", words);
+            Assert.Matches(@"^[0-9] entries from [0-9] rows: [0-9] added, [0-9] updated \(people\.csv\)( — [0-9] ids? changed)?( — id-[0-9] is now '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+')? — another role or company now: '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+'[^—]*( — a line by number shows somebody else from place [0-9] on)?$", words);
             Assert.All(cues, c => Assert.Equal(c.Id, Shown(show, c.Cue).Id));
         }
     }
@@ -770,6 +770,28 @@ public class PersonIdTests
         {
             Assert.DoesNotContain("by number", Show.Of(list).Import(append, sheet), StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>Two of one name told apart by a picture that one of them has not: where the numbers changed hands, both are said.</summary>
+    [Fact]
+    public void APictureOnOneOfTwoNamesakesAloneIsSaidWhenItMoves()
+    {
+        var show = Show.Of("Id,Name,Photo\n1,Alex Morgan,a/anna.jpg\n2,Alex Morgan,\n3,Ben Shaw,");
+        foreach (var e in show.Entries.ToList()) show.Cue(e.Id);
+        show.Import(append: false, "Id,Name,Photo\n1,Alex Morgan,\n2,Alex Morgan,a/anna.jpg\n3,Ben Shaw,a/new.jpg");
+        Assert.Equal(new[] { "'Alex Morgan, anna.jpg' is now 'Alex Morgan, no photo' — cue 1", "'Alex Morgan, no photo' is now 'Alex Morgan, anna.jpg' — cue 2" }, show.Names);
+    }
+
+    /// <summary>The first number that is somebody else's is named with whoever has it now, for a deck's line may go by it; one that is the same person's is not.</summary>
+    [Theory]
+    [InlineData("1,Ben Lee,Guest\n2,Sam Patel,Host", " — id-1 is now 'Ben Lee, Guest'")]
+    [InlineData("1,Zoe Hart,Producer\n2,New Guy,\n3,Sam Patel,Host", " — id-2 is now 'New Guy'")]
+    [InlineData("1,Zoe Hart,Chair\n2,Sam Patel,Host", null)]
+    public void TheFirstNumberThatIsSomebodyElsesIsNamed(string sheet, string? said)
+    {
+        var words = Show.Of("Id,Name,Role\n1,Zoe Hart,Producer\n2,Sam Patel,Host").Import(append: false, "Id,Name,Role\n" + sheet);
+        if (said is null) Assert.DoesNotContain("id-", words, StringComparison.Ordinal);
+        else Assert.Contains(said, words, StringComparison.Ordinal);
     }
 
     private static (string Name, string Id) Shown(Show show, RunCueConfig cue)
