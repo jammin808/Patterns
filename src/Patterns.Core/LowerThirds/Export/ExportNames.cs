@@ -187,7 +187,8 @@ public static partial class ExportNames
         return clean.ToString();
     }
 
-    private static bool Turns(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' or '\u2028' or '\u2029';
+    /// <summary>A mark that turns a line round or ends one: what is shown is then not what is there.</summary>
+    internal static bool Turns(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069' or '\u2028' or '\u2029';
 
     private static string Composed(string name) => name.Normalize(NormalizationForm.FormC);
 
@@ -197,13 +198,18 @@ public static partial class ExportNames
     private static string Cut(string name, int most = SetNameLength)
         => name.Length <= most ? name : name[..(char.IsHighSurrogate(name[most - 1]) ? most - 1 : most)];
 
+    private static readonly string[] Devices = { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" };
+
     /// <summary>The name of a device on Windows, with an extension or without: no folder can have it.</summary>
-    private static bool IsDevice(string name)
+    internal static bool IsDevice(ReadOnlySpan<char> name)
     {
         var dot = name.IndexOf('.');
-        var stem = (dot < 0 ? name : name[..dot]).TrimEnd(' ').ToUpperInvariant();
-        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") return true;
-        return stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal))
+        var stem = (dot < 0 ? name : name[..dot]).TrimEnd(' ');
+        foreach (var device in Devices)
+        {
+            if (stem.Equals(device, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return stem.Length == 4 && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
             && stem[3] is >= '0' and <= '9' or '\u00B9' or '\u00B2' or '\u00B3';
     }
 }
