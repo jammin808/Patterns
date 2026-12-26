@@ -446,6 +446,12 @@ public sealed class ShowFacts
     public string VogOnAir { get; init; } = "";
     public string StingOnAir { get; init; } = "";
     public string LowerThirdOnAir { get; init; } = "";
+
+    /// <summary>Where a lower third has no layout for a screen's shape or runs past its side, in the desk's sentences; designs are named and no person is.</summary>
+    public IReadOnlyList<string> LowerThirdLayouts { get; init; } = Array.Empty<string>();
+
+    /// <summary>What the operator can do about those sentences at the desk, each once.</summary>
+    public IReadOnlyList<string> LowerThirdLayoutRemedies { get; init; } = Array.Empty<string>();
     public int NdiSendsRunning { get; init; }
     public string StreamStatus { get; init; } = "";
 
@@ -510,6 +516,13 @@ public static class ShowBrief
 {
     /// <summary>How many library names the brief lists before it counts the rest.</summary>
     public const int MediaNamesShown = 25;
+
+    /// <summary>The shapes a design has a layout of its own for, after its name; "" when it has the main one alone.</summary>
+    private static string LayoutsOf(Core.LowerThirds.LowerThirdDesign design)
+        => Core.LowerThirds.LowerThirdLayouts.ShapesOf(design) is { } shapes ? $", layouts: wide and {string.Join(" and ", shapes.Select(Core.LowerThirds.LowerThirdShapes.Word))}" : "";
+
+    /// <summary>How many sentences on where the lower thirds sit on the screens the brief carries before it counts the rest.</summary>
+    public const int LayoutsShown = 6;
 
     public static string Summarise(ShowState s, ShowFacts? facts = null)
     {
@@ -630,7 +643,7 @@ public static class ShowBrief
 
         var designs = s.LowerThirds.Designs;
         sb.Append("Lower thirds (").Append(designs.Count).Append(designs.Count == 1 ? " design): " : " designs): ")
-          .Append(designs.Count == 0 ? "none yet" : string.Join(", ", designs.Select(d => d.Preset.Length > 0 ? $"{d.Name} ({d.Preset})" : d.Name)))
+          .Append(designs.Count == 0 ? "none yet" : string.Join(", ", designs.Select(d => $"{d.Name}{(d.Preset.Length > 0 ? $" ({d.Preset})" : "")}{LayoutsOf(d)}")))
           .Append("; people library: ").Append(s.LowerThirds.Entries.Count).AppendLine(s.LowerThirds.Entries.Count == 1 ? " entry." : " entries.");
 
         var devices = s.Interactive.Devices;
@@ -686,6 +699,12 @@ public static class ShowBrief
             if (facts.ClipNow.Length > 0) sb.Append("Clip on air: ").Append(facts.ClipNow).AppendLine(".");
             if (facts.ClipsByKey.Length > 0) sb.Append("Other clips the programme holds: ").Append(facts.ClipsByKey).AppendLine(".");
             sb.Append("Lower third on air: ").Append(facts.LowerThirdOnAir.Length > 0 ? $"'{facts.LowerThirdOnAir}'" : "none").AppendLine(".");
+            if (facts.LowerThirdLayouts.Count > 0)
+            {
+                sb.Append("Lower thirds on the screens: ").Append(string.Join(" ", facts.LowerThirdLayouts.Take(LayoutsShown)));
+                if (facts.LowerThirdLayouts.Count > LayoutsShown) sb.Append(" …and ").Append(facts.LowerThirdLayouts.Count - LayoutsShown).Append(" more.");
+                sb.Append(" The operator can mend it: ").Append(string.Join("; ", facts.LowerThirdLayoutRemedies)).AppendLine(". Where a box sits is judged by eye at the desk, so propose none.");
+            }
             sb.Append("Inputs mounted (live sources the engine has open): ").Append(facts.InputsMounted.Count == 0 ? "none" : string.Join(", ", facts.InputsMounted)).AppendLine(".");
             sb.Append("Media library: ").Append(facts.MediaFiles).Append(facts.MediaFiles == 1 ? " file" : " files");
             if (facts.MediaNames.Count > 0)

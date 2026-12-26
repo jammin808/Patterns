@@ -80,6 +80,7 @@ public sealed partial class MainViewModel
             if (value is not null) value.PropertyChanged += OnSelectedEntryChanged;
             Raise(nameof(HasEntry));
             Raise(nameof(EntryMoreHeader));
+            Raise(nameof(EntryIdTrouble));
         }
     }
 
@@ -87,7 +88,7 @@ public sealed partial class MainViewModel
 
     private bool _entryMoreExpanded;
 
-    /// <summary>The entry editor's drop-down (company, photo, note) — folded by default so the list keeps its room; a desk setting, never saved.</summary>
+    /// <summary>The entry editor's drop-down (company, photo, note, id) — folded by default so the list keeps its room; a desk setting, never saved.</summary>
     public bool EntryMoreExpanded { get => _entryMoreExpanded; set => Set(ref _entryMoreExpanded, value); }
 
     /// <summary>The drop-down's header reads what is folded inside it: "More — Acme Ltd · photo · note", or what is missing.</summary>
@@ -95,17 +96,22 @@ public sealed partial class MainViewModel
     {
         get
         {
-            if (_selectedEntry is not { } e) return "More — company, photo, note";
+            if (_selectedEntry is not { } e) return "More — company, photo, note, id";
             var company = e.Company.Length > 0 ? e.Company : "no company (the brand kit's)";
             var photo = e.Photo.Length > 0 ? "photo" : "no photo";
             var note = e.Note.Length > 0 ? "note" : "no note";
-            return $"More — {company} · {photo} · {note}";
+            var id = e.SheetId is { } own ? $" · id {own}" : "";
+            return $"More — {company} · {photo} · {note}{id}";
         }
     }
 
+    /// <summary>What is wrong with the selected person's id, said under its box, or "": it is kept as typed, and the export refuses it.</summary>
+    public string EntryIdTrouble => _selectedEntry is { } e ? PersonIds.Trouble(e, State.LowerThirds.Entries) : "";
+
     private void OnSelectedEntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryIdTrouble));
     }
 
     /// <summary>Over the pinned preview: the selected design's name and what it holds, or that none is selected.</summary>
@@ -208,7 +214,7 @@ public sealed partial class MainViewModel
     public string ElementNameTrouble { get => _elementNameTrouble; private set => Set(ref _elementNameTrouble, value); }
 
     private void RefreshElementName()
-        => ElementNameTrouble = _selectedLowerThird is { } d && _selectedElement is { } e ? NameChecks.OfElement(d, e, State.Brand, _services.Names.Ask, State.LowerThirds.Entries) : "";
+        => ElementNameTrouble = _selectedLowerThird is { } d && _selectedElement is { } e ? NameChecks.OfElement(d, e, State.Brand, _services.Names.Ask, State.LowerThirds.Entries, ShownLayout) : "";
 
     public LowerThirdDesign? SelectedLowerThird
     {
@@ -220,7 +226,9 @@ public sealed partial class MainViewModel
             if (old is not null) old.PropertyChanged -= OnSelectedLowerThirdChanged;
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
             _services.Names.SelectedDesignId = value?.Id ?? "";
+            _services.Layouts.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
+            RefreshLayout();
             PreviewTimeMs = value?.InMs ?? 0;
             Raise(nameof(HasLowerThird));
             Raise(nameof(LowerThirdPreviewTitle));
@@ -244,6 +252,10 @@ public sealed partial class MainViewModel
         {
             RefreshElementName();
         }
+        else if (e.PropertyName == nameof(LowerThirdDesign.Layouts))
+        {
+            RefreshLayout();
+        }
     }
 
     public bool HasLowerThird => _selectedLowerThird is not null;
@@ -257,6 +269,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _selectedElement, value)) return;
             if (old is not null) old.PropertyChanged -= OnSelectedElementChanged;
             if (value is not null) value.PropertyChanged += OnSelectedElementChanged;
+            RefreshLayout();
             RaiseElementKind();
             RefreshPopOut();
         }
@@ -269,8 +282,7 @@ public sealed partial class MainViewModel
         // keystroke, in the designer, and not in front of the room.
         else if (e.PropertyName == nameof(LowerThirdElement.Path)) Raise(nameof(ElementFileTrouble));
         else if (e.PropertyName is nameof(LowerThirdElement.Text) or nameof(LowerThirdElement.TextKind) or nameof(LowerThirdElement.FontFamily)
-            or nameof(LowerThirdElement.Bold) or nameof(LowerThirdElement.Uppercase) or nameof(LowerThirdElement.FontSizePx)
-            or nameof(LowerThirdElement.W) or nameof(LowerThirdElement.Shrink) or nameof(LowerThirdElement.Align))
+            or nameof(LowerThirdElement.Bold) or nameof(LowerThirdElement.Uppercase) or nameof(LowerThirdElement.Shrink))
         {
             RefreshElementName();
         }
@@ -612,18 +624,19 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled); returns the words for the status line. The person
+    /// (somebody already there is updated, never doubled); returns the words for the status line. The person
     /// selected stays selected while the list has them; the library and the cues that pick from it go out as one edit.
     /// </summary>
     public string ImportPeopleFrom(string path, bool append)
     {
         var selected = SelectedEntry?.Id;
         LowerThirdDesigner.PeopleImport? import = null;
-        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks));
+        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks, State.Interactive.Devices));
         var entries = State.LowerThirds.Entries;
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
-        if (import is { Names.Count: > 0 }) ImportedNames = import.Names.Concat(ImportedNames).Distinct().ToList();
+        Raise(nameof(EntryIdTrouble));
+        if (import is { } done && done.Names.Count + done.Settled.Count > 0) ImportedNames = done.Names.Concat(ImportedNames.Except(done.Settled)).Distinct().ToList();
         return import?.Words ?? "";
     }
 
@@ -675,7 +688,7 @@ public sealed partial class MainViewModel
             d.IsDefault = d.Id == defaultId;
         }
 
-        // The people: the entry whose name the design on air (or in the preview) reads lights, with the design named on its line.
+        // The people: the entry whose words the design on air (or in the preview) reads lights, with the design named on its line.
         var airPerson = airLive ? LowerThirdsConfig.PersonOf(onAir, preview.Entries) : null;
         var previewPerson = previewLive ? LowerThirdsConfig.PersonOf(inPreview, preview.Entries) : null;
         foreach (var e in preview.Entries)

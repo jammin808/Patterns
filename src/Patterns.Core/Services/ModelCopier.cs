@@ -1,14 +1,13 @@
 using System.Collections;
 using System.Reflection;
-using System.Text.Json.Serialization;
 using Patterns.Core.Model;
 
 namespace Patterns.Core.Services;
 
 /// <summary>
 /// Copies one model graph onto another in place, so UI bindings (which hold object
-/// references) survive loading shows, presets and brand kits. Runtime-only
-/// ([JsonIgnore]) properties are left untouched.
+/// references) survive loading shows, presets and brand kits. Runtime-only properties
+/// (<see cref="ShowProperty.IsRuntimeOnly"/>) are left untouched.
 /// </summary>
 public static class ModelCopier
 {
@@ -22,7 +21,7 @@ public static class ModelCopier
         foreach (var pi in source.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             if (pi.GetIndexParameters().Length != 0) continue;
-            if (pi.GetCustomAttribute<JsonIgnoreAttribute>() is not null) continue;
+            if (ShowProperty.IsRuntimeOnly(pi)) continue;
             CopyValue(pi, pi.GetValue(source), target);
         }
     }

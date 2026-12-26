@@ -49,7 +49,7 @@ public sealed partial class MainViewModel : IDeskMenuHost
             case "lowerthird":
             {
                 if (subject is not LowerThirdDesign design) return null;
-                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? new MenuDesign(design.Id, design.Name, design.IsDefault, design.IsOnAir, design.IsInPreview);
+                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? MenuDesign.Of(design);
                 return new DeskMenuVm(DeskMenus.LowerThird(facts, d), e => RunMenuEntry(e, design));
             }
             case "person":
@@ -57,7 +57,7 @@ public sealed partial class MainViewModel : IDeskMenuHost
                 // A line of the names' band is of a person too: its menu is their row's.
                 var entry = subject is NameFinding line ? PersonOf(line) : subject as LowerThirdEntry;
                 if (entry is null) return null;
-                return new DeskMenuVm(DeskMenus.Person(facts, MenuPerson.Of(entry, _services.Names.Standing)), e => RunMenuEntry(e, entry));
+                return new DeskMenuVm(DeskMenus.Person(facts, MenuPerson.Of(entry, _services.Names.Standing, State.LowerThirds.WordFor(entry))), e => RunMenuEntry(e, entry));
             }
             case "layer":
             {
@@ -261,6 +261,9 @@ public sealed partial class MainViewModel : IDeskMenuHost
                     case LowerThirdDesign design when entry.Edit == "lt.default":
                         SetDefaultLowerThird(design);
                         words = StatusMessage;
+                        break;
+                    case LowerThirdDesign design when LayoutEdits.Is(entry.Edit):
+                        words = EditLayout(design, entry.Edit);
                         break;
                 }
                 break;

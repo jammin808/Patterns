@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text.Json.Serialization;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Xunit;
@@ -21,7 +20,7 @@ public class ModelNumbersFiniteTests
             .Where(t => t.IsClass && !t.IsAbstract && typeof(Observable).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) is not null)
             .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.CanRead && p.CanWrite && p.GetSetMethod() is not null && p.GetIndexParameters().Length == 0)
-                .Where(p => p.GetCustomAttribute<JsonIgnoreAttribute>() is null)
+                .Where(p => !ShowProperty.IsRuntimeOnly(p))
                 .Where(p => p.PropertyType == typeof(double) || p.PropertyType == typeof(float) || p.PropertyType == typeof(double?) || p.PropertyType == typeof(float?))
                 .Select(p => (t, p)));
 

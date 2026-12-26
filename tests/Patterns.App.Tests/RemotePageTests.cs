@@ -62,6 +62,9 @@ public class RemotePageTests
             {
                 Assert.Contains(line, page);
             }
+            // a button that prints a person's name sends that person's word, never the place they stand in
+            Assert.Contains("cmd((ltPvw ? 'LT PREVIEW WITH ' : 'PERSON ') + x.word)", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("'PERSON ' + x.n", page, StringComparison.Ordinal);
             Assert.Contains("X-Patterns-Client", page);
             Assert.Contains("/api/cmd", page);
             Assert.Contains("/api/state?since=", page);

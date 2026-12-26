@@ -89,6 +89,11 @@ public static class ShowReader
             using var text = new StreamReader(file);
             var table = path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ? XlsxTable.Read(file) : CsvTable.Parse(text.ReadToEnd());
             var read = LowerThirdLibrary.Import(table);
+            if (read.Refusal.Length > 0)
+            {
+                problem = $"'{name}' is not read: {read.Refusal}";
+                return null;
+            }
             notes = read.Notes;
             if (read.Entries.Count > 0) return read.Entries;
             problem = $"'{name}' has nobody in it{(read.Notes.Count > 0 ? ": " + read.Notes[0] : "")}";

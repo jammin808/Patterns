@@ -270,6 +270,63 @@ public sealed class LowerThirdExportServiceTests : IDisposable
         Assert.Single(Rows(journal));
     }
 
+    /// <summary>An export that has nothing to draw reads the set all the same, and a live show has the disk to itself: it waits, with its list on the desk.</summary>
+    [AvaloniaFact]
+    public void AShowThatGoesLiveHoldsWhatIsReadAndCopiedToo()
+    {
+        var state = new ShowState();
+        Show(state, 1000);
+        var live = false;
+        using var exports = Alone(Journal(), desk: true, () => live);
+        var request = Request(state, Out(), 32, 18);
+        Assert.Null(exports.Start(request));
+        Until(() => !exports.Status.Running, "the first set");
+        Assert.Equal(ExportOutcome.Done, exports.Status.Result!.Outcome);
+        Assert.Equal(2000, exports.Status.ToMake);
+
+        // reading a set may be over before anybody goes live, and such an export wrote nothing: it is asked for again until one is caught
+        for (var i = 0; i < 50 && exports.Status.Phase != ExportPhase.Waiting; i++)
+        {
+            live = false;
+            exports.Follow();
+            Assert.Null(exports.Start(request));
+            Until(() => !exports.Status.Running || exports.Status.Changes is not null, "the list");
+            live = exports.Status.Running;
+            exports.Follow();
+            Until(() => !exports.Status.Running || exports.Status.Phase == ExportPhase.Waiting, "the wait");
+        }
+        Assert.Equal(ExportPhase.Waiting, exports.Status.Phase);
+        Assert.Equal((2, 0, 0L, null), (exports.Status.Changes!.Kept.Count, exports.Status.Changes.Make.Count, exports.Status.ToMake, exports.Status.Left));
+        exports.Cancel();
+        Until(() => !exports.Status.Running, "the end of it");
+        Assert.Equal(ExportOutcome.Cancelled, exports.Status.Result!.Outcome);
+        Assert.Equal(2000, Pictures(Out()));
+    }
+
+    /// <summary>What is made again is what the bar and the time left count, and the row says how much that was and of whom not.</summary>
+    [AvaloniaFact]
+    public void WhatIsMadeAgainIsWhatIsCounted()
+    {
+        var state = new ShowState();
+        Show(state, 40);
+        var journal = Journal();
+        using var exports = Alone(journal, desk: true, () => false);
+        Assert.Null(exports.Start(Request(state, Out())));
+        Until(() => !exports.Status.Running, "the first set");
+        state.LowerThirds.Entries[0].Role = Canary;
+        exports.Ask(Request(state, Out()));
+        Until(() => !exports.Looking, "the look");
+        Assert.Equal(40, exports.Looked!.Estimate!.Value.Files);
+        var look = exports.Looked.There!.Changes!;
+
+        Assert.Null(exports.Start(Request(state, Out())));
+        Until(() => !exports.Status.Running, "the end of it");
+        Assert.Equal((40L, 40L), (exports.Status.Done, exports.Status.ToMake));
+        Assert.Equal(ExportList.Why(exports.Looked ?? exports.Status.Plan!, look, names: true), ExportList.Why(exports.Status.Plan!, exports.Status.Changes!, names: true));
+        var row = Rows(journal)[^1];
+        Assert.Equal(("Done", "1 output made again, 1 kept, 80 files into 'Clean'"), (row.Outcome, row.Message));
+    }
+
     // ---- the desk closes ----------------------------------------------------------------------------------------
 
     [AvaloniaFact]

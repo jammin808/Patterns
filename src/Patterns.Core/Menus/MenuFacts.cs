@@ -1,3 +1,4 @@
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Services;
 using System.Text.RegularExpressions;
 using Patterns.Core.Model;
@@ -14,15 +15,24 @@ public sealed record MenuLook(string Id, string Name, int Hotkey, bool OnAir, bo
 /// <summary>A kind of picture: the enum's word (what the wire takes) and the desk's label.</summary>
 public sealed record MenuKind(string Word, string Label);
 
-/// <summary>A lower-third design as a menu sees it.</summary>
-public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview);
+/// <summary>A lower-third design as a menu sees it; <paramref name="Shapes"/> are the canvases it has a layout of its own for, beside the main one, null for none.</summary>
+public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview, IReadOnlyList<LowerThirdShape>? Shapes = null)
+{
+    public static MenuDesign Of(LowerThirdDesign d) => new(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview, LowerThirdLayouts.ShapesOf(d));
+
+    public bool Has(LowerThirdShape shape) => Shapes?.Contains(shape) ?? false;
+}
 
 /// <summary>A person of the lower-thirds library; <paramref name="Trouble"/> is what this machine found wrong with how their words draw, "" with nothing. It leads what a menu says of them and is in no question to the assistant.</summary>
 public sealed record MenuPerson(string Id, string Name, string Summary, string Trouble = "")
 {
+    /// <summary>What a line calls them by, on the wire and on a deck: the name, or the word that is theirs alone when several people have it.</summary>
+    public string Word { get; init; } = Name;
+
     /// <param name="standing">How the read the entry's words came from stands to the show: one the show has moved past is said as the last read's.</param>
-    public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing)
-        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble);
+    /// <param name="word">The library's word for them (<see cref="LowerThirds.LowerThirdsConfig.WordFor"/>); null for the name.</param>
+    public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing, string? word = null)
+        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble) { Word = word ?? entry.Name };
 }
 
 /// <summary>A picture of the media library a layer can take.</summary>

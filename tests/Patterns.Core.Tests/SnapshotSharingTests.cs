@@ -138,7 +138,7 @@ public class SnapshotSharingTests
             foreach (var p in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
             {
                 if (p.GetIndexParameters().Length != 0) continue;
-                if (p.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), true).Length > 0) continue;   // never in a snapshot
+                if (ShowProperty.IsRuntimeOnly(p)) continue;   // never in a snapshot
                 var pt = p.PropertyType;
                 if (pt.IsValueType || pt == typeof(string)) continue;
                 var here = path + "." + p.Name;

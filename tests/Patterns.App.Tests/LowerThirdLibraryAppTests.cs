@@ -72,7 +72,7 @@ public class LowerThirdLibraryAppTests
             Assert.StartsWith("ERR", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse("PERSON nobody"))));
             Assert.Equal("Sam Patel", tag.PersonName);
             var state = router.StateJson();
-            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Jane Doe\",\"role\":\"Chief Executive\"},{\"n\":2,\"name\":\"Sam Patel\",\"role\":\"Head of Product\"}]", state);
+            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Jane Doe\",\"role\":\"Chief Executive\",\"word\":\"Jane Doe\"},{\"n\":2,\"name\":\"Sam Patel\",\"role\":\"Head of Product\",\"word\":\"Sam Patel\"}]", state);
             Assert.Contains("\"lowerThirdPerson\":\"Sam Patel\"", state);
 
             // The page hosts the library with the selection; the Show panel has a chip per person that fills the design on air.
@@ -164,6 +164,312 @@ public class LowerThirdLibraryAppTests
             Assert.Equal("Jane Doe", neon.PersonName);
             row.RefreshChoices();
             Assert.Equal("Nobody (not in the library)", row.SelectedPerson!.Label);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Of two people of one name the one who was put on air lights, and the line a deck records of that press puts the same one
+    /// on again, as a pad whose line names them does: after a sheet whose numbers have moved as before it.
+    /// </summary>
+    [AvaloniaFact]
+    public void OfTwoPeopleOfOneNameTheOneOnAirLightsAndARecordedPressNamesThem()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm) = (b.Services, b.Vm);
+            var clean = vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n7,Alex Morgan,Chair\n8,Alex Morgan,Guest\n9,Sam Patel,Host\n");
+            vm.ImportPeopleFrom(list, append: false);
+            var people = vm.State.LowerThirds.Entries;
+            var router = new CommandRouter(services);
+            var surface = new DeviceConfig { Name = "APC40", Link = DeviceLink.Midi, Enabled = false };
+            foreach (var (pad, command) in new[] { ("NOTE 1 53 *", "LT Clean WITH id-8"), ("NOTE 1 54 *", "PERSON id-7") }) surface.Triggers.Add(new DeviceTriggerConfig { Match = pad, Command = command });
+            vm.State.Interactive.Devices.Add(surface);
+            var lines = new List<(string Line, string Id)>();
+            string OnAirAfter(string wire)
+            {
+                Assert.Equal("OK", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire))));
+                Dispatcher.UIThread.RunJobs();
+                return services.AirState.LowerThirds.Active!.PersonRole;
+            }
+            foreach (var (person, word) in new[] { (people[1], people[1].Id), (people[0], people[0].Id), (people[2], "Sam Patel") })
+            {
+                var press = new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, person.Id);
+                Assert.True(services.Actions.Execute(press, ActionOrigin.Desk).Ok);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(person.Role, services.AirState.LowerThirds.Active!.PersonRole);
+                vm.RefreshTallies();
+                Assert.Equal(people.Select(e => ReferenceEquals(e, person)), people.Select(e => e.IsOnAir));
+                Assert.Equal(people.Select(e => ReferenceEquals(e, person)), people.Select(e => e.OnAirText.EndsWith(" · Clean", StringComparison.Ordinal)));
+
+                var line = WireWriter.Line(services.Actions.Readable(press));
+                Assert.Equal("LT Clean WITH " + word, line);
+                lines.Add((line, person.Id));
+                Assert.True(services.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, people[0].Id == person.Id ? people[1].Id : people[0].Id), ActionOrigin.Desk).Ok);
+                Assert.Equal(person.Role, OnAirAfter(line));
+            }
+
+            // a row put in at the top of a sheet that counts them: 8 is the Chair's now, and 7 is Ann's
+            File.WriteAllText(list, "Id,Name,Role\n7,Ann New,Director\n8,Alex Morgan,Chair\n9,Alex Morgan,Guest\n10,Sam Patel,Host\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.Equal(4, vm.State.LowerThirds.Entries.Count);
+            foreach (var (line, id) in lines) Assert.Equal(vm.State.LowerThirds.Entries.Single(e => e.Id == id).Role, OnAirAfter(line));
+            Assert.Equal(new[] { "Guest", "Chair" }, surface.Triggers.Select(t => OnAirAfter(t.Command)));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A line a deck recorded while one person had the name is refused once a sheet brings a namesake, whoever stands first: by
+    /// the wire, on its way to the air and to the preview, and by a menu. The pick stays theirs, and says which of the two it is.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALineRecordedBeforeANamesakeCameIsRefused(bool safe)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm) = (b.Services, b.Vm);
+            vm.IsSandboxActive = false;
+            var clean = vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n");
+            vm.ImportPeopleFrom(list, append: false);
+            var kim = vm.State.LowerThirds.Entries[1].Id;
+            var press = new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, kim);
+            var line = WireWriter.Line(services.Actions.Readable(press));
+            Assert.Equal("LT Clean WITH Kim Lee", line);
+            var router = new CommandRouter(services);
+            string Send(string wire) => TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire)));
+            Assert.Equal("OK", Send("PERSON Zoe Hart"));
+
+            // open, the air keeps a copy of the library in which the name is still one person's
+            vm.IsSandboxActive = safe;
+            File.WriteAllText(list, "Id,Name,Role\n1,Kim Lee,Guest\n2,Zoe Hart,Producer\n3,Kim Lee,Speaker\n");
+            vm.ImportPeopleFrom(list, append: false);
+            const string why = "2 people are called 'Kim Lee', and the name does not say which: pick the one you mean, or record the line again";
+            foreach (var wire in new[] { line, "PERSON Kim Lee", "MENU PERSON Kim Lee" }) Assert.StartsWith("ERR " + why, Send(wire), StringComparison.Ordinal);
+            if (safe) Assert.StartsWith("ERR " + why, Send("LT PREVIEW Clean WITH Kim Lee"), StringComparison.Ordinal);
+            Assert.Equal("Producer", services.AirState.LowerThirds.Active!.PersonRole);
+
+            var picked = services.Actions.Execute(press, ActionOrigin.Desk);
+            Assert.True(picked.Ok, picked.Message);
+            Assert.StartsWith("Lower third 'Clean' on — Kim Lee, Speaker.", picked.Message, StringComparison.Ordinal);
+            Assert.Equal("Speaker", services.AirState.LowerThirds.Active!.PersonRole);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A key that prints a name sends the word STATE's row ends with, and it is that person's wherever they stand in the list: a
+    /// sheet with somebody put in above moves the place and not the word. A key whose person is gone is refused with the reason.
+    /// </summary>
+    [AvaloniaFact]
+    public void AKeysWordInStateStaysThePersonsWhenTheirPlaceMoves()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm) = (b.Services, b.Vm);
+            vm.IsSandboxActive = false;
+            vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n3,Ana Cole,Chair\n4,Ana Cole,Guest\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Dispatcher.UIThread.RunJobs();
+            var router = new CommandRouter(services);
+            string Send(string wire) => TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire)));
+            var keys = System.Text.Json.Nodes.JsonNode.Parse(router.StateJson())!["people"]!.AsArray().Select(p => (Word: (string?)p!["word"], Role: (string?)p["role"])).ToList();
+            Assert.Equal(new[] { "Zoe Hart", "Kim Lee", vm.State.LowerThirds.Entries[2].Id, vm.State.LowerThirds.Entries[3].Id }, keys.Select(k => k.Word));
+
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n5,New Guy,\n2,Kim Lee,Speaker\n3,Ana Cole,Chair\n4,Ana Cole,Guest\n");
+            Assert.EndsWith(" — a line by number shows somebody else from place 2 on", vm.ImportPeopleFrom(list, append: false).Split(" — 2 people are called")[0], StringComparison.Ordinal);
+            foreach (var (word, role) in keys)
+            {
+                Assert.Equal("OK", Send("PERSON " + word));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(role, services.AirState.LowerThirds.Active!.PersonRole);
+            }
+
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n3,Ana Cole,Chair\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.StartsWith("ERR 'Kim Lee' is not in the lower-thirds library", Send("PERSON Kim Lee"), StringComparison.Ordinal);
+            Assert.StartsWith("ERR 'Ana Cole' is not surely in the list any more", Send("PERSON " + keys[3].Word), StringComparison.Ordinal);
+            Assert.Equal("Guest", services.AirState.LowerThirds.Active!.PersonRole);
+
+            // and is theirs again when a sheet has them again
+            File.WriteAllText(list, "Id,Name,Role\n4,Ana Cole,Guest\n3,Ana Cole,Chair\n");
+            vm.ImportPeopleFrom(list, append: false);
+            foreach (var (word, role) in keys.Skip(2))
+            {
+                Assert.Equal("OK", Send("PERSON " + word));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(role, services.AirState.LowerThirds.Active!.PersonRole);
+            }
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A pad's line that names nobody is said where the cues are checked, before anybody presses it, and leaves the check with the
+    /// person's return. What was to be picked again leaves the page's list with it.
+    /// </summary>
+    [AvaloniaFact]
+    public void ADevicesLineThatNamesNobodyIsSaidWithTheCueCheck()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n3,Kim Lee,Guest\n");
+            vm.ImportPeopleFrom(list, append: false);
+            var pads = new DeviceConfig { Name = "APC40", Link = DeviceLink.Midi, Enabled = false };
+            foreach (var (pad, line) in new[] { ("NOTE 1", "PERSON Kim Lee"), ("NOTE 2", "PERSON Zoe Hart"), ("NOTE 3", "PERSON *"), ("NOTE 4", "LOOK Nobody") }) pads.Triggers.Add(new DeviceTriggerConfig { Match = pad, Command = line });
+            vm.State.Interactive.Devices.Add(pads);
+            string Notes()
+            {
+                vm.Cues.Refresh();
+                vm.Run.Refresh();
+                return vm.Cues.StackNotesText;
+            }
+
+            Assert.Equal("Device APC40 NOTE 1: 2 people are called 'Kim Lee', and the name does not say which: pick the one you mean, or record the line again.", Notes());
+            Assert.EndsWith(" · a device's line names nobody", vm.Run.ValidationSummary, StringComparison.Ordinal);
+
+            pads.Triggers.RemoveAt(0);
+            Assert.Equal("", Notes());
+            File.WriteAllText(list, "Id,Name,Role\n9,Ann New,Host\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.StartsWith("Device APC40 NOTE 2: 'Zoe Hart' is not surely in the list any more", Notes(), StringComparison.Ordinal);
+            Assert.Equal(new[] { "pick 'Zoe Hart' again — device APC40 NOTE 2" }, vm.ImportedNames);
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n");
+            Assert.StartsWith("names in the devices' lines: 1 back — 1 entry", vm.ImportPeopleFrom(list, append: false), StringComparison.Ordinal);
+            Assert.Equal("", Notes());
+            Assert.Empty(vm.ImportedNames);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The menus a deck asks for carry each of two people of one name in their own line.</summary>
+    [AvaloniaFact]
+    public void AMenuOnTheWireNamesTheOneOfTwoItIsOf()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            b.Vm.NewLowerThird("Clean");
+            var alex = new[] { "7", "8" }.Select(id => new LowerThirdEntry { Name = "Alex Morgan", SheetId = id }).ToArray();
+            foreach (var e in alex) b.Vm.State.LowerThirds.Entries.Add(e);
+            Dispatcher.UIThread.RunJobs();
+            var router = new CommandRouter(b.Services);
+            string Menu(string line)
+            {
+                var reply = TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(line)));
+                Assert.StartsWith("OK {", reply, StringComparison.Ordinal);
+                return reply;
+            }
+
+            var page = Menu("MENU PAGE Lower thirds");
+            foreach (var e in alex) Assert.Contains($"\"wire\":\"PERSON {e.Id}\"", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("PERSON Alex Morgan", page, StringComparison.Ordinal);
+            var person = Menu("MENU PERSON id-8");
+            Assert.Contains($"\"wire\":\"PERSON {alex[1].Id}\"", person, StringComparison.Ordinal);
+            Assert.DoesNotContain("PERSON Alex Morgan", person, StringComparison.Ordinal);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>An id typed on the page reaches the published show and the file, and so does one taken away; a wrong one is kept, said under its box and refused by the export.</summary>
+    [AvaloniaFact]
+    public void AnIdTypedOnThePageIsPublishedSavedAndSaidWhenItCannotStand()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var jane = vm.NewEntry("Jane Doe");
+            jane.SheetId = "7";
+            var sam = vm.NewEntry("Sam Patel");
+            vm.EntryMoreExpanded = true;
+            var host = new Window { DataContext = vm, Width = 900, Height = 900, Content = new LowerThirdsSection() };
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            host.UpdateLayout();
+            var box = host.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "EntryId");
+            var said = host.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "EntryIdTrouble");
+            string? Published()
+            {
+                Dispatcher.UIThread.RunJobs();
+                return b.Services.Bus.Current.State.LowerThirds.Entries[1].SheetId;
+            }
+            string? Saved()
+            {
+                b.Services.SaveNow();
+                return JsonUtil.Deserialize<ShowState>(File.ReadAllText(b.Services.Store.SettingsPath))!.LowerThirds.Entries[1].SheetId;
+            }
+            Assert.Null(Published());
+            Assert.DoesNotContain("id", vm.EntryMoreHeader, StringComparison.Ordinal);
+
+            box.Text = "1042";
+            Assert.Equal("1042", Published());
+            Assert.Equal("1042", Saved());
+            Assert.False(said.IsVisible);
+            Assert.EndsWith(" · id 1042", vm.EntryMoreHeader, StringComparison.Ordinal);
+
+            box.Text = "7";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("7", sam.SheetId);
+            Assert.True(said.IsVisible);
+            Assert.Equal("△ 'Jane Doe' has the same id", said.Text);
+            box.Text = "10/42";
+            Dispatcher.UIThread.RunJobs();
+            Assert.StartsWith("△ an id is 1 to 40 of the letters", said.Text, StringComparison.Ordinal);
+
+            // an import that takes the other one away takes the words away too
+            box.Text = "7";
+            jane.SheetId = null;
+            var list = Path.Combine(b.Dir, "more.csv");
+            File.WriteAllText(list, "Id,Name\n9,Jane Doe\n");
+            vm.ImportPeopleFrom(list, append: true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(said.IsVisible);
+
+            box.Text = "";
+            Assert.Null(Published());
+            Assert.Null(Saved());
+
+            // a sheet that is refused leaves the page as it is
+            File.WriteAllText(list, "Id,Name\n9,Jane Doe\n9,Alex Kim\n");
+            Assert.StartsWith("Could not read more.csv: Rows 2 and 3 have the same id '9'", vm.ImportPeopleFrom(list, append: false), StringComparison.Ordinal);
+            Assert.Equal(2, vm.State.LowerThirds.Entries.Count);
+            Assert.Same(sam, vm.SelectedEntry);
+            host.Close();
         }
         finally
         {
@@ -284,6 +590,7 @@ public class LowerThirdLibraryAppTests
 
             void Again()
             {
+                CueStacks.Caller(vm.State).Cues.Clear();                                    // whoever they show leaves with the next list, and would be named
                 File.WriteAllText(torn, "Name\nK?rt\n");
                 File.WriteAllText(mended, "Name\nKürt\n");
                 vm.ImportPeopleFrom(torn, append: false);

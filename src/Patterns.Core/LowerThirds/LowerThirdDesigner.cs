@@ -86,6 +86,79 @@ public sealed class LowerThirdDesigner
         return designs.Count == 0 ? null : designs[Math.Clamp(index, 0, designs.Count - 1)];
     }
 
+    // ---- layouts -------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Gives a design a layout of its own for a shape: the main layout's numbers, and its scale lowered where the box with its
+    /// margin does not fit that shape's stage. Null, and nothing changed, when it has one and for Wide, which is the design itself.
+    /// </summary>
+    public static LowerThirdLayout? AddLayout(LowerThirdDesign d, LowerThirdShape shape)
+    {
+        if (shape == LowerThirdShape.Wide || LowerThirdLayouts.For(d, shape) is not null) return null;
+        var layout = new LowerThirdLayout { Shape = shape };
+        CopyInto(d, null, layout);
+        // the list first and empty, then the layout into it: what a list holds as it is set on a design is not watched
+        d.Layouts ??= new ShowCollection<LowerThirdLayout>();
+        d.Layouts.Add(layout);
+        return layout;
+    }
+
+    /// <summary>Every number of one layout over another's, as <see cref="AddLayout"/> takes them; <paramref name="from"/> Wide is the main one. False, and nothing changed, when the design has not both of them or they are one.</summary>
+    public static bool CopyLayout(LowerThirdDesign d, LowerThirdShape from, LowerThirdShape to)
+    {
+        if (from == to || LowerThirdLayouts.For(d, to) is not { } into) return false;
+        var source = LowerThirdLayouts.For(d, from);
+        if (source is null && from != LowerThirdShape.Wide) return false;
+        CopyInto(d, source, into);
+        return true;
+    }
+
+    /// <summary>Takes a shape's layout out of a design, which draws its main one there from then on; false when it has none. Every layout of the shape goes: a file made by hand may hold two, and the second would take the first one's place.</summary>
+    public static bool RemoveLayout(LowerThirdDesign d, LowerThirdShape shape)
+    {
+        if (LowerThirdLayouts.For(d, shape) is null || d.Layouts is not { } layouts) return false;
+        for (var i = layouts.Count - 1; i >= 0; i--)
+        {
+            if (layouts[i]?.Shape == shape) layouts.RemoveAt(i);
+        }
+        if (layouts.Count == 0) d.Layouts = null;
+        return true;
+    }
+
+    private static void CopyInto(LowerThirdDesign d, LowerThirdLayout? from, LowerThirdLayout into)
+    {
+        ILowerThirdBox box = from is null ? d : from;
+        into.Width = box.Width;
+        into.Height = box.Height;
+        into.Anchor = box.Anchor;
+        into.MarginX = box.MarginX;
+        into.MarginY = box.MarginY;
+        into.ScalePct = LowerThirdGeometry.FittedScalePct(box, into.Shape);
+        into.Places ??= new ShowCollection<LowerThirdPlace>();
+        foreach (var e in d.Elements)
+        {
+            var place = LowerThirdLayouts.OwnPlaceOf(into, e);
+            if (place is null)
+            {
+                place = new LowerThirdPlace { ElementId = e.Id };
+                CopyPlace(LowerThirdLayouts.PlaceOf(from, e), place);
+                into.Places.Add(place);
+            }
+            else CopyPlace(LowerThirdLayouts.PlaceOf(from, e), place);
+        }
+    }
+
+    private static void CopyPlace(ILowerThirdPlace from, LowerThirdPlace into)
+    {
+        into.X = from.X;
+        into.Y = from.Y;
+        into.W = from.W;
+        into.H = from.H;
+        into.FontSizePx = from.FontSizePx;
+        into.Align = from.Align;
+        into.LineBreaks = from.LineBreaks;
+    }
+
     // ---- elements ------------------------------------------------------------------------------
 
     /// <summary>A new element of a kind, sized to the design and given a plain fade both ways, added.</summary>
@@ -106,14 +179,38 @@ public sealed class LowerThirdDesigner
         if (kind == LowerThirdElementKind.Text) e.Text = "Text";
         LowerThirdMotions.Apply(e, d, LowerThirdMotion.Fade, LowerThirdMotion.Fade);
         d.Elements.Add(e);
+        foreach (var layout in d.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+        {
+            if (layout is not null) (layout.Places ??= new ShowCollection<LowerThirdPlace>()).Add(PlaceInside(layout, e));
+        }
         return e;
     }
 
-    /// <summary>Takes an element out of its design; returns the neighbour to select in its place, null when none is left.</summary>
+    /// <summary>A place for an element new to a layout: its own numbers, brought inside that layout's box.</summary>
+    private static LowerThirdPlace PlaceInside(LowerThirdLayout layout, LowerThirdElement e)
+    {
+        var place = new LowerThirdPlace { ElementId = e.Id };
+        CopyPlace(e, place);
+        place.W = Math.Min(e.W, layout.Width);
+        place.H = Math.Min(e.H, layout.Height);
+        place.X = Math.Clamp(e.X, 0, layout.Width - place.W);
+        place.Y = Math.Clamp(e.Y, 0, layout.Height - place.H);
+        return place;
+    }
+
+    /// <summary>Takes an element out of its design, and its place out of every layout; returns the neighbour to select in its place, null when none is left.</summary>
     public static LowerThirdElement? RemoveElement(LowerThirdDesign d, LowerThirdElement e)
     {
         var index = d.Elements.IndexOf(e);
         d.Elements.Remove(e);
+        foreach (var layout in d.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+        {
+            if (layout?.Places is not { } places) continue;
+            for (var i = places.Count - 1; i >= 0; i--)
+            {
+                if (places[i]?.ElementId == e.Id) places.RemoveAt(i);
+            }
+        }
         return d.Elements.Count == 0 ? null : d.Elements[Math.Clamp(index, 0, d.Elements.Count - 1)];
     }
 
@@ -226,21 +323,30 @@ public sealed class LowerThirdDesigner
 
     /// <summary>
     /// What an import did: the words for the status line, whether it read the file, whether it replaced the list, and every name in
-    /// the cues that the operator has to look at, a line for each: the status line has room for the first few.
+    /// the cues that the operator has to look at, a line for each: the status line has room for the first few. <c>Settled</c> are
+    /// such lines of earlier imports that ask for nothing any more, because whoever was to be picked again is back.
     /// </summary>
-    public sealed record PeopleImport(string Words, bool Ok, bool Replaced, IReadOnlyList<string> Names);
+    public sealed record PeopleImport(string Words, bool Ok, bool Replaced, IReadOnlyList<string> Names)
+    {
+        public IReadOnlyList<string> Settled { get; init; } = [];
+    }
 
     /// <summary>
     /// Reads a CSV or the first sheet of an .xlsx into the library — replacing it, or appended
-    /// (a name already there is updated, never doubled). A person who is in both the replaced list and
-    /// the new one keeps the id, so a cue that names them still finds them; everything else about them
-    /// is what the sheet says. A person whose name had lost letters and is in the sheet spelt whole is the
-    /// same person (<see cref="NameFit"/>). <paramref name="stacks"/> are the show's cues: one that names such a
-    /// person by the old spelling picks them by id from then on. The words begin with whoever a cue picks, because the desk's
+    /// (somebody already there is updated, never doubled). A person who is in both the replaced list and
+    /// the new one, by the sheet's id or by name (<see cref="PeopleMatch"/>), keeps the desk's id, so a cue that picks them
+    /// still finds them; everything else about them is what the sheet says. A person whose name had lost letters and is in the
+    /// sheet spelt whole is the same person (<see cref="NameFit"/>). <paramref name="stacks"/> are the show's cues and <paramref name="devices"/>
+    /// the boxes whose lines fire a command, a surface's pads among them: a word in either that would find somebody else afterwards,
+    /// or no longer the person it found, holds the desk's id from then on. The words begin with whoever a cue picks, because the desk's
     /// status line shows no more than their beginning: under the name the cue now shows beside the one it had, or to be
-    /// picked again when the sheet did not surely bring them back.
+    /// picked again when the sheet did not surely bring them back, or has them no more. Where a name is or was several people's and
+    /// the person has another role, company or picture afterwards, they are said so too, for they may be the namesake. A cue or a line that was to
+    /// be picked again is given its person where this sheet surely has them, and the words say how many are back and how many are not. A sheet whose ids cannot stand changes nothing, and nor does
+    /// one that is added to the list and numbers its people anew where somebody would keep a number that is another's now, or that
+    /// does not say which of two people of one name a row is.
     /// </summary>
-    public PeopleImport ImportPeople(string path, bool append, IEnumerable<CueStackConfig>? stacks = null)
+    public PeopleImport ImportPeople(string path, bool append, IEnumerable<CueStackConfig>? stacks = null, IEnumerable<DeviceConfig>? devices = null)
     {
         TableData table;
         try
@@ -255,113 +361,419 @@ public sealed class LowerThirdDesigner
             return new PeopleImport($"Could not read {Path.GetFileName(path)}: {ex.Message}", Ok: false, Replaced: false, []);
         }
         var report = LowerThirdLibrary.Import(table);
+        if (report.Refusal.Length > 0) return new PeopleImport($"Could not read {Path.GetFileName(path)}: {report.Refusal}", Ok: false, Replaced: false, []);
         var entries = _lowers.Entries;
         var replaced = !append && report.Entries.Count > 0;
-        var mends = report.Entries.Count > 0 ? TakeMends(report.Entries, replaced, stacks) : new Mends("", "", []);
-        if (replaced)
+        var (picks, waiting) = Picks(stacks, devices);
+        var before = entries.Select(e => e.Clone()).ToList();
+        var said = _lowers.Words();
+        var mends = report.Entries.Count > 0 ? TakeMends(report.Entries, replaced, picks, before) : new Mends();
+        if (mends.Refusal.Length > 0) return new PeopleImport($"Could not read {Path.GetFileName(path)}: {mends.Refusal}", Ok: false, Replaced: false, []);
+        var (added, updated, renumbered) = (0, 0, 0);
+        if (replaced) (added, updated, renumbered) = LowerThirdLibrary.Replace(entries, report.Entries, report.HasIds);
+        else
         {
-            KeepIds(entries, report.Entries);
-            entries.Clear();
+            var ids = entries.Select(e => (Person: e, Id: e.SheetId)).ToList();
+            (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries);
+            renumbered = ids.Count(was => was.Id is not null && !PersonIds.Same(was.Id, was.Person.SheetId));
         }
-        var (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries);
+        KeepWhoTheyMean(picks, mends, before);
+        // a line a deck holds of one of several of a name says the desk's id: whoever left is kept under it, so that its refusal can say who, and it is theirs when they are back
+        var here = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var gone in before.Where((e, i) => said[i] == e.Id && e.Name.Trim().Length > 0 && !here.Contains(e.Id))) Lose(gone, before);
+        foreach (var of in waiting.GroupBy(p => p.Word.Trim(), StringComparer.OrdinalIgnoreCase)) mends.Waited(_lowers.FindEntry(of.Key), of.ToList());
+        var perhaps = PerhapsAnother(before, picks, mends, renumbered);
         var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)}){mends.Counted}";
+        if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
+        words += NumberThatMoved(before, picks) + perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
-        return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names);
+        return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names) { Settled = mends.Settled };
+    }
+
+    /// <summary>
+    /// A word of the show that names one person, in a cue (<paramref name="Cue"/>, its number) or at the end of a device's line (<paramref name="Line"/>, what fires it), with who that was before an import touched anybody.
+    /// <paramref name="Person"/> is null for a name that was several people's: it named nobody, and must not become the one who is left.
+    /// </summary>
+    private sealed record Pick(string Cue, string Line, string Word, LowerThirdEntry? Person, string Name, Action<string> Write)
+    {
+        /// <summary>Their id before the import, which whoever is not surely them does not get.</summary>
+        public string Id { get; } = Person?.Id ?? "";
+
+        /// <summary>The cue or the line has been given another word.</summary>
+        public bool Written { get; private set; }
+
+        public void Say(string word)
+        {
+            Write(word);
+            Written = true;
+        }
+    }
+
+    /// <summary>The words that name somebody now, and those that wait for somebody to be picked again.</summary>
+    private (List<Pick> Picks, List<Pick> Waiting) Picks(IEnumerable<CueStackConfig>? stacks, IEnumerable<DeviceConfig>? devices)
+    {
+        var (picks, waiting) = (new List<Pick>(), new List<Pick>());
+        void Take(string cue, string line, ShowActionKind kind, string word, Action<string> write)
+        {
+            if (ActionSpec.For(kind).Value != ValueKind.Person) return;
+            if (PickedBy(word) is { } person) picks.Add(new Pick(cue, line, word, person, person.Name, write));
+            else if (_lowers.IsSeverals(word)) picks.Add(new Pick(cue, line, word, null, word, write));
+            else if (LostPerson.NameIn(word) is { } name) waiting.Add(new Pick(cue, line, word, null, name, write));
+        }
+        foreach (var cue in (stacks ?? []).SelectMany(s => s.Cues))
+        {
+            foreach (var action in cue.Actions) Take(cue.Number, "", action.Kind, action.Value, word => action.Value = word);
+        }
+        foreach (var line in PersonLine.Of(devices ?? [])) Take("", line.Where, line.Kind, line.Word, line.Write);
+        return (picks, waiting);
+    }
+
+    /// <summary>
+    /// Whoever a cue or a device's line named before an import is whom it names after it: where its word finds somebody else now, or
+    /// nobody though they are here, it holds the desk's id, and where they are gone and the word is another's, nobody's. A name
+    /// that was several people's stays one that nobody can go by, or is to be picked again.
+    /// </summary>
+    private void KeepWhoTheyMean(List<Pick> picks, Mends mends, List<LowerThirdEntry> before)
+    {
+        var here = _lowers.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var pick in picks.Where(p => p.Person is not null && !p.Written))
+        {
+            var (now, stays) = (_lowers.FindEntry(pick.Word), here.Contains(pick.Id));
+            if (now is null ? stays : now.Id != pick.Id) pick.Say(stays ? pick.Id : Lose(before.Find(e => e.Id == pick.Id)!, before));
+        }
+        foreach (var of in picks.Where(p => p.Person is null && !_lowers.IsSeverals(p.Word)).GroupBy(p => p.Word.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            mends.Again(of.Key, of.ToList());
+            foreach (var pick in of) pick.Say(LostPerson.Nobody(of.Key));
+        }
+    }
+
+    /// <summary>What the lines of somebody who is not surely in the list any more hold from here on.</summary>
+    /// <param name="was">They as they were before the import.</param>
+    private string Lose(LowerThirdEntry was, List<LowerThirdEntry> before)
+        => _lowers.Lose(was, was.Id, before.Exists(e => e.Id != was.Id && SameName(e.Name, was.Name) && e.HasWordsOf(was)));
+
+    /// <summary>
+    /// Whoever an import took for somebody here and who may be a namesake: the name is the same, the role or the company is not,
+    /// and the name is or was several people's (their picture tells them too), or several rows were read as the one, or their
+    /// number changed where the others' did not, or a name like theirs has their old number. A cue that shows them is said first,
+    /// by both, and is one to read; the rest are the words this returns. Behind them stands whoever else has another role or
+    /// company: most likely a new one, and no more than told.
+    /// </summary>
+    private string PerhapsAnother(List<LowerThirdEntry> before, List<Pick> picks, Mends mends, int renumbered)
+    {
+        var people = _lowers.Entries.GroupBy(e => e.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var shared = SharedNames(before).Concat(SharedNames(_lowers.Entries)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var kept = before.Count(was => people.TryGetValue(was.Id, out var now) && PersonIds.Same(was.SheetId, now.SheetId));
+        var few = !mends.Anew && (renumbered == 1 || kept >= renumbered);
+        var (quiet, told) = (new List<string>(), new List<string>());
+        foreach (var was in before)
+        {
+            if (!people.TryGetValue(was.Id, out var now) || !SameName(was.Name, now.Name)) continue;
+            var called = shared.Contains(was.Name.Trim());
+            var pictures = called && was.HasWordsOf(now) && !was.LooksLike(now);
+            if (was.HasWordsOf(now) && !pictures) continue;
+            var numbered = few && was.SheetId is not null && now.SheetId is not null && !PersonIds.Same(was.SheetId, now.SheetId);
+            if (!called && !numbered && !mends.OneOfSeveralRows.Contains(now.Id) && !mends.Contested.Contains(was.Id))
+            {
+                told.Add(NameChecks.Quoted(now.InFull));
+                continue;
+            }
+            var said = pictures ? IsNow(WithPicture(was), WithPicture(now)) : IsNow(was.InFull, now.InFull);
+            var of = picks.FindAll(p => p.Person is not null && p.Id == was.Id);
+            if (of.Count > 0) mends.Now(said, of);
+            else quiet.Add(said);
+        }
+        return (quiet.Count == 0 ? "" : $" — {FirstOf(quiet)}, and no cue names them") + (told.Count == 0 ? "" : $" — another role or company now: {FirstOf(told)}");
+    }
+
+    private static string WithPicture(LowerThirdEntry e) => $"{e.InFull}, {(e.Photo.Trim() is { Length: > 0 } photo ? Path.GetFileName(photo) : "no photo")}";
+
+    /// <summary>Both in quotation marks, and where they are too long for the line, cut to where they begin to differ.</summary>
+    private static string IsNow(string was, string now)
+    {
+        var same = 0;
+        while (same < was.Length && same < now.Length && was[same] == now[same]) same++;
+        var at = new System.Globalization.StringInfo(was[..same]).LengthInTextElements;
+        return $"{NameChecks.Quoted(was, at)} is now {NameChecks.Quoted(now, at)}";
+    }
+
+    private static IEnumerable<string> SharedNames(IEnumerable<LowerThirdEntry> people)
+        => people.GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Skip(1).Any()).Select(g => g.Key);
+
+    /// <summary>
+    /// The first number of the sheet that is somebody else's from now on, or that of somebody under another name, where no name in
+    /// the cues says so: a line a deck holds may go by it, and a count of ids names nobody. A name that had lost letters is the same one.
+    /// </summary>
+    private string NumberThatMoved(List<LowerThirdEntry> before, List<Pick> picks)
+    {
+        var now = _lowers.Entries.Where(e => e.SheetId is not null).GroupBy(e => e.SheetId!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var shown = picks.Where(p => p.Person is not null).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var was in before)
+        {
+            if (was.SheetId is not { } id || NameFit.HoldsMarks(was.Name) || !now.TryGetValue(id, out var has) || (has.Id == was.Id ? SameName(was.Name, has.Name) || shown.Contains(was.Id) : SameName(was.Name, has.Name) && was.LooksLike(has))) continue;
+            return $" — {PersonIds.Prefix}{id} is now {NameChecks.Quoted(has.InFull)}";
+        }
+        return "";
+    }
+
+    /// <summary>
+    /// A line by number shows whoever stands in that place, and nothing can say whom it was recorded for: where people who were
+    /// here stand elsewhere now, the first place that is somebody else's is said, once for them all.
+    /// </summary>
+    private string PlacesThatMoved(List<LowerThirdEntry> before)
+    {
+        var entries = _lowers.Entries;
+        var were = before.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        bool Stayed(int i) => i < before.Count && before[i].Id == entries[i].Id;
+        if (!Enumerable.Range(0, entries.Count).Any(i => !Stayed(i) && were.Contains(entries[i].Id))) return "";
+        var first = Enumerable.Range(0, Math.Min(before.Count, entries.Count)).FirstOrDefault(i => !Stayed(i), -1);
+        return first < 0 ? "" : $" — a line by number shows somebody else from place {first + 1} on";
+    }
+
+    /// <summary>
+    /// The names that were here and find somebody else from now on. A line a deck holds went out with the name alone, and no import
+    /// reaches it.
+    /// </summary>
+    private string NamesThatMoved(List<LowerThirdEntry> before)
+    {
+        // whom a name finds, as FindEntry says it
+        static LowerThirdEntry? Found(IEnumerable<LowerThirdEntry> called) => called.First() is var first && called.All(e => e.LooksLike(first)) ? first : null;
+        var here = _lowers.Entries.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        var moved = new List<string>();
+        foreach (var called in before.GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => here.Contains(g.Key)))
+        {
+            if (Found(here[called.Key]) is { } now && (Found(called) is not { } was || (was.Id != now.Id && !was.LooksLike(now)))) moved.Add(NameChecks.Quoted(now.InFull));
+        }
+        return moved.Count == 0 ? "" : $" — the name alone finds somebody else now, {FirstOf(moved)}: record a deck's line with it again";
+    }
+
+    /// <summary>The names of this sheet that several people have, told apart by the sheet's ids: the name alone does not say which.</summary>
+    private static string Namesakes(IEnumerable<LowerThirdEntry> people, IEnumerable<LowerThirdEntry> rows)
+    {
+        var read = rows.Select(e => e.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var shared = people.Where(e => read.Contains(e.Name.Trim())).GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Skip(1).Any() && g.Any(e => e.SheetId is not null)).ToList();
+        if (shared.Count == 0) return "";
+        var who = FirstOf(shared.Select(g => $"{g.Count()} people are called {NameChecks.Quoted(g.First().Name)}").ToList());
+        return $" — {who}: pick them in the cues, not by name";
     }
 
     /// <summary>How many people the status line names, mended in the cues or to be picked again, before it counts the rest.</summary>
     public const int PeopleNamed = 3;
 
-    /// <summary>What the status line says of the names an import mended, before its counts and behind them, and each name in the cues to look at.</summary>
-    private sealed record Mends(string First, string Counted, IReadOnlyList<string> Names);
+    /// <summary>What the status line says of the people an import touched, before its counts and behind them, and each name in the cues to look at; or why the sheet is not taken, with nothing changed.</summary>
+    private sealed class Mends
+    {
+        private readonly List<string> _shown = [], _again = [], _names = [], _settled = [];
+        private int _still;
+        private bool _cues, _lines;
+
+        public string Refusal { get; init; } = "";
+
+        /// <summary>How many names no cue holds were spelt whole, and how many were changed under their id.</summary>
+        public (int Mended, int Changed) Uncued { get; set; }
+
+        public bool Anew { get; set; }
+
+        /// <summary>The desk's ids of whoever may be the row under their old number instead (<see cref="PeopleMatch.Contested"/>).</summary>
+        public HashSet<string> Contested { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Whoever several rows of the sheet were read as, whose words are not the same: the first row, and the person of a list that is added to whom it is.</summary>
+        public List<(LowerThirdEntry Row, LowerThirdEntry? Person)> SeveralRows { get; } = [];
+
+        public IEnumerable<string> OneOfSeveralRows => SeveralRows.Select(r => (r.Person ?? r.Row).Id);
+
+        public IReadOnlyList<string> Names => _names;
+
+        /// <summary>The cues and lines show what <paramref name="said"/> says.</summary>
+        public void Now(string said, List<Pick> of)
+        {
+            _shown.Add(said);
+            _names.Add(said + Where(of));
+        }
+
+        /// <summary>The cues and lines show nobody until they are picked again.</summary>
+        public void Again(string name, List<Pick> of)
+        {
+            _again.Add(NameChecks.Quoted(name, NameChecks.FirstLost(name)));
+            _names.Add(AgainLine(name, of));
+        }
+
+        private string AgainLine(string name, List<Pick> of) => $"pick {NameChecks.Quoted(name, NameChecks.FirstLost(name))} again{Where(of)}";
+
+        /// <summary>The cues and lines of one word that waited for somebody to be picked again: theirs when the list has them now.</summary>
+        public void Waited(LowerThirdEntry? person, List<Pick> of)
+        {
+            var line = AgainLine(of[0].Name, of);
+            if (person is null)
+            {
+                _still++;
+                return;
+            }
+            foreach (var pick in of) pick.Say(person.Id);
+            _settled.Add(line);
+        }
+
+        /// <summary>What an earlier import had the operator pick again and this one brought back.</summary>
+        public IReadOnlyList<string> Settled => _settled;
+
+        private string Where(List<Pick> of)
+        {
+            _cues |= of.Exists(p => p.Cue.Length > 0);
+            _lines |= of.Exists(p => p.Line.Length > 0);
+            static string Named(string what, IEnumerable<string> which) => which.Where(w => w.Length > 0).Distinct().ToList() is { Count: > 0 } some ? $" — {what} {FirstOf(some)}" : "";
+            return Named("cue", of.Select(p => p.Cue)) + Named("device", of.Select(p => p.Line));
+        }
+
+        private IEnumerable<string> Counts()
+        {
+            if (_shown.Count > 0) yield return $"{_shown.Count} changed";
+            if (_again.Count > 0) yield return $"{_again.Count} to pick again";
+            if (_settled.Count > 0) yield return $"{_settled.Count} back";
+            if (_still > 0) yield return $"{_still} still to be picked";
+        }
+
+        /// <summary>The line is cut where the desk ends, so more than one name begins with how many there are.</summary>
+        public string First
+        {
+            get
+            {
+                var waited = _settled.Count + _still;
+                if (_names.Count + waited == 0) return "";
+                var one = _shown.Count + _again.Count == 1 && waited == 0;
+                var place = string.Join(" and ", new[] { (_cues, "cues"), (_lines, "devices' lines") }.Where(p => p.Item1).Select(p => p.Item2));
+                var (first, where) = one ? ("", $" in the {place}") : ($"names in the {place}: {string.Join(", ", Counts())} — ", "");
+                if (_shown.Count > 0) first += $"{FirstOf(_shown)}{where} — ";
+                if (_again.Count > 0) first += $"pick {FirstOf(_again)} again{where}: nobody in the sheet is surely them — ";
+                return first;
+            }
+        }
+
+        public string Counted
+        {
+            get
+            {
+                string Say(int n, string what)
+                    => n == 0 ? "" : $" — {n}{(_shown.Count > 0 ? " more" : "")} {(n == 1 ? $"name {what}, no cue names it" : $"names {what}, no cue names them")}";
+                return Say(Uncued.Mended, "mended") + Say(Uncued.Changed, "changed");
+            }
+        }
+
+        /// <summary>Rows of one name without ids are one person, and what the earlier ones said is lost: said whoever it is, because no pick brings it back.</summary>
+        public string ReadAsOne()
+            => SeveralRows.Count == 0 ? ""
+                : $" — several rows of one name with no id were read as one person: {FirstOf(SeveralRows.ConvertAll(r => NameChecks.Quoted((r.Person ?? r.Row).InFull)))}; an Id on each row keeps two people apart";
+    }
 
     /// <summary>
-    /// Whoever comes back spelt whole takes the new spelling here first, so what goes by the name, replaced or appended,
-    /// finds the same person. A cue that shows another name than before is said as both names, because only the operator can
-    /// see that the new one is somebody else; a mend no cue shows is counted. Whoever is under the same torn name in the
-    /// sheet, but not surely as the same person, loses the id. A cue whose person is lost holds <see cref="PickAgain"/> from here on:
-    /// it picks nobody, at this import and at every later one, rather than somebody else under what is left of the name.
+    /// Whoever the sheet has by its id takes the sheet's name, and whoever comes back spelt whole the new spelling, here first, so
+    /// what goes by the name, replaced or appended, finds the same person. The spelling is asked only of those no id finds; a
+    /// name that is two people's by their ids, or whose own id says somebody else, is a doubt like any other, and so is whoever
+    /// a sheet that is numbered anew has neither by the name nor by its spelling. A cue that shows
+    /// another name than before is said as both names, because only the operator can see that the new one is somebody else; a
+    /// name no cue shows is counted. Whoever is under the same torn name in the sheet, but not surely as the same person, loses
+    /// the desk's id. A cue whose person is lost, or is not in the list any more, holds a word of theirs from here on (<see cref="LostPerson"/>):
+    /// it picks nobody, rather than somebody else under what is left of the name or under their number, until a list surely has them again.
     /// </summary>
-    private Mends TakeMends(List<LowerThirdEntry> incoming, bool replaced, IEnumerable<CueStackConfig>? stacks)
+    private Mends TakeMends(List<LowerThirdEntry> incoming, bool replaced, List<Pick> picks, List<LowerThirdEntry> before)
     {
-        var (mended, unplaced, gone, _) = NameFit.Between(_lowers.Entries, incoming);
-        if (mended.Count + unplaced.Count + gone.Count == 0) return new Mends("", "", []);
-        var picks = new List<(CueActionConfig Action, LowerThirdEntry Person, string Cue)>();
-        foreach (var cue in (stacks ?? Enumerable.Empty<CueStackConfig>()).SelectMany(s => s.Cues))
+        var byId = PeopleMatch.ById(_lowers.Entries, incoming);
+        var known = byId.OfType<LowerThirdEntry>().ToHashSet(ReferenceEqualityComparer.Instance);
+        var rest = incoming.Where((_, i) => byId[i] is null).ToList();
+        var renamed = new List<(LowerThirdEntry Was, LowerThirdEntry Now)>();
+        for (var i = 0; i < byId.Length; i++)
         {
-            foreach (var action in cue.Actions)
-            {
-                if (ActionSpec.For(action.Kind).Value == ValueKind.Person && PickedBy(action.Value) is { } person) picks.Add((action, person, cue.Number));
-            }
+            if (byId[i] is { } person && !SameName(person.Name, incoming[i].Name)) renamed.Add((person, incoming[i]));
         }
-        string Cues(LowerThirdEntry e) => $" — cue {FirstOf(picks.Where(p => ReferenceEquals(p.Person, e)).Select(p => p.Cue).Distinct().ToList())}";
-        var (shown, names) = (new List<string>(), new List<string>());
-        foreach (var (was, now) in mended)
+        var (spelt, lost, gone, _) = NameFit.Between(_lowers.Entries.Where(e => !known.Contains(e)).ToList(), rest);
+
+        // Everybody has the sheet's spelling from here on, and whoever then is no row of it gets the old one back.
+        var old = spelt.Concat(renamed).Select(p => (p.Was, p.Now, Name: p.Was.Name)).ToList();
+        foreach (var (was, now, _) in old) was.Name = now.Name;
+        var match = PeopleMatch.Of(_lowers.Entries, incoming, replaced);
+        if (!replaced && Refusal(match, incoming) is { Length: > 0 } refusal)
+        {
+            foreach (var (was, _, name) in old) was.Name = name;
+            return new Mends { Refusal = refusal };
+        }
+        var mends = new Mends { Anew = match.Anew };
+        mends.Contested.UnionWith(match.Contested.Select(e => e.Id));
+        mends.SeveralRows.AddRange(Enumerable.Range(0, incoming.Count).GroupBy(match.FirstOf).Where(g => Differ(g.Select(i => incoming[i].Role)) || Differ(g.Select(i => incoming[i].Company)))
+            .Select(g => (incoming[g.Key], replaced ? null : match.PersonOf(g.Key))));
+        var rows = Enumerable.Range(0, incoming.Count).Select(match.PersonOf).OfType<LowerThirdEntry>().ToHashSet(ReferenceEqualityComparer.Instance);
+        var unplaced = lost.ToList();
+        foreach (var (was, now, name) in old.Take(spelt.Count).Where(p => !rows.Contains(p.Was) || PeopleCalled(p.Now.Name, rest) > 1).ToList())
+        {
+            was.Name = name;
+            unplaced.Add(was);
+            old.Remove((was, now, name));
+        }
+        // the name or the number of whoever has left may be somebody else's, in this sheet or in the next
+        var settled = unplaced.Concat(gone).ToHashSet(ReferenceEqualityComparer.Instance);
+        if (replaced) unplaced.AddRange(_lowers.Entries.Where(e => !rows.Contains(e) && !settled.Contains(e)));
+
+        var (mended, changed) = (0, 0);
+        foreach (var (was, now, name) in old)
         {
             var cues = picks.FindAll(p => ReferenceEquals(p.Person, was));
-            foreach (var (action, _, _) in cues) action.Value = was.Id;
-            var at = NameChecks.FirstLost(was.Name);
-            if (cues.Count > 0)
-            {
-                shown.Add($"{NameChecks.Quoted(was.Name, at)} is now {NameChecks.Quoted(now.Name, at)}");
-                names.Add(shown[^1] + Cues(was));
-            }
-            was.Name = now.Name;
+            foreach (var cue in cues) cue.Say(was.Id);
+            var at = NameChecks.FirstLost(name);
+            if (cues.Count > 0) mends.Now($"{NameChecks.Quoted(name, at)} is now {NameChecks.Quoted(now.Name, at)}", cues);
+            else if (known.Contains(was)) changed++;
+            else mended++;
         }
-        var again = new List<string>();
-        var here = incoming.Select(e => e.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        mends.Uncued = (mended, changed);
+        var here = rest.Select(e => e.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Whoever holds a question mark that may be their own stays in a list that is added to, and their cue with them.
         foreach (var was in unplaced.Concat(replaced ? gone : []))
         {
             var cues = picks.FindAll(p => ReferenceEquals(p.Person, was));
-            if (cues.Count > 0)
-            {
-                again.Add(NameChecks.Quoted(was.Name, NameChecks.FirstLost(was.Name)));
-                names.Add($"pick {again[^1]} again{Cues(was)}");
-            }
+            if (cues.Count > 0) mends.Again(was.Name, cues);
             var torn = here.Contains(was.Name.Trim());
-            if (replaced || torn) foreach (var (action, _, _) in cues) action.Value = PickAgain(was.Name);
+            if (cues.Count > 0 && (replaced || torn))
+            {
+                var word = Lose(before.Find(e => e.Id == was.Id)!, before);
+                foreach (var cue in cues) cue.Say(word);
+            }
             if (torn) was.Id = new LowerThirdEntry().Id;
         }
-        var counted = mended.Count - shown.Count;
-        var more = counted == 0 ? "" : $" — {counted}{(shown.Count > 0 ? " more" : "")} {(counted == 1 ? "name mended, no cue names it" : "names mended, no cue names them")}";
-        if (names.Count == 0) return new Mends("", more, names);
-        // The line is cut where the desk ends, so more than one name begins with how many there are.
-        var one = shown.Count + again.Count == 1;
-        var (first, where) = one ? ("", " in the cues") : ($"names in the cues: {string.Join(", ", Counts(shown.Count, again.Count))} — ", "");
-        if (shown.Count > 0) first += $"{FirstOf(shown)}{where} — ";
-        if (again.Count > 0) first += $"pick {FirstOf(again)} again{where}: nobody in the sheet is surely them — ";
-        return new Mends(first, more, names);
+        return mends;
     }
 
-    /// <summary>What a cue holds in place of a person an import could not surely place: the name as an operator reads it in the cue's row and in the show check, and nobody's in any sheet.</summary>
-    public static string PickAgain(string name) => $"{NameChecks.Cut(name.Trim(), NameChecks.QuotedLength)} (pick again)";
+    /// <summary>Two of these words are there and not the same.</summary>
+    private static bool Differ(IEnumerable<string> words) => words.Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any();
 
-    private static IEnumerable<string> Counts(int changed, int again)
+    /// <summary>Why a sheet cannot be added to the list, or "": somebody would stay with a number that is another's now, or a row may be either of two.</summary>
+    private string Refusal(PeopleMatch match, List<LowerThirdEntry> incoming)
     {
-        if (changed > 0) yield return $"{changed} changed";
-        if (again > 0) yield return $"{again} to pick again";
+        if (match.LeftWithAnothersId(_lowers.Entries, incoming) is { } left)
+        {
+            return $"the sheet numbers its people anew: '{left.SheetId}' is somebody else's there, and it has no other id for {NameChecks.Quoted(left.Name)}, who has that one here. "
+                + "Nothing was read: import the sheet in place of the list, or take its Id column out.";
+        }
+        if (match.Untold is not { } row) return "";
+        return $"{_lowers.PeopleCalled(row.Name)} people are called {NameChecks.Quoted(row.Name)} here, and a row of the sheet does not say which it is: it has no id, and not the role and company of one of them alone. "
+            + "Nothing was read: give the row their id or the words they have here, or import the sheet in place of the list.";
+    }
+
+    private static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>How many people of one name a sheet has: each id is one, and the rows without any are one together.</summary>
+    private static int PeopleCalled(string name, List<LowerThirdEntry> rows)
+    {
+        var called = rows.FindAll(e => SameName(e.Name, name));
+        return called.Count(e => e.SheetId is not null) + (called.Exists(e => e.SheetId is null) ? 1 : 0);
     }
 
     private static string FirstOf(List<string> people)
         => string.Join(", ", people.Take(PeopleNamed)) + (people.Count > PeopleNamed ? $" and {people.Count - PeopleNamed} more" : "");
 
-    /// <summary>The person a cue's value picks by id or by name; null for a place in the list, which is whoever stands there.</summary>
+    /// <summary>The person a cue's value picks by an id or by name; null for a place in the list, which is whoever stands there.</summary>
     private LowerThirdEntry? PickedBy(string value)
     {
         var key = value.Trim();
-        return _lowers.FindEntry(key) is { } e && (e.Id == key || string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) ? e : null;
-    }
-
-    /// <summary>Gives each incoming entry the id its name has in the list it replaces; the first of a name has it, and an id is given once.</summary>
-    private static void KeepIds(IEnumerable<LowerThirdEntry> was, IEnumerable<LowerThirdEntry> now)
-    {
-        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in was) ids.TryAdd(e.Name.Trim(), e.Id);
-        foreach (var e in now)
-        {
-            if (ids.Remove(e.Name.Trim(), out var id)) e.Id = id;
-        }
+        return _lowers.FindEntry(key) is { } e && (e.Id == key || PersonIds.IsWord(key) || string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase) || _lowers.LostBy(key) is not null) ? e : null;
     }
 
     public string ExportPeopleCsv() => LowerThirdLibrary.Export(_lowers.Entries);

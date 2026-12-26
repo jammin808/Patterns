@@ -19,6 +19,14 @@
                 <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:Lists.LowerThirdKinds}"
                           SelectedValue="{Binding Kind, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
               </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <!-- The element's place in the layout the stage shows; everything else here is the element's in every layout. -->
+      <ContentControl Name="PlaceFields" Content="{Binding SelectedPlace}" IsEnabled="{Binding CanEditPlace}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:ILowerThirdPlace">
               <Grid ColumnDefinitions="110,70,6,70,6,70,6,70,*" Margin="0,4,0,0">
                 <TextBlock Classes="label" Text="X · Y · W · H" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Minimum="-4096" Maximum="8192" Increment="5" FormatString="0" ShowButtonSpinner="False" Value="{Binding X, Mode=TwoWay, Converter={StaticResource Num}}" />
@@ -26,6 +34,15 @@
                 <NumericUpDown Grid.Column="5" Minimum="1" Maximum="8192" Increment="5" FormatString="0" ShowButtonSpinner="False" Value="{Binding W, Mode=TwoWay, Converter={StaticResource Num}}" />
                 <NumericUpDown Grid.Column="7" Minimum="1" Maximum="8192" Increment="5" FormatString="0" ShowButtonSpinner="False" Value="{Binding H, Mode=TwoWay, Converter={StaticResource Num}}" />
               </Grid>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <TextBlock Name="PlaceLine" Classes="hint" Text="{Binding PlaceWords}" TextWrapping="Wrap" IsVisible="{Binding PlaceWords, Converter={StaticResource NotEmpty}}" />
+      <TextBlock Classes="hint" Text="Words, colours and motion are the same in every layout" TextWrapping="Wrap" IsVisible="{Binding HasLayouts}" />
+      <ContentControl Content="{Binding SelectedElement}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:LowerThirdElement">
+            <StackPanel Classes="form">
               <Grid ColumnDefinitions="110,*,44,8,86" Margin="0,4,0,0">
                 <TextBlock Classes="label" Text="Opacity · delay" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.05" Value="{Binding Opacity, Mode=TwoWay}" />
@@ -50,12 +67,37 @@
                             SelectedValue="{Binding TextKind, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
                 </Grid>
                 <TextBox Margin="0,4,0,0" Text="{Binding Text, Mode=TwoWay}" Watermark="Your own words (when Says is Your own words)" />
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <ContentControl Name="PlaceTextFields" Content="{Binding SelectedPlace}" IsEnabled="{Binding CanEditPlace}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="lt:ILowerThirdPlace">
+              <StackPanel Classes="form">
                 <Grid ColumnDefinitions="110,86,8,*" Margin="0,4,0,0">
                   <TextBlock Classes="label" Text="Size · align" VerticalAlignment="Center" />
                   <NumericUpDown Grid.Column="1" Minimum="6" Maximum="600" Increment="2" FormatString="0" ShowButtonSpinner="False" Value="{Binding FontSizePx, Mode=TwoWay, Converter={StaticResource Num}}" />
                   <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:Lists.LowerThirdAligns}"
                             SelectedValue="{Binding Align, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}" />
                 </Grid>
+                <Grid ColumnDefinitions="110,86,8,*" Margin="0,4,0,0">
+                  <TextBlock Classes="label" Text="Lines" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Name="PlaceLines" HorizontalAlignment="Stretch" SelectedIndex="{Binding LineBreaks, Mode=TwoWay}"
+                            ToolTip.Tip="The most lines the words may stand on, broken between words; they take the number they are drawn largest on">
+                    <ComboBoxItem Content="1" />
+                    <ComboBoxItem Content="2" />
+                    <ComboBoxItem Content="3" />
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <ContentControl Content="{Binding SelectedElement}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="lt:LowerThirdElement">
+              <StackPanel Classes="form">
                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
                   <CheckBox Content="Bold" IsChecked="{Binding Bold, Mode=TwoWay}" />
                   <CheckBox Content="UPPERCASE" IsChecked="{Binding Uppercase, Mode=TwoWay}" />

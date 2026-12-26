@@ -140,6 +140,31 @@ public sealed class RigGeometry
             displayLabels[i] = labels[order[i]];
         }
 
+        return Joined(state, screens, displayLabels);
+    }
+
+    /// <summary>
+    /// The rig of some of its screens alone, each where it is: what is joined among them, as the output windows join the
+    /// screens they open. A wall with a member switched off is the smaller wall that is left, or one screen by itself.
+    /// </summary>
+    public RigGeometry Among(ShowState state, Func<ScreenPlacement, bool> kept)
+    {
+        var placements = new Dictionary<string, ScreenPlacement>(StringComparer.Ordinal);
+        foreach (var p in state.Output.Placements) placements[p.ScreenId] = p;
+        var screens = new List<ArrangedScreen>();
+        var labels = new List<string>();
+        for (var i = 0; i < _screens.Length; i++)
+        {
+            if (!placements.TryGetValue(_screens[i].Id, out var p) || !kept(p)) continue;
+            screens.Add(_screens[i] with { Blend = p.BlendsOverlaps });
+            labels.Add(_displayLabels[i]);
+        }
+        return Joined(state, screens.ToArray(), labels.ToArray());
+    }
+
+    /// <summary>The targets these screens make where they stand, given in wall order.</summary>
+    private static RigGeometry Joined(ShowState state, ArrangedScreen[] screens, string[] displayLabels)
+    {
         var canvases = ScreenLayout.Groups(screens)
             .Where(g => g.Count > 1)
             .OrderBy(g => ScreenLayout.Union(g).Left).ThenBy(g => ScreenLayout.Union(g).Top)

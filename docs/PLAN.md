@@ -18622,3 +18622,125 @@ the two text boxes within 2 levels, each text's ink box within a pixel on every 
 
 The round has no verb an output can show. Its row is the journal's `LowerThirdExport` read beside the folder it names, with the output's rate and worst frame while it ran
 (`docs/QUALIFICATION.md` §32). Unwalked.
+
+## 123. Round 105 — a lower third for each shape of screen, and a set of files made again only where it changed
+
+### 123.1 What opened the round, and what the files said
+
+The ecosystem plan's E14, on the owner's yes of 2026-12-22 to that plan's list. The evidence is the plan's, and what the round measured here. No rig report, and no new files in
+`docs/field/`. Two things were missing. A design is scaled by the canvas's height, so a title made for a wide screen runs off a portrait one: *Clean* by 733 pixels at 1080x1920. And one
+role changed in the sheet made a whole set of files again.
+
+| Unit | What | Where |
+|---|---|---|
+| 105.1 | A design may hold a layout for square canvases and one for tall ones | `LowerThirdShapes`, `LowerThirdLayouts`, `LowerThirdGeometry`, `ShowProperty` |
+| 105.2 | Every screen draws the layout of its own canvas | `LowerThirdRenderer` |
+| 105.3 | A text on two or three lines | `TextFit`, `NameChecks` |
+| 105.4 | The designer's stage for each shape | `LowerThirdsSection`, `DeskMenus` |
+| 105.5 | The desk says where a design has no layout, or runs past its side | `LowerThirdLayoutRead` |
+| 105.6 | A person may bring an id from the sheet | `PersonIds`, `PeopleMatch`, `ExportNames` |
+| 105.7 | A set says what each part of it was made of | `ExportFingerprint`, `ExportRecord`, `ExportMarker` |
+| 105.8 | Only what changed is made | `ExportChanges`, `ExportFolder` |
+| 105.9 | What will be made again, before it is | `ExportList`, `LowerThirdExportPanel`, the tool |
+| 105.10 | These papers | — |
+| 105.11 | Of two people of one name the other words say who a row is, and what leaves the desk names one of them for good | `PeopleMatch`, `LowerThirdDesigner`, `LowerThirdModel` |
+| 105.12 | An export refuses, reads and says what is so: the room, a marker that is no text, a set that stands aside | `ExportFolder`, `ExportPlan`, `ExportMarker`, `ExportRecord` |
+| 105.13 | What is left of a wall is read with the gaps it is drawn with | `ShapeCanvases` |
+| 105.14 | The papers of the three | — |
+| 105.15 | Whoever may be a namesake is said by name, whoever left the list is picked again, and a name of several is refused | `PeopleMatch`, `LowerThirdDesigner`, `LowerThirdsConfig`, `CueValidator` |
+| 105.16 | Its papers | — |
+| 105.17 | A key that prints a person's name sends that person's word, and an import that moves places says so | `LowerThirdsConfig`, `CommandRouter`, the phone's page, the module |
+| 105.18 | The right sheet after a wrong one brings every cue and line back | `LostPerson`, `LowerThirdDesigner` |
+| 105.19 | A picture on one of two namesakes alone counts, the first changed number is named, and the devices' lines are in the cue check | `LowerThirdDesigner`, `PersonLine`, `CueValidator` |
+| 105.20 | The papers of the three | — |
+
+### 123.2 The layouts (105.1 to 105.4)
+
+- **The shape is the canvas's,** by whole numbers: tall up to 4 to 5, wide from 5 to 4, square between. A wall is judged whole, a custom canvas by its own size, a monitor by the screen it
+  stands for, a feed of the programme by its frame.
+- **The main layout is the wide one.** A design's own numbers are drawn on every canvas that has no other, as they always were. A layout holds the box, each element's place, size and alignment, and its line breaks.
+  Words, colours, motion and times are the design's: it is one title on every screen, at one instant.
+- **A layout of its own is never stretched.** It takes the smaller of the two sides' scales against its stage, 1080x1080 or 1080x1920.
+- **Two or three lines,** broken at the spaces a text has and nowhere else, at the largest size the box takes. No word is dropped. The direction is the whole text's.
+- **The designer** shows WIDE, SQUARE and TALL over the stage; the boxes edit the layout it shows. ADD, COPY FROM and REMOVE are on the page and in the design's menu. ADD changes the screens on air at once unless EDIT SAFE is on, as every edit does.
+- **A field that is left out of a file while it is empty is a field of the show.** The tracker, the clone, the copier and the twin's walk each passed over any property with a condition on
+  its saving, and would have lost a layout or an id without a word. One rule now answers all four.
+
+### 123.3 Who is told (105.5)
+
+One pure reading compares the designs the show uses with the canvases of the outputs that are on: *"'Clean' has no tall layout: on 3 · Lobby (1080x1920) it draws the main one, which runs
+733 px past the side."* Where screens of a joined wall are off it reads what is left of the wall, as the output windows open it, and a title that has left by itself is nobody's trouble. The page, the Super Check's row `Layouts`, a soft word on a cue, the replies of ON, SHOW FOR, TAKE and UPDATE, STATE's `lowerThirdNote`, the deck's variable
+`lower_third_note`, the assistant's facts and the export's notes all take it from there. It stops nothing. The remedy goes by the finding: a layout is offered where one is missing, a narrower box or another margin where there is nothing to add, and UPDATE ON AIR where the edit already mends it.
+
+### 123.4 The id (105.6)
+
+- **An optional `Id` column.** 1 to 40 letters, digits, `-` and `_`. An id that repeats or cannot be a folder's name refuses the whole sheet, by its rows, and nothing in the library changes.
+- **An id finds its person whatever the name says;** a cue that held the old name is given the person. So it is where a namesake comes in under the old name in the same sheet (105.15): the number and the role and company that were theirs alone say who they are, when the new name still has a word of the old. Without one a row matches by name, as before. Two people may share a name when their ids differ, and the desk says to pick them and not to type them.
+- **A name that is several people's, here or in the sheet, tells nobody (105.11).** The row is the one person who alone has its name, role and company, or it is nobody. Two here whom no id, role or company sets apart are one person written twice, as before. In place of the list whoever is no row is to be picked again; a list
+  that is added to refuses the sheet, and says of which name.
+- **A column that only counts the rows is no id,** and is known by what it does: the number of somebody here stands beside another name, and their own name is on another row, or that name is another numbered person's here. Such a sheet is
+  numbered anew. The names say who is who, everybody takes the new number and keeps their cues, and whoever cannot be told is to be picked again. A list that is added to refuses such a sheet
+  when somebody would stay in it with a number that is another's now.
+- **A line that leaves the desk names one person.** A cue sheet, a line recorded for a deck and the wire line in a menu carry the name while one person has it; for a namesake they carry the desk's own id, which is
+  theirs for good. The sheet's id reads better and is somebody else's once the sheet is numbered anew. The wire takes `id-1042` as well, and it is whoever has that number then. A name that several people have, and whose role, company or photo differ, finds nobody (105.15): the wire, a pad, a menu and a cue refuse it and say why, and the cue's check marks it. Where all of that is the same it finds the first, and the cue says so.
+- **An import keeps whom a word means (105.11).** Before anybody is renamed or numbered, each cue and each line of a device, a surface's pads among them, is read for the person it names. Where the word finds somebody else afterwards it is given the desk's own id, or is to be picked again. Whoever is not in the sheet that replaces the list is to be picked again as well (105.15), so the number they had is nobody's in their cue when a later sheet gives it to somebody.
+- **Whoever may be the namesake is said by name (105.15).** After the import each person is held against what they were. Where the name is the same and the role or the company is not, the line says *"'Alex Morgan, Guest' is now 'Alex Morgan, Chair'"*, with the cues, when the name is or was several
+  people's (their photo counts too, and so does one that only one of them has), when several rows without an id were read as the one, when their number changed and the others' did not, or when a name like theirs stands under their old number. Nothing is guessed from it. Anybody else's new role or company is no alarm: the line ends with *another role or company now*
+  and the names, and the cues are not listed. A corrected number and a new role in one row look like a namesake and are said as one.
+- **A place is whoever stands there, and a printed name is a person (105.17).** `PERSON 2`, a bank key's number and OSC's `/people/2` are places. Whatever prints a name sends that person's word instead, the name while one person has it
+  and else the desk's own id, which STATE's row in `people` carries as `word`: the module's keys of this show and the phone's buttons, as the menus and the recorder did. A key whose person is gone is refused with the reason, a namesake's too, whose word is an id: whoever leaves with such a word is kept as in 105.18, so the refusal can name them and the key is theirs when they are back. When a sheet that replaces the list
+  leaves people who were here in other places, the line says so once, with the first place that is somebody else's.
+- **Whoever a line is to be picked again for is kept in the show (105.18),** as they were: the desk's id, name, role, company, photo and the sheet's id. The line holds a word that is theirs alone, *Kim Lee (pick again 3f9c2a)*, read as *Kim Lee (pick again)*. It finds them as soon as the list
+  holds that one person: the name, the role and the company the same, and nobody else with all three, then or now; where somebody has or had, the picture has to be theirs alone too, and the number theirs. So a later sheet, a hand's edit and a cue sheet read back need no rule of their own. The import gives such lines the desk's
+  id again and says how many people are back and how many are still to be picked. A name that had lost letters, and one that was several people's, comes back by nothing. An older show has no such list and opens as it did; the list holds the last 1,000.
+- **What the import cannot reach it says.** Rows of one name with no id and other words are one person, and the line names them. A name that finds somebody else after the import is named, for a deck's line may hold it, and so is the first number that is somebody else's (105.19).
+- **A device's line that names nobody is said where the cues are checked (105.19),** under the stack on the Cues page and in the Run page's count, by the rule the press is refused by. It holds no cue back.
+- **Of two people of one name the one on the air is lit** by the role and company the design carries; where those are the same too, neither is.
+- **In a set** the folder is `id-1042` and stays when somebody is put in above, unless the column only counts the rows: then the folder is somebody else's as the number is, and `people.csv` says whose. Without an id it is the place in the sheet, `p0001`.
+- A show and a sheet without an id are the same to the byte as they were.
+
+### 123.5 What a file is made of, and what is made again (105.7 to 105.9)
+
+- **A fingerprint for each person at each size,** of seven parts: the design as that shape draws it, the words, the pictures, the brand, the fonts' own files, the frames, and the maker. The design and
+  the brand go in whole, less a short list of what does not reach a picture; a test walks every property of the model and fails on one that is neither in the fingerprint nor shown to draw the same picture.
+- **The maker** is the build of Patterns, its drawing libraries, the runtime and the system. Nobody raises a number. **The price: the first export after each new build makes everything again,** and the
+  exe and a tool built from the source never keep up one set between them.
+- **The marker is version 2** and carries the parts and one hash over each output's files. It holds no person's name, no path and no time. A set of version 1 is replaced, all of it made. An older Patterns refuses a set of version 2.
+- **What is unchanged is copied, to the byte and with its times,** into the new set beside the old one, and the rest is drawn; then the rename. Until the new set stands the old one is whole. Every file of
+  the old set is read first: a picture somebody retouched is found though its size is the same, and the export stops. One retouched while the new set is drawn is known by its time and read again before the old set goes; the new one is then
+  kept beside it, under the name with `(new)`.
+- **A set of round 104 has no hash.** Whether a picture in it was retouched at the same size cannot be told: the list's first line says so, before START and in the tool, and all of it is replaced.
+- **The disk belongs to a live show.** The wait before each picture stands before each file that is read or copied as well.
+- **Nothing changed** is an outcome of its own: the set is read and nothing is written, and no room on the disk is asked for (105.12).
+- **What was there is never called safe to remove while it is the only one (105.12).** Where the new set cannot take the place and the old one cannot go back into it, the words name the folder it stands in, and the next export puts it back.
+- **The list** stands on the panel with the counts, before START, and in the tool's output before the first copy: what is true of everybody once, then each person's own reason, by folder. The comparison is made
+  again with the set's place locked, and that one counts. Where an export was killed between its two renames the old set stands aside under another name; the list reads it there, moving nothing, as the next run puts it back. The bar, the time left and the tool's tenths count what is drawn. The panel's look reads no picture of the set; `--dry-run` reads them all.
+
+### 123.6 The proof, every reader, and what the round did not do
+
+- **Suites:** Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,211 by twelfths: 4,988, green on the finished tree; the module's 54 and its lines.
+- **The plan's proof:** eight people at two sizes and one role changed. Two folders of sixteen are drawn; the other fourteen have the same bytes and the same times; the whole set is, file for file, one made from nothing.
+- **Measured here** (Linux, four cores with other work on them, Debug, the files in the system's cache): eight people, Clean, 1920x1080 and 1280x720, a hold of 2 seconds at 50: 2,448 files and about 100 MB. Made from nothing in
+  20 to 22 s from the tool's start to its exit; one role changed, 306 files drawn and the rest copied, 4.5 s; nothing changed, 0.7 s, every file read. `compare` finds the set kept up and the one made from nothing the same picture for picture, and `diff` the same to the byte.
+  A set that is not in the cache, and a show laptop's disk, are not measured.
+- **Faults put in on purpose, each caught by a test and taken out:** they are in each unit's commit.
+- **Not reached, on purpose:** the Run strip has no line for where a title sits; the reply and the Super Check are beside it. The wire has no verb for a layout and none for an export: where a box
+  sits is judged by eye at the desk, and a remote hand would write files on the show machine. The assistant is told of a missing layout and proposes no numbers. The phone's `/run` picture is drawn at 640x360, so it is always the wide layout.
+- **Not done:** fitting a title to a screen by itself; words, colours or motion for one shape alone; a layout for each output; layouts for the clock, messages and the ticker; hashes handed on, a contact sheet and an approval (E8).
+- **Left as they were found, or by the round's own choice (L174 to L181, L183):** a send of a screen whose own output is off is asked about by no reading; a null inside a design's elements in a hand-made file still fails; the check
+  speaks of the side alone, so lines higher than their box at the smallest size are drawn as they are; the assistant's line of what is on air still names a title that has left by itself; screens joined by a blend mask alone
+  are one wall to the output windows and several to the rig's reader, and the reading of the layouts goes by the windows; what is left of a wall with gaps opens at the size they make and is drawn as if there were none; walking the designer's selection can turn a brand colour's word into white.
+- **What still cannot be told (L182):** a sheet that gives every number to people nobody here has heard of is read as so many changed names, each named on the status line as the name it had and the name it has; an edit that puts back both the size and the time of a picture while the set is drawn is replaced unseen; and rows of one name, some with a number and some without, may add one more person when the same sheet is read again.
+  Two rows of one name with no ids are one person with the last row's role, and a number that stands beside the same name is that person whatever the role says: one namesake may stand in the other's cue, and is said by name (105.15). Fainter: a namesake with another role in the place of one who left, in a sheet that numbers most
+  people anew at once or has no numbers, is among those with another role now, of whom the line names the first three. Not said: one whose role, company and photo are the same. A line a deck holds by the name alone, whose person left in one sheet, finds a stranger of that name who comes with a later one.
+  Whoever comes back with another role than they left with, in a sheet read after a wrong one, is still to be picked. Two keys of two people of one name both light while one of them is on, for the light goes by the name (L184).
+  In 12,000 random imports of small sheets where names were shared, no cue, pad or recorded line came to show a namesake with other words unsaid; as many where no name was shared said it 20 times of somebody who was themself, with a number and a role that were both new or a second row an earlier import had made of them.
+- **Where the code differs from the plan it was built from:** two numbers that change hands between two people go by the names, where the plan had the id win whatever the name; a shape's word a file does not know is saved again as Wide; *Corporate*'s tall copy comes to 93 percent; a bar that bleeds off both sides of its own stage is not said, being made so by eye;
+  the Super Check's row says where a design has no layout and not which one each output draws.
+- **The owner's to say,** with the default taken: a title past the side of a portrait screen is said and not shrunk; a sheet's ids stand in the names of the files that are handed on; every new build makes each set again once.
+
+### 123.7 The rig's reading
+
+*On the show laptop, one lower third with a tall layout, on a wide and a portrait output at once, read beside the Super Check's row `Layouts`: green, every lower third inside its screens, and with the
+tall layout taken away amber, naming the portrait output and by how much.*
+Then an export of two people at two sizes, one role changed, and the export again: the journal's row, "2 outputs made again, 2 kept", beside the folder's times (`docs/QUALIFICATION.md` §33). Unwalked.

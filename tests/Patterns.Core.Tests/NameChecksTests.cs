@@ -649,4 +649,52 @@ public class NameChecksTests
         Assert.Equal(words, LowerThirdWords.Of(kind, "Jane", "CEO", "Acme", "House"));
         Assert.Equal(kind == LowerThirdTextKind.Company ? "House" : words, LowerThirdWords.Of(kind, "Jane", "CEO", "", "House"));
     }
+
+    [Fact]
+    public void TheLayoutANameRunsOutInIsNamed()
+    {
+        var (state, clean) = Show("Alexandra");
+        var name = clean.Elements.First(e => e.TextKind == LowerThirdTextKind.Name);
+        var tall = LowerThirdDesigner.AddLayout(clean, LowerThirdShape.Tall)!;
+        var place = LowerThirdLayouts.OwnPlaceOf(tall, name)!;
+        place.W = 200;
+        TextVerdict Ask(TextAsk a) => a.WidthPx < 250 && a.Lines == 1 ? Good with { OverPx = 12 } : Good;
+        const string said = "Name 'Alexandra' runs 12 px out of its box in the tall layout of 'Clean' at its smallest size";
+        Assert.Equal(said, Read(state, Ask).For(clean.Id, state.LowerThirds.Entries[0].Id));
+        Assert.Equal((1, 1), (Read(state, Ask).Checked, Read(state, Ask).InTrouble));    // a name, however many layouts it is read in
+        clean.PersonName = "Alexandra";
+        Assert.Equal(said, NameChecks.OfElement(clean, name, state.Brand, Ask, layout: tall));
+        Assert.Equal("", NameChecks.OfElement(clean, name, state.Brand, Ask));
+        place.LineBreaks = 1;
+        Assert.Empty(Read(state, Ask).Findings);
+        // both of them: each is named
+        (name.W, place.LineBreaks) = (200, 0);
+        Assert.Equal(new[] { "the main layout of 'Clean'", "the tall layout of 'Clean'" },
+            Read(state, Ask).Findings.Select(f => f.Words.Split(" out of its box in ")[1].Replace(" at its smallest size", "", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ABoxIsMeasuredByItsHeightOnlyForMoreThanOneLine()
+    {
+        var (state, clean) = Show("Anna");
+        var name = clean.Elements.First(e => e.TextKind == LowerThirdTextKind.Name);
+        TextAsk Asked()
+        {
+            TextAsk? last = null;
+            NameChecks.OfElement(clean, name, state.Brand, a => { last = a; return Good; });
+            return last!.Value;
+        }
+        Assert.Equal((0, 1), (Asked().HeightPx, Asked().Lines));
+        name.LineBreaks = 2;
+        Assert.Equal((name.H, 3), (Asked().HeightPx, Asked().Lines));
+    }
+
+    [Fact]
+    public void LettersNoFontDrawsAreSaidOnceForAllTheLayouts()
+    {
+        var (state, clean) = Show("王小明", "Hans M?ller");
+        LowerThirdDesigner.AddLayout(clean, LowerThirdShape.Tall);
+        LowerThirdDesigner.AddLayout(clean, LowerThirdShape.Square);
+        Assert.Equal(new[] { NameTrouble.NoGlyph, NameTrouble.LostLetters }, Read(state, ByWords).Findings.Select(f => f.Trouble));
+    }
 }

@@ -162,6 +162,9 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
     /// <summary>Which of the names the lower thirds show will not draw or fit on this machine: read off the desk's thread, taken by every reader.</summary>
     public NameCheckService Names { get; }
 
+    /// <summary>How the lower thirds sit on the outputs that are on: which layout each draws and whether it is inside.</summary>
+    public LowerThirdLayoutReader Layouts { get; }
+
     /// <summary>The desk's lower thirds as picture files: one export at a time, off the desk's thread.</summary>
     public LowerThirdExportService Exports { get; }
     public AudioAnalyserService Analyser { get; }
@@ -369,6 +372,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         // Round 89: a page step's held address is checked against this machine's book, as a preset against its folder.
         ResolveHeld = Kernel.WebPasses.Resolve,
         NameTrouble = Names.Report is { } names ? names.For : null,
+        LayoutTrouble = Layouts.Report.PastOf,
     };
 
     /// <summary>Stands in for "is libVLC present": a test's, so a video-stinger cue can run headless, and the bench host's (its synthetic clips play every video file).</summary>
@@ -686,6 +690,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         StagewatchWindows = new StagewatchWindows(this);
         Stream = new StreamService(this);
         Names = new NameCheckService(Bus, IsDesk);
+        Layouts = new LowerThirdLayoutReader(Bus);
         Names.Changed += OnNamesRead;
         Exports = new LowerThirdExportService(Kernel.Journal, IsDesk, () => LivePolicy.IsLive(CueStack?.Armed ?? false, OutputsLive));
         Metrics = new SystemMetricsService(this);
@@ -1921,6 +1926,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         {
             Log.Warn("The assistant's brief could not read the audio player.", ex);
         }
+        var layouts = s.Layouts.Report;
         var lowerThird = air.LowerThirds.IsShowing ? air.LowerThirds.Active?.Name ?? "" : "";
         var (health, attention) = DeskHealthWords();
         return new ShowFacts
@@ -1948,6 +1954,8 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
             VogOnAir = s.Stingers.VogOnAir,
             StingOnAir = s.Stingers.StingOnAir,
             LowerThirdOnAir = lowerThird,
+            LowerThirdLayouts = layouts.Sentences(pastAlone: false),
+            LowerThirdLayoutRemedies = layouts.Remedies(pastAlone: false),
             NdiSendsRunning = s.Ndi.ActiveCount,
             StreamStatus = s.Stream.Status,
             Health = health,

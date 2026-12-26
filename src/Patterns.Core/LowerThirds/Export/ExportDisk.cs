@@ -27,12 +27,24 @@ public class ExportDisk
 
     public virtual void MakeFolder(string path) => Directory.CreateDirectory(path);
 
-    /// <summary>One whole new file. It is an error for it to be there already.</summary>
-    public void Write(string path, ReadOnlySpan<byte> bytes)
+    /// <summary>One whole new file. It is an error for it to be there already. <paramref name="written"/> is the time it is to say it was written at, for a file that is taken over from elsewhere.</summary>
+    public void Write(string path, ReadOnlySpan<byte> bytes, DateTime? written = null)
     {
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1);
         Fill(file, bytes);
+        if (written is { } at) File.SetLastWriteTimeUtc(file.SafeFileHandle, at);
         Flush(file);
+    }
+
+    /// <summary>All of a file, in a buffer that is the caller's and is made larger when it has to be, and when the file was last written.</summary>
+    public virtual ReadOnlySpan<byte> Read(string path, ref byte[] buffer, out DateTime written)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+        var length = checked((int)Math.Min(file.Length, Array.MaxLength));
+        if (buffer.Length < length) buffer = new byte[length];
+        file.ReadExactly(buffer, 0, length);
+        written = File.GetLastWriteTimeUtc(file.SafeFileHandle);
+        return buffer.AsSpan(0, length);
     }
 
     protected virtual void Fill(FileStream file, ReadOnlySpan<byte> bytes) => file.Write(bytes);
@@ -80,6 +92,9 @@ public class ExportDisk
         Into(new DirectoryInfo(folder), "");
         return found;
     }
+
+    /// <summary>When a file was last written.</summary>
+    public static DateTime Written(string path) => File.GetLastWriteTimeUtc(path);
 
     /// <summary>A name that stands for something elsewhere.</summary>
     public static bool IsLink(FileSystemInfo info) => info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));

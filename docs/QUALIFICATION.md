@@ -976,6 +976,22 @@ between the file and the still (`Patterns.LowerThirds compare`).
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | unwalked |
 
+## 33. A lower third on a wide and a portrait output, and a set made again (round 105)
+
+What the suites cannot say: a portrait output turned in Windows beside a wide one on a graphics card, both fades at once, and what reading and copying a set costs a running show.
+
+**Set up.** The show laptop with two outputs, one of them turned to portrait in Windows' display settings, both on, a clip playing, the stack not armed, EDIT SAFE on. On BUILD → Lower thirds the *Clean* design, two people in the library.
+
+**Do.** TALL over the stage, ADD TALL LAYOUT, TAKE. Show *Clean* for the first person and watch both outputs come in, hold and go. Read the Super Check's row *Layouts*. REMOVE the tall layout, TAKE, show it again and read the row again. Put the
+layout back. Then EXPORT FILES at `1920x1080, 1080x1920`, START; change the second person's role and START again, with the clip playing.
+
+**Pass.** Both outputs draw the title at the same instant, the portrait one in its own layout with nothing cut off. The row is green with the layout and amber without, naming the portrait output, and the title is seen past its side there. The panel lists the second person before the
+second START; the journal's row says "2 outputs made again, 2 kept", and in the folder the first person's files keep the time they were first written. The outputs keep their rate: write the worst frame from `patterns.metrics.csv` for the minute before and the minute with the second export.
+
+| Date | Commit | Both at once | Portrait inside its sides | The row with / without | The panel's list | The journal's row | Times kept | Worst frame before / with it | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

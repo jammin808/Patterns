@@ -344,10 +344,13 @@ public static class DeskMenuFacts
     }
 
     private static List<MenuDesign> Designs(ShowState state)
-        => state.LowerThirds.Designs.Select(d => new MenuDesign(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview)).ToList();
+        => state.LowerThirds.Designs.Select(MenuDesign.Of).ToList();
 
     private static List<MenuPerson> People(ShowState state, Patterns.Core.LowerThirds.NameStanding names)
-        => state.LowerThirds.Entries.Select(e => MenuPerson.Of(e, names)).ToList();
+    {
+        var words = state.LowerThirds.Words();
+        return state.LowerThirds.Entries.Select((e, i) => MenuPerson.Of(e, names, words[i])).ToList();
+    }
 
     private static List<MenuMedia> Media(ShowState state)
         => state.MediaLibrary.Select(m => new MenuMedia(m.Id, m.Name.Length > 0 ? m.Name : Path.GetFileName(m.Path), m.IsVideo)).ToList();

@@ -102,7 +102,7 @@ public static class MenuQuery
                     problem = $"no lower third '{rest}'";
                     return null;
                 }
-                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? new MenuDesign(design.Id, design.Name, design.IsDefault, design.IsOnAir, design.IsInPreview);
+                var d = facts.Designs.FirstOrDefault(x => x.Id == design.Id) ?? MenuDesign.Of(design);
                 return DeskMenus.LowerThird(facts, d);
             }
             case "PERSON":
@@ -110,10 +110,10 @@ public static class MenuQuery
                 var entry = rest.Length == 0 ? null : state.LowerThirds.FindEntry(rest);
                 if (entry is null)
                 {
-                    problem = $"no person '{rest}'";
+                    problem = state.LowerThirds.IsSeverals(rest) ? state.LowerThirds.WhyNobody(rest) : $"no person '{rest}'";
                     return null;
                 }
-                return DeskMenus.Person(facts, MenuPerson.Of(entry, s.Names.Standing));
+                return DeskMenus.Person(facts, MenuPerson.Of(entry, s.Names.Standing, state.LowerThirds.WordFor(entry)));
             }
             case "LAYER":
             {

@@ -16,13 +16,32 @@
         <TextBlock Classes="h2" Text="PREVIEW" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Classes="label" Text="{Binding LowerThirdPreviewTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </Grid>
+      <!-- Which shape of screen the stage stands for, and what the boxes below edit: a desk setting, not in the show. -->
+      <WrapPanel Name="LayoutChips" IsEnabled="{Binding HasLowerThird}">
+        <c:ChoiceChip Classes="chip" Name="LayoutWide" Content="WIDE (main)" Margin="0,0,6,4" IsChecked="{Binding LayoutIsWide, Mode=TwoWay}"
+                      ToolTip.Tip="The main layout: landscape screens, walls and strips draw it, and every shape that has no layout of its own" />
+        <c:ChoiceChip Classes="chip" Name="LayoutSquare" Content="{Binding SquareChip}" Margin="0,0,6,4" IsChecked="{Binding LayoutIsSquare, Mode=TwoWay}" Classes.none="{Binding !HasSquareLayout}"
+                      ToolTip.Tip="What a square screen draws, on a 1080x1080 stage" />
+        <c:ChoiceChip Classes="chip" Name="LayoutTall" Content="{Binding TallChip}" Margin="0,0,6,4" IsChecked="{Binding LayoutIsTall, Mode=TwoWay}" Classes.none="{Binding !HasTallLayout}"
+                      ToolTip.Tip="What a portrait screen draws, on a 1080x1920 stage" />
+        <Button Classes="mini" Name="LayoutCopyMain" Content="COPY FROM MAIN" Margin="6,0,6,4" IsVisible="{Binding EditsLayout}" Command="{Binding LayoutEditCommand}" CommandParameter="copy"
+                ToolTip.Tip="Every number of the main layout over this one's, as ADD takes them; after that they part again" />
+        <Button Classes="mini" Name="LayoutCopyOther" Content="{Binding CopyOtherText}" Margin="0,0,6,4" IsVisible="{Binding CanCopyOther}" Command="{Binding LayoutEditCommand}" CommandParameter="copyother"
+                ToolTip.Tip="Every number of the other layout over this one's; after that they part again" />
+        <Button Classes="mini" Name="LayoutRemove" Content="{Binding RemoveLayoutText}" Margin="0,0,6,4" IsVisible="{Binding EditsLayout}" Command="{Binding LayoutEditCommand}" CommandParameter="remove"
+                ToolTip.Tip="These screens draw the main layout again; asked once more when the design is on air" />
+      </WrapPanel>
       <Border Background="#0B0C10" CornerRadius="8" ClipToBounds="True">
         <Panel>
           <c:LowerThirdPreview Name="DesignPreview" Design="{Binding SelectedLowerThird}" State="{Binding State}" TimeMs="{Binding PreviewTimeMs}" Height="250"
-                               SelectedElement="{Binding SelectedElement, Mode=TwoWay}"
+                               SelectedElement="{Binding SelectedElement, Mode=TwoWay}" Shape="{Binding LayoutShape}" Box="{Binding SelectedBox}"
                                ToolTip.Tip="Click an element to select it; drag it to move it" />
           <TextBlock Classes="hint" Text="No design selected — pick one under DESIGNS, or + New." HorizontalAlignment="Center" VerticalAlignment="Center"
                      IsVisible="{Binding !HasLowerThird}" />
+          <StackPanel Name="LacksLayout" IsVisible="{Binding LacksLayout}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,8" Spacing="6" MaxWidth="170">
+            <TextBlock Classes="label" Text="{Binding LacksLayoutWords}" TextWrapping="Wrap" />
+            <Button Classes="chip" Name="LayoutAdd" Content="{Binding AddLayoutText}" Command="{Binding LayoutEditCommand}" CommandParameter="add" ToolTip.Tip="{Binding AddLayoutTip}" />
+          </StackPanel>
         </Panel>
       </Border>
       <Grid ColumnDefinitions="Auto,6,Auto,8,*,8,60" Margin="0,4,0,0" IsVisible="{Binding HasLowerThird}">
@@ -31,6 +50,7 @@
         <Slider Grid.Column="4" Minimum="0" Maximum="{Binding PreviewLengthMs}" Value="{Binding PreviewTimeMs, Mode=TwoWay}" />
         <TextBlock Grid.Column="6" Classes="label" Text="{Binding PreviewTimeMs, StringFormat={}{0:0} ms}" VerticalAlignment="Center" HorizontalAlignment="Right" />
       </Grid>
+      <TextBlock Name="LayoutNote" Classes="hint" Text="{Binding LowerThirdLayoutNote}" TextWrapping="Wrap" IsVisible="{Binding LowerThirdLayoutNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="1" Name="PageScroll">
@@ -95,8 +115,8 @@
     <WrapPanel>
       <Button Classes="chip" Content="+ Person" Margin="0,0,6,6" Command="{Binding NewEntryCommand}" ToolTip.Tip="A new entry: a name, a role, a company, a photo, a note for you" />
       <Button Classes="chip" Content="IMPORT LIST" Margin="0,0,6,6" Command="{Binding ImportPeopleCommand}"
-              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, read by their header names" />
-      <Button Classes="mini" Content="Append" Margin="0,0,6,6" Command="{Binding ImportPeopleAppendCommand}" ToolTip.Tip="Add a list to the library; a name already there is updated, never doubled" />
+              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, Id, read by their header names. The Id is yours to give and may be left out: it stays with the person when the list is sorted or a name changes" />
+      <Button Classes="mini" Content="Append" Margin="0,0,6,6" Command="{Binding ImportPeopleAppendCommand}" ToolTip.Tip="Add a list to the library; somebody already there, by their Id or else by name, is updated, never doubled" />
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
       <Button Classes="chip" Name="ExportFilesButton" Content="EXPORT FILES" Margin="0,0,6,6" Command="{Binding ExportFiles.ToggleCommand}" IsVisible="{Binding ExportFiles.IsOffered}"
@@ -151,6 +171,16 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Button Classes="chip go" Name="ExportStart" Content="START" Command="{Binding StartCommand}" HorizontalAlignment="Left" ToolTip.Tip="Draws and writes the files on this machine, at the lowest priority; it waits while the show is live" />
+        </StackPanel>
+        <StackPanel Spacing="2" IsVisible="{Binding ChangesTitle, Converter={StaticResource NotEmpty}}">
+          <TextBlock Name="ExportChangesTitle" Text="{Binding ChangesTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <ItemsControl Name="ExportChanges" ItemsSource="{Binding Changes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
         <StackPanel Spacing="4" IsVisible="{Binding IsRunning}">
           <TextBlock Name="ExportProgress" Text="{Binding ProgressWords}" FontSize="13" TextWrapping="Wrap" />
@@ -258,7 +288,7 @@
             </Grid>
             <Expander Name="EntryMore" Header="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreHeader}"
                       IsExpanded="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreExpanded, Mode=TwoWay}" Margin="0,4,0,0"
-                      ToolTip.Tip="The company, the photo and your note — folded away so the list keeps its room; the name and the role are what the screen shows">
+                      ToolTip.Tip="The company, the photo, your note and their id — folded away so the list keeps its room; the name and the role are what the screen shows">
               <StackPanel Classes="form">
                 <Grid ColumnDefinitions="110,*" Margin="0,4,0,0">
                   <TextBlock Classes="label" Text="Company" VerticalAlignment="Center" />
@@ -273,6 +303,14 @@
                   <TextBlock Classes="label" Text="Note" VerticalAlignment="Center" />
                   <TextBox Grid.Column="1" Text="{Binding Note, Mode=TwoWay}" Watermark="For you — pronunciation, the session — never drawn" />
                 </Grid>
+                <Grid ColumnDefinitions="110,*" Margin="0,4,0,0">
+                  <TextBlock Classes="label" Text="Id" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Name="EntryId" Text="{Binding SheetId, Mode=TwoWay}" Watermark="Empty = none" AutomationProperties.Name="Id"
+                           ToolTip.Tip="Theirs in the people sheet: letters A to Z, digits, - and _. An import knows them by it when the name or the order changes, and an export names their folder by it" />
+                </Grid>
+                <TextBlock Name="EntryIdTrouble" Foreground="{StaticResource TallyHoldBrush}" FontSize="12" Margin="110,2,0,0" TextWrapping="Wrap"
+                           Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, StringFormat='△ {0}'}"
+                           IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, Converter={StaticResource NotEmpty}}" />
               </StackPanel>
             </Expander>
           </StackPanel>
@@ -280,7 +318,7 @@
       </ContentControl.ContentTemplate>
     </ContentControl>
     <TextBlock Classes="hint tip"
-               Text="The library is every person (or line) the show will name, kept apart from the designs so one design serves the whole speaker list. USE puts an entry into the selected design — the Name, Role and Company elements read its fields, the photo lands in the picture element named Photo (else the first picture); PVW does that and puts the design in the preview for a sign-off; AIR does it and puts the design on air. A cue (Lower third on / to preview) names the design and the person; a person who is not in the library is refused before the show, so a wrong name never reaches the screen. The Show panel's PEOPLE chips, the phone's PEOPLE buttons, PERSON n / LT design WITH person on the wire and Companion put the next speaker into the design on air — or, with none on air, the show's ★ default design. Append updates a name that is already there; Photo paths are kept as written." />
+               Text="The library is every person (or line) the show will name, kept apart from the designs so one design serves the whole speaker list. USE puts an entry into the selected design — the Name, Role and Company elements read its fields, the photo lands in the picture element named Photo (else the first picture); PVW does that and puts the design in the preview for a sign-off; AIR does it and puts the design on air. A cue (Lower third on / to preview) names the design and the person; a person who is not in the library is refused before the show, so a wrong name never reaches the screen. The Show panel's PEOPLE chips, the phone's PEOPLE buttons, PERSON n / LT design WITH person on the wire and Companion put the next speaker into the design on air — or, with none on air, the show's ★ default design. Append updates somebody who is already there, by their Id or else by name; Photo paths are kept as written." />
 
     <StackPanel IsVisible="{Binding HasLowerThird}">
       <TextBlock Classes="hint tip" Text="The preview stays at the top of this page while you work below it. Its timeline: the way in, then the hold (a design that waits to be hidden holds 1.5 s there), then the way out. Drag the slider to any instant." />
@@ -311,12 +349,21 @@
                 <TextBox Grid.Column="1" Text="{Binding DateText, Mode=TwoWay}" Watermark="Empty = today" />
                 <TextBox Grid.Column="3" Text="{Binding TimeText, Mode=TwoWay}" Watermark="Empty = the time now" />
               </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <!-- The box of the layout the stage shows. -->
+      <ContentControl Name="BoxFields" Content="{Binding SelectedBox}" IsEnabled="{Binding CanEditBox}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:ILowerThirdBox">
+            <StackPanel Classes="form">
               <Grid ColumnDefinitions="110,86,8,86,8,*" Margin="0,8,0,0">
                 <TextBlock Classes="label" Text="Box (px)" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Minimum="40" Maximum="8192" Increment="10" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding Width, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's width at 1080 lines" />
+                               Value="{Binding Width, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's width, in the pixels of the stage above" />
                 <NumericUpDown Grid.Column="3" Minimum="20" Maximum="4320" Increment="10" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding Height, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's height at 1080 lines" />
+                               Value="{Binding Height, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="The design box's height, in the pixels of the stage above" />
                 <ComboBox Grid.Column="5" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:Lists.Anchors}"
                           SelectedValue="{Binding Anchor, Mode=TwoWay}" SelectedValueBinding="{Binding Value, x:DataType=vm:EnumItem}"
                           ToolTip.Tip="Where the box sits on the screen" />
@@ -328,8 +375,18 @@
                 <NumericUpDown Grid.Column="3" Minimum="-2048" Maximum="4096" Increment="10" FormatString="0" ShowButtonSpinner="False"
                                Value="{Binding MarginY, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="From the top or bottom edge" />
                 <NumericUpDown Grid.Column="5" Minimum="10" Maximum="400" Increment="5" FormatString="0" ShowButtonSpinner="False"
-                               Value="{Binding ScalePct, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="Scale, percent (100 = the design's own size at 1080 lines)" />
+                               Value="{Binding ScalePct, Mode=TwoWay, Converter={StaticResource Num}}" ToolTip.Tip="Scale, percent (100 = the box at the size it has on the stage above)" />
               </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <TextBlock Classes="hint" Text="{Binding LacksLayoutWords}" TextWrapping="Wrap" IsVisible="{Binding LacksLayout}" />
+      <TextBlock Classes="hint" Text="Words, colours and motion are the same in every layout" TextWrapping="Wrap" IsVisible="{Binding HasLayouts}" />
+      <ContentControl Content="{Binding SelectedLowerThird}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="lt:LowerThirdDesign">
+            <StackPanel Classes="form">
               <Grid ColumnDefinitions="110,86,8,86,*" Margin="0,4,0,0">
                 <TextBlock Classes="label" Text="In · out (ms)" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Minimum="0" Maximum="20000" Increment="50" FormatString="0" ShowButtonSpinner="False"

@@ -6,6 +6,7 @@ using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
+using Patterns.Rendering.LowerThirds.Export;
 using Patterns.Tests;
 using SkiaSharp;
 using Xunit;
@@ -274,6 +275,68 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(Set));
     }
 
+    /// <summary>The desk makes its plans in its own process: one build has one word for what a picture is made of, whichever program asks.</summary>
+    [Fact]
+    public async Task TheToolAndAnotherProgramOfTheSameBuildTellTheSamePictures()
+    {
+        var show = Show(s => s.LowerThirds.Entries[0].SheetId = "42");
+        var ended = await Run("export", "--show", show, "--design", "Clean", "--out", Out, "--size", "320x180", "--size", "180x320", "--as", "still");
+        Assert.True(ended.Code == 0, ended.Words + ended.Warned);
+        var state = JsonUtil.Deserialize<ShowState>(File.ReadAllText(show))!;
+        var plan = LowerThirdExport.Plan(new ExportRequest
+        {
+            Design = state.LowerThirds.Designs[0],
+            Brand = state.Brand,
+            People = state.LowerThirds.Entries,
+            Sizes = new[] { new ExportSize(320, 180), new ExportSize(180, 320) },
+            Still = true,
+            Folder = Path.Combine(_dir, "elsewhere"),
+        });
+        Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
+        var made = ExportMarker.Record(Set)!.Outputs;
+        Assert.Equal(new[] { "id-42/320x180", "id-42/180x320", "p0002/320x180", "p0002/180x320" }, plan.Outputs.Select(o => o.Folder));
+        Assert.All(plan.Outputs, o => Assert.NotEqual("", o.Fingerprint));
+        Assert.Equal(plan.Outputs.ToDictionary(o => o.Folder, o => o.Fingerprint), made.ToDictionary(o => o.Key, o => o.Value.Fingerprint));
+    }
+
+    /// <summary>What is made again is said before it is, and a dry run says what the run does.</summary>
+    [Fact]
+    public async Task ADryRunAndTheRunSayTheSameListAndNothingChangedIsNoFailure()
+    {
+        var args = new[] { "--design", "Clean", "--out", Out, "--as", "still", "--size", "320x180", "--size", "180x320" };
+        Task<Ended> Asked(string show, params string[] more) => Run(new[] { "export", "--show", show }.Concat(args).Concat(more).ToArray());
+        var first = await Asked(Show());
+        Assert.True(first.Code == 0, first.Words + first.Warned);
+        Assert.DoesNotContain("to make", first.Words, StringComparison.Ordinal);
+
+        var same = await Asked(Show());
+        Assert.Equal((0, $"OK nothing changed: 'Clean' is as it was: {Set}"), (same.Code, same.Last));
+
+        var show = Show(s =>
+        {
+            s.LowerThirds.Entries[1].Role = "Chair";
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee", Role = "Guest" });
+        });
+        static string[] List(Ended ended) => ended.Words.Split('\n').SkipWhile(l => !l.StartsWith("p0002 (", StringComparison.Ordinal)).TakeWhile(l => !l.Contains(" of ", StringComparison.Ordinal) && !l.StartsWith("OK ", StringComparison.Ordinal)).ToArray();
+        var dry = await Asked(show, "--dry-run");
+        Assert.True(dry.Code == 0, dry.Words + dry.Warned);
+        Assert.Equal(new[] { "p0002 (Sam Patel): their words changed", "p0003 (Kim Lee): new to the set", "4 outputs to make (4 files), 2 kept" }, List(dry));
+        Assert.True(Whole(Set));
+        var run = await Asked(show);
+        Assert.Equal((0, $"OK 4 outputs made again, 2 kept, 6 files into 'Clean': {Set}"), (run.Code, run.Last));
+        Assert.Equal(List(dry), List(run));
+
+        // and a dry run stops at what the run would
+        var picture = Directory.GetFiles(Path.Combine(Set, "p0001"), "*.png", SearchOption.AllDirectories)[0];
+        var bytes = File.ReadAllBytes(picture);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(picture, bytes);
+        var spoiled = await Asked(show, "--dry-run");
+        Assert.Equal(3, spoiled.Code);
+        Assert.Contains("is not as it was written", spoiled.Words, StringComparison.Ordinal);
+        Assert.Equal(3, (await Asked(show)).Code);
+    }
+
     /// <summary>A show with a hole in it, by hand or by another program, ends in words like any file that is not a show.</summary>
     [Theory]
     [InlineData("LowerThirds", "\"LowerThirds\": null")]
@@ -319,6 +382,34 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.Contains("p0003: Sam Patel\n", ended.Words, StringComparison.Ordinal);
         Assert.Contains("a still at 0.8 s: 1 file\n", ended.Words, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(Out, "Clean 0003", "p0003", "640x360", "p0003_640x360.png")));
+    }
+
+    /// <summary>A sheet's id names the folder and every file in it, in a sorted sheet as in the first one; ids that cannot stand are a sheet that is refused.</summary>
+    [Fact]
+    public async Task AnIdIsTheFolderHoweverTheSheetIsSorted()
+    {
+        var sheet = Path.Combine(_dir, "people.csv");
+        var args = new[] { "export", "--show", Show(), "--design", "Clean", "--out", Out, "--people", sheet, "--as", "still", "--size", "640x360" };
+        File.WriteAllText(sheet, "Id,Name\n1042,Jo Bloggs\n1077,Sam Patel\n,Kim Lee\n");
+        var ended = await Run(args);
+        Assert.True(ended.Code == 0, ended.Words + ended.Warned);
+        Assert.Contains("id-1042: Jo Bloggs\nid-1077: Sam Patel\np0003: Kim Lee\n", ended.Words, StringComparison.Ordinal);
+        Assert.Contains("id-1077,Sam Patel", File.ReadAllText(Path.Combine(Set, ExportMarker.People)), StringComparison.Ordinal);
+        var jo = File.ReadAllBytes(Path.Combine(Set, "id-1042", "640x360", "id-1042_640x360.png"));
+
+        File.WriteAllText(sheet, "Id,Name\n1077,Sam Patel\n1042,Jo Bloggs\n");
+        Assert.Equal(0, (await Run(args)).Code);
+        Assert.True(Whole(Set));
+        Assert.Equal(new[] { "id-1042", "id-1077" }, Directory.GetDirectories(Set).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(jo, File.ReadAllBytes(Path.Combine(Set, "id-1042", "640x360", "id-1042_640x360.png")));
+
+        var one = await Run(args.Concat(new[] { "--person", "id-1077" }).ToArray());
+        Assert.EndsWith($"into 'Clean 1077': {Path.Combine(Out, "Clean 1077")}", one.Last, StringComparison.Ordinal);
+
+        File.WriteAllText(sheet, "Id,Name\n1077,Sam Patel\n1077,Jo Bloggs\n");
+        var refused = await Run(args);
+        Assert.Equal(2, refused.Code);
+        Assert.Contains("--people: 'people.csv' is not read: Rows 2 and 3 have the same id '1077'", refused.Last, StringComparison.Ordinal);
     }
 
     /// <summary>Killed half way over a good set, the good set is there; started again, the new one is, and nothing else.</summary>

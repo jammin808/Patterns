@@ -39,7 +39,7 @@ public class TwinTests
     public void EverySectionOfTheFileIsNamedAndTheMachinesOwnNeverTravel()
     {
         // The names the publish reports dirty are the root's own properties: every one of them is a section here.
-        var roots = typeof(ShowState).GetProperties().Where(p => p.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), true).Length == 0).Select(p => p.Name).ToList();
+        var roots = typeof(ShowState).GetProperties().Where(p => !ShowProperty.IsRuntimeOnly(p)).Select(p => p.Name).ToList();
         Assert.Equal(roots, TwinSync.SectionNames);
         Assert.Contains(nameof(ShowState.LooksAndCues), TwinSync.MirroredSections);
         Assert.Contains(nameof(ShowState.Name), TwinSync.MirroredSections);

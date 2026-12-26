@@ -74,7 +74,7 @@ references the App and Avalonia's headless platform, ships in no publish, and is
 end in `.Tests`, so the banned-API list and every analyzer apply); the App suite starts it as a process of its own
 (`BenchHostTests`).
 
-`tools/Patterns.LowerThirds` (round 104) is neither a module nor a test: a show's lower thirds as picture files from a command line, and `compare` for two folders of pictures. It references the core and the
+`tools/Patterns.LowerThirds` (round 104) is neither a module nor a test: a show's lower thirds as picture files from a command line, and `compare` for two folders of pictures. A set it finds from the same build it makes again only where it changed. It references the core and the
 render module alone, ships in no publish and is fenced as `src/` is (`ModuleRulesTests` holds all three); the Rendering and App suites start it as a process of its own. `tools/ograf-proof` is no project: a
 graphic and a script for Node, run by hand, whose self-check the Rendering suite runs.
 

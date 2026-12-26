@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Patterns.Core.Model;
 
 namespace Patterns.Core.Services;
@@ -25,7 +24,7 @@ public static class SnapshotClone
     private static readonly PropertyInfo[] Sections = typeof(ShowState)
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
         .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead && p.CanWrite)
-        .Where(p => p.GetCustomAttribute<JsonIgnoreAttribute>() is null)
+        .Where(p => !ShowProperty.IsRuntimeOnly(p))
         .ToArray();
 
     /// <summary>A whole copy, marked published — the first snapshot from a root, or one with no change record to go by.</summary>

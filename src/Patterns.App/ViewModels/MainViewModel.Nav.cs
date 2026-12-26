@@ -95,7 +95,7 @@ public sealed partial class MainViewModel : IDeskNavigator
                 if (design is not null) return design.Id;
                 var person = State.LowerThirds.FindEntry(word);
                 if (person is not null) return person.Id;
-                problem = $"No lower third or person '{word}'.";
+                problem = State.LowerThirds.IsSeverals(word) ? $"{State.LowerThirds.WhyNobody(word)}." : $"No lower third or person '{word}'.";
                 return null;
             }
             default:

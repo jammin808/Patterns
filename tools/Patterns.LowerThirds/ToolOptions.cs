@@ -13,7 +13,7 @@ internal sealed record ToolOptions
     public const string Usage =
         "Patterns.LowerThirds list --show <file> | " +
         "Patterns.LowerThirds export --show <file> --design <name, id or number> --out <folder> " +
-        "[--people <csv or xlsx>] [--person <name or number>]... [--size <W>x<H>]... " +
+        "[--people <csv or xlsx>] [--person <name, number or id>]... [--size <W>x<H>]... " +
         "[--rate 24|25|30|50|60|24000/1001|30000/1001|60000/1001] [--as sequence|still] [--at <frame>|hold] " +
         "[--hold <seconds>] [--media <folder>] [--name <set name>] [--dry-run] | " + Compare.Usage;
 

@@ -37,9 +37,10 @@ public sealed partial class ShowActions
                 {
                     // A wrong name must never reach the screen: an entry that is not there refuses the show.
                     // The air's own copy of the library may know somebody by a name mended since: it is the same person, as the library has them now.
+                    // A name that is several people's here is nobody's, though the air's copy may know it as one person's.
                     who = State.LowerThirds.FindEntry(a.Value)
-                          ?? (_s.AirState.LowerThirds.FindEntry(a.Value) is { } known ? State.LowerThirds.FindEntry(known.Id) ?? known : null);
-                    if (who is null) return ActionResult.Refused($"'{a.Value}' is not in the lower-thirds library.");
+                          ?? (!State.LowerThirds.IsSeverals(a.Value) && _s.AirState.LowerThirds.FindEntry(a.Value) is { } known ? State.LowerThirds.FindEntry(known.Id) ?? known : null);
+                    if (who is null) return ActionResult.Refused($"{State.LowerThirds.WhyNobody(a.Value)}.");
                 }
                 var now = ShowClock.UtcNow;
                 if (toPreview)
@@ -52,7 +53,7 @@ public sealed partial class ShowActions
                     });
                     return ActionResult.Done(who is null
                         ? $"Lower third '{design.Name}' in the preview — TAKE puts it on air."
-                        : $"Lower third '{design.Name}' in the preview — {who.Name}. TAKE puts it on air.");
+                        : $"Lower third '{design.Name}' in the preview — {State.LowerThirds.Called(who)}. TAKE puts it on air.");
                 }
                 // The designer follows the person who went on air — unless this design is holding the next name in the
                 // preview, which stays as the operator left it (the status line names who is on).
@@ -67,7 +68,7 @@ public sealed partial class ShowActions
                     if (who is not null) LowerThirdsConfig.Fill(onAir, who);
                     air.LowerThirds.Show(onAir, now);
                 });
-                return ActionResult.Done(who is null ? $"Lower third '{design.Name}' on." : $"Lower third '{design.Name}' on — {who.Name}.");
+                return ActionResult.Done(WithFit(who is null ? $"Lower third '{design.Name}' on." : $"Lower third '{design.Name}' on — {State.LowerThirds.Called(who)}.", design));
             }
             case ShowActionKind.LowerThirdHide:
                 _s.EditAir(air => air.LowerThirds.Hide(ShowClock.UtcNow));
@@ -96,9 +97,9 @@ public sealed partial class ShowActions
                     air.LowerThirds.Show(onAir, now);   // afresh: it arrives on air the way it was designed to
                 });
                 _s.BulkEdit(() => preview.Hide(now));   // the preview clears, ready for the next name
-                return ActionResult.Done(next.PersonName.Length > 0
+                return ActionResult.Done(WithFit(next.PersonName.Length > 0
                     ? $"Lower third '{next.Name}' taken to air — {next.PersonName}."
-                    : $"Lower third '{next.Name}' taken to air.");
+                    : $"Lower third '{next.Name}' taken to air.", next));
             }
             case ShowActionKind.LowerThirdUpdate:
             {
@@ -110,7 +111,7 @@ public sealed partial class ShowActions
                 if (LowerThirdsConfig.SameDesign(edited, onAir)) return ActionResult.Done($"Lower third '{onAir.Name}' on air is already as edited.");
                 // In place: the copy changes under the same id and the instants stay, so it neither leaves nor arrives again.
                 _s.EditAir(a2 => a2.LowerThirds.Put(edited.Clone(newId: false)));
-                return ActionResult.Done($"Lower third '{edited.Name}' updated on air.");
+                return ActionResult.Done(WithFit($"Lower third '{edited.Name}' updated on air.", edited));
             }
             case ShowActionKind.LowerThirdShowFor:
             {
@@ -124,9 +125,9 @@ public sealed partial class ShowActions
                     var onAir = PutOnAir(air, design);
                     air.LowerThirds.Show(onAir, now, runHold);
                 });
-                return ActionResult.Done(runHold > 0
+                return ActionResult.Done(WithFit(runHold > 0
                     ? $"Lower third '{design.Name}' on for {LowerThirdHolds.Words(runHold)} — it leaves by itself."
-                    : $"Lower third '{design.Name}' on — until hidden.");
+                    : $"Lower third '{design.Name}' on — until hidden.", design));
             }
             case ShowActionKind.LowerThirdHold:
             {
@@ -155,6 +156,10 @@ public sealed partial class ShowActions
                 return null;
         }
     }
+
+    /// <summary>What a verb that put a design on air says, with the outputs it runs past the side of; the same words as ever when it is inside every one.</summary>
+    private string WithFit(string said, LowerThirdDesign design)
+        => LayoutReport.Reply(_s.Layouts.OnAir(design)) is { Length: > 0 } past ? $"{said.TrimEnd('.')} — {past}." : said;
 
     /// <summary>
     /// The lower third a person goes into when none is named: for a preview the one already in the

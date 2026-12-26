@@ -802,7 +802,7 @@ public class NamePageAppTests
             var rows = names.GetProperty("rows").EnumerateArray().Select(r => (r.GetProperty("n").GetInt32(), r.GetProperty("name").GetString(), r.GetProperty("why").GetString(), r.GetProperty("words").GetString())).ToList();
             Assert.Contains((2, "Zz Alexandra", "RunsOut", vm.State.LowerThirds.Entries[1].NameTrouble), rows);
             Assert.Contains(rows, r => r.Item1 == 0 && r.Item2 == clean.Name && r.Item3 == "NoFont");
-            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Anna\",\"role\":\"Chair\"},{\"n\":2,\"name\":\"Zz Alexandra\",\"role\":\"\"}]", json, StringComparison.Ordinal);
+            Assert.Contains("\"people\":[{\"n\":1,\"name\":\"Anna\",\"role\":\"Chair\",\"word\":\"Anna\"},{\"n\":2,\"name\":\"Zz Alexandra\",\"role\":\"\",\"word\":\"Zz Alexandra\"}]", json, StringComparison.Ordinal);
 
             // A person whose name is blank is themselves by number and nobody by name: never the design.
             vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Role = "Zz role" });

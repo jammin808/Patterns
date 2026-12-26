@@ -53,9 +53,10 @@ internal sealed class ExportCanvas : IDisposable
             var at = new RenderContext { ViewportSize = Size, ReferenceSize = Size, Time = seconds, Now = Now, UtcNow = Now, Frame = frame, Sink = SinkKind.Output, SinkLabel = "export" };
             var f = new PatternFrame { Snapshot = _show, Config = _show.State.Pattern, Ctx = at, Sink = _sink, Canvas = Size, Palette = Palette.Resolve(_show) };
             LowerThirdRenderer.Render(canvas, in f, _design, 0, null, seconds, _runHoldMs);
+            var layout = LowerThirdLayouts.On(_design, Size.Width, Size.Height);
             foreach (var e in _design.Elements)
             {
-                if (!_sink.LowerThirds.TryGetValue(e.Id, out var cache)) continue;
+                if (!LowerThirdRenderer.TryCacheOf(_sink, layout, e, out var cache)) continue;
                 if (cache.FailedVersion == _show.Version) throw new ExportDrawException($"{_who}: '{e.Name}' could not be drawn");
             }
             if (_pictures.Missing is { } gone) throw new ExportDrawException($"{_who}: {ElementOf(gone)} does not open any more");

@@ -5549,3 +5549,68 @@ showed in a comparison and in no reading of the code.
 - On the finished tree: Core 2,310, Rendering 1,051, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,176 by twelfths: 4,656, all green, 309 more than round 103's. The module 3.25.0, 52 tests, green.
 - Walk: unwalked — an export beside a running show, held while the stack is armed, over a set Explorer holds open, and one file against the wall (`docs/QUALIFICATION.md` §32). The round has no verb an output can
   show; its row is the journal's, read beside the folder.
+
+## Round 105 review — a lower third for each shape of screen, and a set of files made again only where it changed
+
+### What was found, and fixed
+
+- **A field left out of a file while it is empty was no field of the show (105.1, high for the round).** The tracker, the clone, the copier and the twin's walk each took any condition on its saving for "never
+  saved". A layout made at the desk would have reached neither the air nor the show file. One rule, `ShowProperty.IsRuntimeOnly`, now answers all four, and a fence names every property written on a condition.
+- **A sink that draws two shapes in one frame kept one entry for an element (105.2, medium).** The two would have undone each other on every frame. And a sweep in the middle of a crossfade threw away what the other side
+  had just made. Both are held by tests.
+- **A wall was read only while every screen of it was on (105.5, medium, in the unit's first form; an independent review, as the next three).** With one screen of the wall off, a title that ran off the portrait screen beside it was reported by
+  nobody. The canvases are now what is left of the wall, and a test holds them against the windows the desk opens, over nine rigs.
+- **A hole in a hand-made file's layouts took the title off the air (105.1, medium, in its first form).** A null layout or place loaded as good and then threw in every reader. It counts as not there, and the file is kept as it was read.
+- **The remedy could not work on a wide screen (105.5, medium, in its first form).** It said to add a layout where a wide screen can have none. Each finding now has its own.
+- **A title that had left by itself was still said to be past the side (105.5, low, in its first form).** The Super Check and the assistant now go by the clock, as STATE did.
+- **Two people of one name were one person to an import (105.6, high for the unit).** The second row took the first one's place, id or none. With ids each is their own.
+- **Of two people of one name the wrong one was named by what left the desk (105.6, high; an independent review of the finished round, as the next five).** A cue sheet and a line recorded for a deck wrote the name, and the name finds the first. The cue for
+  the second came back as the first and put them on the air. Both write a word that is one person's alone now, and so do the menus' lines (105.11 says which word).
+- **One row put in at the top of a sheet with a running number moved every cue to somebody else (105.6, high).** The id won whatever the name said. A sheet that is numbered anew is now seen for what it is, and the names decide.
+- **A sheet with no ids made one person of two who share a name (105.11, high; an independent review of the pushed round, as the next eight).** The Chair's cue came to show the Guest, and the refusal's own advice, to take the Id column out, led there. A
+  name that is several people's tells nobody now: role and company say it, or the row is refused or the cue is to be picked again.
+- **Ids that came in for the first time gave the namesake above the place of the one who was here (105.11, high).** The same rule.
+- **The sheet's id was written into pads, recorded lines, menus' lines and cue sheets (105.11, high).** It is somebody else's once the sheet is numbered anew, and no import can reach a deck. What leaves the desk carries the desk's own id. The lines of the desk's own devices are kept by an import as its cues are.
+- **A cue's word was read after people had been renamed (105.11, low).** It is read before.
+- **A person renamed as a namesake came in under the old name lost their cues to the namesake (105.15, high; a second independent review, as the next seven).** One such row made the whole sheet count as numbered anew. The number stands now, where the role and company that were theirs alone stand beside it.
+- **Two namesakes changed places under a column that counts the rows, and the line said to pick them, which they were (105.15, high).** Nobody can tell that from two new roles, so both are named, with the cues.
+- **Two rows of one name without ids were one person, and nothing said so (105.15, high).** The line names them and says what keeps them apart.
+- **A namesake with another number took the cue of the one who left (105.15, medium).** Named, where the others' numbers stayed.
+- **A cue by the sheet's id went to a stranger two sheets later (105.15, medium),** and one whose person was gone showed a long id and was not listed (low). Whoever is not in the new list is to be picked again under their name.
+- **A line recorded while one person had the name put a namesake on the air (105.15, medium).** No import reaches a deck, so the name is refused once it is several people's, and a cue that types it is held back too, where it had shown the first.
+- **A half empty column filled in for the first time took one person for another (105.15, low).** The name of somebody with no id yet is a witness as well.
+- **Two cues of two namesakes read the same (105.15, low).** The row and the reply say the role beside the name.
+- **A deck's key of a person printed the name and sent the place (105.17, high; a third independent review, as the next four).** One row put in above, and the key *Kim Lee* put somebody else on the air. It sends her word now, and so do the phone's buttons, which had the same fault.
+- **After a wrong sheet the right one brought nobody back (105.18, medium, new with 105.15).** Every cue stood to be picked again, and the line said only how many entries were read. Who each line was of is kept in the show, and the line is theirs as soon as the list surely holds them.
+- **A picture that one of two namesakes has and the other has not was no difference to an import (105.19, low),** though it was one everywhere else. One comparison now.
+- **"1 more name changed, no cue names it" named nobody (105.19, low).** The first number that is somebody else's is said with who has it.
+- **A pad that names nobody was told at the press alone (105.19, low).** The cue check says it.
+- **What was left of a wall was read without the gaps it is drawn with (105.13, low).** The reading takes them from the whole rig, as the window does.
+- **Four faults of the export's edges (105.12, low).** A set in which nothing changed was refused for want of room; the only copy of a set was called safe to remove when it could not go back into its place; a marker with bytes that are no text stopped the reader; and so did one that names no list of the people.
+- **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
+- **A picture retouched while the new set was being drawn was replaced unseen, at the same size (105.8, medium).** Drawing takes minutes. What was read is held against its time before the old set goes, and the new one is set beside it.
+- **After a kill between the two renames the list said a new set and the run kept most of the old (105.9, low).** One rule now says for both which folder is the set.
+- **A set of round 104 cannot say that a picture was retouched, and nothing said that (105.9, low).** The list says it first, and the README and the CHANGELOG no longer promise it.
+- **The longest path was asked of the first person (105.6, medium).** Right while every folder's name is as long, wrong with ids: a set could have failed part way on Windows for one person's file.
+- **A picture retouched to the same size was replaced unseen (105.8, medium; in the export since round 104).** The marker knew names and sizes. It now has a hash for each output, and the export stops and names it.
+- **The wait for a live show stood before a drawn picture alone (105.8, medium for the unit).** Reading and copying a set is disk work too, and waits as well.
+- **A font with none of a name's letters was no part of what the name was made of (105.7, medium for the unit).** It says where the line sits all the same. The same family from another file, reissued with other
+  measures, was one fingerprint and two pictures. The face a text asks for is now named first, whatever letters it has; the fault was found by a test that drew it.
+
+### The round's lesson
+
+What a file was made of is asked of the whole object, less what is shown not to matter, and never as a list of what does. A list written from the code would have missed the font
+that stands in for a letter, the picture a field of particles is made of, and whatever is added next year.
+
+### The review's items, answered
+
+- **The ecosystem plan's E14:** a layout for wide, square and tall screens, on the air and in the files; a size with no layout uses the main one and says so; nothing is stretched. An optional id, a repeated one refused. The list before the work. Its
+  proof holds: one person's role changed makes that person's files alone, and the others are the same to the byte.
+- **What the plan has wrong:** a design is past the side of a portrait screen well before 607 pixels, for its margin counts too; and "the output's shape" is the canvas's, for a wall is several outputs with one picture.
+- **Does it need the machine?** A portrait output beside a wide one on a graphics card, and what copying a large set costs a running show, are the rig's (`docs/QUALIFICATION.md` §33).
+
+### The ledger, and the suites
+
+- **Added:** L174 to L184. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
+- On the finished tree: Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,988, all green, 332 more than round 104's. The module 3.27.0, 54 tests, green.
+- Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).

@@ -364,6 +364,112 @@ public sealed class LowerThirdExportPlanTests : IDisposable
         Assert.Equal("Mine", ExportPlan.Of(Ask(null, people) with { Chosen = new[] { 1, 2 }, Name = "Mine" }, Probes()).SetName);
     }
 
+    private static LowerThirdEntry Known(string? id, string name) => new() { Name = name, Role = "Speaker", SheetId = id };
+
+    [Fact]
+    public void AnIdIsTheFolderAndTheNameOfEveryFileInItAndStaysWhenSomebodyComesInAbove()
+    {
+        var people = new[] { Known("1042", "Alex Morgan"), Known(null, "Sam Patel"), Known("p0002", "Jo Bloggs") };
+        var plan = ExportPlan.Of(Ask(null, people), Probes());
+        Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
+        Assert.Equal(new[] { "id-1042", "p0002", "id-p0002" }, plan.People.Select(p => p.Folder));
+        Assert.Equal("id-1042/1920x1080/id-1042_1920x1080_00012.png", plan.PictureOf(plan.People[0], plan.Sizes[0], 12));
+        Assert.All(plan.People, p => Assert.True(ExportNames.IsPicture(plan.PictureOf(p, plan.Sizes[0], 7))));
+        Assert.All(plan.People, p => Assert.True(ExportNames.IsFolderOfASet(p.Folder)));
+
+        var later = ExportPlan.Of(Ask(null, people.Prepend(Known("0007", "Somebody New")).ToArray()), Probes());
+        Assert.Equal(new[] { "id-0007", "id-1042", "p0003", "id-p0002" }, later.People.Select(p => p.Folder));
+    }
+
+    /// <summary>What these take may be removed from what a crash left: exactly the two forms, and nothing that begins or ends as one does.</summary>
+    [Theory]
+    [InlineData("id-1042", true)]
+    [InlineData("id-a_B-9", true)]
+    [InlineData("p0001", true)]
+    [InlineData("id-", false)]
+    [InlineData("id--x", false)]
+    [InlineData("id-10 42", false)]
+    [InlineData("id-1042\n", false)]
+    [InlineData("my id-1042", false)]
+    [InlineData("id-1042.old", false)]
+    [InlineData("ID-1042", false)]
+    [InlineData("p00011", false)]
+    [InlineData("id-\u0661", false)]
+    [InlineData("id-12345678901234567890123456789012345678901", false)]
+    public void AFolderIsAPersonsOrItIsNotOurs(string name, bool ours)
+    {
+        Assert.Equal(ours, ExportNames.IsFolderOfASet(name));
+        Assert.Equal(ours, ExportNames.IsFolderOfASet(name + "/32x18"));
+        Assert.Equal(ours, ExportNames.IsPicture($"{name}/32x18/{name}_32x18_00000.png"));
+    }
+
+    [Fact]
+    public void SomePeopleWithIdsAreInTheSetsNameByThem()
+    {
+        var people = Enumerable.Range(1, 60).Select(i => Known((1000 + i).ToString(CultureInfo.InvariantCulture), "P" + i.ToString(CultureInfo.InvariantCulture))).ToArray();
+        string Named(LowerThirdEntry[] list, params int[] chosen) => ExportPlan.Of(Ask(null, list) with { Chosen = chosen }, Probes()).SetName;
+        Assert.Equal("Clean 1001,1002", Named(people, 2, 1));
+        Assert.Equal("Clean", Named(people, Enumerable.Range(1, 60).ToArray()));
+        Assert.Matches("^Clean 1001-1010 [0-9a-f]{8}$", Named(people, Enumerable.Range(1, 10).ToArray()));
+
+        // where somebody has none, what reads as a number is one: an id that does is written as its folder is
+        people[9].SheetId = null;
+        Assert.Equal("Clean id-1001,0010", Named(people, 1, 10));
+        people[0].SheetId = "0010";
+        Assert.NotEqual(Named(people, 1), Named(people, 10));
+
+        people[1].SheetId = new string('x', 40);
+        people[2].SheetId = new string('x', 39) + "y";
+        Assert.Matches("^Clean x{9} [0-9a-f]{8}$", Named(people, 2));
+        Assert.NotEqual(Named(people, 2), Named(people, 3));
+        Assert.True(ExportNames.ForSome(new string('a', 80), new[] { 2, 3 }, people).Length <= 80);
+    }
+
+    [Fact]
+    public void AnIdNoFolderCanHaveAndOneTwoPeopleHaveAreRefusedAndOneThatHoldsTheirNameIsNoted()
+    {
+        var bad = ExportPlan.Of(Ask(null, Known("../../up", "Alex Morgan"), Known("7", "Sam Patel")), Probes());
+        var said = One(bad.Refusals, ExportMatter.Id);
+        Assert.Equal(1, said.Person);
+        Assert.Contains("their id is '../../up', and an id is 1 to 40", said.Words, StringComparison.Ordinal);
+        Assert.DoesNotContain(bad.People, p => p.Folder.Contains("..", StringComparison.Ordinal));
+
+        var people = new[] { Known("a7", "Alex Morgan"), Known("A7", "Sam Patel"), Known("9", "Jo Bloggs") };
+        var twice = ExportPlan.Of(Ask(null, people), Probes());
+        Assert.Equal(new[] { 1, 2 }, twice.Refusals.Where(r => r.Matter == ExportMatter.Id).Select(r => r.Person));
+        Assert.Contains("'Sam Patel' has the same id", twice.Refusals[0].Words, StringComparison.Ordinal);
+        Assert.Contains(ExportPlan.Of(Ask(null, people) with { Chosen = new[] { 2 } }, Probes()).Refusals, r => r.Matter == ExportMatter.Id);
+        Assert.True(ExportPlan.Of(Ask(null, people) with { Chosen = new[] { 3 } }, Probes()).Ready);
+
+        var named = ExportPlan.Of(Ask(null, Known("quillfeather-1", Canary), Known("7", "Sam Patel")), Probes());
+        Assert.True(named.Ready);
+        var note = One(named.Notes, ExportMatter.Id);
+        Assert.Equal(1, note.Person);
+        Assert.DoesNotContain(Canary, note.Listed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A name, a number and an id are one person's, or the words are nobody's.</summary>
+    [Fact]
+    public void OnePersonIsAskedForByNameNumberOrId()
+    {
+        var people = new[] { Known("1042", "Alex Morgan"), Known("p7", "Sam Patel"), Known("2", "Jo Bloggs"), Known("4", "1042"), Known(null, "Kim Lee") };
+        Assert.Equal(2, ExportRequest.NumberOf(people, "sam patel", out _));
+        Assert.Equal(2, ExportRequest.NumberOf(people, "P7", out _));
+        Assert.Equal(2, ExportRequest.NumberOf(people, "id-p7", out _));
+        Assert.Equal(1, ExportRequest.NumberOf(people, "1", out _));
+        Assert.Equal(4, ExportRequest.NumberOf(people, "4", out _));               // their number and their id
+        Assert.Equal(3, ExportRequest.NumberOf(people, "id-2", out _));
+        Assert.Equal(5, ExportRequest.NumberOf(people, "5", out _));
+
+        Assert.Null(ExportRequest.NumberOf(people, "2", out var problem));
+        Assert.Equal("that is the id of 'Jo Bloggs' (id-2) and the number of 'Sam Patel' (id-p7): give another of the name, the number and the id, or the id as 'id-…'", problem);
+        Assert.Null(ExportRequest.NumberOf(people, "1042", out problem));
+        Assert.Contains("the name of '1042' (id-4)", problem, StringComparison.Ordinal);
+        Assert.Contains("the id of 'Alex Morgan' (id-1042)", problem, StringComparison.Ordinal);
+        Assert.Null(ExportRequest.NumberOf(people, "id-9", out problem));
+        Assert.Equal("nobody has that name, number or id: there are 5 people", problem);
+    }
+
     [Fact]
     public void OnePersonAloneNeverLandsOnTheWholeSet()
     {
@@ -385,6 +491,11 @@ public sealed class LowerThirdExportPlanTests : IDisposable
         Assert.Equal(259, Path.Combine(fits.SetFolder, fits.PictureOf(fits.People[0], fits.Sizes[0], 0)).Length);
         var over = ExportPlan.Of(Ask() with { Folder = folder + "f" }, Probes());
         Assert.Contains("260 characters", One(over.Refusals, ExportMatter.Path).Words, StringComparison.Ordinal);
+
+        // the longest folder of all is what counts, and not the first person's
+        var id = "123456";
+        var longer = ExportPlan.Of(Ask(null, Person("Alex Morgan"), Known(id, "Sam Patel")) with { Folder = folder }, Probes());
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{259 + 2 * ("id-123456".Length - "p0001".Length)} characters"), One(longer.Refusals, ExportMatter.Path).Words, StringComparison.Ordinal);
     }
 
     // ---- who and which ---------------------------------------------------------------------------------
@@ -822,5 +933,12 @@ public sealed class LowerThirdExportPlanTests : IDisposable
         Assert.Null(ShowReader.People(sheet, out _, out var none));
         Assert.Contains("nobody in it", none, StringComparison.Ordinal);
         Assert.Null(ShowReader.People(Path.Combine(_dir, "gone.xlsx"), out _, out _));
+
+        // a sheet whose ids cannot stand is no list of anybody
+        System.IO.File.WriteAllText(sheet, "Id,Name\r\n7,Alex Morgan\r\n8,Sam Patel\r\n7,Jo Bloggs\r\n");
+        Assert.Null(ShowReader.People(sheet, out _, out var twice));
+        Assert.Equal("'people.csv' is not read: Rows 2 and 4 have the same id '7'. Nothing was read: give each person their own, or take the Id column out.", twice);
+        System.IO.File.WriteAllText(sheet, "ID,Name\r\n 7 ,Alex Morgan\r\n,Sam Patel\r\n");
+        Assert.Equal(new string?[] { "7", null }, ShowReader.People(sheet, out _, out _)!.Select(p => p.SheetId));
     }
 }

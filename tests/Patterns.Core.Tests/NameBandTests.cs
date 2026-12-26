@@ -182,6 +182,25 @@ public class NameBandTests
         Assert.Equal("", MenuPerson.Of(new LowerThirdEntry { Name = "Sam" }, NameStanding.Reading).Trouble);
     }
 
+    /// <summary>A line a menu shows for a person names that person: of two of one name each by their own word, on the desk's menus and on a deck's.</summary>
+    [Fact]
+    public void AMenusLineNamesTheOneItIsOf()
+    {
+        var lib = new LowerThirdsConfig();
+        foreach (var id in new[] { "7", "8" }) lib.Entries.Add(new LowerThirdEntry { Name = "Alex Morgan", SheetId = id });
+        lib.Entries.Add(new LowerThirdEntry { Name = "Sam" });
+        var people = lib.Entries.Select(e => MenuPerson.Of(e, NameStanding.Level, lib.WordFor(e))).ToArray();
+        var second = lib.Entries[1].Id;
+        Assert.Equal(new[] { lib.Entries[0].Id, second, "Sam" }, people.Select(p => p.Word));
+        Assert.Equal(new[] { "Alex Morgan", "Alex Morgan", "Sam" }, people.Select(p => p.Name));
+        var d = new DeskFacts { Designs = new[] { new MenuDesign("D1", "Neon", true, false, false) }, People = people };
+        Assert.Equal("PERSON " + second, DeskMenus.Person(d, people[1]).Find("person.air")!.Wire);
+        Assert.Equal("LT PVW Neon WITH " + second, DeskMenus.Person(d, people[1]).Find("person.preview.with:D1")!.Wire);
+        Assert.Equal("LT Neon WITH " + second, DeskMenus.LowerThird(d, d.Designs[0]).Find("lt.air.with:" + people[1].Id)!.Wire);
+        var onDeck = DeskMenus.Page(d, new PageFacts("Lower thirds")).Find("person:" + people[1].Id)!;
+        Assert.Equal(("PERSON " + second, "PERSON " + second, second), (onDeck.Wire, onDeck.Menu, onDeck.Action!.Value.Value));
+    }
+
     [Fact]
     public void EveryMenuThatListsAPersonSaysWhatIsWrongFirstAndNoQuestionCarriesIt()
     {

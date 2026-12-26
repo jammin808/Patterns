@@ -24,6 +24,20 @@ fault containment, and settings that can never brick startup.
 
 ## What it does
 
+- **A lower third for each shape of screen (round 105)** — a design may hold a layout for square canvases and one for tall ones beside its main one. WIDE, SQUARE and TALL
+  over the designer's stage choose what the boxes edit, and every output, wall, NDI feed and exported size draws the layout of its own shape at the same instant: one title, the same
+  words, colours and motion. Where a design has no layout for a screen, or runs past its side there, the page, the Super Check's *Layouts* row, the cue, the reply of ON and the deck say so, with by how
+  much; nothing is shrunk or stretched by itself.
+- **An id for each person (round 105)** — an `Id` column in a speaker sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a
+  person's folder in an exported set (`id-1042`) keeps its name when the sheet is sorted. A sheet with an id twice is refused whole and changes nothing.
+  Where the column only counts the rows and somebody was put in above, the names say who is who, and whoever cannot be told is to be picked again. Two people of one name are told apart by role and company, and
+  carry the desk's own id in a cue sheet, a recorded line and a pad's. The wire takes `id-1042` too: it is whoever has that number in the sheet read last. A name several people have is nobody's: a cue or a line that
+  holds the name alone is refused until one of them is picked. Where the one a cue shows may be the namesake now, because the number or the name stayed and the role did not, the status line and the list under the import name both.
+  A deck's key and the phone's button with a person's name on it are that person's wherever they stand in the list; a key by number is a place, and an import says from which place on it shows somebody else. A wrong sheet does no harm: whoever left is to be
+  picked again, and the right sheet brings back everybody it surely has.
+- **An export draws only what changed (round 105)** — change one role and export again, and that person's files are drawn; everybody else's are copied as they are, to the byte and with their
+  times. The panel, before START, and the tool, before the first picture, list what will be made again and why. A picture somebody retouched stops the export and is named. The first export after a new
+  build of Patterns makes the whole set again. A set made by round 104 cannot tell whether a picture in it was retouched: the list says so, and all of it is replaced.
 - **Lower thirds as files (round 104)** — EXPORT FILES on the Lower thirds page makes transparent PNG pictures of a title for everybody in the library or one person, a sequence or a
   still, at up to eight sizes, for another machine or an editor to play. The panel says before START how many files, about how long and what stands against it. A
   right-click on a design or a person, *Export as files*, opens it too. A set is in its folder whole or not at all, people are numbers in every path and `people.csv` says
@@ -1412,8 +1426,8 @@ fault containment, and settings that can never brick startup.
   screen's switch and lock — so a fader page or a tally reads the show.
 - **The lower-thirds library** — every person the show will name kept ready on the Lower thirds
   page (LIBRARY: a name, a role, a company, a photo, a note), imported from a speaker list in Excel
-  or a CSV (Name or First / Last name, Role, Company, Photo, Note — by header; Append updates a name
-  that is already there, or one that comes back with its lost letters; Template and Export CSV) and recalled into any design in one press: USE
+  or a CSV (Name or First / Last name, Role, Company, Photo, Note, Id — by header; Append updates
+  whoever is already there, by their Id or else by name, or a name that comes back with its lost letters; Template and Export CSV) and recalled into any design in one press: USE
   fills the design's fields and its picture element, SHOW puts it on air; a cue names the design and
   the person, and a person who is not in the library is refused before the show — a wrong name never
   reaches the screen; a band under the import buttons says before doors how many names need a look and
@@ -1812,7 +1826,9 @@ fault containment, and settings that can never brick startup.
   way in and out: a motion chip (fade, the four slides, pop, wipe, drop, rise, spin) writes
   keyframes you can then edit (offset, opacity, scale, rotation, a wipe, an ease), staggered
   one after another. Words may be in any script. Too long for their box, they shrink to 40 % of
-  their size and no further; a name that still runs past it is not cut, and the page says which.
+  their size and no further; a name that still runs past it is not cut, and the page says which. A
+  text may take two or three lines. A design may hold a layout of its own for square canvases and
+  one for tall ones; a screen of a shape it has none for draws the main one, and the desk says so.
   Designed once at 1080 lines, it draws on every sink — displays, a joined
   canvas, NDI, the stream, the thumbnails — on the same frame of the master clock, and reacts
   to effect stings like the full-screen studio. Fire it from the Show panel, a cue (Lower third
@@ -2096,7 +2112,8 @@ build/publish-win-x64-full.sh    # → dist/win-x64-full/  (exe + bundled libVLC
 dotnet run --project tools/Patterns.Bench -- --home ~/bench --token-file ~/bench.token --clips synthetic --control stdin
                                  # the bench host: the real desk headless off Windows, for Stagewatch's interop lane
 dotnet run --project tools/Patterns.LowerThirds -- export --show opening.json --design Clean --out titles --size 1920x1080
-                                 # a show's lower thirds as picture files, no desk and no display; alone it says its options
+                                 # a show's lower thirds as picture files, no desk and no display; alone it says its options.
+                                 # Run again it draws what changed; --dry-run lists that and why, and writes nothing
 ```
 
 Requires the .NET 10 SDK (LTS, supported to November 2028), the one `global.json` at the tree's root

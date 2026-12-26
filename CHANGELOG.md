@@ -10,6 +10,29 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
+
+`round-105` · PLAN §123 · REVIEW round 105 · 4,988 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
+
+- **One title, a layout for each shape of screen (105.1, 105.2, 105.4).** A design may hold a layout for square canvases and one for tall ones, beside its main one. Every output, wall, feed and exported size draws the
+  one of its own shape at the same instant, with the same words, colours and motion. WIDE, SQUARE and TALL over the designer's stage choose what the boxes edit. A design without one is drawn as it was.
+- **A text on two or three lines (105.3),** broken at its spaces, as large as the box takes, with no word dropped.
+- **The desk says where a title does not fit (105.5):** *"'Clean' has no tall layout: on 3 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side."* On the page, in the Super Check's row *Layouts*,
+  on the cue, in the reply of ON and SHOW FOR, in STATE and on the deck (`lower_third_note`). It stops nothing.
+- **An id for each person (105.6, closes OPEN L165).** An `Id` column in the sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a person's folder in an exported set keeps its name when
+  the sheet is sorted. A sheet with an id twice is refused whole. Where the column only counts the rows and the numbers have moved, the names say who is who; where two people share one, their role and company do, and a sheet that leaves it open is refused or the cue is to be picked again (105.11). A cue sheet, a recorded line and a menu's line name one of two people by the desk's own id, and
+  an import keeps the lines of the desk's devices on their people as it keeps the cues.
+- **Never a namesake in silence (105.15).** Where the person a cue shows after an import may be another one of the name, the status line and the list say both: *"'Alex Morgan, Guest' is now 'Alex Morgan, Chair'"*. Whoever is not in the new list is to be picked again. A name that several people have is refused, by the
+  wire, a pad and a cue, until one of them is meant, and the cue's row says which of them it shows.
+- **A key with a person's name on it stays that person's (105.17, module 3.27.0).** The deck's keys of *People — this show* and the phone's buttons sent the place in the list. They send the person now, and the desk refuses one who is gone. **A key dragged from an older module still sends a place: drag it again.** The bank keys by
+  number stay places, and an import says from which place on they show somebody else.
+- **The right sheet after a wrong one brings the cues back (105.18):** *"names in the cues and devices' lines: 40 back"*. Whoever is not surely in it is still to be picked, and counted. The cue check also names a pad whose person is nobody (105.19).
+- **An export draws only what changed (105.7 to 105.9).** One role changed in a list of eight, at two sizes: two folders are drawn and fourteen copied, the same to the byte. The panel and the tool list what will be made again
+  and why, before anything is. A picture somebody retouched is found by what is in it, and stops the export; one retouched while the set is drawn has the new set put beside it. A set of round 104 cannot say, so the first export
+  replaces all of it, and the list says that first.
+- **After each new build of Patterns the first export of a set makes all of it once,** and the desk and a tool built apart do not share a set. An older Patterns refuses a set this one made.
+- **Not reached, said:** a real portrait screen, and what copying a large set costs a running show. The phone's `/run` picture is always the wide layout; the Run strip says nothing of layouts (PLAN §123.6).
+
 ## Round 104 — 2026-12-24 — lower thirds out as files: transparent pictures of a title for each person, from the desk's page or a command line, and an OGraf graphic measured beside them
 
 `round-104` · PLAN §122 · REVIEW round 104 · 4,656 tests · module 3.25.0 (unchanged) · evidence: the ecosystem plan's E7 and the owner's yes of 2026-12-22, measurements on this bench, the OGraf specification read at its home, no rig report · Walk: `unwalked` (an export beside a running show: QUALIFICATION §32)

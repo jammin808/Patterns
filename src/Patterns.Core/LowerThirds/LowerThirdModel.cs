@@ -132,7 +132,7 @@ public sealed class LowerThirdKeyframe : Observable
 }
 
 /// <summary>One thing on a lower third: where it sits in the design box, what it is, how it looks, how it moves.</summary>
-public sealed class LowerThirdElement : Observable
+public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 {
     private string _id = Guid.NewGuid().ToString("N");
     private string _name = "";
@@ -153,6 +153,7 @@ public sealed class LowerThirdElement : Observable
     private bool _uppercase;
     private bool _shrink = true;
     private LowerThirdAlign _align = LowerThirdAlign.Left;
+    private int _lineBreaks;
     private string _textColor = "#FFFFFF";
     private string _fontFamily = "";
 
@@ -208,6 +209,9 @@ public sealed class LowerThirdElement : Observable
     /// <summary>Shrink the text to fit the box rather than run out of it.</summary>
     public bool Shrink { get => _shrink; set => Set(ref _shrink, value); }
     public LowerThirdAlign Align { get => _align; set => Set(ref _align, value); }
+    /// <summary>How often the words may break at a space, 0 to 2: at most that many lines and one. Left out of the show while it is 0, so a show without it keeps its bytes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LineBreaks { get => _lineBreaks; set => Set(ref _lineBreaks, Math.Clamp(value, 0, LowerThirdLayouts.MostLineBreaks)); }
     /// <summary>A hex colour, or a brand word: primary, secondary, accent, text, background.</summary>
     public string TextColor { get => _textColor; set => Set(ref _textColor, value ?? ""); }
     /// <summary>System font family; empty = the brand kit's font (or the built-in Inter).</summary>
@@ -271,9 +275,10 @@ public sealed class LowerThirdElement : Observable
 /// <summary>
 /// A lower third: a box of elements, anchored on the canvas, with a way in, a hold and a way
 /// out, and the fields its text elements read (a name, a role, a company, a date, a time).
-/// Designed at 1080 lines and scaled to the canvas, so one design fits every screen.
+/// Its own numbers are its main layout, made at 1080 lines and scaled to the canvas; it may hold two more, for square
+/// canvases and for tall ones (<see cref="Layouts"/>).
 /// </summary>
-public sealed class LowerThirdDesign : Observable
+public sealed class LowerThirdDesign : Observable, ILowerThirdBox
 {
     private string _id = Guid.NewGuid().ToString("N");
     private string _name = "Untitled";
@@ -293,6 +298,7 @@ public sealed class LowerThirdDesign : Observable
     private string _company = "";
     private string _dateText = "";
     private string _timeText = "";
+    private ShowCollection<LowerThirdLayout>? _layouts;
 
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
@@ -366,6 +372,14 @@ public sealed class LowerThirdDesign : Observable
     public string TimeText { get => _timeText; set => Set(ref _timeText, value ?? ""); }
 
     public ShowCollection<LowerThirdElement> Elements { get; init; } = new();
+
+    /// <summary>
+    /// The layouts beside the main one, asked for through <see cref="LowerThirdLayouts"/>; null when there is none, and then
+    /// not in the show at all, so a design without any keeps its bytes. Set an empty list and add to it: what a list already
+    /// holds when it is set here is not watched for edits.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShowCollection<LowerThirdLayout>? Layouts { get => _layouts; set => Set(ref _layouts, value); }
 
     /// <summary>In, hold and out together, ms (the hold counts only when it ends by itself).</summary>
     [JsonIgnore]
@@ -441,7 +455,18 @@ public sealed class LowerThirdDesign : Observable
         if (newId)
         {
             copy.Id = Guid.NewGuid().ToString("N");
-            foreach (var e in copy.Elements) e.Id = Guid.NewGuid().ToString("N");
+            foreach (var e in copy.Elements)
+            {
+                var was = e.Id;
+                e.Id = Guid.NewGuid().ToString("N");
+                foreach (var layout in copy.Layouts ?? Enumerable.Empty<LowerThirdLayout>())
+                {
+                    foreach (var place in layout?.Places ?? Enumerable.Empty<LowerThirdPlace>())
+                    {
+                        if (place?.ElementId == was) place.ElementId = e.Id;
+                    }
+                }
+            }
         }
         return copy;
     }
@@ -460,7 +485,9 @@ public sealed class LowerThirdEntry : Observable
     private string _company = "";
     private string _photo = "";
     private string _note = "";
+    private string? _sheetId;
 
+    /// <summary>The desk's own id, which a cue holds.</summary>
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
 
     /// <summary>What the Name element shows: a person, or a headline ("Doors open 19:00").</summary>
@@ -496,6 +523,13 @@ public sealed class LowerThirdEntry : Observable
     /// <summary>For the operator: pronunciation, the session, anything — never drawn.</summary>
     public string Note { get => _note; set => Set(ref _note, value ?? ""); }
 
+    /// <summary>
+    /// Their id in the people sheet (<see cref="PersonIds"/>), as it was given; null for none, and then a saved show says
+    /// nothing of it. It stays theirs when the list is sorted, and names their folder in an export.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SheetId { get => _sheetId; set => Set(ref _sheetId, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
+
     /// <summary>"Chief Executive · Acme Ltd" — the role and the company, whichever are there.</summary>
     [JsonIgnore]
     public string Summary
@@ -508,6 +542,17 @@ public sealed class LowerThirdEntry : Observable
             return string.Join(" · ", parts);
         }
     }
+
+    /// <summary>"Alex Morgan, Chair, Acme Ltd" — what a line says of somebody whose name alone does not say who they are.</summary>
+    [JsonIgnore]
+    public string InFull => string.Join(", ", new[] { Name.Trim(), Role.Trim(), Company.Trim() }.Where(w => w.Length > 0));
+
+    /// <summary>The same role and company, whatever their case.</summary>
+    internal bool HasWordsOf(LowerThirdEntry other)
+        => string.Equals(Role.Trim(), other.Role.Trim(), StringComparison.OrdinalIgnoreCase) && string.Equals(Company.Trim(), other.Company.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Of two who have one name: nothing the screen shows tells them apart.</summary>
+    internal bool LooksLike(LowerThirdEntry other) => HasWordsOf(other) && string.Equals(Photo.Trim(), other.Photo.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private bool _isOnAir;
     private string _onAirText = "";
@@ -570,10 +615,13 @@ public sealed class LowerThirdEntry : Observable
         : _isInPreview && _previewText.Length > 0 ? _previewText
         : _role;
 
+    /// <summary>A copy; with an id of its own it is somebody else, and has none of the sheet's.</summary>
     public LowerThirdEntry Clone(bool newId = false)
     {
         var copy = JsonUtil.Clone(this);
-        if (newId) copy.Id = Guid.NewGuid().ToString("N");
+        if (!newId) return copy;
+        copy.Id = Guid.NewGuid().ToString("N");
+        copy.SheetId = null;
         return copy;
     }
 }
@@ -586,6 +634,7 @@ public sealed class LowerThirdsConfig : Observable
     private DateTime? _shownAtUtc;
     private DateTime? _hiddenAtUtc;
     private int _runHoldMs;
+    private ShowCollection<LostPerson>? _lost;
 
     public ShowCollection<LowerThirdDesign> Designs { get; init; } = new();
 
@@ -599,6 +648,16 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>The library: people and lines ready to recall into any design, in the page's order (the remote's PERSON n).</summary>
     public ShowCollection<LowerThirdEntry> Entries { get; init; } = new();
+
+    /// <summary>
+    /// Whoever a cue or a device's line is to be picked again for, as they were; null when there is none, and then not in the
+    /// show at all.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShowCollection<LostPerson>? Lost { get => _lost; set => Set(ref _lost, value); }
+
+    /// <summary>The most people <see cref="Lost"/> holds; past it the one lost first is let go, and their word is nobody's for good.</summary>
+    public const int MostLost = 1000;
 
     /// <summary>The design on air (or last on air).</summary>
     public string ActiveId { get => _activeId; set => Set(ref _activeId, value ?? ""); }
@@ -672,7 +731,11 @@ public sealed class LowerThirdsConfig : Observable
         return null;
     }
 
-    /// <summary>A library entry by id, then by name (case-insensitive), then by 1-based number (page order).</summary>
+    /// <summary>
+    /// A library entry by id, then by name (case-insensitive), then by the sheet's id behind its prefix ("id-1042"), then by 1-based
+    /// number (page order). A name that is several people's whom the screen would tell apart is nobody (<see cref="IsSeverals"/>).
+    /// The word of somebody who had left the list, or the id they had here, is theirs while the list holds them again (<see cref="LostPerson.In"/>).
+    /// </summary>
     public LowerThirdEntry? FindEntry(string idOrName)
     {
         if (string.IsNullOrWhiteSpace(idOrName)) return null;
@@ -681,13 +744,91 @@ public sealed class LowerThirdsConfig : Observable
         {
             if (e.Id == key) return e;
         }
-        foreach (var e in Entries)
+        if (Entries.FirstOrDefault(e => HasName(e, key)) is { } called) return IsSeverals(key) ? null : called;
+        if (PersonIds.IsWord(key))
         {
-            if (string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) return e;
+            foreach (var e in Entries)
+            {
+                if (PersonIds.Same(e.SheetId, key[PersonIds.Prefix.Length..])) return e;
+            }
         }
         if (int.TryParse(key, out var n) && n >= 1 && n <= Entries.Count) return Entries[n - 1];
-        return null;
+        return LostBy(key)?.In(Entries);
     }
+
+    /// <summary>Whom a word stands for who had left the list: the word their lines hold, or the desk's id they had; null for nobody, and where it is two people's.</summary>
+    public LostPerson? LostBy(string word)
+    {
+        var said = (Lost ?? Enumerable.Empty<LostPerson>()).Where(l => l.IsSaidBy(word.Trim())).Take(2).ToList();
+        return said.Count == 1 ? said[0] : null;
+    }
+
+    /// <summary>
+    /// Keeps who somebody was, for the lines that showed them; the word those lines hold from here on. A name with a mark in it is
+    /// not kept, for the letters that were there may be anybody's: its word is nobody's for good.
+    /// </summary>
+    /// <param name="id">The desk's id they had.</param>
+    /// <param name="hadNamesake">Somebody else had their name, role and company.</param>
+    public string Lose(LowerThirdEntry person, string id, bool hadNamesake)
+    {
+        if (NameFit.HoldsMarks(person.Name)) return LostPerson.Nobody(person.Name);
+        var lost = LostPerson.Of(person, id, hadNamesake);
+        Lost ??= new ShowCollection<LostPerson>();
+        for (var i = Lost.Count - 1; i >= 0; i--)
+        {
+            if (Lost[i].Id == id) Lost.RemoveAt(i);
+        }
+        while (Lost.Count >= MostLost) Lost.RemoveAt(0);
+        Lost.Add(lost);
+        return lost.Word;
+    }
+
+    /// <summary>
+    /// The word that <see cref="FindEntry"/> takes for this person and for nobody else, as a cue sheet, a recorded line and a
+    /// menu write it: the name while they alone have it, else the desk's own id. The sheet's id would read better and is not
+    /// theirs for good: a sheet numbered anew gives it to somebody else, and a line that has left the desk would go with it.
+    /// </summary>
+    public string WordFor(LowerThirdEntry person)
+        => !IsShared(person.Name) && ReferenceEquals(FindEntry(person.Name), person) ? person.Name : person.Id;
+
+    /// <summary><see cref="WordFor"/> of everybody, in the page's order: the list is read once, however many there are.</summary>
+    public IReadOnlyList<string> Words()
+    {
+        var ids = Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var called = Entries.CountBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        return Entries.Select(e => e.Name.Trim() is { Length: > 0 } name && called[name] == 1 && (!ids.Contains(name) || e.Id == name) ? e.Name : e.Id).ToList();
+    }
+
+    /// <summary>How many people of the library have this name, by the letters alone.</summary>
+    public int PeopleCalled(string name)
+        => Entries.Count(e => string.Equals(e.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private bool IsShared(string name) => PeopleCalled(name) > 1;
+
+    /// <summary>
+    /// The word is a name that several people here have, and their role, company or picture differ: it does not say who goes on
+    /// the air. Where all of that is the same, whichever it finds looks the same.
+    /// </summary>
+    public bool IsSeverals(string word)
+    {
+        var key = word.Trim();
+        if (key.Length == 0 || Entries.Any(e => e.Id == key)) return false;
+        var called = Entries.Where(e => HasName(e, key)).ToList();
+        return called.Exists(e => !e.LooksLike(called[0]));
+    }
+
+    private static bool HasName(LowerThirdEntry e, string key) => string.Equals(e.Name.Trim(), key, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Why a word finds nobody, as a refusal, a cue's row and its check say it.</summary>
+    public string WhyNobody(string word)
+        => (LostPerson.NameIn(word) ?? LostBy(word)?.Name) is { } gone
+            ? $"'{gone}' is not surely in the list any more: pick them again, or read a sheet that has them"
+            : IsSeverals(word)
+            ? $"{PeopleCalled(word)} people are called '{word.Trim()}', and the name does not say which: pick the one you mean, or record the line again"
+            : $"'{word}' is not in the lower-thirds library";
+
+    /// <summary>A person as a line that names them says it: the name, and the role and company beside it where somebody else has the name.</summary>
+    public string Called(LowerThirdEntry person) => IsShared(person.Name) ? person.InFull : person.Name;
 
     /// <summary>
     /// The design carries this person: its name field reads the entry's name (any case, spaces
@@ -699,15 +840,26 @@ public sealed class LowerThirdsConfig : Observable
            && entry.Name.Trim().Length > 0
            && string.Equals(design.PersonName.Trim(), entry.Name.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The library entry a design carries — the first whose name it reads — or null (no design, no name, nobody's).</summary>
+    /// <summary>
+    /// The library entry a design carries: the one whose name it reads. Of several of one name it is the one whose role and
+    /// company it reads too, and nobody when that is none of them or more than one: a light on the wrong person is worse than none.
+    /// Null as well for no design, no name, and a name that is nobody's.
+    /// </summary>
     public static LowerThirdEntry? PersonOf(LowerThirdDesign? design, IEnumerable<LowerThirdEntry> entries)
     {
         if (design is null || design.PersonName.Trim().Length == 0) return null;
+        LowerThirdEntry? called = null, whole = null;
+        var (names, wholes) = (0, 0);
         foreach (var e in entries)
         {
-            if (Carries(design, e)) return e;
+            if (!Carries(design, e)) continue;
+            called = e;
+            names++;
+            if (!string.Equals(design.PersonRole, e.Role, StringComparison.Ordinal) || !string.Equals(design.Company, e.Company, StringComparison.Ordinal)) continue;
+            whole = e;
+            wholes++;
         }
-        return null;
+        return names == 1 ? called : wholes == 1 ? whole : null;
     }
 
     private static readonly string[] PhotoWords = { "photo", "headshot", "picture", "portrait", "face", "mug" };

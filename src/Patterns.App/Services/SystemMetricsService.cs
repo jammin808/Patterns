@@ -730,6 +730,7 @@ public sealed class SystemMetricsService : IDisposable
             PassBookProblem = _services.WebPasses.Frozen,
             Names = _services.Names.Report,
             NamesStanding = _services.Names.Standing,
+            Layouts = _services.Layouts.Report,
             Advice = Suggestions,
         };
     }

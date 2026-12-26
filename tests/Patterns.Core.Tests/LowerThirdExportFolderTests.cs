@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
@@ -44,7 +45,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     }
 
     /// <summary>Every picture of the plan, each file its own words and those of the run.</summary>
-    private static Action<IExportFiles> Drawn(ExportPlan plan, string run) => files =>
+    private static Action<IExportFiles, IReadOnlyList<ExportOutput>> Drawn(ExportPlan plan, string run) => (files, _) =>
     {
         foreach (var person in plan.People)
         {
@@ -128,6 +129,12 @@ public sealed class LowerThirdExportFolderTests : IDisposable
             base.Flush(file);
         }
 
+        public override ReadOnlySpan<byte> Read(string path, ref byte[] buffer, out DateTime written)
+        {
+            Ask("read " + path);
+            return base.Read(path, ref buffer, out written);
+        }
+
         public override void Rename(string from, string to)
         {
             Ask($"rename {from} > {to}");
@@ -156,7 +163,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     {
         var disk = new Disk();
         var result = Made("one", disk);
-        Assert.Equal(new ExportResult(ExportOutcome.Done, Set, "2 people, 1 size, 6 files into 'Clean'", 6, result.Bytes), result);
+        Assert.Equal(new ExportResult(ExportOutcome.Done, Set, "2 people, 1 size, 6 files into 'Clean'", 6, result.Bytes) { Changes = result.Changes }, result);
         Assert.Equal("one", RunOf(Set));
         Assert.Equal(new[] { "Clean" }, Names());                   // no lock, no work folder
         Assert.Equal(ExportMarker.Name, Path.GetFileName(disk.Asked.Last(a => a.StartsWith("write ", StringComparison.Ordinal))));
@@ -226,6 +233,10 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         { "no marker", "and no 'patterns-export.json'" },
         { "bad marker", "its 'patterns-export.json' is not one this Patterns wrote" },
         { "newer marker", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in its kind", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in a file's name", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in a hash", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "no list of the people", "its 'patterns-export.json' is not one this Patterns wrote" },
         { "somebody's folder", "'holiday.jpg' is in it, and no 'patterns-export.json'" },
         { "a file", "it is a file" },
         { "link inside", "'elsewhere' is a link to another place" },
@@ -266,7 +277,22 @@ public sealed class LowerThirdExportFolderTests : IDisposable
                 File.WriteAllText(marker, File.ReadAllText(marker)[..^20]);
                 break;
             case "newer marker":
-                File.WriteAllText(marker, File.ReadAllText(marker).Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal));
+                File.WriteAllText(marker, File.ReadAllText(marker).Replace("\"version\": 2", "\"version\": 3", StringComparison.Ordinal));
+                break;
+            case "marker with a byte in its kind":
+                Flip(marker, "\"kind\": \"");
+                break;
+            case "marker with a byte in a file's name":
+                Flip(marker, "\"p0001/32x18/");
+                break;
+            case "marker with a byte in a hash":
+                Flip(marker, "\"sheet\": \"");
+                break;
+            case "no list of the people":
+                File.Delete(Path.Combine(Set, ExportMarker.People));
+                var json = JsonNode.Parse(File.ReadAllText(marker))!;
+                Assert.True(json["files"]!.AsObject().Remove(ExportMarker.People));
+                File.WriteAllText(marker, json.ToJsonString());
                 break;
             case "somebody's folder":
                 Directory.CreateDirectory(Set);
@@ -294,6 +320,16 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Assert.Equal(before, Seen(Out));
         Assert.DoesNotContain(disk.Asked, a => a.StartsWith("write ", StringComparison.Ordinal));
         Assert.Equal("keep", File.ReadAllText(Path.Combine(elsewhere, "keep.txt")));
+    }
+
+    /// <summary>One byte behind these words is no longer a letter of any text.</summary>
+    private static void Flip(string file, string behind)
+    {
+        var bytes = File.ReadAllBytes(file);
+        var at = bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(behind));
+        Assert.True(at >= 0, behind);
+        bytes[at + behind.Length] ^= 0x80;
+        File.WriteAllBytes(file, bytes);
     }
 
     /// <summary>What a set's place is asked without making the set: nothing is made there, and what a run would take is let by.</summary>
@@ -336,9 +372,9 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     {
         Good("one");
         var plan = Plan();
-        var result = ExportFolder.Make(plan, files =>
+        var result = ExportFolder.Make(plan, (files, outputs) =>
         {
-            Drawn(plan, "two")(files);
+            Drawn(plan, "two")(files, outputs);
             File.WriteAllText(Path.Combine(Set, "notes.txt"), "mine");
         }, new Disk());
         Assert.Equal(ExportOutcome.Kept, result.Outcome);
@@ -383,7 +419,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
 
             // the next one is cancelled: it has put right what was left all the same
             var none = Plan();
-            Assert.Equal(ExportOutcome.Cancelled, ExportFolder.Make(none, _ => throw new OperationCanceledException(), new Disk()).Outcome);
+            Assert.Equal(ExportOutcome.Cancelled, ExportFolder.Make(none, (_, _) => throw new OperationCanceledException(), new Disk()).Outcome);
             if (overOne) Assert.True(RunOf(Set) is "one" or "two", $"{what}: not put back");
             Assert.True(Names().All(n => n is "Clean" or "Clean (new)"), $"{what}: {string.Join(", ", Names())}");
             Good("three");
@@ -424,7 +460,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         // and on the way: it is asked before the first picture and every fiftieth
         var many = Plan(people: 40);
         var written = 0;
-        var result = ExportFolder.Make(many, files => Drawn(many, "one")(new Counting(files, () => written++)), new Disk { Free = n => n < 2 ? 900_000_000_000 : 2_000_000_001 });
+        var result = ExportFolder.Make(many, (files, outputs) => Drawn(many, "one")(new Counting(files, () => written++), outputs), new Disk { Free = n => n < 2 ? 900_000_000_000 : 2_000_000_001 });
         Assert.Equal(ExportOutcome.Failed, result.Outcome);
         Assert.Equal(2 * ExportFolder.RoomEvery, written);
         Assert.Contains("2000 MB is kept for the show", result.Words, StringComparison.Ordinal);
@@ -460,13 +496,26 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Assert.Equal(new[] { "Clean", "Clean (new 2)", "Clean (new)" }, Names());
     }
 
+    /// <summary>The new set does not go into its place and the one before it does not go back: that one is all there is of it, and is called so.</summary>
+    [Fact]
+    public void ASetThatStandsAsideIsNotCalledSafeToRemove()
+    {
+        Good("one");
+        var stuck = new Disk { Refuses = a => a.StartsWith("rename ", StringComparison.Ordinal) && a.EndsWith($"> {Set}", StringComparison.Ordinal) };
+        var result = Made("two", stuck);
+        var aside = Assert.Single(Names(), n => n.StartsWith(".Clean.old-", StringComparison.Ordinal));
+        Assert.Equal((ExportOutcome.Kept, "two", "one"), (result.Outcome, RunOf(result.Folder), RunOf(Path.Combine(Out, aside))));
+        Assert.DoesNotContain("safe to remove", result.Words, StringComparison.Ordinal);
+        Assert.EndsWith($"; the set that was there stands in '{aside}', and the next export of this name puts it back", result.Words, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AStopLeavesTheSetThatWasThereAndNothingElse()
     {
         Good("one");
         var before = Seen(Out);
         var plan = Plan();
-        var result = ExportFolder.Make(plan, files =>
+        var result = ExportFolder.Make(plan, (files, outputs) =>
         {
             files.Write(plan.PictureOf(plan.People[0], plan.Sizes[0], 0), "two"u8);
             throw new OperationCanceledException();
@@ -474,17 +523,17 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Assert.Equal((ExportOutcome.Cancelled, ""), (result.Outcome, result.Folder));
         Assert.Equal(before, Seen(Out));
 
-        var failed = ExportFolder.Make(plan, _ => throw new ExportDrawException("p0001: 'Swirl' could not be drawn"), new Disk());
+        var failed = ExportFolder.Make(plan, (_, _) => throw new ExportDrawException("p0001: 'Swirl' could not be drawn"), new Disk());
         Assert.Equal(ExportOutcome.Failed, failed.Outcome);
         Assert.StartsWith("p0001: 'Swirl' could not be drawn: no file of this export is kept", failed.Words, StringComparison.Ordinal);
         Assert.Equal(before, Seen(Out));
 
         // fewer pictures than the plan has is no set either
-        Assert.Equal(ExportOutcome.Failed, ExportFolder.Make(plan, files => files.Write("p0001/32x18/x.png", "two"u8), new Disk()).Outcome);
+        Assert.Equal(ExportOutcome.Failed, ExportFolder.Make(plan, (files, outputs) => files.Write("p0001/32x18/x.png", "two"u8), new Disk()).Outcome);
         Assert.Equal(before, Seen(Out));
 
         // what cannot be removed is said by its name
-        var stuck = ExportFolder.Make(plan, _ => throw new OperationCanceledException(), new Disk { Refuses = a => a.StartsWith("remove ", StringComparison.Ordinal) });
+        var stuck = ExportFolder.Make(plan, (_, _) => throw new OperationCanceledException(), new Disk { Refuses = a => a.StartsWith("remove ", StringComparison.Ordinal) });
         var left = Assert.Single(Names(), n => n != "Clean");
         Assert.Contains($"still there and safe to remove: '{left}'", stuck.Words, StringComparison.Ordinal);
     }
@@ -496,11 +545,11 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     {
         var plan = Plan();
         ExportResult? same = null, other = null;
-        var result = ExportFolder.Make(plan, files =>
+        var result = ExportFolder.Make(plan, (files, outputs) =>
         {
             same = Made("two");
             other = Made("three", name: "Other");
-            Drawn(plan, "one")(files);
+            Drawn(plan, "one")(files, outputs);
         }, new Disk());
         Assert.Equal((ExportOutcome.Refused, "another export is writing 'Clean'"), (same!.Outcome, same.Words));
         Assert.Equal(ExportOutcome.Done, other!.Outcome);
@@ -537,6 +586,8 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(part, "p0001", "32x18"));
         File.WriteAllText(Path.Combine(part, ExportMarker.Begin), "x");
         File.WriteAllText(Path.Combine(part, "p0001", "32x18", "p0001_32x18_00000.png"), "half");
+        Directory.CreateDirectory(Path.Combine(part, "id-1042", "32x18"));
+        File.WriteAllText(Path.Combine(part, "id-1042", "32x18", "id-1042_32x18_00000.png"), "half");
         Good("two");
         Assert.Equal("two", RunOf(Set));
         Assert.Equal(others.Append("Clean").Order(StringComparer.Ordinal), Names());
@@ -549,6 +600,8 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     [InlineData("p0001/32x18/notes.png")]
     [InlineData("p0001/32x18/p0001_32x18_00000.txt")]
     [InlineData("mine/")]
+    [InlineData("id-10 42/")]
+    [InlineData("p0001/32x18/copy of id-1042_32x18_00000.png")]
     public void AHalfWrittenFolderWithSomebodysFileInItIsLeftAndSaid(string theirs)
     {
         var name = ".Clean.part-deadbeef";
@@ -571,7 +624,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
     public void AStopWithSomebodysFileInItsFolderLeavesItAndSaysSo()
     {
         var plan = Plan();
-        var result = ExportFolder.Make(plan, files =>
+        var result = ExportFolder.Make(plan, (files, outputs) =>
         {
             files.Write(plan.PictureOf(plan.People[0], plan.Sizes[0], 0), "two"u8);
             File.WriteAllText(Path.Combine(Assert.Single(Directory.GetDirectories(Out)), "notes.txt"), "mine");
@@ -588,7 +641,7 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Good("one");
         Directory.Move(Set, Path.Combine(Out, ".Clean.old-89abcdef"));
         var plan = Plan();
-        Assert.Equal(ExportOutcome.Cancelled, ExportFolder.Make(plan, _ => throw new OperationCanceledException(), new Disk()).Outcome);
+        Assert.Equal(ExportOutcome.Cancelled, ExportFolder.Make(plan, (_, _) => throw new OperationCanceledException(), new Disk()).Outcome);
         Assert.Equal("one", RunOf(Set));
         Assert.Equal(new[] { "Clean" }, Names());
     }
@@ -600,10 +653,10 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Assert.True(ExportDisk.Real.FreeBytes(Path.Combine(Out, "not", "there")) > 0);
         var plan = Plan();
         ExportResult? second = null;
-        var first = ExportFolder.Make(plan, files =>
+        var first = ExportFolder.Make(plan, (files, outputs) =>
         {
             second = ExportFolder.Make(plan, Drawn(plan, "two"));
-            Drawn(plan, "one")(files);
+            Drawn(plan, "one")(files, outputs);
         }, new Roomy());
         Assert.Equal(ExportOutcome.Refused, second!.Outcome);
         Assert.Equal((ExportOutcome.Done, "one"), (first.Outcome, RunOf(Set)));

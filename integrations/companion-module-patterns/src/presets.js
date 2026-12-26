@@ -429,7 +429,9 @@ export function buildShowPresets(s) {
 		]))
 	})
 	;(s.lowerThirds ?? []).forEach((d) => add(`show_lt_${d.n}_${safe(d.name)}`, key('Lower thirds — this show', `Lower third: ${d.name}`, `LT\n${d.name}`, 'auto', press('lower_third', { n: d.n }), [litAs('lower_third_on', { name: d.name }, 'lowerThird', 'on')])))
-	;(s.people ?? []).forEach((p) => add(`show_person_${p.n}_${safe(p.name)}`, key('People — this show', `Person: ${p.name}${p.role ? ` — ${p.role}` : ''}`, p.name, 'auto', press('lower_third_person', { n: p.n, design: '' }), [litAs('lower_third_person_is', { name: p.name }, 'lowerThird', 'person')])))
+	// A key that prints a name sends the row's word, which is that person's wherever they stand in the list; a place is whoever stands there.
+	// A word that is not the name says that others have the name too, so the key prints the role under it.
+	;(s.people ?? []).forEach((p) => add(`show_person_${p.n}_${safe(p.name)}`, key('People — this show', `Person: ${p.name}${p.role ? ` — ${p.role}` : ''}`, p.word !== p.name && p.role ? `${p.name}\n${p.role}` : p.name, 'auto', press('lower_third_person_name', { name: p.word ?? p.name, design: '' }), [litAs('lower_third_person_is', { name: p.name }, 'lowerThird', 'person')])))
 	;(s.stingers ?? []).forEach((it) => {
 		const vog = it.kind === 'vog'
 		add(`show_stinger_${it.n}_${safe(it.name)}`, key(vog ? 'VOGs — this show' : 'Stingers — this show', `${vog ? 'VOG' : 'Stinger'}: ${it.name}`, `${vog ? 'VOG' : 'STING'}\n${it.name}`, 'auto', press(vog ? 'vog' : 'sting', { n: it.n }),

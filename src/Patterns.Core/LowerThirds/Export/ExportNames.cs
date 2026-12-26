@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Patterns.Core.LowerThirds.Export;
 
 /// <summary>
-/// The names in a set. A path holds a person's number and never their name. One set of rules on every system, Windows'
+/// The names in a set. A path holds a person's place in the list or the id their sheet gives them, and never their name. One set of rules on every system, Windows'
 /// own, so a set made on one can be moved to another.
 /// </summary>
 public static partial class ExportNames
@@ -25,13 +25,20 @@ public static partial class ExportNames
 
     private static readonly System.Buffers.SearchValues<char> Invalid = System.Buffers.SearchValues.Create("<>:\"/\\|?*");
 
-    /// <summary>"p0007".</summary>
-    public static string PersonFolder(int number) => "p" + number.ToString("D4", CultureInfo.InvariantCulture);
+    /// <summary>What a folder called by an id begins with: an id may be "p0002" and is then no number.</summary>
+    public const string IdPrefix = PersonIds.Prefix;
 
-    /// <summary>One picture's path inside the set, with '/': "p0007/1920x1080/p0007_1920x1080_00012.png"; no frame is a still.</summary>
-    public static string PictureOf(int number, ExportSize size, long? frame)
+    /// <summary>The longest piece of an id in a set's name that writes the first and the last person alone.</summary>
+    private const int EndLength = 9;
+
+    /// <summary>"p0007", or "id-1042" for somebody with an id: that one stays when the list is put in another order.</summary>
+    public static string PersonFolder(int number, string? id = null) => id is null ? "p" + Four(number) : IdPrefix + id;
+
+    private static string Four(int n) => n.ToString("D4", CultureInfo.InvariantCulture);
+
+    /// <summary>One picture's path inside the set, with '/': "p0007/1920x1080/p0007_1920x1080_00012.png"; <paramref name="person"/> is their folder, and no frame is a still.</summary>
+    public static string PictureOf(string person, ExportSize size, long? frame)
     {
-        var person = PersonFolder(number);
         var at = frame is { } n ? "_" + n.ToString("D5", CultureInfo.InvariantCulture) : "";
         return $"{person}/{size}/{person}_{size}{at}.png";
     }
@@ -39,13 +46,16 @@ public static partial class ExportNames
     /// <summary>A path <see cref="PictureOf"/> gives, for some person, size and frame.</summary>
     public static bool IsPicture(string path) => APicture().IsMatch(path);
 
-    /// <summary>A folder such a picture is in: "p0007" or "p0007/1920x1080".</summary>
+    /// <summary>A folder such a picture is in: "p0007", "id-1042" or either's "1920x1080".</summary>
     public static bool IsFolderOfASet(string path) => AFolder().IsMatch(path);
 
-    [GeneratedRegex(@"\A(p[0-9]{4})/([0-9]{1,5}x[0-9]{1,5})/\1_\2(_[0-9]{5,})?\.png\z", RegexOptions.CultureInvariant)]
+    /// <summary>The two forms of a person's folder and no other: what matches may be removed from what a crash left.</summary>
+    private const string APerson = "(p[0-9]{4}|id-[A-Za-z0-9][A-Za-z0-9_-]{0,39})";
+
+    [GeneratedRegex(@"\A" + APerson + @"/([0-9]{1,5}x[0-9]{1,5})/\1_\2(_[0-9]{5,})?\.png\z", RegexOptions.CultureInvariant)]
     private static partial Regex APicture();
 
-    [GeneratedRegex(@"\Ap[0-9]{4}(/[0-9]{1,5}x[0-9]{1,5})?\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A" + APerson + @"(/[0-9]{1,5}x[0-9]{1,5})?\z", RegexOptions.CultureInvariant)]
     private static partial Regex AFolder();
 
     /// <summary>
@@ -62,26 +72,37 @@ public static partial class ExportNames
 
     /// <summary>
     /// The set of some people out of a list, beside the set of them all and beside the set of any others: "Clean 0007",
-    /// "Clean 0001-0002", "Clean 0001,0004". Too many runs of numbers to write are the first, the last and a mark that is
-    /// the same for the same people.
+    /// "Clean 0001-0002", "Clean 0001,0004", and "Clean 1042,1077" for people with ids. Too many to write are the first, the
+    /// last and a mark that is the same for the same people. <paramref name="people"/> is the list the numbers are of; an id in
+    /// it that reads as somebody's number is written as their folder is.
     /// </summary>
-    public static string ForSome(string setName, IReadOnlyList<int> numbers)
+    public static string ForSome(string setName, IReadOnlyList<int> numbers, IReadOnlyList<LowerThirdEntry>? people = null)
     {
-        var runs = new List<(int From, int To)>();
+        string? IdOf(int n) => people?[n - 1].SheetId;
+        var numbered = people?.Any(p => p.SheetId is null) ?? true;
+        string Called(int n) => IdOf(n) is not { } id ? Four(n) : id.StartsWith(IdPrefix, StringComparison.OrdinalIgnoreCase) || (numbered && ANumber().IsMatch(id)) ? IdPrefix + id : id;
+        var runs = new List<(int From, int To, bool Ids)>();
         foreach (var n in numbers.Order())
         {
-            if (runs.Count > 0 && runs[^1].To == n - 1) runs[^1] = (runs[^1].From, n);
-            else runs.Add((n, n));
+            var hasId = IdOf(n) is not null;
+            if (!hasId && runs.Count > 0 && !runs[^1].Ids && runs[^1].To == n - 1) runs[^1] = (runs[^1].From, n, false);
+            else runs.Add((n, n, hasId));
         }
-        static string Four(int n) => n.ToString("D4", CultureInfo.InvariantCulture);
-        var who = string.Join(',', runs.Select(r => r.From == r.To ? Four(r.From) : $"{Four(r.From)}-{Four(r.To)}"));
+        var who = string.Join(',', runs.Select(r => r.From == r.To ? Called(r.From) : $"{Four(r.From)}-{Four(r.To)}"));
         if (who.Length > SomeLength)
         {
             var mark = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(who)))[..8];
-            who = $"{Four(runs[0].From)}-{Four(runs[^1].To)} {mark}";
+            var (first, last) = (End(Called(runs[0].From)), End(Called(runs[^1].To)));
+            who = numbers.Count == 1 ? $"{first} {mark}" : $"{first}-{last} {mark}";
         }
         return Safe(Trimmed(Cut(Safe(setName), SetNameLength - who.Length - 1)) + " " + who);
     }
+
+    private static string End(string who) => who.Length <= EndLength ? who : who[..EndLength];
+
+    /// <summary>What a person without an id, or a run of them, is written as in a set's name.</summary>
+    [GeneratedRegex(@"\A[0-9]{4}(-[0-9]{4})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ANumber();
 
     /// <summary>
     /// The words hold this person's name, whatever its case, its accents, its width, its spacing, its punctuation and the
