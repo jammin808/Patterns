@@ -735,13 +735,11 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>
     /// The word that <see cref="FindEntry"/> takes for this person and for nobody else, as a cue sheet, a recorded line and a
-    /// menu write it: the name while they alone have it, else the sheet's id behind its prefix, else the desk's own id.
+    /// menu write it: the name while they alone have it, else the desk's own id. The sheet's id would read better and is not
+    /// theirs for good: a sheet numbered anew gives it to somebody else, and a line that has left the desk would go with it.
     /// </summary>
     public string WordFor(LowerThirdEntry person)
-    {
-        if (!IsShared(person.Name) && ReferenceEquals(FindEntry(person.Name), person)) return person.Name;
-        return person.SheetId is { } id && ReferenceEquals(FindEntry(PersonIds.Prefix + id), person) ? PersonIds.Prefix + id : person.Id;
-    }
+        => !IsShared(person.Name) && ReferenceEquals(FindEntry(person.Name), person) ? person.Name : person.Id;
 
     /// <summary>How many people of the library have this name, by the letters alone.</summary>
     public int PeopleCalled(string name)

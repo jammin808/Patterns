@@ -227,6 +227,120 @@ public class PersonIdTests
         }
     }
 
+    /// <summary>
+    /// Where a name is several people's, here or in the sheet, it tells nobody: a row is the one whose role and company it has,
+    /// or nobody. No cue then goes to the other one. In place of the list whoever is not surely there is to be picked again; a list that is added to
+    /// takes no row that cannot say whose it is.
+    /// </summary>
+    [Theory]
+    // a sheet with no ids over two who have them: both, one, in the other order, and one nobody can place
+    [InlineData("7:Chair|8:Guest", "Name,Role\nAlex Morgan,Chair\nAlex Morgan,Guest", "Chair|Guest", "Chair|Guest")]
+    [InlineData("7:Chair|8:Guest", "Name,Role\nAlex Morgan,Guest\nalex morgan,chair", "Chair|Guest", "Chair|Guest")]
+    [InlineData("7:Chair|8:Guest", "Name,Role\nAlex Morgan,Guest", "Chair|Guest", "-|Guest")]
+    [InlineData("7:Chair|8:Guest", "Name,Role\nAlex Morgan,Producer", "refused", "-|-")]
+    [InlineData("7:Chair|8:Guest", "Name\nAlex Morgan", "refused", "-|-")]
+    [InlineData(":Chair|:Guest", "Name,Role\nAlex Morgan,Guest", "Chair|Guest", "-|Guest")]
+    // an empty cell in a sheet that has ids
+    [InlineData("7:Chair|8:Guest", "Id,Name,Role\n8,Alex Morgan,Guest\n,Alex Morgan,Producer", "refused", "-|Guest")]
+    [InlineData("7:Chair|8:Guest", "Id,Name,Role\n8,Alex Morgan,Guest\n,Alex Morgan,Chair", "Chair|Guest", "Chair|Guest")]
+    // ids for the first time, with the namesake above
+    [InlineData(":Guest", "Id,Name,Role\n1,Alex Morgan,Chair\n2,Alex Morgan,Guest", "Guest", "Guest")]
+    [InlineData(":Guest|:Chair", "Id,Name,Role\n1,Alex Morgan,Chair\n2,Alex Morgan,Guest", "Guest|Chair", "Guest|Chair")]
+    [InlineData(":Guest", "Id,Name,Role\n1,Alex Morgan,Chair\n2,Alex Morgan,Producer", "Guest", "-")]
+    // every number new
+    [InlineData("7:Chair|8:Guest", "Id,Name,Role\n11,Alex Morgan,Guest\n12,Alex Morgan,Chair", "Chair|Guest", "Chair|Guest")]
+    public void OfOneNameTheOtherWordsSayWhoARowIs(string was, string sheet, string added, string replaced)
+    {
+        foreach (var append in new[] { true, false })
+        {
+            var show = new Show(was.Split('|').Select(p => p.Split(':')[0] + ":Alex Morgan").Append("90:Ben Shaw").ToArray());
+            var (roles, expected) = (was.Split('|').Select(p => p.Split(':')[1]).ToArray(), (append ? added : replaced).Split('|'));
+            for (var i = 0; i < roles.Length; i++) show.Entries[i].Role = roles[i];
+            var people = show.Entries.Take(roles.Length).ToList();
+            var cues = people.Select(e => (Cue: show.Cue(e.Id), Was: e.Id)).ToList();
+            var typed = show.Cue("Alex Morgan");
+            if (added == "refused" && append)
+            {
+                var before = JsonUtil.Serialize(show.State);
+                var import = show.Read(append, sheet);
+                Assert.False(import.Ok);
+                Assert.Contains("2 people are called 'Alex Morgan' here", import.Words, StringComparison.Ordinal);
+                Assert.Equal(before, JsonUtil.Serialize(show.State));
+                continue;
+            }
+            show.Import(append, sheet);
+            for (var i = 0; i < roles.Length; i++)
+            {
+                foreach (var cue in i == 0 ? new[] { cues[i].Cue, typed } : new[] { cues[i].Cue })
+                {
+                    var person = show.State.LowerThirds.FindEntry(cue.Actions[0].Value);
+                    Assert.Equal(expected[i] == "-" ? null : expected[i], person?.Role, ignoreCase: true);
+                    if (person is not null) Assert.Equal(cues[i].Was, person.Id);
+                }
+            }
+            Assert.Equal(expected.Count(e => e == "-"), show.Names.Count(n => n.StartsWith("pick 'Alex Morgan' again", StringComparison.Ordinal)));
+            // the same sheet once more finds everybody
+            var count = show.Entries.Count;
+            show.Import(append, sheet);
+            Assert.Equal(count, show.Entries.Count);
+            Assert.Empty(show.Names);
+        }
+    }
+
+    /// <summary>What a refusal says to do does no harm: the sheet it was of without its Id column keeps two of one name apart.</summary>
+    [Fact]
+    public void TheIdColumnTakenOutKeepsTwoOfOneNameApart()
+    {
+        var show = new Show("1:Alex Morgan", "2:Alex Morgan", "3:Ben Shaw");
+        (show.Entries[0].Role, show.Entries[1].Role) = ("Chair", "Guest");
+        var cues = show.Entries.Select(e => (Cue: show.Cue(e.Id), e.Id)).ToList();
+        Assert.Contains("or take its Id column out", show.Read(true, "Id,Name,Role\n1,Ann New,\n2,Alex Morgan,Chair\n3,Alex Morgan,Guest").Words, StringComparison.Ordinal);
+        show.Import(append: true, "Name,Role\nAnn New,\nAlex Morgan,Chair\nAlex Morgan,Guest");
+        Assert.Equal(4, show.Entries.Count);
+        Assert.Equal(new[] { "Chair", "Guest", "" }, cues.Select(c => show.State.LowerThirds.FindEntry(c.Cue.Actions[0].Value)!.Role));
+        Assert.Equal(cues.Select(c => c.Id), cues.Select(c => Shown(show, c.Cue).Id));
+    }
+
+    /// <summary>A word that names one person before an import names nobody else after it, whatever the sheet calls the others.</summary>
+    [Fact]
+    public void WhoACueMeansIsReadBeforeAnybodyIsRenamed()
+    {
+        var show = new Show("7:Alex Morgan", "8:Sam Patel");
+        var (alex, cue) = (show.Entries[0].Id, show.Cue("id-7"));
+        show.Import(append: false, "Id,Name\n7,Alex Morgan\n8,id-7");
+        Assert.Equal(("Alex Morgan", alex), Shown(show, cue));
+
+        // a namesake put in above: the name was one person's, and the cue stays theirs
+        show = new Show("7:Alex Morgan", "8:Sam Patel");
+        (alex, cue) = (show.Entries[0].Id, show.Cue("Alex Morgan"));
+        show.Import(append: false, "Id,Name\n9,Alex Morgan\n7,Alex Morgan");
+        Assert.Equal(alex, Shown(show, cue).Id);
+    }
+
+    /// <summary>A device's line that names a person names the same one after an import as before it, and nobody when they are not surely in the sheet; every other line stays as it was typed.</summary>
+    [Fact]
+    public void APadsLineStaysThePersonsItNames()
+    {
+        var show = new Show("1:Alex Morgan", "2:Alex Morgan", "3:Ben Shaw", "4:Zo? Hart");
+        (show.Entries[0].Role, show.Entries[1].Role) = ("Chair", "Guest");
+        var (guest, ben, zoe) = (show.Entries[1].Id, show.Entries[2].Id, show.Entries[3].Id);
+        var pads = new DeviceConfig { Name = "APC40" };
+        foreach (var line in new[] { "PERSON id-2", "LT Clean WITH id-3 ", "person Zo? Hart", "PERSON Ben Shaw", "PERSON 2", "PERSON *", "LOOK id-2", "PERSON Nobody", "" })
+        {
+            pads.Triggers.Add(new DeviceTriggerConfig { Match = $"NOTE 1 {pads.Triggers.Count} *", Command = line });
+        }
+        show.State.Interactive.Devices.Add(pads);
+        show.Import(append: false, "Id,Name,Role\n1,Ann New,\n2,Alex Morgan,Chair\n3,Alex Morgan,Guest\n4,Ben Shaw,\n5,Zoë Hart,");
+        Assert.Equal(new[] { "PERSON " + guest, "LT Clean WITH " + ben, "person " + zoe, "PERSON Ben Shaw", "PERSON 2", "PERSON *", "LOOK id-2", "PERSON Nobody", "" }, pads.Triggers.Select(t => t.Command));
+        Assert.Equal(new[] { "'Zo? Hart' is now 'Zoë Hart' — device APC40 NOTE 1 2 *" }, show.Names);
+
+        // the guest is not in the next one, and nobody else goes on under their pad
+        show.Import(append: false, "Id,Name,Role\n2,Alex Morgan,Chair\n4,Ben Shaw,\n5,Zoë Hart,");
+        Assert.Equal("PERSON Alex Morgan (pick again)", pads.Triggers[0].Command);
+        Assert.Null(show.State.LowerThirds.FindEntry("Alex Morgan (pick again)"));
+        Assert.Equal(new[] { "pick 'Alex Morgan' again — device APC40 NOTE 1 0 *" }, show.Names);
+    }
+
     /// <summary>A cue with a person's sheet id in it is that person's, so it goes with them when the number does.</summary>
     [Theory]
     [InlineData(false)]
@@ -241,7 +355,7 @@ public class PersonIdTests
         Assert.Equal(new[] { ("Ana Cole", ana), ("Ben Shaw", ben) }, cues.Select(c => Shown(show, c)));
     }
 
-    /// <summary>Of two people of one name the cue sheet names the one that was picked, by the sheet's id or by the desk's own, and brings the same one back.</summary>
+    /// <summary>Of two people of one name the cue sheet names the one that was picked, by the desk's own id, and brings the same one back, though the sheet's numbers have moved since.</summary>
     [Fact]
     public void ACueSheetBringsBackTheOneOfTwoWhoWasPicked()
     {
@@ -249,13 +363,21 @@ public class PersonIdTests
         var show = new Show("7:Alex Morgan", "8:Alex Morgan", ":Jo Bloggs", ":jo bloggs ", "9:Sam Patel", "5:Kim Lee", "6:kim lee", ":id-6");
         var cues = show.Entries.Select(e => show.Cue(e.Id)).ToList();
         var csv = CueSheet.Export(show.State, CueStacks.Caller(show.State));
-        Assert.Equal(new[] { "id-7", "id-8", show.Entries[2].Id, show.Entries[3].Id, "Sam Patel", "id-5", show.Entries[6].Id, "id-6" },
+        Assert.Equal(new[] { show.Entries[0].Id, show.Entries[1].Id, show.Entries[2].Id, show.Entries[3].Id, "Sam Patel", show.Entries[5].Id, show.Entries[6].Id, "id-6" },
             Enumerable.Range(0, 8).Select(r => CsvTable.Parse(csv).Get(r, "Value")));
         var back = CueSheet.Import(CsvTable.Parse(csv), show.State);
         Assert.Empty(back.Notes);
         Assert.Equal(cues.Select(c => c.Actions[0].Value), back.Cues.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.Id));
-        // who is meant by an id is held as the person, so the sheet's numbers may move afterwards; a name stays a name
-        Assert.Equal((show.Entries[0].Id, "Sam Patel"), (back.Cues[0].Actions[0].Value, back.Cues[4].Actions[0].Value));
+
+        // a sheet's id somebody typed into the cue sheet is held as the person it is read as; a name stays a name
+        back = CueSheet.Import(CsvTable.Parse(csv.Replace(show.Entries[1].Id, "id-8", StringComparison.Ordinal)), show.State);
+        Assert.Equal((show.Entries[1].Id, "Sam Patel"), (back.Cues[1].Actions[0].Value, back.Cues[4].Actions[0].Value));
+
+        // the two numbers are other people's now, and the sheet that was written before still means the two it meant
+        var (chair, guest) = (show.Entries[0], show.Entries[1]);
+        (chair.SheetId, guest.SheetId, show.Entries[4].SheetId) = ("8", "9", "7");
+        back = CueSheet.Import(CsvTable.Parse(csv), show.State);
+        Assert.Equal(new[] { chair.Id, guest.Id }, back.Cues.Take(2).Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.Id));
     }
 
     /// <summary>A name several people have is the first one's wherever it is typed, and the cue that holds it says so; a pick says nothing.</summary>
@@ -377,7 +499,7 @@ public class PersonIdTests
             using var dir = TempRun.Folder("patterns-person-id-");
             var path = Path.Combine(dir.Path, "people.csv");
             File.WriteAllText(path, csv, Encoding.UTF8);
-            return _designer.ImportPeople(path, append, State.Stacks);
+            return _designer.ImportPeople(path, append, State.Stacks, State.Interactive.Devices);
         }
 
         public string Import(bool append, string csv)

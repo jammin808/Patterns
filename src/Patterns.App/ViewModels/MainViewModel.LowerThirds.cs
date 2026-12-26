@@ -631,7 +631,7 @@ public sealed partial class MainViewModel
     {
         var selected = SelectedEntry?.Id;
         LowerThirdDesigner.PeopleImport? import = null;
-        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks));
+        _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks, State.Interactive.Devices));
         var entries = State.LowerThirds.Entries;
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];

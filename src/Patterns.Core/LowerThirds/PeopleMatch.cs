@@ -4,33 +4,38 @@ namespace Patterns.Core.LowerThirds;
 /// Who each row of a people sheet is: the one rule an import that adds, one that replaces and the cues' names all go by.
 /// <list type="bullet">
 /// <item>An id somebody here has is that person, whatever the name, unless the sheet is numbered anew (<see cref="Anew"/>): then
-/// an id says who somebody is only where the name says the same, and a namesake is whoever has the same role and company.</item>
+/// an id says who somebody is only where the name says the same.</item>
+/// <item>A name tells who somebody is where it is one person's here and one person's in the sheet. Where either has it more than
+/// once it tells nobody: the row is the only one here with its role and company too, when no other row has those, or it is nobody.</item>
 /// <item>An id nobody has goes by the name to somebody with no id, who takes it. In a sheet that replaces the list, or is numbered
-/// anew, a person who had another id takes the new one too, when nobody else has the name on either side.
-/// Otherwise the row is somebody new: a namesake with another id is another person.</item>
-/// <item>A row with no id goes by the name.</item>
+/// anew, a person who had another id takes the new one too. Otherwise the row is somebody new: a namesake with another id is
+/// another person.</item>
+/// <item>A row with no id goes by the name. Rows of one name with no id are one person, but where the name is several people's
+/// here: there each has to be somebody by its other words.</item>
 /// </list>
-/// Nobody is two rows, but for rows of one name with no id on either: those are one person.
 /// </summary>
 internal sealed class PeopleMatch
 {
     private readonly LowerThirdEntry?[] _person;
     private readonly int[] _first;
 
-    private PeopleMatch(int rows)
+    private PeopleMatch(LowerThirdEntry?[] person, int[] first)
     {
-        _person = new LowerThirdEntry?[rows];
-        _first = Enumerable.Range(0, rows).ToArray();
+        _person = person;
+        _first = first;
     }
 
     /// <summary>The person of the list that a row is, or null for somebody new.</summary>
     public LowerThirdEntry? PersonOf(int row) => _person[row];
 
-    /// <summary>The first row that is the same person: the row itself but for a name written twice.</summary>
+    /// <summary>The first row that is the same person: the row itself but for one written twice.</summary>
     public int FirstOf(int row) => _first[row];
 
     /// <summary>How many people took another id for their own.</summary>
-    public int Renumbered { get; private set; }
+    public int Renumbered { get; private init; }
+
+    /// <summary>A row with no id and a name several people have here, that is none of them for certain; or null. As somebody new it would be one more of the name at every import.</summary>
+    public LowerThirdEntry? Untold { get; private init; }
 
     /// <summary>
     /// The sheet's ids are no longer whose they were: a column that counts the rows gives each number to somebody else once a row
@@ -58,25 +63,18 @@ internal sealed class PeopleMatch
     private static bool Whole(string name) => !NameFit.HoldsMarks(name);
 
     /// <summary>The person of the list each row is by its id, or null.</summary>
-    public static LowerThirdEntry?[] ById(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows) => ById(was, rows, out _);
+    public static LowerThirdEntry?[] ById(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows) => ById(was, rows, new Names(was, rows), out _);
 
-    private static LowerThirdEntry?[] ById(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows, out bool anew)
+    private static LowerThirdEntry?[] ById(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows, Names names, out bool anew)
     {
         var held = Held(was, rows);
         anew = IsAnew(was, rows, held);
         if (!anew) return held;
-        var named = was.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
-        var written = rows.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < held.Length; i++)
         {
-            var (row, same, others) = (rows[i], named[NameOf(rows[i])], written[NameOf(rows[i])]);
-            if (same.Take(2).Count() < 2 && others.Take(2).Count() < 2)
-            {
-                if (held[i] is { } e && !Agree(e, row)) held[i] = null;
-                continue;
-            }
-            // the number and the name may both be a namesake's: only the rest of the words tells them apart, or nothing does
-            held[i] = others.Count(o => SameWords(o, row)) == 1 && same.Count(o => SameWords(o, row)) == 1 ? same.First(o => SameWords(o, row)) : null;
+            // the number and the name may both be a namesake's
+            if (names.IsShared(rows[i])) held[i] = names.First[i] == i ? names.Told(rows[i]) : null;
+            else if (held[i] is { } e && !Agree(e, rows[i])) held[i] = null;
         }
         return held;
     }
@@ -105,45 +103,64 @@ internal sealed class PeopleMatch
 
     public static PeopleMatch Of(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows, bool replacing)
     {
-        var byId = ById(was, rows, out var anew);
-        var match = new PeopleMatch(rows.Count) { Anew = anew };
-        byId.CopyTo(match._person, 0);
-        var taken = match._person.OfType<LowerThirdEntry>().ToHashSet(ReferenceEqualityComparer.Instance);
-        var named = was.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
-        var written = rows.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
-
+        var names = new Names(was, rows);
+        var person = ById(was, rows, names, out var anew);
+        var taken = person.OfType<LowerThirdEntry>().ToHashSet(ReferenceEqualityComparer.Instance);
+        LowerThirdEntry? untold = null;
         for (var i = 0; i < rows.Count; i++)
         {
-            if (rows[i].SheetId is null || match._person[i] is not null) continue;
-            var same = named[NameOf(rows[i])];
-            var person = same.FirstOrDefault(e => e.SheetId is null && !taken.Contains(e));
-            if (person is null && (replacing || anew) && same.Take(2).Count() == 1 && written[NameOf(rows[i])].Take(2).Count() == 1 && !taken.Contains(same.First()))
+            if (names.First[i] < i) person[i] = person[names.First[i]];
+            if (names.First[i] < i || person[i] is not null) continue;
+            var numbered = rows[i].SheetId is not null;
+            if (names.Told(rows[i]) is not { } told || taken.Contains(told))
             {
-                person = same.First();
-            }
-            if (person is null) continue;
-            match._person[i] = person;
-            taken.Add(person);
-        }
-
-        var firsts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < rows.Count; i++)
-        {
-            if (rows[i].SheetId is not null) continue;
-            if (!firsts.TryAdd(NameOf(rows[i]), i))
-            {
-                match._first[i] = firsts[NameOf(rows[i])];
-                match._person[i] = match._person[match._first[i]];
+                if (!numbered && names.Here(rows[i]) > 1) untold ??= rows[i];
                 continue;
             }
-            var person = named[NameOf(rows[i])].FirstOrDefault(e => !taken.Contains(e));
-            if (person is null) continue;
-            match._person[i] = person;
-            taken.Add(person);
+            if (numbered && told.SheetId is not null && !replacing && !anew) continue;
+            person[i] = told;
+            taken.Add(told);
         }
-        match.Renumbered = Enumerable.Range(0, rows.Count).Count(i => rows[i].SheetId is { } now && match._person[i] is { SheetId: { } had } && !PersonIds.Same(had, now));
-        return match;
+        return new PeopleMatch(person, names.First)
+        {
+            Anew = anew,
+            Untold = untold,
+            Renumbered = Enumerable.Range(0, rows.Count).Count(i => rows[i].SheetId is { } now && person[i] is { SheetId: { } had } && !PersonIds.Same(had, now)),
+        };
     }
 
     private static string NameOf(LowerThirdEntry e) => e.Name.Trim();
+
+    /// <summary>Who has which name, here and in the sheet, and whom a row's name tells.</summary>
+    private sealed class Names
+    {
+        private readonly ILookup<string, LowerThirdEntry> _here, _written;
+
+        public Names(IEnumerable<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows)
+        {
+            _here = was.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
+            var firsts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            First = rows.Select((row, i) => row.SheetId is not null || firsts.TryAdd(OnePerson(row), i) ? i : firsts[OnePerson(row)]).ToArray();
+            _written = rows.Where((_, i) => First[i] == i).ToLookup(NameOf, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>For each row the first that is the same person.</summary>
+        public int[] First { get; }
+
+        /// <summary>How many people here have a row's name. Two whom no id, role or company sets apart are one person written twice.</summary>
+        public int Here(LowerThirdEntry row) => _here[NameOf(row)].DistinctBy(e => string.Join('\0', e.SheetId, e.Role.Trim(), e.Company.Trim()), StringComparer.OrdinalIgnoreCase).Count();
+
+        public bool IsShared(LowerThirdEntry row) => Here(row) > 1 || _written[NameOf(row)].Skip(1).Any();
+
+        /// <summary>The one person here whom a row's name is, or its name with its role and company where the name alone is several people's; else null.</summary>
+        public LowerThirdEntry? Told(LowerThirdEntry row)
+        {
+            var here = _here[NameOf(row)];
+            if (!IsShared(row)) return here.FirstOrDefault();
+            return _written[NameOf(row)].Count(o => SameWords(o, row)) == 1 && here.Count(o => SameWords(o, row)) == 1 ? here.First(o => SameWords(o, row)) : null;
+        }
+
+        /// <summary>What two rows with no id have in common when they are one person.</summary>
+        private string OnePerson(LowerThirdEntry row) => Here(row) > 1 ? string.Join('\0', NameOf(row), row.Role.Trim(), row.Company.Trim()) : NameOf(row);
+    }
 }

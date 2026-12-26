@@ -173,7 +173,7 @@ public class LowerThirdLibraryAppTests
 
     /// <summary>
     /// Of two people of one name the one who was put on air lights, and the line a deck records of that press puts the same one
-    /// on again.
+    /// on again, as a pad whose line names them does: after a sheet whose numbers have moved as before it.
     /// </summary>
     [AvaloniaFact]
     public void OfTwoPeopleOfOneNameTheOneOnAirLightsAndARecordedPressNamesThem()
@@ -188,7 +188,17 @@ public class LowerThirdLibraryAppTests
             vm.ImportPeopleFrom(list, append: false);
             var people = vm.State.LowerThirds.Entries;
             var router = new CommandRouter(services);
-            foreach (var (person, word) in new[] { (people[1], "id-8"), (people[0], "id-7"), (people[2], "Sam Patel") })
+            var surface = new DeviceConfig { Name = "APC40", Link = DeviceLink.Midi, Enabled = false };
+            foreach (var (pad, command) in new[] { ("NOTE 1 53 *", "LT Clean WITH id-8"), ("NOTE 1 54 *", "PERSON id-7") }) surface.Triggers.Add(new DeviceTriggerConfig { Match = pad, Command = command });
+            vm.State.Interactive.Devices.Add(surface);
+            var lines = new List<(string Line, string Id)>();
+            string OnAirAfter(string wire)
+            {
+                Assert.Equal("OK", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire))));
+                Dispatcher.UIThread.RunJobs();
+                return services.AirState.LowerThirds.Active!.PersonRole;
+            }
+            foreach (var (person, word) in new[] { (people[1], people[1].Id), (people[0], people[0].Id), (people[2], "Sam Patel") })
             {
                 var press = new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, person.Id);
                 Assert.True(services.Actions.Execute(press, ActionOrigin.Desk).Ok);
@@ -200,11 +210,17 @@ public class LowerThirdLibraryAppTests
 
                 var line = WireWriter.Line(services.Actions.Readable(press));
                 Assert.Equal("LT Clean WITH " + word, line);
+                lines.Add((line, person.Id));
                 Assert.True(services.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, people[0].Id == person.Id ? people[1].Id : people[0].Id), ActionOrigin.Desk).Ok);
-                Assert.Equal("OK", TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(line))));
-                Dispatcher.UIThread.RunJobs();
-                Assert.Equal(person.Role, services.AirState.LowerThirds.Active!.PersonRole);
+                Assert.Equal(person.Role, OnAirAfter(line));
             }
+
+            // a row put in at the top of a sheet that counts them: 8 is the Chair's now, and 7 is Ann's
+            File.WriteAllText(list, "Id,Name,Role\n7,Ann New,Director\n8,Alex Morgan,Chair\n9,Alex Morgan,Guest\n10,Sam Patel,Host\n");
+            vm.ImportPeopleFrom(list, append: false);
+            Assert.Equal(4, vm.State.LowerThirds.Entries.Count);
+            foreach (var (line, id) in lines) Assert.Equal(vm.State.LowerThirds.Entries.Single(e => e.Id == id).Role, OnAirAfter(line));
+            Assert.Equal(new[] { "Guest", "Chair" }, surface.Triggers.Select(t => OnAirAfter(t.Command)));
         }
         finally
         {
@@ -220,7 +236,8 @@ public class LowerThirdLibraryAppTests
         try
         {
             b.Vm.NewLowerThird("Clean");
-            foreach (var id in new[] { "7", "8" }) b.Vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Alex Morgan", SheetId = id });
+            var alex = new[] { "7", "8" }.Select(id => new LowerThirdEntry { Name = "Alex Morgan", SheetId = id }).ToArray();
+            foreach (var e in alex) b.Vm.State.LowerThirds.Entries.Add(e);
             Dispatcher.UIThread.RunJobs();
             var router = new CommandRouter(b.Services);
             string Menu(string line)
@@ -231,11 +248,10 @@ public class LowerThirdLibraryAppTests
             }
 
             var page = Menu("MENU PAGE Lower thirds");
-            Assert.Contains("\"wire\":\"PERSON id-7\"", page, StringComparison.Ordinal);
-            Assert.Contains("\"wire\":\"PERSON id-8\"", page, StringComparison.Ordinal);
+            foreach (var e in alex) Assert.Contains($"\"wire\":\"PERSON {e.Id}\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("PERSON Alex Morgan", page, StringComparison.Ordinal);
             var person = Menu("MENU PERSON id-8");
-            Assert.Contains("\"wire\":\"PERSON id-8\"", person, StringComparison.Ordinal);
+            Assert.Contains($"\"wire\":\"PERSON {alex[1].Id}\"", person, StringComparison.Ordinal);
             Assert.DoesNotContain("PERSON Alex Morgan", person, StringComparison.Ordinal);
         }
         finally
