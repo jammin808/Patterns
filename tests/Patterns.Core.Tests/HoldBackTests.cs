@@ -1,0 +1,177 @@
+using System.Text;
+using Patterns.Core.LowerThirds;
+using Patterns.Core.Model;
+using Patterns.Core.Services;
+using Patterns.Tests;
+using Xunit;
+
+namespace Patterns.Core.Tests;
+
+/// <summary>
+/// Who is held back from the contact sheet of a delivery package. The mark is there so that nobody reads a winner off a sheet that is
+/// shown around: whatever reads it falls to the side where it stays, and says where it could not.
+/// </summary>
+public class HoldBackTests
+{
+    private readonly ShowState _show = SettingsStore.Fresh();
+
+    private IList<LowerThirdEntry> People => _show.LowerThirds.Entries;
+
+    private IEnumerable<string> Held => People.Where(e => e.HoldBack).Select(e => e.Name);
+
+    private LowerThirdDesigner.PeopleImport Import(string csv, bool append = false)
+    {
+        using var dir = TempRun.Folder("patterns-hold-back-");
+        var path = Path.Combine(dir.Path, "people.csv");
+        File.WriteAllText(path, csv, Encoding.UTF8);
+        return new LowerThirdDesigner(_show.LowerThirds).ImportPeople(path, append, _show.Stacks, _show.Interactive.Devices);
+    }
+
+    [Theory]
+    [InlineData(true, "yes", "YES", "y", "Y", "true", "TRUE", "1", "x", "X", " yes ")]
+    [InlineData(false, "", " ", "no", "No", "n", "false", "FALSE", "0")]
+    public void EveryWordForYesAndForNo(bool held, params string[] words)
+    {
+        foreach (var header in new[] { "Hold back", "HOLD BACK", "Held back", "Holdback" })
+        {
+            var read = LowerThirdLibrary.Import(CsvTable.Parse($"Name,{header}\n" + string.Concat(words.Select((w, i) => $"Person {i},{w}\n"))));
+            Assert.Equal("", read.Refusal);
+            Assert.True(read.HasHolds);
+            Assert.Equal(words.Select(_ => held), read.Entries.Select(e => e.HoldBack));
+        }
+    }
+
+    /// <summary>A word nobody understood would show who wins: the sheet is refused, with the row, and nothing at all has changed.</summary>
+    [Theory]
+    [InlineData("maybe")]
+    [InlineData("ja")]
+    [InlineData("2")]
+    [InlineData("winner")]
+    [InlineData("yes?")]
+    [InlineData("-")]
+    [InlineData("\u2713")]
+    public void AWordThatIsNeitherRefusesTheSheet(string word)
+    {
+        Import("Id,Name,Role,Hold back\n1,Jane Doe,Chair,yes\n2,Sam Patel,Guest,\n");
+        var cue = new RunCueConfig { Number = "1", Name = "On" };
+        cue.Actions.Add(new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Value = "Sam Patel" });
+        CueStacks.Caller(_show).Cues.Add(cue);
+        var before = JsonUtil.Serialize(_show);
+        foreach (var append in new[] { false, true })
+        {
+            // the row without a name counts too: whose word it is nobody can say
+            foreach (var row in new[] { $"3,Alex Kim,Host,{word}", $"3,,Host,{word}" })
+            {
+                var import = Import($"Id,Name,Role,Hold back\n1,Jane Doe,Chair,yes\n{row}\n", append);
+                Assert.False(import.Ok);
+                Assert.Equal($"Could not read people.csv: Row 3 has '{word}' under 'Hold back', which is neither yes (yes, y, true, 1, x) nor no (no, n, false, 0, or nothing). Nothing was read: mend it, or take the column out.", import.Words);
+                Assert.Equal(before, JsonUtil.Serialize(_show));
+            }
+        }
+    }
+
+    [Fact]
+    public void ASheetWithoutTheColumnLeavesTheMarksAndSaysSo()
+    {
+        Import("Id,Name,Role\n1,Jane Doe,Chair\n2,Sam Patel,Guest\n");
+        People[1].HoldBack = true;
+        var id = People[1].Id;
+
+        // in place, in another order, and added to the list
+        Assert.Contains(" — no 'Hold back' column: 1 person stays held back", Import("Id,Name,Role\n2,Sam Patel,Host\n1,Jane Doe,Chair\n").Words, StringComparison.Ordinal);
+        Assert.Equal(["Sam Patel"], Held);
+        Assert.Equal(id, People[0].Id);
+        Assert.Contains(" — no 'Hold back' column: 1 person stays held back", Import("Name\nSam Patel\nAlex Kim\n", append: true).Words, StringComparison.Ordinal);
+        Assert.Equal(["Sam Patel"], Held);
+
+        // nobody held back, nothing to say
+        People[0].HoldBack = false;
+        Assert.DoesNotContain("old back", Import("Id,Name,Role\n2,Sam Patel,Host\n1,Jane Doe,Chair\n").Words, StringComparison.Ordinal);
+    }
+
+    /// <summary>In place, the sheet says it of everybody; added to the list, an empty cell says nothing of whoever is there, as for every other field.</summary>
+    [Fact]
+    public void ASheetWithTheColumnSaysWhoIs()
+    {
+        Import("Name,Hold back\nJane Doe,yes\nSam Patel,\nAlex Kim,x\n");
+        Assert.Equal(["Jane Doe", "Alex Kim"], Held);
+        Assert.Contains(" — held back no more: 'Jane Doe'", Import("Name,Hold back\nJane Doe,\nSam Patel,y\nAlex Kim,1\n").Words, StringComparison.Ordinal);
+        Assert.Equal(["Sam Patel", "Alex Kim"], Held);
+
+        var words = Import("Name,Hold back\nSam Patel,\nAlex Kim,no\nLena Fox,yes\n", append: true).Words;
+        Assert.Contains(" — held back no more: 'Alex Kim'", words, StringComparison.Ordinal);
+        Assert.Equal(["Sam Patel", "Lena Fox"], Held);
+
+        // two rows of one person: the one that holds them back counts, whichever comes first
+        foreach (var append in new[] { false, true })
+        {
+            foreach (var rows in new[] { "Jane Doe,no\nJane Doe,yes\n", "Jane Doe,yes\nJane Doe,no\n" })
+            {
+                People.Clear();
+                Import("Name\nJane Doe\n");
+                Import("Name,Hold back\n" + rows, append);
+                Assert.Equal(["Jane Doe"], Held);
+            }
+        }
+    }
+
+    /// <summary>A sheet whose numbers are other people's now gives the desk's own id, and the mark, to somebody else: whoever is of the marked name has it too.</summary>
+    [Fact]
+    public void AMarkIsNotLostToAnotherPerson()
+    {
+        Import("Id,Name,Role,Hold back\n1,Zoe Hart,,yes\n2,Ana Cole,,\n");
+        var words = Import("Id,Name,Role\n1,Tom Baker,\n2,Ana Cole,\n7,Lena Fox,\n").Words;
+        Assert.Contains(" — no 'Hold back' column: 1 person stays held back, and 'Zoe Hart' is now 'Tom Baker'", words, StringComparison.Ordinal);
+        Assert.Equal(["Tom Baker"], Held);
+
+        // whoever left is said, for nobody holds their mark; and whoever comes in under their name has it
+        Import("Id,Name,Hold back\n1,Zoe Hart,yes\n2,Ana Cole,\n");
+        words = Import("Id,Name\n2,Ana Cole\n").Words;
+        Assert.Contains(" — held back, and in the list no more: 'Zoe Hart'", words, StringComparison.Ordinal);
+        Assert.Empty(Held);
+
+        Import("Id,Name,Role,Hold back\n1,Kim Lee,CEO,yes\n2,Kim Lee,Chair,\n");
+        Import("Id,Name,Role\n8,Kim Lee,Host\n9,Kim Lee,Guest\n");
+        Assert.Equal(2, Held.Count());
+    }
+
+    [Fact]
+    public void ItGoesOutWithTheListAndComesBack()
+    {
+        Import("Id,Name,Hold back\n1,Jane Doe,yes\n2,Sam Patel,\n");
+        var csv = LowerThirdLibrary.Export(People);
+        Assert.Equal(new[] { "Name", "Role", "Company", "Photo", "Note", "Id", "Hold back" }, CsvTable.Parse(csv).Headers);
+        var back = LowerThirdLibrary.Import(CsvTable.Parse(csv));
+        Assert.Equal(People.Select(e => (e.Name, e.SheetId, e.HoldBack)), back.Entries.Select(e => (e.Name, e.SheetId, e.HoldBack)));
+
+        // without ids the column stands by itself, and with nobody held back there is none
+        foreach (var e in People) e.SheetId = null;
+        Assert.Equal("\uFEFFName,Role,Company,Photo,Note,Hold back\r\nJane Doe,,,,,yes\r\nSam Patel,,,,,\r\n", LowerThirdLibrary.Export(People));
+        People[0].HoldBack = false;
+        Assert.Equal("\uFEFFName,Role,Company,Photo,Note\r\nJane Doe,,,,\r\nSam Patel,,,,\r\n", LowerThirdLibrary.Export(People));
+    }
+
+    /// <summary>A show where nobody is held back is the bytes it was; the mark reaches the published copy, the copy of a section and a standby's.</summary>
+    [Fact]
+    public void ItIsInTheShowOnlyWhenItIsOnAndInEveryCopyOfIt()
+    {
+        Import("Name\nJane Doe\nSam Patel\n");
+        var without = JsonUtil.Serialize(_show);
+        Assert.DoesNotContain("HoldBack", without, StringComparison.Ordinal);
+        var changes = 0;
+        _ = new ChangeTracker(_show, () => changes++, onRuntimeOnlyChanged: () => { });
+        People[1].HoldBack = true;
+        Assert.Equal(1, changes);
+        Assert.Equal(1, JsonUtil.Serialize(_show).Split("\"HoldBack\"").Length - 1);
+
+        bool[] Of(ShowState copy) => copy.LowerThirds.Entries.Select(e => e.HoldBack).ToArray();
+        var published = SnapshotClone.Clone(_show);
+        Assert.Equal([false, true], Of(published));
+        Assert.Equal([false, true], Of(JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(published))!)); // as the twin sends it
+        Assert.Equal([false, true], Of(JsonUtil.Clone(_show)));
+
+        People[1].HoldBack = false;
+        Assert.Equal(2, changes);
+        Assert.Equal(without, JsonUtil.Serialize(_show));
+    }
+}

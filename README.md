@@ -1427,7 +1427,7 @@ fault containment, and settings that can never brick startup.
   screen's switch and lock — so a fader page or a tally reads the show.
 - **The lower-thirds library** — every person the show will name kept ready on the Lower thirds
   page (LIBRARY: a name, a role, a company, a photo, a note), imported from a speaker list in Excel
-  or a CSV (Name or First / Last name, Role, Company, Photo, Note, Id — by header; Append updates
+  or a CSV (Name or First / Last name, Role, Company, Photo, Note, Id, Hold back — by header; Append updates
   whoever is already there, by their Id or else by name, or a name that comes back with its lost letters; Template and Export CSV) and recalled into any design in one press: USE
   fills the design's fields and its picture element, SHOW puts it on air; a cue names the design and
   the person, and a person who is not in the library is refused before the show — a wrong name never

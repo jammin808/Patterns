@@ -101,7 +101,7 @@ public sealed partial class MainViewModel
             var photo = e.Photo.Length > 0 ? "photo" : "no photo";
             var note = e.Note.Length > 0 ? "note" : "no note";
             var id = e.SheetId is { } own ? $" · id {own}" : "";
-            return $"More — {company} · {photo} · {note}{id}";
+            return $"More — {company} · {photo} · {note}{id}{(e.HoldBack ? " · held back" : "")}";
         }
     }
 
@@ -110,7 +110,7 @@ public sealed partial class MainViewModel
 
     private void OnSelectedEntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId) or nameof(LowerThirdEntry.HoldBack)) Raise(nameof(EntryMoreHeader));
         if (e.PropertyName is nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryIdTrouble));
     }
 

@@ -115,7 +115,7 @@
     <WrapPanel>
       <Button Classes="chip" Content="+ Person" Margin="0,0,6,6" Command="{Binding NewEntryCommand}" ToolTip.Tip="A new entry: a name, a role, a company, a photo, a note for you" />
       <Button Classes="chip" Content="IMPORT LIST" Margin="0,0,6,6" Command="{Binding ImportPeopleCommand}"
-              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, Id, read by their header names. The Id is yours to give and may be left out: it stays with the person when the list is sorted or a name changes" />
+              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, Id, Hold back, read by their header names. The Id is yours to give and may be left out: it stays with the person when the list is sorted or a name changes. Hold back is yes or no" />
       <Button Classes="mini" Content="Append" Margin="0,0,6,6" Command="{Binding ImportPeopleAppendCommand}" ToolTip.Tip="Add a list to the library; somebody already there, by their Id or else by name, is updated, never doubled" />
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
@@ -288,7 +288,7 @@
             </Grid>
             <Expander Name="EntryMore" Header="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreHeader}"
                       IsExpanded="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreExpanded, Mode=TwoWay}" Margin="0,4,0,0"
-                      ToolTip.Tip="The company, the photo, your note and their id — folded away so the list keeps its room; the name and the role are what the screen shows">
+                      ToolTip.Tip="The company, the photo, your note, their id and whether they are held back from the contact sheet — folded away so the list keeps its room; the name and the role are what the screen shows">
               <StackPanel Classes="form">
                 <Grid ColumnDefinitions="110,*" Margin="0,4,0,0">
                   <TextBlock Classes="label" Text="Company" VerticalAlignment="Center" />
@@ -311,6 +311,8 @@
                 <TextBlock Name="EntryIdTrouble" Foreground="{StaticResource TallyHoldBrush}" FontSize="12" Margin="110,2,0,0" TextWrapping="Wrap"
                            Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, StringFormat='△ {0}'}"
                            IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, Converter={StaticResource NotEmpty}}" />
+                <CheckBox Name="EntryHoldBack" Content="Hold back from the contact sheet" IsChecked="{Binding HoldBack, Mode=TwoWay}" Margin="110,4,0,0"
+                          ToolTip.Tip="For somebody nobody may see before the show, such as a winner: the contact sheet of a delivery package says how many are held back and never who. The desk, the phone's page and the exported files have them as anybody" />
               </StackPanel>
             </Expander>
           </StackPanel>

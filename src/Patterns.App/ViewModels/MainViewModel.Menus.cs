@@ -265,6 +265,10 @@ public sealed partial class MainViewModel : IDeskMenuHost
                     case LowerThirdDesign design when LayoutEdits.Is(entry.Edit):
                         words = EditLayout(design, entry.Edit);
                         break;
+                    case LowerThirdEntry person when entry.Edit == DeskMenus.HoldBackEdit:
+                        person.HoldBack = !person.HoldBack;
+                        words = person.HoldBack ? $"'{person.Name}' is held back from the contact sheet." : $"'{person.Name}' is on the contact sheet with everybody.";
+                        break;
                 }
                 break;
 

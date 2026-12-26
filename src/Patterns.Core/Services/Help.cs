@@ -347,6 +347,7 @@ public static class HelpTopics
                 "Lower thirds page → LIBRARY: + PERSON with the name, role, company, photo and a note.",
                 "A person's row and card show the name and the role; More — the company, the photo, the note — folds away, its header saying what is inside.",
                 "An Id column in the sheet, or the Id box under More, tells two people of one name apart and keeps a mended name on its cues; a sheet with the same id twice is refused and nothing changes.",
+                "Hold back from the contact sheet, under More, in a right-click or as a yes in the sheet's Hold back column, keeps a winner off the sheet that is shown around; a word there that is neither yes nor no refuses the sheet.",
                 "A sheet whose numbers moved, because somebody was put in above, goes by the names: each keeps their cues, and whoever cannot be told is to be picked again.",
                 "On the panel, the PEOPLE chips put a person into the design on air (else the ★ default).",
                 "A cue's Lower third — show with a person names the entry; the wire and Companion have the same.",
@@ -356,7 +357,7 @@ public static class HelpTopics
             },
             "PERSON <n|name> · LOWERTHIRD <design> WITH <person> · LOWERTHIRD PREVIEW WITH <person>",
             new[] { "Lower thirds", "Panel", "Cues" },
-            new[] { "people", "person", "library", "speaker", "name", "role", "company", "photo", "headshot", "entry", "guest", "more", "drop-down", "fold", "export", "files", "png", "sequence", "still", "alpha", "transparent", "id", "same name", "changed", "made again" }),
+            new[] { "people", "person", "library", "speaker", "name", "role", "company", "photo", "headshot", "entry", "guest", "more", "drop-down", "fold", "export", "files", "png", "sequence", "still", "alpha", "transparent", "id", "same name", "changed", "made again", "hold back", "winner", "contact sheet" }),
 
         new HelpTopic("lower-thirds", HelpGroup.RunningTheShow,
             "Lower thirds: the designer — elements, keyframes, styles, media",

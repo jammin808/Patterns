@@ -96,7 +96,7 @@ internal static class ExportFingerprint
     private static readonly string[] NotOfElement = { nameof(LowerThirdElement.Id), nameof(LowerThirdElement.Name), nameof(LowerThirdElement.Path) };
 
     /// <summary>Of a person: who they are to the desk and to their sheet, what is never drawn, and their file.</summary>
-    private static readonly string[] NotOfPerson = { nameof(LowerThirdEntry.Id), nameof(LowerThirdEntry.SheetId), nameof(LowerThirdEntry.HereAtLoss), nameof(LowerThirdEntry.Note), nameof(LowerThirdEntry.Photo) };
+    private static readonly string[] NotOfPerson = { nameof(LowerThirdEntry.Id), nameof(LowerThirdEntry.SheetId), nameof(LowerThirdEntry.HereAtLoss), nameof(LowerThirdEntry.HoldBack), nameof(LowerThirdEntry.Note), nameof(LowerThirdEntry.Photo) };
 
     /// <summary>The numbers a layout has in place of the design's own, and a place in place of the element's.</summary>
     private static readonly string[] OfBox = typeof(ILowerThirdBox).GetProperties().Select(p => p.Name).ToArray();

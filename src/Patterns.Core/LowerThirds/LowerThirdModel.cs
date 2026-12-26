@@ -487,6 +487,7 @@ public sealed class LowerThirdEntry : Observable
     private string _note = "";
     private string? _sheetId;
     private int? _hereAtLoss;
+    private bool _holdBack;
 
     /// <summary>The desk's own id, which a cue holds.</summary>
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
@@ -530,6 +531,13 @@ public sealed class LowerThirdEntry : Observable
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SheetId { get => _sheetId; set => Set(ref _sheetId, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
+
+    /// <summary>
+    /// They are on no contact sheet of a delivery package, which is shown around before the show: it says how many are held back, never
+    /// who. The desk, STATE and the phone's page have them as anybody, because the operator must be able to call them. No is written to no show.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldBack { get => _holdBack; set => Set(ref _holdBack, value); }
 
     /// <summary>
     /// The first of the show's losses they were in the list for (<see cref="LostPerson.Loss"/>): whoever left then is not them. Null for
