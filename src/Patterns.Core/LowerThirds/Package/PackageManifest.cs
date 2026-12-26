@@ -142,6 +142,12 @@ public sealed record PackageManifest
         return (bytes, Read(bytes).Refusal);
     }
 
+    /// <summary>A manifest longer than any may be: it is not read at all.</summary>
+    internal static readonly PackageRefusal TooLong = PackageRefusal.Of(PackageRefusal.TooLong, "", 0, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"it is longer than {PackageLimits.Manifest} bytes"));
+
+    /// <summary>No manifest is there: a package under way, or none.</summary>
+    internal static readonly PackageRefusal None = PackageRefusal.Of(PackageRefusal.NoManifest, "", 0, $"no '{Name}' is there");
+
     /// <summary>What a manifest's bytes say, or why they cannot be trusted. Never throws for what is in them.</summary>
     public static PackageRead Read(ReadOnlySpan<byte> bytes) => new PackageManifestReader().Read(bytes);
 

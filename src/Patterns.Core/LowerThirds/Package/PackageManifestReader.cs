@@ -31,8 +31,8 @@ internal sealed class PackageManifestReader
     {
         try
         {
-            if (bytes.Length > PackageLimits.Manifest) throw Refused(PackageRefusal.TooLong, "", string.Create(CultureInfo.InvariantCulture, $"it is longer than {PackageLimits.Manifest} bytes"));
-            Whole(bytes);
+            if (bytes.Length > PackageLimits.Manifest) return new PackageRead(null, PackageManifest.TooLong, []);
+            Whole(bytes, PackageManifest.Kind);
             return new PackageRead(Manifest(bytes), null, _unknown);
         }
         catch (RefusedException ex)
@@ -45,6 +45,30 @@ internal sealed class PackageManifestReader
         }
     }
 
+    /// <summary>An approval, by the same rules; null for whatever breaks one.</summary>
+    public PackageApproval? Approval(ReadOnlySpan<byte> bytes)
+    {
+        try
+        {
+            if (bytes.Length > PackageApproval.Longest) return null;
+            Whole(bytes, PackageApproval.Kind);
+            var json = Json(bytes);
+            json.Read();
+            var (package, by, at) = ("", "", default(DateTime));
+            Each(ref json, "", ["kind", "version", "package", "by", "at"], 0, (ref Utf8JsonReader value, string field) =>
+            {
+                if (field == "package") package = Hash(ref value, field);
+                else if (field == "by") by = Text(ref value, field, PackageApproval.LongestName);
+                else if (field == "at" && !PackageApproval.TryTime(Text(ref value, field, PackageLimits.Text), out at)) throw Refused(PackageRefusal.Value, field, "not a time in UTC to the second");
+            });
+            return new PackageApproval(package, by, at);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private RefusedException Refused(string code, string at, string words) => new(PackageRefusal.Of(code, at, _row, words));
 
     private static Utf8JsonReader Json(ReadOnlySpan<byte> bytes)
@@ -52,20 +76,20 @@ internal sealed class PackageManifestReader
 
     // ---- is it one of ours ----------------------------------------------------------------------------------------
 
-    /// <summary>All of it is JSON, it is a package's, of this version, and no object in it has a field twice.</summary>
-    private void Whole(ReadOnlySpan<byte> bytes)
+    /// <summary>All of it is JSON, it is of this kind, of this version, and no object in it has a field twice.</summary>
+    private void Whole(ReadOnlySpan<byte> bytes, string of)
     {
         if (!Utf8.IsValid(bytes)) throw Refused(PackageRefusal.NotJson, "", "it is not text in UTF-8");
         var json = Json(bytes);
         var seen = new HashSet<string>?[PackageLimits.Depth + 1];
         var (kind, version, twice, root) = ("", "", "", JsonTokenType.None);
-        string? head = null, unread = null, many = null, of = null;
+        string? head = null, unread = null, many = null, before = null;
         while (json.Read())
         {
             if (root == JsonTokenType.None) root = json.TokenType;
-            if (of == "kind") kind = json.TokenType == JsonTokenType.String && Is(ref json, PackageManifest.Kind) ? PackageManifest.Kind : "";
-            if (of == "version") version = json.TokenType == JsonTokenType.Number ? System.Text.Encoding.ASCII.GetString(json.ValueSpan[..Math.Min(json.ValueSpan.Length, 32)]) : "none";
-            of = null;
+            if (before == "kind") kind = json.TokenType == JsonTokenType.String && Is(ref json, of) ? of : "";
+            if (before == "version") version = json.TokenType == JsonTokenType.Number ? System.Text.Encoding.ASCII.GetString(json.ValueSpan[..Math.Min(json.ValueSpan.Length, 32)]) : "none";
+            before = null;
             if (json.TokenType == JsonTokenType.StartObject)
             {
                 ref var names = ref seen[json.CurrentDepth + 1];
@@ -85,7 +109,7 @@ internal sealed class PackageManifestReader
                 if (json.CurrentDepth == 1 && (name is "kind" or "version")) head ??= name;
                 else if (twice.Length == 0) twice = Shown(name);
             }
-            if (json.CurrentDepth == 1) of = name;
+            if (json.CurrentDepth == 1) before = name;
         }
         if (root != JsonTokenType.StartObject) throw Refused(PackageRefusal.OtherKind, "", "it is not a package's list");
         if (head is not null) throw Refused(PackageRefusal.Twice, head, "given twice");

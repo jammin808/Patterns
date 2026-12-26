@@ -27,7 +27,7 @@ public static class ExportMarker
     private const int Oldest = 1;
 
     /// <summary>A list of a million files is some 60 MB; past this it is no list of ours.</summary>
-    private const long LargestBytes = 256_000_000;
+    internal const long LargestBytes = 256_000_000;
 
     /// <param name="plan">The set's plan. Its order is the marker's, whatever order the files were written in.</param>
     /// <param name="files">Every file of the set and its size.</param>
@@ -125,14 +125,26 @@ public static class ExportMarker
     {
         var file = new FileInfo(Path.Combine(folder, Name));
         if (!file.Exists || ExportDisk.IsLink(file) || file.Length > LargestBytes) return null;
+        return Of(File.ReadAllBytes(file.FullName), new JsonDocumentOptions(), ExportRecord.Of);
+    }
+
+    /// <summary>
+    /// What a marker's bytes say of how the set plays and what it holds; null for one of any version but this build's, for one that is not as
+    /// an export writes it, and for one with a field twice, which two programs read two ways.
+    /// </summary>
+    internal static ExportTold? Told(ReadOnlyMemory<byte> bytes)
+        => Of(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false }, (root, version) => version == Version && ExportRecord.Of(root, version) is { } record ? ExportTold.Of(root, record) : null);
+
+    private static T? Of<T>(ReadOnlyMemory<byte> bytes, JsonDocumentOptions options, Func<JsonElement, int, T?> take) where T : class
+    {
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllBytes(file.FullName));
+            using var json = JsonDocument.Parse(bytes, options);
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String || kind.GetString() != Kind
                 || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v is < Oldest or > Version) return null;
-            return ExportRecord.Of(root, v);
+            return take(root, v);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
