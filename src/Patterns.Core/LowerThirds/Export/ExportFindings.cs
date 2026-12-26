@@ -41,6 +41,8 @@ public enum ExportMatter
     Id,
     /// <summary>A size drawn in the main layout, for the design has none of that shape.</summary>
     Layout,
+    /// <summary>Something of this desk that is no part of the title and would travel, or stays behind.</summary>
+    Private,
 }
 
 /// <summary>
