@@ -583,7 +583,7 @@ public class LowerThirdLibraryAppTests
             Assert.InRange(Block().Bounds.Height, 100, 220);                              // the people are not pushed off the page
             var scroll = Block().GetVisualDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Focus());                                                // and the keyboard reaches what is below
-            Assert.Equal("△ Names in the cues after an import: read each one", Avalonia.Automation.AutomationProperties.GetName(scroll));
+            Assert.Equal("△ Names in the cues and on the deck after an import: read each one", Avalonia.Automation.AutomationProperties.GetName(scroll));
 
             Block().GetVisualDescendants().OfType<Button>().Single(x => x.Name == "ImportedNamesRead").Command!.Execute(null);
             Assert.False(Block().IsVisible);

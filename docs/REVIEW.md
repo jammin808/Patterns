@@ -5585,6 +5585,8 @@ showed in a comparison and in no reading of the code.
 - **A picture that one of two namesakes has and the other has not was no difference to an import (105.19, low),** though it was one everywhere else. One comparison now.
 - **"1 more name changed, no cue names it" named nobody (105.19, low).** The first number that is somebody else's is said with who has it.
 - **A pad that names nobody was told at the press alone (105.19, low).** The cue check says it.
+- **A deck's key of one of two namesakes came to show somebody of another name, and the line named the first number alone (105.21, medium; the last check of the round, as the next).** Five people, two pairs of namesakes among them, and a sheet that gave all five numbers to others: four keys showed four strangers, and the line said *"no cue names them"* of one. Each is said now, counted, and listed until it is read.
+- **A cue that was to be picked again came back to the other person of the name (105.21, medium, new with 105.18).** *Kim Lee, CEO* left; a later sheet made *Kim Lee, Chair*, who had stood beside her, the CEO. Whoever was in the list at the loss is not the one who left, and neither is anybody while the lost number is another's. A picture that differs is said.
 - **What was left of a wall was read without the gaps it is drawn with (105.13, low).** The reading takes them from the whole rig, as the window does.
 - **Four faults of the export's edges (105.12, low).** A set in which nothing changed was refused for want of room; the only copy of a set was called safe to remove when it could not go back into its place; a marker with bytes that are no text stopped the reader; and so did one that names no list of the people.
 - **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
@@ -5611,6 +5613,6 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 
 ### The ledger, and the suites
 
-- **Added:** L174 to L184. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
-- On the finished tree: Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,988, all green, 332 more than round 104's. The module 3.27.0, 54 tests, green.
+- **Added:** L174 to L184, and none by 105.21. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
+- On the finished tree: Core 2,538, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,993, all green, 337 more than round 104's. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).

@@ -216,7 +216,7 @@
             IsVisible="{Binding ImportedNames.Count, Converter={StaticResource Positive}}">
       <StackPanel Spacing="2">
         <Grid ColumnDefinitions="*,8,Auto">
-          <TextBlock Name="ImportedNamesTitle" Text="△ Names in the cues after an import: read each one" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <TextBlock Name="ImportedNamesTitle" Text="△ Names in the cues and on the deck after an import: read each one" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
           <Button Grid.Column="2" Name="ImportedNamesRead" Classes="mini" Content="I HAVE READ THEM" Command="{Binding ReadImportedNamesCommand}"
                   ToolTip.Tip="Puts the list away; the cues are not touched. A cue left with nobody to show says so in its row and in the show check" />
         </Grid>

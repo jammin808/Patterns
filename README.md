@@ -34,7 +34,8 @@ fault containment, and settings that can never brick startup.
   carry the desk's own id in a cue sheet, a recorded line and a pad's. The wire takes `id-1042` too: it is whoever has that number in the sheet read last. A name several people have is nobody's: a cue or a line that
   holds the name alone is refused until one of them is picked. Where the one a cue shows may be the namesake now, because the number or the name stayed and the role did not, the status line and the list under the import name both.
   A deck's key and the phone's button with a person's name on it are that person's wherever they stand in the list; a key by number is a place, and an import says from which place on it shows somebody else. A wrong sheet does no harm: whoever left is to be
-  picked again, and the right sheet brings back everybody it surely has.
+  picked again, and the right sheet brings back everybody it surely has. A key of one of two people who share a name holds the desk's own id: when a sheet gives that
+  person's place to somebody of another name, the status line and the list say who the key shows now.
 - **An export draws only what changed (round 105)** — change one role and export again, and that person's files are drawn; everybody else's are copied as they are, to the byte and with their
   times. The panel, before START, and the tool, before the first picture, list what will be made again and why. A picture somebody retouched stops the export and is named. The first export after a new
   build of Patterns makes the whole set again. A set made by round 104 cannot tell whether a picture in it was retouched: the list says so, and all of it is replaced.

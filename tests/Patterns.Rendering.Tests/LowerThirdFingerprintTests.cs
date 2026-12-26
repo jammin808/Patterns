@@ -38,7 +38,7 @@ public sealed class LowerThirdFingerprintTests : IDisposable
         [typeof(LowerThirdLayout)] = (8, Array.Empty<string>()),
         [typeof(LowerThirdPlace)] = (8, Array.Empty<string>()),
         [typeof(BrandKit)] = (9, Array.Empty<string>()),
-        [typeof(LowerThirdEntry)] = (12, new[] { "Id", "SheetId", "Note", "NameTrouble" }.Concat(Shown).ToArray()),
+        [typeof(LowerThirdEntry)] = (13, new[] { "Id", "SheetId", "HereAtLoss", "Note", "NameTrouble" }.Concat(Shown).ToArray()),
         [typeof(ExportRequest)] = (13, new[] { "Folder", "Name", "DesignPlace", "Chosen", "Library" }),
     };
 
@@ -199,6 +199,9 @@ public sealed class LowerThirdFingerprintTests : IDisposable
                 return true;
             case bool b:
                 others = new object[] { !b };
+                break;
+            case null when property.PropertyType == typeof(int?):
+                others = new object[] { 1 };
                 break;
             case int n:
                 others = new object[] { n + 7, n - 7, n + 1, n - 1 };

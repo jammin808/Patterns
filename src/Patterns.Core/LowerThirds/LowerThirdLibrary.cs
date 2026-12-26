@@ -148,6 +148,7 @@ public static class LowerThirdLibrary
             now.Add(rows[i]);
             if (match.PersonOf(i) is not { } was) continue;
             rows[i].Id = was.Id;
+            rows[i].HereAtLoss = was.HereAtLoss;
             if (!hasIds) rows[i].SheetId = was.SheetId;
         }
         library.Clear();

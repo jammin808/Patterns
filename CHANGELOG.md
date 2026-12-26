@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
 
-`round-105` · PLAN §123 · REVIEW round 105 · 4,988 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
+`round-105` · PLAN §123 · REVIEW round 105 · 4,993 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
 
 - **One title, a layout for each shape of screen (105.1, 105.2, 105.4).** A design may hold a layout for square canvases and one for tall ones, beside its main one. Every output, wall, feed and exported size draws the
   one of its own shape at the same instant, with the same words, colours and motion. WIDE, SQUARE and TALL over the designer's stage choose what the boxes edit. A design without one is drawn as it was.
@@ -27,6 +27,8 @@ is the Bitfocus Companion module, where its version moved.
 - **A key with a person's name on it stays that person's (105.17, module 3.27.0).** The deck's keys of *People — this show* and the phone's buttons sent the place in the list. They send the person now, and the desk refuses one who is gone. **A key dragged from an older module still sends a place: drag it again.** The bank keys by
   number stay places, and an import says from which place on they show somebody else.
 - **The right sheet after a wrong one brings the cues back (105.18):** *"names in the cues and devices' lines: 40 back"*. Whoever is not surely in it is still to be picked, and counted. The cue check also names a pad whose person is nobody (105.19).
+  Nobody who stood beside them when they left is taken for them later (105.21).
+- **A deck's key of one of two people who share a name is said when it shows somebody else (105.21):** *"names on a deck's keys: 4 changed"*, with the first three, and all of them on the page's list until you have read it.
 - **An export draws only what changed (105.7 to 105.9).** One role changed in a list of eight, at two sizes: two folders are drawn and fourteen copied, the same to the byte. The panel and the tool list what will be made again
   and why, before anything is. A picture somebody retouched is found by what is in it, and stops the export; one retouched while the set is drawn has the new set put beside it. A set of round 104 cannot say, so the first export
   replaces all of it, and the list says that first.

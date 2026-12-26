@@ -486,6 +486,7 @@ public sealed class LowerThirdEntry : Observable
     private string _photo = "";
     private string _note = "";
     private string? _sheetId;
+    private int? _hereAtLoss;
 
     /// <summary>The desk's own id, which a cue holds.</summary>
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
@@ -529,6 +530,13 @@ public sealed class LowerThirdEntry : Observable
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SheetId { get => _sheetId; set => Set(ref _sheetId, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
+
+    /// <summary>
+    /// The first of the show's losses they were in the list for (<see cref="LostPerson.Loss"/>): whoever left then is not them. Null for
+    /// whoever came after the last of them, and then a saved show says nothing of it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HereAtLoss { get => _hereAtLoss; set => Set(ref _hereAtLoss, value); }
 
     /// <summary>"Chief Executive · Acme Ltd" — the role and the company, whichever are there.</summary>
     [JsonIgnore]
@@ -769,10 +777,11 @@ public sealed class LowerThirdsConfig : Observable
     /// </summary>
     /// <param name="id">The desk's id they had.</param>
     /// <param name="hadNamesake">Somebody else had their name, role and company.</param>
-    public string Lose(LowerThirdEntry person, string id, bool hadNamesake)
+    /// <param name="loss">Which loss it is (<see cref="NextLoss"/>); everybody who left together has one.</param>
+    public string Lose(LowerThirdEntry person, string id, bool hadNamesake, int loss)
     {
         if (NameFit.HoldsMarks(person.Name)) return LostPerson.Nobody(person.Name);
-        var lost = LostPerson.Of(person, id, hadNamesake);
+        var lost = LostPerson.Of(person, id, hadNamesake, loss);
         Lost ??= new ShowCollection<LostPerson>();
         for (var i = Lost.Count - 1; i >= 0; i--)
         {
@@ -782,6 +791,9 @@ public sealed class LowerThirdsConfig : Observable
         Lost.Add(lost);
         return lost.Word;
     }
+
+    /// <summary>The number of the next loss: past every one the show knows of.</summary>
+    public int NextLoss() => 1 + Math.Max((Lost ?? Enumerable.Empty<LostPerson>()).Select(l => l.Loss).DefaultIfEmpty().Max(), Entries.Select(e => e.HereAtLoss ?? 0).DefaultIfEmpty().Max());
 
     /// <summary>
     /// The word that <see cref="FindEntry"/> takes for this person and for nobody else, as a cue sheet, a recorded line and a
