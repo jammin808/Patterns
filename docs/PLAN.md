@@ -18649,6 +18649,10 @@ role changed in the sheet made a whole set of files again.
 | 105.14 | The papers of the three | — |
 | 105.15 | Whoever may be a namesake is said by name, whoever left the list is picked again, and a name of several is refused | `PeopleMatch`, `LowerThirdDesigner`, `LowerThirdsConfig`, `CueValidator` |
 | 105.16 | Its papers | — |
+| 105.17 | A key that prints a person's name sends that person's word, and an import that moves places says so | `LowerThirdsConfig`, `CommandRouter`, the phone's page, the module |
+| 105.18 | The right sheet after a wrong one brings every cue and line back | `LostPerson`, `LowerThirdDesigner` |
+| 105.19 | A picture on one of two namesakes alone counts, the first changed number is named, and the devices' lines are in the cue check | `LowerThirdDesigner`, `PersonLine`, `CueValidator` |
+| 105.20 | The papers of the three | — |
 
 ### 123.2 The layouts (105.1 to 105.4)
 
@@ -18681,9 +18685,16 @@ One pure reading compares the designs the show uses with the canvases of the out
   theirs for good. The sheet's id reads better and is somebody else's once the sheet is numbered anew. The wire takes `id-1042` as well, and it is whoever has that number then. A name that several people have, and whose role, company or photo differ, finds nobody (105.15): the wire, a pad, a menu and a cue refuse it and say why, and the cue's check marks it. Where all of that is the same it finds the first, and the cue says so.
 - **An import keeps whom a word means (105.11).** Before anybody is renamed or numbered, each cue and each line of a device, a surface's pads among them, is read for the person it names. Where the word finds somebody else afterwards it is given the desk's own id, or is to be picked again. Whoever is not in the sheet that replaces the list is to be picked again as well (105.15), so the number they had is nobody's in their cue when a later sheet gives it to somebody.
 - **Whoever may be the namesake is said by name (105.15).** After the import each person is held against what they were. Where the name is the same and the role or the company is not, the line says *"'Alex Morgan, Guest' is now 'Alex Morgan, Chair'"*, with the cues, when the name is or was several
-  people's (their photo counts too), when several rows without an id were read as the one, when their number changed and the others' did not, or when a name like theirs stands under their old number. Nothing is guessed from it. Anybody else's new role or company is no alarm: the line ends with *another role or company now*
+  people's (their photo counts too, and so does one that only one of them has), when several rows without an id were read as the one, when their number changed and the others' did not, or when a name like theirs stands under their old number. Nothing is guessed from it. Anybody else's new role or company is no alarm: the line ends with *another role or company now*
   and the names, and the cues are not listed. A corrected number and a new role in one row look like a namesake and are said as one.
-- **What the import cannot reach it says.** Rows of one name with no id and other words are one person, and the line names them. A name that finds somebody else after the import is named, for a deck's line may hold it.
+- **A place is whoever stands there, and a printed name is a person (105.17).** `PERSON 2`, a bank key's number and OSC's `/people/2` are places. Whatever prints a name sends that person's word instead, the name while one person has it
+  and else the desk's own id, which STATE's row in `people` carries as `word`: the module's keys of this show and the phone's buttons, as the menus and the recorder did. A key whose person is gone is refused with the reason, a namesake's too, whose word is an id: whoever leaves with such a word is kept as in 105.18, so the refusal can name them and the key is theirs when they are back. When a sheet that replaces the list
+  leaves people who were here in other places, the line says so once, with the first place that is somebody else's.
+- **Whoever a line is to be picked again for is kept in the show (105.18),** as they were: the desk's id, name, role, company, photo and the sheet's id. The line holds a word that is theirs alone, *Kim Lee (pick again 3f9c2a)*, read as *Kim Lee (pick again)*. It finds them as soon as the list
+  holds that one person: the name, the role and the company the same, and nobody else with all three, then or now; where somebody has or had, the picture has to be theirs alone too, and the number theirs. So a later sheet, a hand's edit and a cue sheet read back need no rule of their own. The import gives such lines the desk's
+  id again and says how many people are back and how many are still to be picked. A name that had lost letters, and one that was several people's, comes back by nothing. An older show has no such list and opens as it did; the list holds the last 1,000.
+- **What the import cannot reach it says.** Rows of one name with no id and other words are one person, and the line names them. A name that finds somebody else after the import is named, for a deck's line may hold it, and so is the first number that is somebody else's (105.19).
+- **A device's line that names nobody is said where the cues are checked (105.19),** under the stack on the Cues page and in the Run page's count, by the rule the press is refused by. It holds no cue back.
 - **Of two people of one name the one on the air is lit** by the role and company the design carries; where those are the same too, neither is.
 - **In a set** the folder is `id-1042` and stays when somebody is put in above, unless the column only counts the rows: then the folder is somebody else's as the number is, and `people.csv` says whose. Without an id it is the place in the sheet, `p0001`.
 - A show and a sheet without an id are the same to the byte as they were.
@@ -18707,7 +18718,7 @@ One pure reading compares the designs the show uses with the canvases of the out
 
 ### 123.6 The proof, every reader, and what the round did not do
 
-- **Suites:** Core 2,524, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,209 by twelfths: 4,977, green on the finished tree; the module's 53 and its lines.
+- **Suites:** Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,211 by twelfths: 4,988, green on the finished tree; the module's 54 and its lines.
 - **The plan's proof:** eight people at two sizes and one role changed. Two folders of sixteen are drawn; the other fourteen have the same bytes and the same times; the whole set is, file for file, one made from nothing.
 - **Measured here** (Linux, four cores with other work on them, Debug, the files in the system's cache): eight people, Clean, 1920x1080 and 1280x720, a hold of 2 seconds at 50: 2,448 files and about 100 MB. Made from nothing in
   20 to 22 s from the tool's start to its exit; one role changed, 306 files drawn and the rest copied, 4.5 s; nothing changed, 0.7 s, every file read. `compare` finds the set kept up and the one made from nothing the same picture for picture, and `diff` the same to the byte.
@@ -18722,6 +18733,7 @@ One pure reading compares the designs the show uses with the canvases of the out
 - **What still cannot be told (L182):** a sheet that gives every number to people nobody here has heard of is read as so many changed names, each named on the status line as the name it had and the name it has; an edit that puts back both the size and the time of a picture while the set is drawn is replaced unseen; and rows of one name, some with a number and some without, may add one more person when the same sheet is read again.
   Two rows of one name with no ids are one person with the last row's role, and a number that stands beside the same name is that person whatever the role says: one namesake may stand in the other's cue, and is said by name (105.15). Fainter: a namesake with another role in the place of one who left, in a sheet that numbers most
   people anew at once or has no numbers, is among those with another role now, of whom the line names the first three. Not said: one whose role, company and photo are the same. A line a deck holds by the name alone, whose person left in one sheet, finds a stranger of that name who comes with a later one.
+  Whoever comes back with another role than they left with, in a sheet read after a wrong one, is still to be picked. Two keys of two people of one name both light while one of them is on, for the light goes by the name (L184).
   In 12,000 random imports of small sheets where names were shared, no cue, pad or recorded line came to show a namesake with other words unsaid; as many where no name was shared said it 20 times of somebody who was themself, with a number and a role that were both new or a second row an earlier import had made of them.
 - **Where the code differs from the plan it was built from:** two numbers that change hands between two people go by the names, where the plan had the id win whatever the name; a shape's word a file does not know is saved again as Wide; *Corporate*'s tall copy comes to 93 percent; a bar that bleeds off both sides of its own stage is not said, being made so by eye;
   the Super Check's row says where a design has no layout and not which one each output draws.

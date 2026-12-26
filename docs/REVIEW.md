@@ -5580,6 +5580,11 @@ showed in a comparison and in no reading of the code.
 - **A line recorded while one person had the name put a namesake on the air (105.15, medium).** No import reaches a deck, so the name is refused once it is several people's, and a cue that types it is held back too, where it had shown the first.
 - **A half empty column filled in for the first time took one person for another (105.15, low).** The name of somebody with no id yet is a witness as well.
 - **Two cues of two namesakes read the same (105.15, low).** The row and the reply say the role beside the name.
+- **A deck's key of a person printed the name and sent the place (105.17, high; a third independent review, as the next four).** One row put in above, and the key *Kim Lee* put somebody else on the air. It sends her word now, and so do the phone's buttons, which had the same fault.
+- **After a wrong sheet the right one brought nobody back (105.18, medium, new with 105.15).** Every cue stood to be picked again, and the line said only how many entries were read. Who each line was of is kept in the show, and the line is theirs as soon as the list surely holds them.
+- **A picture that one of two namesakes has and the other has not was no difference to an import (105.19, low),** though it was one everywhere else. One comparison now.
+- **"1 more name changed, no cue names it" named nobody (105.19, low).** The first number that is somebody else's is said with who has it.
+- **A pad that names nobody was told at the press alone (105.19, low).** The cue check says it.
 - **What was left of a wall was read without the gaps it is drawn with (105.13, low).** The reading takes them from the whole rig, as the window does.
 - **Four faults of the export's edges (105.12, low).** A set in which nothing changed was refused for want of room; the only copy of a set was called safe to remove when it could not go back into its place; a marker with bytes that are no text stopped the reader; and so did one that names no list of the people.
 - **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
@@ -5606,6 +5611,6 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 
 ### The ledger, and the suites
 
-- **Added:** L174 to L183. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-five; closed: fifty-eight.
-- On the finished tree: Core 2,524, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,209 by twelfths: 4,977, all green, 321 more than round 104's. The module 3.26.0, 53 tests, green.
+- **Added:** L174 to L184. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
+- On the finished tree: Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,988, all green, 332 more than round 104's. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).

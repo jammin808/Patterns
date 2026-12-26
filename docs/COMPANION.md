@@ -474,6 +474,14 @@ hue, and an Encoders section: `audio_level_knob` and `music_level_knob` for a St
 `music_level_step`; absolute, clamped, nothing while disconnected) and a press is STOP ALL. Tick
 **Navigator** in the connection's preset groups. A 3.13.0 deck ignores the rows.
 
+## Round 105 — a person's key stays theirs (module 3.27.0)
+
+- **A key of *People — this show* sends the person** (3.27.0): `PERSON` and the `word` at the end of their row in STATE's `people`, which is the name while one person has it and else the desk's own id. It sent the place, so a row put in above in the
+  speaker sheet made the key *Kim Lee* show somebody else. Of two people of one name each has a key of their own, with the role under the name; both light while either is on, for the light goes by the name. A key whose person is gone is refused by the desk, with the reason.
+- **Drag the key again if it came from an older module:** a key on a page is a copy, and an old one still sends `PERSON <n>`.
+- **`lower_third_person`, the *person_n* bank keys and `/people/n` stay places:** whoever stands there. The desk's import says from which place on that is somebody else.
+- **No action, variable, feedback or wire line is new:** `lines.txt` is unchanged.
+
 ## Round 105 — where the lower third on screen sits, on a key (module 3.26.0)
 
 - **`$(patterns:lower_third_note)`** (3.26.0) is STATE's `lowerThirdNote`: the desk's sentence when the design on screen has no layout for the shape of an output that is on, or runs past its side
