@@ -12,7 +12,7 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
 
-`round-105` · PLAN §123 · REVIEW round 105 · 4,937 tests · module 3.26.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
+`round-105` · PLAN §123 · REVIEW round 105 · 4,959 tests · module 3.26.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
 
 - **One title, a layout for each shape of screen (105.1, 105.2, 105.4).** A design may hold a layout for square canvases and one for tall ones, beside its main one. Every output, wall, feed and exported size draws the
   one of its own shape at the same instant, with the same words, colours and motion. WIDE, SQUARE and TALL over the designer's stage choose what the boxes edit. A design without one is drawn as it was.
@@ -20,7 +20,8 @@ is the Bitfocus Companion module, where its version moved.
 - **The desk says where a title does not fit (105.5):** *"'Clean' has no tall layout: on 3 · Lobby (1080x1920) it draws the main one, which runs 733 px past the side."* On the page, in the Super Check's row *Layouts*,
   on the cue, in the reply of ON and SHOW FOR, in STATE and on the deck (`lower_third_note`). It stops nothing.
 - **An id for each person (105.6, closes OPEN L165).** An `Id` column in the sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a person's folder in an exported set keeps its name when
-  the sheet is sorted. A sheet with an id twice is refused whole. Where the column only counts the rows and the numbers have moved, the names say who is who. A cue sheet, a recorded line and a menu's line name one of two people by `id-1042`, which the wire takes.
+  the sheet is sorted. A sheet with an id twice is refused whole. Where the column only counts the rows and the numbers have moved, the names say who is who; where two people share one, their role and company do, and a sheet that leaves it open is refused or the cue is to be picked again (105.11). A cue sheet, a recorded line and a menu's line name one of two people by the desk's own id, and
+  an import keeps the lines of the desk's devices on their people as it keeps the cues.
 - **An export draws only what changed (105.7 to 105.9).** One role changed in a list of eight, at two sizes: two folders are drawn and fourteen copied, the same to the byte. The panel and the tool list what will be made again
   and why, before anything is. A picture somebody retouched is found by what is in it, and stops the export; one retouched while the set is drawn has the new set put beside it. A set of round 104 cannot say, so the first export
   replaces all of it, and the list says that first.

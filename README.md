@@ -30,7 +30,8 @@ fault containment, and settings that can never brick startup.
   much; nothing is shrunk or stretched by itself.
 - **An id for each person (round 105)** — an `Id` column in a speaker sheet, or the box under a person's *More*. A mended name keeps its cues whatever changed in it, two people may share a name, and a
   person's folder in an exported set (`id-1042`) keeps its name when the sheet is sorted. A sheet with an id twice is refused whole and changes nothing.
-  Where the column only counts the rows and somebody was put in above, the names say who is who, and whoever cannot be told is to be picked again. Two people of one name are `id-1042` and `id-1043` in a cue sheet and on the wire.
+  Where the column only counts the rows and somebody was put in above, the names say who is who, and whoever cannot be told is to be picked again. Two people of one name are told apart by role and company, and
+  carry the desk's own id in a cue sheet, a recorded line and a pad's. The wire takes `id-1042` too: it is whoever has that number in the sheet read last.
 - **An export draws only what changed (round 105)** — change one role and export again, and that person's files are drawn; everybody else's are copied as they are, to the byte and with their
   times. The panel, before START, and the tool, before the first picture, list what will be made again and why. A picture somebody retouched stops the export and is named. The first export after a new
   build of Patterns makes the whole set again. A set made by round 104 cannot tell whether a picture in it was retouched: the list says so, and all of it is replaced.
