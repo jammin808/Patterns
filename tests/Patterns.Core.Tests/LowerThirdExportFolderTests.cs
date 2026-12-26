@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
@@ -232,6 +233,10 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         { "no marker", "and no 'patterns-export.json'" },
         { "bad marker", "its 'patterns-export.json' is not one this Patterns wrote" },
         { "newer marker", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in its kind", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in a file's name", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "marker with a byte in a hash", "its 'patterns-export.json' is not one this Patterns wrote" },
+        { "no list of the people", "its 'patterns-export.json' is not one this Patterns wrote" },
         { "somebody's folder", "'holiday.jpg' is in it, and no 'patterns-export.json'" },
         { "a file", "it is a file" },
         { "link inside", "'elsewhere' is a link to another place" },
@@ -274,6 +279,21 @@ public sealed class LowerThirdExportFolderTests : IDisposable
             case "newer marker":
                 File.WriteAllText(marker, File.ReadAllText(marker).Replace("\"version\": 2", "\"version\": 3", StringComparison.Ordinal));
                 break;
+            case "marker with a byte in its kind":
+                Flip(marker, "\"kind\": \"");
+                break;
+            case "marker with a byte in a file's name":
+                Flip(marker, "\"p0001/32x18/");
+                break;
+            case "marker with a byte in a hash":
+                Flip(marker, "\"sheet\": \"");
+                break;
+            case "no list of the people":
+                File.Delete(Path.Combine(Set, ExportMarker.People));
+                var json = JsonNode.Parse(File.ReadAllText(marker))!;
+                Assert.True(json["files"]!.AsObject().Remove(ExportMarker.People));
+                File.WriteAllText(marker, json.ToJsonString());
+                break;
             case "somebody's folder":
                 Directory.CreateDirectory(Set);
                 File.WriteAllText(Path.Combine(Set, "holiday.jpg"), "mine");
@@ -300,6 +320,16 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         Assert.Equal(before, Seen(Out));
         Assert.DoesNotContain(disk.Asked, a => a.StartsWith("write ", StringComparison.Ordinal));
         Assert.Equal("keep", File.ReadAllText(Path.Combine(elsewhere, "keep.txt")));
+    }
+
+    /// <summary>One byte behind these words is no longer a letter of any text.</summary>
+    private static void Flip(string file, string behind)
+    {
+        var bytes = File.ReadAllBytes(file);
+        var at = bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(behind));
+        Assert.True(at >= 0, behind);
+        bytes[at + behind.Length] ^= 0x80;
+        File.WriteAllBytes(file, bytes);
     }
 
     /// <summary>What a set's place is asked without making the set: nothing is made there, and what a run would take is let by.</summary>
@@ -464,6 +494,19 @@ public sealed class LowerThirdExportFolderTests : IDisposable
         var again = Made("three", new Disk { Refuses = a => a.StartsWith($"rename {Set} >", StringComparison.Ordinal) });
         Assert.Equal(Path.Combine(Out, "Clean (new 2)"), again.Folder);
         Assert.Equal(new[] { "Clean", "Clean (new 2)", "Clean (new)" }, Names());
+    }
+
+    /// <summary>The new set does not go into its place and the one before it does not go back: that one is all there is of it, and is called so.</summary>
+    [Fact]
+    public void ASetThatStandsAsideIsNotCalledSafeToRemove()
+    {
+        Good("one");
+        var stuck = new Disk { Refuses = a => a.StartsWith("rename ", StringComparison.Ordinal) && a.EndsWith($"> {Set}", StringComparison.Ordinal) };
+        var result = Made("two", stuck);
+        var aside = Assert.Single(Names(), n => n.StartsWith(".Clean.old-", StringComparison.Ordinal));
+        Assert.Equal((ExportOutcome.Kept, "two", "one"), (result.Outcome, RunOf(result.Folder), RunOf(Path.Combine(Out, aside))));
+        Assert.DoesNotContain("safe to remove", result.Words, StringComparison.Ordinal);
+        Assert.EndsWith($"; the set that was there stands in '{aside}', and the next export of this name puts it back", result.Words, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -114,7 +114,7 @@ public sealed record ExportPlan
     public ExportPlan With(ExportEstimate estimate, long? freeBytes)
     {
         var plan = this with { Estimate = estimate };
-        if (freeBytes is not { } free || free >= ExportLimits.Room(estimate.Bytes)) return plan;
+        if (There is { Same: true } || freeBytes is not { } free || free >= ExportLimits.Room(estimate.Bytes)) return plan;
         return plan with { Refusals = Refusals.Append(new ExportFinding(ExportMatter.Disk, 0, "", NoRoom(estimate.Bytes, free))).ToList() };
     }
 

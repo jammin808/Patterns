@@ -134,9 +134,9 @@ public static class ExportMarker
                 || !root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v is < Oldest or > Version) return null;
             return ExportRecord.Of(root, v);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            return null;
+            return null;                                          // no JSON, or bytes in one of its words that are no text
         }
     }
 

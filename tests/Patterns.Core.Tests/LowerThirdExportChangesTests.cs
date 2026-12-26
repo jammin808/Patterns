@@ -126,7 +126,9 @@ public sealed class LowerThirdExportChangesTests : IDisposable
             base.RemoveEmptyFolder(path);
         }
 
-        public override long? FreeBytes(string path) => null;
+        public long? Free { get; init; }
+
+        public override long? FreeBytes(string path) => Free;
     }
 
     /// <summary>What each picture would be if all it is made of were in it, so an output that is kept and should not have been is not the fresh one.</summary>
@@ -286,6 +288,28 @@ public sealed class LowerThirdExportChangesTests : IDisposable
         // every file was read, and the disk was asked for nothing else but the place
         Assert.Equal(new[] { "make " + Out }, disk.Asked.Where(a => !a.StartsWith("read ", StringComparison.Ordinal)));
         Assert.Equal(19, disk.Asked.Where(a => a.StartsWith("read ", StringComparison.Ordinal) && !a.EndsWith(ExportMarker.Name, StringComparison.Ordinal)).Distinct().Count());
+    }
+
+    /// <summary>A set that is as it would be made needs no room, and one that is not is asked for it, by the plan and by the run.</summary>
+    [Fact]
+    public void WhereNothingChangedNoRoomIsAskedFor()
+    {
+        First(Three);
+        var before = Seen(Out);
+        var asked = Three;
+        foreach (var same in new[] { true, false })
+        {
+            if (!same) asked.People[1].Role = "Chair";
+            var estimate = new ExportEstimate(1_000_000, 1);
+            var plan = asked.Plan(Out);
+            Assert.Equal(same, (plan with { There = ExportFolder.Looked(plan) }).With(estimate, 1_000).Ready);
+            var drawn = new List<string>();
+            var result = Run(plan.With(estimate, null), new Disk { Free = 1_000 }, drawn);
+            Assert.Equal(same ? ExportOutcome.Unchanged : ExportOutcome.Refused, result.Outcome);
+            if (!same) Assert.Contains("MB of files do not fit", result.Words, StringComparison.Ordinal);
+            Assert.Empty(drawn);
+            Assert.Equal(before, Seen(Out));
+        }
     }
 
     /// <summary>With ids the folders stay when the list is sorted, so no picture is drawn, and the list of the people is written anew.</summary>

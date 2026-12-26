@@ -77,6 +77,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
     private readonly List<string> _left = new();
     private readonly List<string> _kept = new();
+    private readonly List<string> _aside = new();
     private IDisposable? _lock;
     private long _bytes;
     private bool _open;
@@ -108,6 +109,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             var changes = folder.Compare();
             found?.Invoke(changes);
             var same = folder.IsTheSame();
+            if (!same && folder.NoRoom() is { } full) return new ExportResult(ExportOutcome.Refused, "", full) { Changes = changes };
             if (!same) folder.Start();
             if (folder.Bring() is { } spoiled) return folder.Stopped(ExportOutcome.Refused, spoiled);
             if (same) return folder.AsItWas();
@@ -184,9 +186,12 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         _lock = _disk.Lock(LockOf(_plan));
         if (_lock is null) return $"another export is writing '{_plan.SetName}'";
         PutRight();
-        if (_plan.Estimate is { } estimate && _disk.FreeBytes(_plan.Folder) is { } free && free < ExportLimits.Room(estimate.Bytes)) return ExportPlan.NoRoom(estimate.Bytes, free);
         return NoPlace(_plan);
     }
+
+    /// <summary>Why the disk is too full for the set, by what it is thought to need; null when it is not, or nobody can tell. Asked only where something will be written.</summary>
+    private string? NoRoom()
+        => _plan.Estimate is { } estimate && _disk.FreeBytes(_plan.Folder) is { } free && free < ExportLimits.Room(estimate.Bytes) ? ExportPlan.NoRoom(estimate.Bytes, free) : null;
 
     private static string LockOf(ExportPlan plan) => Path.Combine(plan.Folder, plan.SetName + ".lock");
 
@@ -213,7 +218,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         {
             if (GoesBack(old))
             {
-                Try(() => _disk.Rename(old, _plan.SetFolder), old);
+                PutBack(old);
                 continue;
             }
             var aside = Look(old, out _);
@@ -460,7 +465,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Try(() => _disk.Rename(old, final), old);
+            PutBack(old);
             throw;
         }
         Remove(old);
@@ -504,8 +509,11 @@ public sealed class ExportFolder : IExportFiles, IDisposable
 
     private string Left()
     {
-        static string Named(List<string> folders) => string.Join(", ", folders.Select(l => $"'{l}'"));
-        return (_left.Count == 0 ? "" : $"; still there and safe to remove: {Named(_left)}")
+        static string Named(IEnumerable<string> folders) => string.Join(", ", folders.Select(l => $"'{l}'"));
+        var only = _aside.Count > 0 && !Directory.Exists(_plan.SetFolder);
+        var left = only ? _left : _left.Concat(_aside).ToList();
+        return (only ? $"; the set that was there stands in {Named(_aside)}, and the next export of this name puts it back" : "")
+            + (left.Count == 0 ? "" : $"; still there and safe to remove: {Named(left)}")
             + (_kept.Count == 0 ? "" : $"; left as it is, for something in it is not an export's: {Named(_kept)}");
     }
 
@@ -545,7 +553,12 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             : ExportNames.IsPicture(e.Path) || e.Path is ExportMarker.Name or ExportMarker.Begin or ExportMarker.People || Shells.Contains(NameOf(e.Path), StringComparer.OrdinalIgnoreCase) || _written.ContainsKey(e.Path));
 
     /// <summary>What can fail without failing the export; the name of what is left is said.</summary>
-    private void Try(Action act, string folder)
+    private void Try(Action act, string folder) => Try(act, folder, _left);
+
+    /// <summary>The set that stood aside, into its place again. Where that fails it is all there is of it, for as long as no other set is in its place.</summary>
+    private void PutBack(string old) => Try(() => _disk.Rename(old, _plan.SetFolder), old, _aside);
+
+    private static void Try(Action act, string folder, List<string> failed)
     {
         try
         {
@@ -553,7 +566,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _left.Add(Path.GetFileName(folder));
+            failed.Add(Path.GetFileName(folder));
         }
     }
 

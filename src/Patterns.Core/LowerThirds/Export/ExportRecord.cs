@@ -45,7 +45,7 @@ public sealed class ExportRecord
             of.Add(new KeyValuePair<string, long>(row.Name, size));
         }
         if (version < FirstWithParts) return new ExportRecord(files, new Dictionary<string, ExportMade>(StringComparer.Ordinal), "");
-        if (Hash(root, "sheet") is not { } sheet) return null;
+        if (Hash(root, "sheet") is not { } sheet || !files.ContainsKey(ExportMarker.People)) return null;
         if (!root.TryGetProperty("made", out var made) || made.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outputs", out var outputs) || outputs.ValueKind != JsonValueKind.Object) return null;
         var found = new Dictionary<string, ExportMade>(StringComparer.Ordinal);
         foreach (var row in outputs.EnumerateObject())
