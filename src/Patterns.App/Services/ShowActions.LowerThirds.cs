@@ -37,9 +37,10 @@ public sealed partial class ShowActions
                 {
                     // A wrong name must never reach the screen: an entry that is not there refuses the show.
                     // The air's own copy of the library may know somebody by a name mended since: it is the same person, as the library has them now.
+                    // A name that is several people's here is nobody's, though the air's copy may know it as one person's.
                     who = State.LowerThirds.FindEntry(a.Value)
-                          ?? (_s.AirState.LowerThirds.FindEntry(a.Value) is { } known ? State.LowerThirds.FindEntry(known.Id) ?? known : null);
-                    if (who is null) return ActionResult.Refused($"'{a.Value}' is not in the lower-thirds library.");
+                          ?? (!State.LowerThirds.IsSeverals(a.Value) && _s.AirState.LowerThirds.FindEntry(a.Value) is { } known ? State.LowerThirds.FindEntry(known.Id) ?? known : null);
+                    if (who is null) return ActionResult.Refused($"{State.LowerThirds.WhyNobody(a.Value)}.");
                 }
                 var now = ShowClock.UtcNow;
                 if (toPreview)
@@ -52,7 +53,7 @@ public sealed partial class ShowActions
                     });
                     return ActionResult.Done(who is null
                         ? $"Lower third '{design.Name}' in the preview — TAKE puts it on air."
-                        : $"Lower third '{design.Name}' in the preview — {who.Name}. TAKE puts it on air.");
+                        : $"Lower third '{design.Name}' in the preview — {State.LowerThirds.Called(who)}. TAKE puts it on air.");
                 }
                 // The designer follows the person who went on air — unless this design is holding the next name in the
                 // preview, which stays as the operator left it (the status line names who is on).
@@ -67,7 +68,7 @@ public sealed partial class ShowActions
                     if (who is not null) LowerThirdsConfig.Fill(onAir, who);
                     air.LowerThirds.Show(onAir, now);
                 });
-                return ActionResult.Done(WithFit(who is null ? $"Lower third '{design.Name}' on." : $"Lower third '{design.Name}' on — {who.Name}.", design));
+                return ActionResult.Done(WithFit(who is null ? $"Lower third '{design.Name}' on." : $"Lower third '{design.Name}' on — {State.LowerThirds.Called(who)}.", design));
             }
             case ShowActionKind.LowerThirdHide:
                 _s.EditAir(air => air.LowerThirds.Hide(ShowClock.UtcNow));

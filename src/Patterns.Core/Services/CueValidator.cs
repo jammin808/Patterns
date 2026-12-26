@@ -512,7 +512,7 @@ public static class CueValidator
                     if (a.Value.Length > 0)
                     {
                         var who = state.LowerThirds.FindEntry(a.Value);
-                        if (who is null) Hard($"{where}: '{a.Value}' is not in the lower-thirds library — a wrong name must never reach the screen.");
+                        if (who is null) Hard($"{where}: {state.LowerThirds.WhyNobody(a.Value)} — a wrong name must never reach the screen.");
                         else
                         {
                             if (who.Photo.Length > 0 && !ctx.FileExists(who.Photo)) Soft($"{where}: {who.Name}'s photo '{who.Photo}' is missing — the design's picture stays.");

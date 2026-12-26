@@ -110,7 +110,7 @@ public static class MenuQuery
                 var entry = rest.Length == 0 ? null : state.LowerThirds.FindEntry(rest);
                 if (entry is null)
                 {
-                    problem = $"no person '{rest}'";
+                    problem = state.LowerThirds.IsSeverals(rest) ? state.LowerThirds.WhyNobody(rest) : $"no person '{rest}'";
                     return null;
                 }
                 return DeskMenus.Person(facts, MenuPerson.Of(entry, s.Names.Standing, state.LowerThirds.WordFor(entry)));

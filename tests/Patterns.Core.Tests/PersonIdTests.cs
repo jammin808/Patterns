@@ -109,11 +109,13 @@ public class PersonIdTests
         Assert.Equal("Chair", show.Entries.Single(e => e.Id == chair).Role);
         Assert.Equal("Speaker", show.Entries.Single(e => e.Id == guest).Role);
         Assert.Equal(new[] { chair, guest }, cues.Select(c => c.Actions[0].Value));
-        Assert.Empty(show.Names);
+        // the one with another role may be the other of the two, so both are said
+        Assert.Equal(new[] { "'Alex Morgan, Guest' is now 'Alex Morgan, Speaker' — cue 2" }, show.Names);
 
-        // a sheet without ids folds two rows of one name into one person, as it always did, and says nothing of it
+        // a sheet without ids folds two rows of one name into one person, and says so
         var plain = new Show();
-        Assert.EndsWith("(people.csv)", plain.Import(append, "Name,Role\nAlex Morgan,Chair\nalex morgan,Guest"), StringComparison.Ordinal);
+        Assert.EndsWith("(people.csv) — several rows of one name with no id were read as one person: 'alex morgan, Guest'; an Id on each row keeps two people apart",
+            plain.Import(append, "Name,Role\nAlex Morgan,Chair\nalex morgan,Guest"), StringComparison.Ordinal);
         Assert.Equal("Guest", Assert.Single(plain.Entries).Role);
     }
 
@@ -271,14 +273,16 @@ public class PersonIdTests
             show.Import(append, sheet);
             for (var i = 0; i < roles.Length; i++)
             {
-                foreach (var cue in i == 0 ? new[] { cues[i].Cue, typed } : new[] { cues[i].Cue })
+                foreach (var cue in roles.Length == 1 ? new[] { cues[i].Cue, typed } : new[] { cues[i].Cue })
                 {
                     var person = show.State.LowerThirds.FindEntry(cue.Actions[0].Value);
                     Assert.Equal(expected[i] == "-" ? null : expected[i], person?.Role, ignoreCase: true);
                     if (person is not null) Assert.Equal(cues[i].Was, person.Id);
                 }
             }
-            Assert.Equal(expected.Count(e => e == "-"), show.Names.Count(n => n.StartsWith("pick 'Alex Morgan' again", StringComparison.Ordinal)));
+            // typed, the name of two is nobody's, and does not become the one who is left
+            if (roles.Length > 1) Assert.Null(show.State.LowerThirds.FindEntry(typed.Actions[0].Value));
+            Assert.Equal(expected.Count(e => e == "-"), show.Names.Count(n => n.StartsWith("pick 'Alex Morgan' again", StringComparison.Ordinal) && !n.EndsWith($"again — cue {typed.Number}", StringComparison.Ordinal)));
             // the same sheet once more finds everybody
             var count = show.Entries.Count;
             show.Import(append, sheet);
@@ -467,6 +471,183 @@ public class PersonIdTests
         Assert.Null(show.Entries[1].SheetId);
     }
 
+    /// <summary>
+    /// Somebody's name is written in full as a namesake comes in under the old one: the number and the words that are theirs alone
+    /// say who they are, and the new one is somebody else.
+    /// </summary>
+    [Theory]
+    [InlineData("1042,Alexandra Morgan,Chair\n1077,Alex Morgan,Guest\n1043,Ben Shaw,Host", "Alexandra Morgan")]
+    [InlineData("1077,Alex Morgan,Guest\n1042,Dr Alex Morgan,Chair\n1043,Ben Shaw,Host", "Dr Alex Morgan")]
+    public void ARenamedPersonKeepsTheirCuesThoughANamesakeHasTheOldName(string sheet, string name)
+    {
+        foreach (var append in new[] { false, true })
+        {
+            var show = Show.Of("Id,Name,Role\n1042,Alex Morgan,Chair\n1043,Ben Shaw,Host");
+            var alex = show.Entries[0].Id;
+            var cues = new[] { show.Cue(alex), show.Cue("id-1042"), show.Cue("Alex Morgan") };
+            var words = show.Import(append, "Id,Name,Role\n" + sheet);
+            Assert.All(cues, cue => Assert.Equal((name, alex), Shown(show, cue)));
+            Assert.Equal(new[] { $"'Alex Morgan' is now '{name}' — cue 1, 2, 3" }, show.Names);
+            Assert.Equal(new[] { "1042:Chair", "1043:Host", "1077:Guest" }, show.Entries.Select(e => $"{e.SheetId}:{e.Role}").Order(StringComparer.Ordinal));
+            // a deck has the old name, and no import reaches it
+            Assert.Contains(" — the name alone finds somebody else now, 'Alex Morgan, Guest': record a deck's line with it again", words, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Whoever an import takes for the person of a cue, and who may be a namesake of theirs, is said by the words of both, first
+    /// on the status line and in the list: nobody can tell a sorted sheet of two namesakes from two new roles.
+    /// </summary>
+    [Theory]
+    // two of one name change places under a column that counts the rows, and one is put in above the last
+    [InlineData("1,Ann New,Speaker\n2,Alex Morgan,Guest\n3,Alex Morgan,Chair\n4,Ben Shaw,Host", "1,Ann New,Speaker\n2,Alex Morgan,Chair\n3,Alex Morgan,Guest\n4,Ben Shaw,Host",
+        "'Alex Morgan, Guest' is now 'Alex Morgan, Chair' — cue 2|'Alex Morgan, Chair' is now 'Alex Morgan, Guest' — cue 3")]
+    [InlineData("1,Ann New,Speaker\n3,Alex Morgan,Guest", "1,Ann New,Speaker\n3,Alex Morgan,Chair\n4,Alex Morgan,Guest", "'Alex Morgan, Guest' is now 'Alex Morgan, Chair' — cue 2")]
+    // the name found somebody while another name has their number: with words of its own, and with theirs
+    [InlineData("1042,Alex Morgan,Chair\n1043,Ben Shaw,Host", "1042,Alexandra Morgan,President\n1077,Alex Morgan,Guest\n1043,Ben Shaw,Host", "'Alex Morgan, Chair' is now 'Alex Morgan, Guest' — cue 1")]
+    [InlineData("1,Alex Morgan,Chair\n2,Ben Shaw,Host", "1,Alexandra Morgan,Chair\n2,Alex Morgan,Guest\n3,Ben Shaw,Host", "'Alex Morgan, Chair' is now 'Alex Morgan, Guest' — cue 1")]
+    // rows of one name with no id
+    [InlineData(",Alex Morgan,Chair\n,Ben Shaw,Host", ",Alex Morgan,Chair\n,Ben Shaw,Host\n,Alex Morgan,Guest", "'Alex Morgan, Chair' is now 'Alex Morgan, Guest' — cue 1")]
+    public void WhoMayBeANamesakeIsSaidByTheWordsOfBoth(string was, string sheet, string said)
+    {
+        foreach (var append in new[] { false, true })
+        {
+            var show = Show.Of("Id,Name,Role\n" + was);
+            foreach (var e in show.Entries.ToList()) show.Cue(e.Id);
+            var words = show.Import(append, "Id,Name,Role\n" + sheet);
+            Assert.Equal(said.Split('|'), show.Names);
+            Assert.StartsWith(show.Names.Count > 1 ? "names in the cues: 2 changed — 'Alex Morgan, Guest' is now 'Alex Morgan, Chair', 'Alex Morgan, Chair' is now 'Alex Morgan, Guest' — "
+                : show.Names[0].Split(" — ")[0] + " in the cues — ", words, StringComparison.Ordinal);
+            // read again, the sheet moves nobody
+            show.Import(append, "Id,Name,Role\n" + sheet);
+            Assert.Empty(show.Names);
+
+            // with no cue they are named all the same, behind the counts
+            show = Show.Of("Id,Name,Role\n" + was);
+            Assert.Contains($" — {string.Join(", ", said.Split('|').Select(s => s.Split(" — ")[0]))}, and no cue names them", show.Import(append, "Id,Name,Role\n" + sheet), StringComparison.Ordinal);
+            Assert.Empty(show.Names);
+        }
+    }
+
+    /// <summary>A namesake with another number in the place of one who left is taken for them in a sheet that replaces the list, and said; by a sheet that is added they are two.</summary>
+    [Fact]
+    public void ANewNumberWithAnotherRoleIsSaidWhereTheOtherNumbersStayed()
+    {
+        const string Was = "Id,Name,Role\n1042,Alex Morgan,Chair\n1043,Ben Shaw,Host", Now = "Id,Name,Role\n1043,Ben Shaw,Host\n1077,Alex Morgan,Guest";
+        var show = Show.Of(Was);
+        var cue = show.Cue(show.Entries[0].Id);
+        Assert.StartsWith("'Alex Morgan, Chair' is now 'Alex Morgan, Guest' in the cues — ", show.Import(append: false, Now), StringComparison.Ordinal);
+        Assert.Equal("Alex Morgan", Shown(show, cue).Name);
+
+        show = Show.Of(Was);
+        cue = show.Cue(show.Entries[0].Id);
+        show.Import(append: true, Now);
+        Assert.Empty(show.Names);
+        Assert.Equal("Chair", show.State.LowerThirds.FindEntry(cue.Actions[0].Value)!.Role);
+        Assert.Equal(3, show.Entries.Count);
+    }
+
+    /// <summary>Two of one name with the same words are told apart by the picture alone, so another picture is said; a folder that moved is not.</summary>
+    [Fact]
+    public void AnotherPictureOfANamesakeIsSaid()
+    {
+        var show = Show.Of("Id,Name,Photo\n1,Alex Morgan,a/anna.jpg\n2,Alex Morgan,a/bo.jpg\n3,Ben Shaw,a/ben.jpg");
+        foreach (var e in show.Entries.ToList()) show.Cue(e.Id);
+        show.Import(append: false, "Id,Name,Photo\n1,Alex Morgan,a/bo.jpg\n2,Alex Morgan,a/anna.jpg\n3,Ben Shaw,a/new.jpg");
+        Assert.Equal(new[] { "'Alex Morgan, anna.jpg' is now 'Alex Morgan, bo.jpg' — cue 1", "'Alex Morgan, bo.jpg' is now 'Alex Morgan, anna.jpg' — cue 2" }, show.Names);
+    }
+
+    /// <summary>Where nobody shares a name, a new role is hardly somebody else: it is told behind the counts, and is nothing to be read in the cues, whatever happened to the numbers.</summary>
+    [Theory]
+    [InlineData("Id,Name,Role\n1,Ana Cole,Speaker\n2,Ben Shaw,Guest\n3,Cy Young,Chair\n4,Di Wu,Chair")]
+    [InlineData("Id,Name,Role\n1,Ana Cole,Chair\n2,Abe New,Host\n3,Ben Shaw,Guest\n4,Cy Young,Speaker\n5,Di Wu,Chair")]
+    [InlineData("Id,Name,Role\n91,Ana Cole,Guest\n92,Ben Shaw,Guest\n93,Cy Young,Guest\n94,Di Wu,Guest")]
+    [InlineData("Name,Role\nDi Wu,Guest\nCy Young,Guest\nBen Shaw,Guest\nAna Cole,Guest\nAna Cole,")]
+    public void ANewRoleOfSomebodyAloneUnderTheirNameIsNotAnAlarm(string sheet)
+    {
+        foreach (var append in new[] { false, true })
+        {
+            if (append && sheet.Contains("91", StringComparison.Ordinal)) continue;            // added, a new number is a namesake
+            var show = Show.Of("Id,Name,Role\n1,Ana Cole,Chair\n2,Ben Shaw,Host\n3,Cy Young,Speaker\n4,Di Wu,Chair");
+            var cues = show.Entries.ToList().ConvertAll(e => (Cue: show.Cue(e.Id), e.Id));
+            var words = show.Import(append, sheet);
+            Assert.Empty(show.Names);
+            Assert.Matches(@"^[0-9] entries from [0-9] rows: [0-9] added, [0-9] updated \(people\.csv\)( — [0-9] ids? changed)? — another role or company now: '[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+'[^—]*$", words);
+            Assert.All(cues, c => Assert.Equal(c.Id, Shown(show, c.Cue).Id));
+        }
+    }
+
+    /// <summary>
+    /// Whoever is not in the sheet that replaces the list is to be picked again under their name: the word their cue held may be
+    /// the number, or the name, of somebody in the sheet after it.
+    /// </summary>
+    [Fact]
+    public void WhoeverLeftTheListIsPickedAgainAndNobodyTakesTheirWord()
+    {
+        var show = Show.Of("Id,Name,Role\n1,Ann New,Speaker\n2,Ben Shaw,Host\n3,Alex Morgan,Guest");
+        var pad = new DeviceConfig { Name = "APC40", Triggers = { new DeviceTriggerConfig { Match = "NOTE 1", Command = "PERSON id-3" } } };
+        show.State.Interactive.Devices.Add(pad);
+        var cues = new[] { show.Cue("id-3"), show.Cue(show.Entries[2].Id), show.Cue("Alex Morgan") };
+        var ben = show.Cue("id-2");
+        Assert.StartsWith("pick 'Alex Morgan' again in the cues and devices' lines: nobody in the sheet is surely them — ",
+            show.Import(append: false, "Id,Name,Role\n1,Ann New,Speaker\n2,Ben Shaw,Host"), StringComparison.Ordinal);
+        Assert.Equal(new[] { "pick 'Alex Morgan' again — cue 1, 2, 3 — device APC40 NOTE 1" }, show.Names);
+        Assert.All(cues, cue => Assert.Equal("Alex Morgan (pick again)", cue.Actions[0].Value));
+        Assert.EndsWith("— 'Alex Morgan (pick again)' (not in the library)", CueSummary.DescribeAction(show.State, cues[1].Actions[0]), StringComparison.Ordinal);
+        Assert.Equal((3, "id-2"), (show.Broken(), ben.Actions[0].Value));
+
+        show.Import(append: false, "Id,Name,Role\n1,Ann New,Speaker\n2,Ben Shaw,Host\n3,Carl Dean,CEO\n4,Alex Morgan,Chair");
+        Assert.All(cues.Select(c => c.Actions[0].Value).Append(ControlProtocol.Parse(pad.Triggers[0].Command).Action.Value), word => Assert.Null(show.State.LowerThirds.FindEntry(word)));
+
+        // a corrected spelling in a sheet with no ids is a new name: who the cue is of can still be read
+        show = Show.Of("Name,Role\nAlex Morgan,Chair\nBen Shaw,Host");
+        show.Cue(show.Entries[1].Id);
+        show.Import(append: false, "Name,Role\nAlex Morgan,Chair\nBen Shore,Host");
+        Assert.Equal(new[] { "pick 'Ben Shaw' again — cue 1" }, show.Names);
+    }
+
+    /// <summary>
+    /// A line recorded while one person had the name does not go to a namesake put in above: the name is nobody's until one of
+    /// them is meant, and the refusal says why.
+    /// </summary>
+    [Fact]
+    public void ANameOfSeveralIsNobodysOnTheWire()
+    {
+        var show = Show.Of("Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker");
+        var people = show.State.LowerThirds;
+        var recorded = "PERSON " + people.WordFor(show.Entries[1]);
+        Assert.Equal("PERSON Kim Lee", recorded);
+        var (kim, picked) = (show.Entries[1].Id, show.Cue(show.Entries[1].Id));
+        show.Import(append: false, "Id,Name,Role\n1,Kim Lee,Guest\n2,Zoe Hart,Producer\n3,Kim Lee,Speaker");
+        Assert.Null(people.FindEntry(ControlProtocol.Parse(recorded).Action.Value));
+        Assert.Equal("2 people are called 'Kim Lee', and the name does not say which: pick the one you mean, or record the line again", people.WhyNobody("Kim Lee"));
+        Assert.Equal("'Kim Li' is not in the lower-thirds library", people.WhyNobody("Kim Li"));
+        Assert.Equal(kim, Shown(show, picked).Id);
+        Assert.EndsWith("— Kim Lee, Speaker", CueSummary.DescribeAction(show.State, picked.Actions[0]), StringComparison.Ordinal);
+
+        // a cue that types the name is marked, and held back
+        var typed = show.Cue("kim lee");
+        Assert.Contains("2 people are called 'kim lee'", Assert.Single(CueValidator.Validate(show.State, CueStacks.Caller(show.State), new CueValidationContext { FileExists = _ => true }).Issues, i => i.Severity == IssueSeverity.Hard).Text, StringComparison.Ordinal);
+        Assert.EndsWith("— 'kim lee' (several have the name: pick one)", CueSummary.DescribeAction(show.State, typed.Actions[0]), StringComparison.Ordinal);
+
+        // one of them leaves: whoever is left was not the one it named, for it named nobody
+        var words = show.Import(append: false, "Id,Name,Role\n1,Kim Lee,Guest\n2,Zoe Hart,Producer");
+        Assert.Equal("kim lee (pick again)", typed.Actions[0].Value);
+        Assert.Contains("pick 'kim lee' again — cue 2", show.Names);
+        Assert.Contains("the name alone finds somebody else now, 'Kim Lee, Guest'", words, StringComparison.Ordinal);
+    }
+
+    /// <summary>The Id column was half empty and is filled in as rows move: the name of somebody who had no id yet says whose row it is.</summary>
+    [Fact]
+    public void AColumnFilledInForTheFirstTimeGoesByTheNames()
+    {
+        var show = Show.Of("Id,Name\n,Zoe Hart\n,Tom Baker\n3,Una Reid\n,Jo Bloggs");
+        var cues = show.Entries.ToList().ConvertAll(e => (Cue: show.Cue(e.Id), e.Id));
+        show.Import(append: false, "Id,Name\n1,Zoe Hart\n2,Tom Baker\n3,Jo Bloggs");
+        foreach (var i in new[] { 0, 1, 3 }) Assert.Equal(cues[i].Id, Shown(show, cues[i].Cue).Id);
+        Assert.Equal(new[] { "pick 'Una Reid' again — cue 3" }, show.Names);
+    }
+
     private static (string Name, string Id) Shown(Show show, RunCueConfig cue)
     {
         var person = show.State.LowerThirds.FindEntry(cue.Actions[0].Value);
@@ -486,6 +667,14 @@ public class PersonIdTests
             _designer = new LowerThirdDesigner(State.LowerThirds);
             _design = _designer.New("Clean");
             foreach (var p in people) Entries.Add(new LowerThirdEntry { SheetId = p.Split(':')[0], Name = p.Split(':')[1] });
+        }
+
+        /// <summary>A show whose people are this sheet's.</summary>
+        public static Show Of(string csv)
+        {
+            var show = new Show();
+            show.Import(append: false, csv);
+            return show;
         }
 
         public ShowState State { get; }

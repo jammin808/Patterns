@@ -543,6 +543,17 @@ public sealed class LowerThirdEntry : Observable
         }
     }
 
+    /// <summary>"Alex Morgan, Chair, Acme Ltd" — what a line says of somebody whose name alone does not say who they are.</summary>
+    [JsonIgnore]
+    public string InFull => string.Join(", ", new[] { Name.Trim(), Role.Trim(), Company.Trim() }.Where(w => w.Length > 0));
+
+    /// <summary>The same role and company, whatever their case.</summary>
+    internal bool HasWordsOf(LowerThirdEntry other)
+        => string.Equals(Role.Trim(), other.Role.Trim(), StringComparison.OrdinalIgnoreCase) && string.Equals(Company.Trim(), other.Company.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Of two who have one name: nothing the screen shows tells them apart.</summary>
+    internal bool LooksLike(LowerThirdEntry other) => HasWordsOf(other) && string.Equals(Photo.Trim(), other.Photo.Trim(), StringComparison.OrdinalIgnoreCase);
+
     private bool _isOnAir;
     private string _onAirText = "";
     private bool _isInPreview;
@@ -709,7 +720,10 @@ public sealed class LowerThirdsConfig : Observable
         return null;
     }
 
-    /// <summary>A library entry by id, then by name (case-insensitive), then by the sheet's id behind its prefix ("id-1042"), then by 1-based number (page order).</summary>
+    /// <summary>
+    /// A library entry by id, then by name (case-insensitive), then by the sheet's id behind its prefix ("id-1042"), then by 1-based
+    /// number (page order). A name that is several people's whom the screen would tell apart is nobody (<see cref="IsSeverals"/>).
+    /// </summary>
     public LowerThirdEntry? FindEntry(string idOrName)
     {
         if (string.IsNullOrWhiteSpace(idOrName)) return null;
@@ -718,10 +732,7 @@ public sealed class LowerThirdsConfig : Observable
         {
             if (e.Id == key) return e;
         }
-        foreach (var e in Entries)
-        {
-            if (string.Equals(e.Name, key, StringComparison.OrdinalIgnoreCase)) return e;
-        }
+        if (Entries.FirstOrDefault(e => HasName(e, key)) is { } called) return IsSeverals(key) ? null : called;
         if (PersonIds.IsWord(key))
         {
             foreach (var e in Entries)
@@ -746,6 +757,29 @@ public sealed class LowerThirdsConfig : Observable
         => Entries.Count(e => string.Equals(e.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private bool IsShared(string name) => PeopleCalled(name) > 1;
+
+    /// <summary>
+    /// The word is a name that several people here have, and their role, company or picture differ: it does not say who goes on
+    /// the air. Where all of that is the same, whichever it finds looks the same.
+    /// </summary>
+    public bool IsSeverals(string word)
+    {
+        var key = word.Trim();
+        if (key.Length == 0 || Entries.Any(e => e.Id == key)) return false;
+        var called = Entries.Where(e => HasName(e, key)).ToList();
+        return called.Exists(e => !e.LooksLike(called[0]));
+    }
+
+    private static bool HasName(LowerThirdEntry e, string key) => string.Equals(e.Name.Trim(), key, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Why a word finds nobody, as a refusal, a cue's row and its check say it.</summary>
+    public string WhyNobody(string word)
+        => IsSeverals(word)
+            ? $"{PeopleCalled(word)} people are called '{word.Trim()}', and the name does not say which: pick the one you mean, or record the line again"
+            : $"'{word}' is not in the lower-thirds library";
+
+    /// <summary>A person as a line that names them says it: the name, and the role and company beside it where somebody else has the name.</summary>
+    public string Called(LowerThirdEntry person) => IsShared(person.Name) ? person.InFull : person.Name;
 
     /// <summary>
     /// The design carries this person: its name field reads the entry's name (any case, spaces

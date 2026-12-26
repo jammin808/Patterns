@@ -4,7 +4,8 @@ namespace Patterns.Core.LowerThirds;
 /// Who each row of a people sheet is: the one rule an import that adds, one that replaces and the cues' names all go by.
 /// <list type="bullet">
 /// <item>An id somebody here has is that person, whatever the name, unless the sheet is numbered anew (<see cref="Anew"/>): then
-/// an id says who somebody is only where the name says the same.</item>
+/// an id says who somebody is only where the name says the same. Which it is may be wrong of a namesake, and an import says by
+/// name whom that touches (<see cref="LowerThirdDesigner"/>).</item>
 /// <item>A name tells who somebody is where it is one person's here and one person's in the sheet. Where either has it more than
 /// once it tells nobody: the row is the only one here with its role and company too, when no other row has those, or it is nobody.</item>
 /// <item>An id nobody has goes by the name to somebody with no id, who takes it. In a sheet that replaces the list, or is numbered
@@ -40,21 +41,43 @@ internal sealed class PeopleMatch
     /// <summary>
     /// The sheet's ids are no longer whose they were: a column that counts the rows gives each number to somebody else once a row
     /// is put in or taken out. It shows where the id of one person stands beside another name, and either their own name is on
-    /// another row or that name is somebody's here who has an id too. A person renamed as a namesake of theirs comes in looks the
-    /// same, and is treated the same: a cue goes on showing the name it was made with, or is picked again. A name with a mark in
-    /// it is no witness, for the letters that were there may be anybody's.
+    /// another row or that name is somebody's here who has an id too, or none and the name alone. A person renamed as a namesake
+    /// of theirs comes in looks the same but for their other words (<see cref="IsRenamed"/>). A name with a mark in it is no
+    /// witness, for the letters that were there may be anybody's.
     /// </summary>
     public bool Anew { get; private init; }
 
+    /// <summary>
+    /// Whoever the names found in a sheet that is numbered anew, while a new name with a word of theirs stands under their old
+    /// number: it may be them all the same.
+    /// </summary>
+    public IReadOnlyCollection<LowerThirdEntry> Contested { get; private init; } = [];
+
+    /// <summary>
+    /// The row under somebody's number is them by another name, though a row has the name they had: it has their role and company,
+    /// which are nobody else's here, the name is new and has a word of the old one, and no row with the old name has those words.
+    /// Without that word it is more likely whoever has their job now.
+    /// </summary>
+    private static bool IsRenamed(LowerThirdEntry e, LowerThirdEntry row, IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows)
+        => (e.Role.Trim().Length > 0 || e.Company.Trim().Length > 0) && e.HasWordsOf(row)
+           && IsLike(e, row, was) && !was.Any(o => !ReferenceEquals(o, e) && e.HasWordsOf(o)) && !rows.Any(r => Agree(r, e) && e.HasWordsOf(r));
+
+    /// <summary>The row's name is nobody's here and has a word of the person's.</summary>
+    private static bool IsLike(LowerThirdEntry e, LowerThirdEntry row, IReadOnlyCollection<LowerThirdEntry> was)
+        => row.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Intersect(e.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase).Any()
+           && !was.Any(o => Agree(o, row));
+
     private static bool IsAnew(IReadOnlyCollection<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows, LowerThirdEntry?[] held)
     {
-        var moved = Enumerable.Range(0, rows.Count).Where(i => held[i] is { } e && !Agree(e, rows[i])).ToList();
+        var moved = Enumerable.Range(0, rows.Count).Where(i => held[i] is { } e && !Agree(e, rows[i]) && !IsRenamed(e, rows[i], was, rows)).ToList();
         if (moved.Count == 0) return false;
         // a namesake under the number is no proof that it is theirs still: their other words have to be the same too
-        var agreed = Enumerable.Range(0, rows.Count).Where(i => held[i] is { } e && Agree(e, rows[i]) && (SameWords(e, rows[i]) || was.Count(o => Agree(o, e)) == 1)).ToHashSet();
+        var agreed = Enumerable.Range(0, rows.Count).Where(i => held[i] is { } e && Agree(e, rows[i]) && (e.HasWordsOf(rows[i]) || was.Count(o => Agree(o, e)) == 1)).ToHashSet();
         var sure = agreed.Select(i => held[i]!).ToHashSet(ReferenceEqualityComparer.Instance);
         var written = rows.Where((_, i) => !agreed.Contains(i)).Select(NameOf).Where(Whole).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var numbered = was.Where(e => e.SheetId is not null && !sure.Contains(e)).Select(NameOf).Where(Whole).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var (here, there) = (was.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase), rows.ToLookup(NameOf, StringComparer.OrdinalIgnoreCase));
+        bool Alone(LowerThirdEntry e) => !here[NameOf(e)].Skip(1).Any() && !there[NameOf(e)].Skip(1).Any();
+        var numbered = was.Where(e => !sure.Contains(e) && (e.SheetId is not null || Alone(e))).Select(NameOf).Where(Whole).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return moved.Exists(i => written.Contains(NameOf(held[i]!)) || numbered.Contains(NameOf(rows[i])));
     }
 
@@ -78,9 +101,6 @@ internal sealed class PeopleMatch
         }
         return held;
     }
-
-    private static bool SameWords(LowerThirdEntry a, LowerThirdEntry b)
-        => string.Equals(a.Role.Trim(), b.Role.Trim(), StringComparison.OrdinalIgnoreCase) && string.Equals(a.Company.Trim(), b.Company.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whoever would stay in a list that is added to with an id the sheet gives to somebody else, or null.</summary>
     public LowerThirdEntry? LeftWithAnothersId(IEnumerable<LowerThirdEntry> was, IReadOnlyList<LowerThirdEntry> rows)
@@ -121,9 +141,11 @@ internal sealed class PeopleMatch
             person[i] = told;
             taken.Add(told);
         }
+        var held = anew ? Held(was, rows) : [];
         return new PeopleMatch(person, names.First)
         {
             Anew = anew,
+            Contested = held.Where((e, i) => e is not null && !Agree(e, rows[i]) && IsLike(e, rows[i], was)).Select(e => e!).ToList(),
             Untold = untold,
             Renumbered = Enumerable.Range(0, rows.Count).Count(i => rows[i].SheetId is { } now && person[i] is { SheetId: { } had } && !PersonIds.Same(had, now)),
         };
@@ -157,7 +179,7 @@ internal sealed class PeopleMatch
         {
             var here = _here[NameOf(row)];
             if (!IsShared(row)) return here.FirstOrDefault();
-            return _written[NameOf(row)].Count(o => SameWords(o, row)) == 1 && here.Count(o => SameWords(o, row)) == 1 ? here.First(o => SameWords(o, row)) : null;
+            return _written[NameOf(row)].Count(o => o.HasWordsOf(row)) == 1 && here.Count(o => o.HasWordsOf(row)) == 1 ? here.First(o => o.HasWordsOf(row)) : null;
         }
 
         /// <summary>What two rows with no id have in common when they are one person.</summary>

@@ -228,6 +228,52 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>
+    /// A line a deck recorded while one person had the name is refused once a sheet brings a namesake, whoever stands first: by
+    /// the wire, on its way to the air and to the preview, and by a menu. The pick stays theirs, and says which of the two it is.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALineRecordedBeforeANamesakeCameIsRefused(bool safe)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm) = (b.Services, b.Vm);
+            vm.IsSandboxActive = false;
+            var clean = vm.NewLowerThird("Clean");
+            var list = Path.Combine(b.Dir, "people.csv");
+            File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n");
+            vm.ImportPeopleFrom(list, append: false);
+            var kim = vm.State.LowerThirds.Entries[1].Id;
+            var press = new ShowAction(ShowActionKind.LowerThirdShow, clean.Id, kim);
+            var line = WireWriter.Line(services.Actions.Readable(press));
+            Assert.Equal("LT Clean WITH Kim Lee", line);
+            var router = new CommandRouter(services);
+            string Send(string wire) => TestApp.Pump(router.ExecuteAsync(ControlProtocol.Parse(wire)));
+            Assert.Equal("OK", Send("PERSON Zoe Hart"));
+
+            // open, the air keeps a copy of the library in which the name is still one person's
+            vm.IsSandboxActive = safe;
+            File.WriteAllText(list, "Id,Name,Role\n1,Kim Lee,Guest\n2,Zoe Hart,Producer\n3,Kim Lee,Speaker\n");
+            vm.ImportPeopleFrom(list, append: false);
+            const string why = "2 people are called 'Kim Lee', and the name does not say which: pick the one you mean, or record the line again";
+            foreach (var wire in new[] { line, "PERSON Kim Lee", "MENU PERSON Kim Lee" }) Assert.StartsWith("ERR " + why, Send(wire), StringComparison.Ordinal);
+            if (safe) Assert.StartsWith("ERR " + why, Send("LT PREVIEW Clean WITH Kim Lee"), StringComparison.Ordinal);
+            Assert.Equal("Producer", services.AirState.LowerThirds.Active!.PersonRole);
+
+            var picked = services.Actions.Execute(press, ActionOrigin.Desk);
+            Assert.True(picked.Ok, picked.Message);
+            Assert.StartsWith("Lower third 'Clean' on — Kim Lee, Speaker.", picked.Message, StringComparison.Ordinal);
+            Assert.Equal("Speaker", services.AirState.LowerThirds.Active!.PersonRole);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     /// <summary>The menus a deck asks for carry each of two people of one name in their own line.</summary>
     [AvaloniaFact]
     public void AMenuOnTheWireNamesTheOneOfTwoItIsOf()
@@ -446,6 +492,7 @@ public class LowerThirdLibraryAppTests
 
             void Again()
             {
+                CueStacks.Caller(vm.State).Cues.Clear();                                    // whoever they show leaves with the next list, and would be named
                 File.WriteAllText(torn, "Name\nK?rt\n");
                 File.WriteAllText(mended, "Name\nKürt\n");
                 vm.ImportPeopleFrom(torn, append: false);
