@@ -21,7 +21,8 @@ public static class ShapeCanvases
         var coming = show.Rig.Among(state, p => p.Enabled);
         foreach (var (rig, target) in open.Targets.Select(t => (open, t)).Concat(coming.Targets.Except(open.Targets).Select(t => (coming, t))))
         {
-            var canvas = CanvasResolver.Resolve(show.PatternFor(target), rig.SizeOf(target).ToSk(), rig.GapsOf(target));
+            // the engine asks the whole rig for the gaps, whatever is on
+            var canvas = CanvasResolver.Resolve(show.PatternFor(target), rig.SizeOf(target).ToSk(), show.Rig.GapsOf(target));
             canvases.Add(new ShapeCanvas(LabelOf(show, rig, target), canvas.Width, canvas.Height));
         }
         foreach (var sender in state.Ndi.Senders)

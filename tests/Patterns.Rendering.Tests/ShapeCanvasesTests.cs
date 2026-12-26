@@ -15,6 +15,7 @@ public class ShapeCanvasesTests
     {
         ["w"] = new(1920, 1080, "Main"),
         ["t"] = new(1080, 1920, "Lobby"),
+        ["w2"] = new(1920, 1080, "Side"),
     };
 
     private static ShowSnapshot Show(Action<ShowState>? set = null)
@@ -70,6 +71,29 @@ public class ShapeCanvasesTests
             (s.Output.Placements[0].Planned, s.Output.Placements[0].PlannedWidth, s.Output.Placements[0].PlannedHeight) = (true, 1920, 1080);
         });
         Assert.Equal("2 · Lobby (1080x1920) | A · Canvas A (3000x1920)", Words(planned));
+    }
+
+    /// <summary>A pattern of a size of its own is laid out with the dead strips the wall has when it is drawn: what is left of a wall has none there.</summary>
+    [Fact]
+    public void WhatIsLeftOfAWallHasTheGapsItIsDrawnWith()
+    {
+        ShowSnapshot Wall(bool whole) => Show(s =>
+        {
+            s.Output.Placements[1].X = 1920;
+            s.Output.Placements.Add(new ScreenPlacement { ScreenId = "w2", X = 3000, Enabled = whole });
+            foreach (var key in new[] { "t+w", "t+w+w2" }) s.Output.CanvasNames.Add(new CanvasNameConfig { MemberKey = key, SeamGapX = 40 });
+            s.Pattern.Kind = PatternKind.LedWall;
+            (s.Pattern.LedWall.DefineByCanvas, s.Pattern.LedWall.CanvasWidth, s.Pattern.LedWall.CanvasHeight) = (true, whole ? 4920 : 3000, 1920);
+        });
+        foreach (var whole in new[] { true, false })
+        {
+            var show = Wall(whole);
+            var target = whole ? "t+w+w2" : "t+w";
+            var on = Assert.Single(ShapeCanvases.Of(show));
+            var drawn = CanvasResolver.Resolve(show.State.Pattern, default, show.Rig.GapsOf(target));
+            Assert.Equal((drawn.Width, drawn.Height), (on.Width, on.Height));
+            Assert.Equal(whole ? 5000 : 3000, on.Width);
+        }
     }
 
     [Fact]
