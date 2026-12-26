@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Threading;
 using Patterns.App.Services;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
@@ -397,7 +398,7 @@ public sealed class ActionRow : Observable
             var value = Action.Value;
             if (value.Length > 0 && people.All(p => p.Id != value && !string.Equals(p.Label, value, StringComparison.OrdinalIgnoreCase)))
             {
-                people.Add(new PickItem(value, HasLookValue ? $"{value} (not found)" : $"{value} (not in the library)"));
+                people.Add(new PickItem(value, HasLookValue ? $"{value} (not found)" : _editor.PersonLabel(value)));
             }
         }
         if (PickList.Fill(PersonChoices, people)) Raise(nameof(SelectedPerson));
@@ -843,6 +844,10 @@ public sealed class CueEditor : Observable
         ScheduleRevalidate();
         RaisePlan();
     }
+
+    /// <summary>What a cue's own word for a person reads as beside the library: whom it shows, or that it shows nobody.</summary>
+    public string PersonLabel(string word)
+        => _s.State.LowerThirds.FindEntry(word) is { } who ? $"{LostPerson.Read(word)} — shows {_s.State.LowerThirds.Called(who)}" : $"{LostPerson.Read(word)} (not in the library)";
 
     /// <summary>The lower-thirds library for a Person value, in page order: the id, the name and what the row says.</summary>
     public IEnumerable<PickItem> PeopleChoices()

@@ -340,8 +340,8 @@ public class PersonIdTests
 
         // the guest is not in the next one, and nobody else goes on under their pad
         show.Import(append: false, "Id,Name,Role\n2,Alex Morgan,Chair\n4,Ben Shaw,\n5,Zoë Hart,");
-        Assert.Equal("PERSON Alex Morgan (pick again)", pads.Triggers[0].Command);
-        Assert.Null(show.State.LowerThirds.FindEntry("Alex Morgan (pick again)"));
+        Assert.Matches(@"^PERSON Alex Morgan \(pick again [0-9a-f]{6}\)$", pads.Triggers[0].Command);
+        Assert.Null(show.State.LowerThirds.FindEntry(pads.Triggers[0].Command["PERSON ".Length..]));
         Assert.Equal(new[] { "pick 'Alex Morgan' again — device APC40 NOTE 1 0 *" }, show.Names);
     }
 
@@ -592,7 +592,7 @@ public class PersonIdTests
         Assert.StartsWith("pick 'Alex Morgan' again in the cues and devices' lines: nobody in the sheet is surely them — ",
             show.Import(append: false, "Id,Name,Role\n1,Ann New,Speaker\n2,Ben Shaw,Host"), StringComparison.Ordinal);
         Assert.Equal(new[] { "pick 'Alex Morgan' again — cue 1, 2, 3 — device APC40 NOTE 1" }, show.Names);
-        Assert.All(cues, cue => Assert.Equal("Alex Morgan (pick again)", cue.Actions[0].Value));
+        Assert.Matches(@"^Alex Morgan \(pick again [0-9a-f]{6}\)$", Assert.Single(cues.Select(cue => cue.Actions[0].Value).Distinct()));
         Assert.EndsWith("— 'Alex Morgan (pick again)' (not in the library)", CueSummary.DescribeAction(show.State, cues[1].Actions[0]), StringComparison.Ordinal);
         Assert.Equal((3, "id-2"), (show.Broken(), ben.Actions[0].Value));
 
@@ -646,6 +646,106 @@ public class PersonIdTests
         show.Import(append: false, "Id,Name\n1,Zoe Hart\n2,Tom Baker\n3,Jo Bloggs");
         foreach (var i in new[] { 0, 1, 3 }) Assert.Equal(cues[i].Id, Shown(show, cues[i].Cue).Id);
         Assert.Equal(new[] { "pick 'Una Reid' again — cue 3" }, show.Names);
+    }
+
+    /// <summary>
+    /// The wrong sheet is read in the right one's place, and then the right one: every cue and every device's line is its person's
+    /// again, and the import says so. Nobody is given to a line on the way.
+    /// </summary>
+    [Fact]
+    public void TheRightSheetAfterAWrongOneBringsEveryLineBack()
+    {
+        var right = "Id,Name,Role\n" + string.Join('\n', Enumerable.Range(1, 40).Select(n => $"{n},Guest {(char)('A' + n % 26)}{n},Speaker {n}"));
+        var show = Show.Of(right);
+        var pads = new DeviceConfig { Name = "APC40" };
+        show.State.Interactive.Devices.Add(pads);
+        var was = show.Entries.Select(e => e.InFull).ToArray();
+        var cues = show.Entries.Select(e => e.Id).ToList().ConvertAll(show.Cue);
+        foreach (var e in show.Entries) pads.Triggers.Add(new DeviceTriggerConfig { Match = "NOTE " + e.SheetId, Command = "LT Clean WITH " + e.Name });
+        string[] Shows() => cues.Select(c => c.Actions[0].Value).Concat(pads.Triggers.Select(t => ControlProtocol.Parse(t.Command).Action.Value))
+            .Select(w => show.State.LowerThirds.FindEntry(w)?.InFull ?? "nobody").ToArray();
+        Assert.Equal(was.Concat(was), Shows());
+
+        // under the first number stands somebody else, who is said beside the name they took; the others are nobody
+        show.Import(append: false, "Id,Name,Role\n1,Zoe Hart,Producer\n77,Tom Baker,Host");
+        Assert.Equal(new[] { "Zoe Hart, Producer", "nobody" }, Shows().Distinct());
+        Assert.Equal(40, show.Names.Count);
+        Assert.Single(show.Names, n => n.StartsWith($"'{was[0].Split(',')[0]}' is now 'Zoe Hart'", StringComparison.Ordinal));
+
+        var words = show.Import(append: false, right);
+        Assert.Equal(was.Concat(was), Shows());
+        Assert.StartsWith("names in the cues and devices' lines: 1 changed, 39 back — 'Zoe Hart' is now ", words, StringComparison.Ordinal);
+        Assert.Single(show.Names);
+        Assert.Equal(0, show.Broken());
+
+        // and from here on they are anybody's cues: read again, nothing is back and nothing is said
+        Assert.StartsWith("40 entries", show.Import(append: false, right), StringComparison.Ordinal);
+        Assert.Equal(was.Concat(was), Shows());
+    }
+
+    /// <summary>Whoever the later sheet does not surely have stays to be picked, and is counted beside those who are back: another role is another person, and so is a second one of the same words.</summary>
+    [Fact]
+    public void WhoeverIsNotSurelyThemStaysToBePicked()
+    {
+        const string head = "Id,Name,Role\n", wrong = "8,Ann New,Host";
+        var show = Show.Of(head + "1,Zoe Hart,Producer\n2,Kim Lee,Speaker\n3,Sam Patel,Host\n4,Kim Lee,Guest");
+        var (cues, was) = (show.Entries.Select(e => e.Id).ToList().ConvertAll(show.Cue), show.Entries.Select(e => e.InFull).ToArray());
+        show.Import(append: false, head + wrong);
+        Assert.Equal(4, cues.Select(c => c.Actions[0].Value).Distinct().Count());
+        string?[] Shows() => cues.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)?.InFull).ToArray();
+
+        // two of the four are there, one is another's role, one is not there at all
+        var words = show.Import(append: true, head + "11,Kim Lee,Guest\n12,Zoe Hart,Producer\n13,Sam Patel,Chair");
+        Assert.StartsWith("names in the cues: 2 back, 2 still to be picked — ", words, StringComparison.Ordinal);
+        Assert.Equal(new[] { was[0], null, null, was[3] }, Shows());
+
+        // two have Sam's words now, and then the hand takes one of them out
+        words = show.Import(append: true, head + "14,Sam Patel,Host\n15,Sam Patel,Host");
+        Assert.StartsWith("names in the cues: 2 still to be picked — ", words, StringComparison.Ordinal);
+        Assert.Equal(new[] { was[0], null, null, was[3] }, Shows());
+        show.Entries.RemoveAt(show.Entries.Count - 1);
+        Assert.Equal(new[] { was[0], null, was[2], was[3] }, Shows());
+
+        // two who were alike in every word are told by the picture and the number, and never by the words alone
+        const string pictured = "Id,Name,Photo\n";
+        show = Show.Of(pictured + "1,Jo Bloggs,a.jpg\n2,Jo Bloggs,b.jpg");
+        cues = show.Entries.Select(e => e.Id).ToList().ConvertAll(show.Cue);
+        show.Import(append: false, head + wrong);
+        foreach (var one in new[] { "7,Jo Bloggs,b.jpg", "2,Jo Bloggs,", "2,Jo Bloggs,b.jpg\n3,Jo Bloggs,b.jpg" })
+        {
+            show.Import(append: false, pictured + one);
+            Assert.Equal(new string?[] { null, null }, Shows());
+        }
+        show.Import(append: false, pictured + "2,Jo Bloggs,b.jpg\n1,Jo Bloggs,a.jpg");
+        Assert.Equal(new[] { "1", "2" }, cues.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.SheetId));
+    }
+
+    /// <summary>Who a line was of is in the show, and goes with it to the disk and back, and the cue sheet's word for them does too. A show that has nobody to be picked again does not hold the list at all, and one from before it opens.</summary>
+    [Fact]
+    public void WhoALineWasOfGoesWithTheShowAndTheCueSheet()
+    {
+        const string right = "Id,Name,Role\n1,Zoe Hart,Producer\n2,Kim Lee,Speaker";
+        var show = Show.Of(right);
+        var cue = show.Cue(show.Entries[1].Id);
+        var plain = JsonUtil.Serialize(show.State);
+        Assert.DoesNotContain("\"Lost\"", plain, StringComparison.Ordinal);
+        Assert.Null(JsonUtil.Deserialize<ShowState>(plain)!.LowerThirds.Lost);
+
+        show.Import(append: false, "Id,Name\n9,Ann New");
+        var csv = CueSheet.Export(show.State, CueStacks.Caller(show.State));
+        var sheet = CueSheet.Import(CsvTable.Parse(csv), show.State);
+        Assert.Equal(cue.Actions[0].Value, Assert.Single(sheet.Cues).Actions[0].Value);
+
+        var opened = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show.State))!;
+        var word = CueStacks.Caller(opened).Cues[0].Actions[0].Value;
+        Assert.Null(opened.LowerThirds.FindEntry(word));
+        Assert.Equal("'Kim Lee' is not surely in the list any more: pick them again, or read a sheet that has them", opened.LowerThirds.WhyNobody(word));
+        opened.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "kim lee", Role = "Speaker" });
+        Assert.Same(opened.LowerThirds.Entries[^1], opened.LowerThirds.FindEntry(word));
+
+        // a word written before anybody was kept beside it is nobody's, whoever comes
+        cue.Actions[0].Value = "Kim Lee (pick again)";
+        Assert.StartsWith("names in the cues: 1 still to be picked — 2 entries", show.Import(append: false, right), StringComparison.Ordinal);
     }
 
     /// <summary>The words of a whole list are each person's own word.</summary>

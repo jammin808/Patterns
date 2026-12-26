@@ -636,7 +636,7 @@ public sealed partial class MainViewModel
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
         Raise(nameof(EntryIdTrouble));
-        if (import is { Names.Count: > 0 }) ImportedNames = import.Names.Concat(ImportedNames).Distinct().ToList();
+        if (import is { } done && done.Names.Count + done.Settled.Count > 0) ImportedNames = done.Names.Concat(ImportedNames.Except(done.Settled)).Distinct().ToList();
         return import?.Words ?? "";
     }
 

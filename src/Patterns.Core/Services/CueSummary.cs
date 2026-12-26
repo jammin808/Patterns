@@ -176,7 +176,7 @@ public static class CueSummary
                 if (a.Value.Length == 0) return head;
                 var who = state.LowerThirds.FindEntry(a.Value);
                 if (who is not null) return $"{head} — {state.LowerThirds.Called(who)}";
-                return $"{head} — '{a.Value}' ({(state.LowerThirds.IsSeverals(a.Value) ? "several have the name: pick one" : "not in the library")})";
+                return $"{head} — '{LowerThirds.LostPerson.Read(a.Value)}' ({(state.LowerThirds.IsSeverals(a.Value) ? "several have the name: pick one" : "not in the library")})";
             }
             case ShowActionKind.LowerThirdHide: return "Lower third off";
             case ShowActionKind.LowerThirdPreviewOff: return "Lower third preview off";

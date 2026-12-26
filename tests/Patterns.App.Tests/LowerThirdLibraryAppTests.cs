@@ -308,6 +308,18 @@ public class LowerThirdLibraryAppTests
             File.WriteAllText(list, "Id,Name,Role\n1,Zoe Hart,Producer\n3,Ana Cole,Chair\n");
             vm.ImportPeopleFrom(list, append: false);
             Assert.StartsWith("ERR 'Kim Lee' is not in the lower-thirds library", Send("PERSON Kim Lee"), StringComparison.Ordinal);
+            Assert.StartsWith("ERR 'Ana Cole' is not surely in the list any more", Send("PERSON " + keys[3].Word), StringComparison.Ordinal);
+            Assert.Equal("Guest", services.AirState.LowerThirds.Active!.PersonRole);
+
+            // and is theirs again when a sheet has them again
+            File.WriteAllText(list, "Id,Name,Role\n4,Ana Cole,Guest\n3,Ana Cole,Chair\n");
+            vm.ImportPeopleFrom(list, append: false);
+            foreach (var (word, role) in keys.Skip(2))
+            {
+                Assert.Equal("OK", Send("PERSON " + word));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(role, services.AirState.LowerThirds.Active!.PersonRole);
+            }
         }
         finally
         {

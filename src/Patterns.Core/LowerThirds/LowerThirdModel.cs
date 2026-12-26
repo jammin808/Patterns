@@ -634,6 +634,7 @@ public sealed class LowerThirdsConfig : Observable
     private DateTime? _shownAtUtc;
     private DateTime? _hiddenAtUtc;
     private int _runHoldMs;
+    private ShowCollection<LostPerson>? _lost;
 
     public ShowCollection<LowerThirdDesign> Designs { get; init; } = new();
 
@@ -647,6 +648,16 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>The library: people and lines ready to recall into any design, in the page's order (the remote's PERSON n).</summary>
     public ShowCollection<LowerThirdEntry> Entries { get; init; } = new();
+
+    /// <summary>
+    /// Whoever a cue or a device's line is to be picked again for, as they were; null when there is none, and then not in the
+    /// show at all.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShowCollection<LostPerson>? Lost { get => _lost; set => Set(ref _lost, value); }
+
+    /// <summary>The most people <see cref="Lost"/> holds; past it the one lost first is let go, and their word is nobody's for good.</summary>
+    public const int MostLost = 1000;
 
     /// <summary>The design on air (or last on air).</summary>
     public string ActiveId { get => _activeId; set => Set(ref _activeId, value ?? ""); }
@@ -723,6 +734,7 @@ public sealed class LowerThirdsConfig : Observable
     /// <summary>
     /// A library entry by id, then by name (case-insensitive), then by the sheet's id behind its prefix ("id-1042"), then by 1-based
     /// number (page order). A name that is several people's whom the screen would tell apart is nobody (<see cref="IsSeverals"/>).
+    /// The word of somebody who had left the list, or the id they had here, is theirs while the list holds them again (<see cref="LostPerson.In"/>).
     /// </summary>
     public LowerThirdEntry? FindEntry(string idOrName)
     {
@@ -741,7 +753,34 @@ public sealed class LowerThirdsConfig : Observable
             }
         }
         if (int.TryParse(key, out var n) && n >= 1 && n <= Entries.Count) return Entries[n - 1];
-        return null;
+        return LostBy(key)?.In(Entries);
+    }
+
+    /// <summary>Whom a word stands for who had left the list: the word their lines hold, or the desk's id they had; null for nobody, and where it is two people's.</summary>
+    public LostPerson? LostBy(string word)
+    {
+        var said = (Lost ?? Enumerable.Empty<LostPerson>()).Where(l => l.IsSaidBy(word.Trim())).Take(2).ToList();
+        return said.Count == 1 ? said[0] : null;
+    }
+
+    /// <summary>
+    /// Keeps who somebody was, for the lines that showed them; the word those lines hold from here on. A name with a mark in it is
+    /// not kept, for the letters that were there may be anybody's: its word is nobody's for good.
+    /// </summary>
+    /// <param name="id">The desk's id they had.</param>
+    /// <param name="hadNamesake">Somebody else had their name, role and company.</param>
+    public string Lose(LowerThirdEntry person, string id, bool hadNamesake)
+    {
+        if (NameFit.HoldsMarks(person.Name)) return LostPerson.Nobody(person.Name);
+        var lost = LostPerson.Of(person, id, hadNamesake);
+        Lost ??= new ShowCollection<LostPerson>();
+        for (var i = Lost.Count - 1; i >= 0; i--)
+        {
+            if (Lost[i].Id == id) Lost.RemoveAt(i);
+        }
+        while (Lost.Count >= MostLost) Lost.RemoveAt(0);
+        Lost.Add(lost);
+        return lost.Word;
     }
 
     /// <summary>
@@ -782,7 +821,9 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>Why a word finds nobody, as a refusal, a cue's row and its check say it.</summary>
     public string WhyNobody(string word)
-        => IsSeverals(word)
+        => (LostPerson.NameIn(word) ?? LostBy(word)?.Name) is { } gone
+            ? $"'{gone}' is not surely in the list any more: pick them again, or read a sheet that has them"
+            : IsSeverals(word)
             ? $"{PeopleCalled(word)} people are called '{word.Trim()}', and the name does not say which: pick the one you mean, or record the line again"
             : $"'{word}' is not in the lower-thirds library";
 
