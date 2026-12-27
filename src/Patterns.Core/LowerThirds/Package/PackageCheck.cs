@@ -181,9 +181,23 @@ public sealed class PackageCheck
         {
             Agrees(file, HashOf(file, done++, ref result));
         }
-        _progress?.Invoke(new PackageProgress(manifest.Files.Count, manifest.Files.Count, result.BytesRead, total));
-        Meanwhile();
+        var all = new PackageProgress(manifest.Files.Count, manifest.Files.Count, result.BytesRead, total);
+        Meanwhile(all);
+        // an approval is no file of the package: one that came or went while the files were read is no difference, and what is said is how it stands at the end
+        var (count, found) = (_count, _found.Count);
+        result = Approval(result);
+        _count = count;
+        _found.RemoveRange(found, _found.Count - found);
+        Going(all);
         return Ended(result, _count == 0 ? PackageState.Valid : PackageState.Differs);
+    }
+
+    /// <summary>Asked between two looks at the disk: whether it goes on, by the one who stops it and the one who is told how far it is and may hold it.</summary>
+    private void Going(PackageProgress far)
+    {
+        _stop.ThrowIfCancellationRequested();
+        _progress?.Invoke(far);
+        _stop.ThrowIfCancellationRequested();
     }
 
     private ExportEntry? Ask(string path)
@@ -208,7 +222,7 @@ public sealed class PackageCheck
     /// <summary>What stands beside the manifest. It is only good for a package of which every byte agrees, which is not known yet.</summary>
     private PackageChecked Approval(PackageChecked result)
     {
-        if (Ask(PackageManifest.Approval) is not { } own) return result with { Standing = ApprovalStanding.None };
+        if (Ask(PackageManifest.Approval) is not { } own) return result with { Approval = null, Standing = ApprovalStanding.None };
         var approval = own.IsLink || own.IsFolder || own.Size > PackageApproval.Longest ? null : PackageApproval.Read(Bytes(own, out _));
         return result with
         {
@@ -257,14 +271,15 @@ public sealed class PackageCheck
     }
 
     /// <summary>What came, went or changed in the folder while the files were read: a file is read once, and what is said is of the folder as it is at the end.</summary>
-    private void Meanwhile()
+    private void Meanwhile(PackageProgress all)
     {
         _at = "";
-        _stop.ThrowIfCancellationRequested();
+        Going(all);
         static bool Counts(ExportEntry e) => e.Path != PackageManifest.Approval && (e.IsFolder || e.IsLink || !PackagePath.IsOfASystem(e.Path.AsSpan(e.Path.LastIndexOf('/') + 1)));
         var before = _there.Where(Counts).ToDictionary(e => e.Path, StringComparer.Ordinal);
         foreach (var e in _disk.Look(_folder).Where(Counts).OrderBy(e => e.Path, StringComparer.Ordinal))
         {
+            Going(all);
             var read = _read.TryGetValue(e.Path, out var written);
             var said = read && written is null;           // it did not hold still, and that was said then
             if (!before.Remove(e.Path, out var was)) Find(e.IsLink ? PackageFinding.Link : PackageFinding.Extra, e.Path, "it came while the files were read");

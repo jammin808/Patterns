@@ -311,7 +311,7 @@ public sealed class TitlePackagePanelTests : IDisposable
             // somebody else approved the same files meanwhile: theirs stays
             package.CheckCommand.Execute(null);
             Ended(package);
-            Assert.NotNull(PackageApproval.Give(other, PackageCheck.Whole(other), "Somebody Else", DateTime.UtcNow).Check);
+            Assert.NotNull(PackageApproval.Give(other, PackageCheck.Whole(other), "Somebody Else", () => DateTime.UtcNow).Check);
             var theirs = File.ReadAllBytes(approval);
             package.ByText = "A. Producer";
             package.ApproveCommand.Execute(null);

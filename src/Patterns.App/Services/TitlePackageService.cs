@@ -235,7 +235,7 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
             try
             {
                 lane.Hold(errand);
-                done = PackageApproval.Give(folder, seen, by, DateTime.UtcNow, progress: Far(errand), stop: errand.Stop.Token);
+                done = PackageApproval.Give(folder, seen, by, () => DateTime.UtcNow, progress: Far(errand), stop: errand.Stop.Token);
             }
             catch (OperationCanceledException)
             {

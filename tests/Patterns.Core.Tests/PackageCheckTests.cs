@@ -343,9 +343,12 @@ public sealed class PackageCheckTests : IDisposable
         var bytes = File.ReadAllBytes(At(first.Path));
         (string, string)[] After(Action does)
         {
+            var done = false;
             var c = PackageCheck.Whole(Pack, p =>
             {
-                if (p.Files == made.Files.Count && p.Bytes == p.OfBytes) does();
+                if (done || p.Files != made.Files.Count || p.Bytes != p.OfBytes) return;
+                done = true;
+                does();
             });
             Assert.Equal(c.Found == 0 ? PackageState.Valid : PackageState.Differs, c.State);
             Assert.All(c.Findings, f => Assert.Contains("while the files were read", f.Words, StringComparison.Ordinal));
@@ -611,7 +614,7 @@ public sealed class PackageCheckTests : IDisposable
     {
         var made = Made();
         var seen = PackageCheck.Whole(Pack);
-        var given = PackageApproval.Give(Pack, seen, "  A. \"Producer\" ", Now);
+        var given = PackageApproval.Give(Pack, seen, "  A. \"Producer\" ", () => Now);
         Assert.Equal("", given.Why);
         Assert.Equal((ApprovalStanding.Approved, PackageState.Valid, new PackageApproval(seen.Hash, "A. \"Producer\"", Now.AddMilliseconds(-987))), (given.Check!.Standing, given.Check.State, given.Check.Approval));
         var bytes = Approval!;
@@ -621,7 +624,7 @@ public sealed class PackageCheckTests : IDisposable
         // what is there is not written over, by the check from before it and by one that knows of it
         foreach (var check in new[] { seen, PackageCheck.Whole(Pack) })
         {
-            var again = PackageApproval.Give(Pack, check, "Somebody Else", Now);
+            var again = PackageApproval.Give(Pack, check, "Somebody Else", () => Now);
             Assert.Equal((null, "it has an approval already, and none is written over"), (again.Check, again.Why));
         }
         Assert.Equal(bytes, Approval);
@@ -648,7 +651,7 @@ public sealed class PackageCheckTests : IDisposable
         var seen = PackageCheck.Whole(Pack);
         void No(string why, PackageChecked? check, string by = "A. Producer")
         {
-            var no = PackageApproval.Give(Pack, check, by, Now);
+            var no = PackageApproval.Give(Pack, check, by, () => Now);
             Assert.Null(no.Check);
             Assert.Contains(why, no.Why, StringComparison.Ordinal);
             Assert.Null(Approval);
@@ -680,10 +683,10 @@ public sealed class PackageCheckTests : IDisposable
 
         Approve(package: "sha256:" + new string('0', 64));
         var other = Approval;
-        Assert.Contains("an approval of another package is there, and none is written over", PackageApproval.Give(Pack, seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+        Assert.Contains("an approval of another package is there, and none is written over", PackageApproval.Give(Pack, seen, "A. Producer", () => Now).Why, StringComparison.Ordinal);
         Assert.Equal(other, Approval);
         Put(PackageManifest.Approval, "{ \"kind\": \"patterns pack");
-        Assert.Contains("Delete that file by hand", PackageApproval.Give(Pack, seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+        Assert.Contains("Delete that file by hand", PackageApproval.Give(Pack, seen, "A. Producer", () => Now).Why, StringComparison.Ordinal);
         File.Delete(At(PackageManifest.Approval));
 
         // other bytes of the same length and the same time, since they were read: only reading them shows it
@@ -695,9 +698,79 @@ public sealed class PackageCheckTests : IDisposable
 
         // what the desk then says of it was read by the press itself; a stop in the middle writes nothing
         using var stop = new CancellationTokenSource();
-        Assert.Equal("not approved: it was stopped", PackageApproval.Give(Pack, seen, "A. Producer", Now, progress: _ => stop.Cancel(), stop: stop.Token).Why);
+        Assert.Equal("not approved: it was stopped", PackageApproval.Give(Pack, seen, "A. Producer", () => Now, progress: _ => stop.Cancel(), stop: stop.Token).Why);
         Assert.Null(Approval);
-        Assert.Equal(seen.BytesRead, PackageApproval.Give(Pack, seen with { BytesRead = 0 }, "A. Producer", Now).Check?.BytesRead);
+        Assert.Equal(seen.BytesRead, PackageApproval.Give(Pack, seen with { BytesRead = 0 }, "A. Producer", () => Now).Check?.BytesRead);
+    }
+
+    /// <summary>The machine's disk, on which something happens as a folder is looked at for the nth time, or as a file is opened.</summary>
+    private sealed class Turns(int look, Action does) : ExportDisk
+    {
+        private int _looks;
+
+        public string Opens { get; init; } = "";
+
+        public override List<ExportEntry> Look(string folder)
+        {
+            if (++_looks == look) does();
+            return base.Look(folder);
+        }
+
+        public override Stream Open(string path)
+        {
+            if (Opens.Length > 0 && path.EndsWith(Opens, StringComparison.Ordinal)) does();
+            return base.Open(path);
+        }
+    }
+
+    /// <summary>
+    /// An approval that is taken away, comes or is given to another package while the files are read is no difference between the package and its list; what is said
+    /// of it is how it stands at the end.
+    /// </summary>
+    [Fact]
+    public void AnApprovalIsAsItStandsAtTheEnd()
+    {
+        Made();
+        var at = At(PackageManifest.Approval);
+        PackageChecked While(Action does) => PackageCheck.Whole(Pack, disk: new Turns(2, does));
+        void Stands(ApprovalStanding standing, PackageChecked c)
+        {
+            Assert.Equal((PackageState.Valid, 0, standing), (c.State, c.Found, c.Standing));
+            Assert.Empty(c.Findings);
+            Assert.Equal(standing is ApprovalStanding.Approved or ApprovalStanding.ForAnother, c.Approval is not null);
+        }
+        Approve();
+        Stands(ApprovalStanding.None, While(() => File.Delete(at)));
+        Stands(ApprovalStanding.Approved, While(() => Approve()));
+        Stands(ApprovalStanding.ForAnother, While(() => Approve(package: "sha256:" + new string('0', 64))));
+        Stands(ApprovalStanding.Unreadable, While(() => Put(PackageManifest.Approval, "{")));
+    }
+
+    /// <summary>A stop is heard as the folder is looked at for the last time and while each thing in it is asked for; nothing is written after it, and nothing while whoever is told how far it is holds it.</summary>
+    [Fact]
+    public void AStopIsHeardUpToTheWrite()
+    {
+        Made();
+        var seen = PackageCheck.Whole(Pack);
+        using (var stop = new CancellationTokenSource())
+        {
+            Assert.Equal(PackageState.Stopped, PackageCheck.Whole(Pack, disk: new Turns(2, stop.Cancel), stop: stop.Token).State);
+        }
+        using (var stop = new CancellationTokenSource())
+        {
+            // the quick look, and the two of the whole one
+            var no = PackageApproval.Give(Pack, seen, "A. Producer", () => Now, new Turns(3, stop.Cancel), stop: stop.Token);
+            Assert.Equal((null, "not approved: it was stopped", true), (no.Check, no.Why, no.Stopped));
+            Assert.Null(Approval);
+        }
+        var (last, after) = (false, 0);
+        PackageCheck.Whole(Pack, _ => after += last ? 1 : 0, new Turns(2, () => last = true));
+        Assert.True(after > seen.Manifest!.Files.Count, $"told {after} times after the last look");
+
+        // the time is asked for as the name is written, when every byte was read
+        var read = 0L;
+        var given = PackageApproval.Give(Pack, seen, "A. Producer", () => Now.AddSeconds(read == seen.Bytes ? 60 : 0), progress: p => read = p.Bytes);
+        Assert.Equal(Now.AddSeconds(60).AddMilliseconds(-987), given.Check!.Approval!.At);
     }
 
     /// <summary>The machine's disk, that refuses to take a file: before a byte of it, or with half of it there.</summary>
@@ -724,15 +797,15 @@ public sealed class PackageCheckTests : IDisposable
             (new IOException("no"), "the disk did not take the file"),
         })
         {
-            var no = PackageApproval.Give(Pack, seen, "A. Producer", Now, new Refuses(why));
+            var no = PackageApproval.Give(Pack, seen, "A. Producer", () => Now, new Refuses(why));
             Assert.Equal((null, "not approved: " + words, null), (no.Check, no.Why, Approval));
         }
-        var half = PackageApproval.Give(Pack, seen, "A. Producer", Now, new Refuses(new IOException("no"), half: true));
+        var half = PackageApproval.Give(Pack, seen, "A. Producer", () => Now, new Refuses(new IOException("no"), half: true));
         Assert.Null(half.Check);
         Assert.EndsWith($"Delete '{PackageManifest.Approval}' by hand to approve again", half.Why, StringComparison.Ordinal);
         Assert.Equal((PackageState.Valid, ApprovalStanding.Unreadable), (PackageCheck.Whole(Pack).State, PackageCheck.Whole(Pack).Standing));
         File.Delete(At(PackageManifest.Approval));
-        Assert.StartsWith("not approved: the disk did not give", PackageApproval.Give(Path.Combine(_dir, "none"), seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+        Assert.StartsWith("not approved: the disk did not give", PackageApproval.Give(Path.Combine(_dir, "none"), seen, "A. Producer", () => Now).Why, StringComparison.Ordinal);
     }
 
     /// <summary>What is kept of a check names nobody: not a person, not who approved, not a path, and not a name this show knows to be somebody's.</summary>

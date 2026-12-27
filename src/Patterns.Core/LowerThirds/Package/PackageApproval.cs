@@ -21,7 +21,14 @@ public enum ApprovalStanding
 }
 
 /// <summary>What became of an approval: the check with it in it, or null and why not. The words may say what a disk said, and are for the desk alone.</summary>
-public sealed record PackageApproved(PackageChecked? Check, string Why);
+/// <param name="Check">The check with the approval in it, or null.</param>
+/// <param name="Why">Why not, or "".</param>
+/// <param name="Stopped">Somebody stopped it, and nothing was found that the check before it did not say.</param>
+public sealed record PackageApproved(PackageChecked? Check, string Why, bool Stopped = false)
+{
+    /// <summary>One that was stopped.</summary>
+    public static PackageApproved WasStopped { get; } = new(null, "not approved: it was stopped", Stopped: true);
+}
 
 /// <summary>
 /// Somebody's name for these exact files: the hash of the manifest, who, and when. A note and not a signature: it does not prove
@@ -48,7 +55,14 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
     /// read again here: the name is refused where one is another by now, whatever its file's length and time say. An approval that is
     /// there is never written over. Never throws for what a disk can do.
     /// </summary>
-    public static PackageApproved Give(string folder, PackageChecked? seen, string? by, DateTime utcNow, ExportDisk? disk = null, Action<PackageProgress>? progress = null, CancellationToken stop = default)
+    /// <param name="folder">The package.</param>
+    /// <param name="seen">The check of it.</param>
+    /// <param name="by">Whose name it is.</param>
+    /// <param name="utcNow">The time, asked for as the name is written and not before: reading the package may take an hour.</param>
+    /// <param name="disk">The disk.</param>
+    /// <param name="progress">Told how far the reading is.</param>
+    /// <param name="stop">Heard up to the write.</param>
+    public static PackageApproved Give(string folder, PackageChecked? seen, string? by, Func<DateTime> utcNow, ExportDisk? disk = null, Action<PackageProgress>? progress = null, CancellationToken stop = default)
     {
         disk ??= ExportDisk.Real;
         if (Trouble(by) is { } trouble) return new(null, trouble);
@@ -56,8 +70,10 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
         // what the names and the sizes show is said before anything is read
         if (No(PackageCheck.Quick(folder, disk), PackageState.Complete, seen.Hash) is { } no) return new(null, no);
         var now = PackageCheck.Whole(folder, progress, disk, stop);
+        if (now.State == PackageState.Stopped || stop.IsCancellationRequested) return PackageApproved.WasStopped;
         if (No(now, PackageState.Valid, seen.Hash) is { } spoiled) return new(null, spoiled);
-        var approval = new PackageApproval(now.Hash, by!.Trim(), new DateTime(utcNow.Ticks - utcNow.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));
+        var ticks = utcNow().Ticks;
+        var approval = new PackageApproval(now.Hash, by!.Trim(), new DateTime(ticks - ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));
         var path = Path.Combine(folder, PackageManifest.Approval);
         try
         {
@@ -78,7 +94,6 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
     private static string? No(PackageChecked now, PackageState good, string hash) => now switch
     {
         { State: PackageState.Unread } => $"not approved: the disk did not give {now.Unread}",
-        { State: PackageState.Stopped } => "not approved: it was stopped",
         _ when now.Hash != hash => "not approved: it is another package than the one that was checked. Check it again",
         _ when now.State != good => "not approved: its files are not as listed any more. Check it again",
         { Standing: not ApprovalStanding.None } => Taken(now),
