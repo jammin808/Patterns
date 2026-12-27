@@ -136,8 +136,10 @@ public sealed record PackagePlan
         {
             if (PackagePlace.Against(plan.Folder) is { } inside) Refuse(ExportMatter.Place, inside);
             var there = PackagePlace.Releases(plan.Folder, plan.SetName);
-            var release = asked.Release ?? (there.Count == 0 ? 1 : there.Keys.Max() + 1);
-            if (release is < 1 or > PackageLimits.Releases) Refuse(ExportMatter.Request, string.Create(CultureInfo.InvariantCulture, $"a release is a number from 1 to {PackageLimits.Releases}"));
+            var next = asked.Release ?? PackagePlace.Next(there);
+            var release = next ?? PackageLimits.Releases;
+            if (next is null) Refuse(ExportMatter.Place, PackagePlace.Last(there));
+            else if (release is < 1 or > PackageLimits.Releases) Refuse(ExportMatter.Request, string.Create(CultureInfo.InvariantCulture, $"a release is a number from 1 to {PackageLimits.Releases}"));
             else if (PackagePlace.Taken(there, release) is { } taken) Refuse(ExportMatter.Place, taken);
             plan = plan with { Release = Math.Clamp(release, 1, PackageLimits.Releases) };
 

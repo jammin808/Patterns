@@ -243,6 +243,21 @@ public sealed class PackageFolderTests : IDisposable
         Assert.All(steps.GroupBy(s => s.Stage), g => Assert.Equal(g.Last().Of, g.Last().Done));
     }
 
+    /// <summary>A folder with a date after its r, or any number no release has, is not a release. When the last there is stands there, it is named.</summary>
+    [Fact]
+    public void ANumberNoReleaseHasStandsInNobodysWay()
+    {
+        Exported();
+        foreach (var name in new[] { "clean-r20261224", "clean-r2147483647", "clean-r0", "clean-r99999999999", "Clean-r002" }) Directory.CreateDirectory(Path.Combine(Out, name));
+        Assert.Equal((3, true), (Plan().Release, Plan().Ready));
+        Assert.EndsWith("the next is 3", Words(Plan(release: 2).Refusals), StringComparison.Ordinal);
+        Directory.CreateDirectory(Path.Combine(Out, "clean-r99999"));
+        const string last = "'clean-r99999' is there, and no release has a larger number: name one that is free, or choose another folder";
+        Assert.Equal(last, Words(Plan().Refusals));
+        Assert.EndsWith("a release is never replaced: " + last, Words(Plan(release: 2).Refusals), StringComparison.Ordinal);
+        Assert.True(Plan(release: 7).Ready);
+    }
+
     /// <summary>What somebody puts into the folder while it is read back is in no package.</summary>
     [Fact]
     public void AFileThatCameWhileItWasReadBackKeepsThePackageFromItsName()

@@ -38,7 +38,7 @@ public static class PackagePlace
 
     /// <summary>
     /// The releases of a set that are in a folder, by their number, each with what is there under it. Without regard to case: "Clean-r001" and
-    /// "clean-r001" are one folder on Windows and two elsewhere.
+    /// "clean-r001" are one folder on Windows and two elsewhere. A larger number than a release has, a date after an r, is no release.
     /// </summary>
     public static SortedDictionary<int, string> Releases(string folder, string set)
     {
@@ -48,13 +48,20 @@ public static class PackagePlace
         foreach (var at in new DirectoryInfo(folder).EnumerateFileSystemInfos().Select(i => i.Name).Where(n => n.StartsWith(head, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal))
         {
             var number = at[head.Length..];
-            if (number.Length > 0 && number.All(char.IsAsciiDigit) && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var release)) found.TryAdd(release, at);
+            if (number.Length > 0 && number.All(char.IsAsciiDigit) && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var release) && release is >= 1 and <= PackageLimits.Releases) found.TryAdd(release, at);
         }
         return found;
     }
 
+    /// <summary>The release after all that are there; null where there is none.</summary>
+    public static int? Next(SortedDictionary<int, string> there) => there.Count == 0 ? 1 : there.Keys.Max() is < PackageLimits.Releases and var last ? last + 1 : null;
+
+    /// <summary>What stops a release that is not named when there is none after all that are there.</summary>
+    public static string Last(SortedDictionary<int, string> there)
+        => $"'{there[PackageLimits.Releases]}' is there, and no release has a larger number: name one that is free, or choose another folder";
+
     /// <summary>Why this release cannot be made, or null: one that is there is never replaced.</summary>
     public static string? Taken(SortedDictionary<int, string> there, int release)
         => there.TryGetValue(release, out var at)
-            ? string.Create(CultureInfo.InvariantCulture, $"release {release} is there already, in '{at}', and a release is never replaced: the next is {there.Keys.Max() + 1L}") : null;
+            ? string.Create(CultureInfo.InvariantCulture, $"release {release} is there already, in '{at}', and a release is never replaced: ") + (Next(there) is { } next ? string.Create(CultureInfo.InvariantCulture, $"the next is {next}") : Last(there)) : null;
 }
