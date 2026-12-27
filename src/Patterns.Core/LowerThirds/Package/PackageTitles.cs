@@ -37,6 +37,8 @@ public sealed class PackageTitles
     {
         _design = asked.Design.Clone(newId: false);
         _brand = JsonUtil.Clone(plan.Brand);
+        foreach (var e in _design.Elements.Where(e => e is not { Kind: LowerThirdElementKind.Text, TextKind: LowerThirdTextKind.Custom })) e.Text = "";       // left over from when it was the operator's own words: nobody sees it
+        FileNames();
         Texts(plan);
         Pictures(plan, asked);
         _design.PersonName = _design.PersonRole = _design.Company = "";
@@ -159,6 +161,24 @@ public sealed class PackageTitles
             _people.Add(new Someone(person, asked.People[person.Number - 1].HoldBack, shown && own[i] ? Used(person.Design.Elements[place].Path) : ""));
         }
         if (!shown && own.Contains(true)) Note("the title shows nobody's photograph: the photographs stay here");
+    }
+
+    /// <summary>
+    /// A picture that is placed is called after its file, and that is often somebody: such an element goes along as what it is. Where a person's
+    /// photograph finds its place by that name it keeps it, and the operator reads so.
+    /// </summary>
+    private void FileNames()
+    {
+        var photo = LowerThirdsConfig.PhotoElement(_design);
+        foreach (var e in _design.Elements.Where(e => e.Path.Length > 0 && e.Name.Trim().Length > 0))
+        {
+            if (!string.Equals(e.Name.Trim(), System.IO.Path.GetFileNameWithoutExtension(e.Path).Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            var name = e.Name;
+            e.Name = e.Kind.ToString();
+            if (ReferenceEquals(LowerThirdsConfig.PhotoElement(_design), photo)) continue;
+            e.Name = name;
+            Note($"{Called(e)} is called after its file, and that name goes along");
+        }
     }
 
     private string Used(string path)

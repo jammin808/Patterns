@@ -10,7 +10,7 @@ namespace Patterns.Core.LowerThirds.Package;
 /// <summary>What becomes of a text of the show in a package's titles.</summary>
 public enum PackageFate
 {
-    /// <summary>It goes along as it is.</summary>
+    /// <summary>It goes along as it is, but for what the title never shows: a file's name an element has, and an element's words where it shows others.</summary>
     Carried,
     /// <summary>It is there with something else in it: a path of the package for one of this machine, or nothing for a name that was typed to try the design.</summary>
     Rewritten,

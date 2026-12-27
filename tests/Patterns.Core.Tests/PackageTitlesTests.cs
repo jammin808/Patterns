@@ -124,11 +124,12 @@ public sealed class PackageTitlesTests : IDisposable
         var design = Design(
             new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name },
             Image("Photo", face),
-            new LowerThirdElement { Name = "Logo", Kind = LowerThirdElementKind.Logo });
+            new LowerThirdElement { Name = "Logo", Kind = LowerThirdElementKind.Logo },
+            new LowerThirdElement { Name = "Line" });
         design.Layouts = [new LowerThirdLayout { Shape = LowerThirdShape.Tall, Places = { new LowerThirdPlace() } }];
         var brand = new BrandKit();
         var person = new LowerThirdEntry { Photo = face };
-        var marks = new Dictionary<string, PackageFate>(StringComparer.Ordinal);
+        var marks = new Dictionary<string, bool>(StringComparer.Ordinal);
         var n = 0;
         void Mark(object of)
         {
@@ -140,7 +141,8 @@ public sealed class PackageTitlesTests : IDisposable
                 var mark = $"{Canary}{++n:000}{of.GetType().Name}{p.Name}";
                 if (of is LowerThirdEntry && p.Name == nameof(LowerThirdEntry.SheetId)) mark = $"{Canary}{n:000}";
                 p.SetValue(of, mark);
-                marks.Add(mark, fate);
+                // an element's words go along where they are what it shows
+                marks.Add(mark, fate == PackageFate.Carried && (p.Name != nameof(LowerThirdElement.Text) || of is not LowerThirdElement || of == design.Elements[^1]));
             }
         }
         foreach (var e in design.Elements)
@@ -157,7 +159,7 @@ public sealed class PackageTitlesTests : IDisposable
         var files = Written(Ask(design, brand, person) with { Library = [new LowerThirdEntry { Name = Canary + "Other", Note = Canary + "Other" }] });
         var whole = files.Titles;
         Assert.True(marks.Count > 60);
-        foreach (var (mark, fate) in marks) Assert.True(whole.Contains(mark, StringComparison.Ordinal) == (fate == PackageFate.Carried), $"{mark} is {fate}");
+        foreach (var (mark, goes) in marks) Assert.True(whole.Contains(mark, StringComparison.Ordinal) == goes, $"{mark} goes along: {goes}");
         foreach (var secret in new[] { Canary + "Other", _dir.ToString()!, "a-face", "the-logo", person.Id, design.Id }) Assert.DoesNotContain(secret, whole, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["desk/pictures/0001.png pixels of the-logo", "desk/pictures/0002.png pixels of a-face"], files.Pictures);
     }
@@ -167,7 +169,7 @@ public sealed class PackageTitlesTests : IDisposable
     [Fact]
     public void ItReadsBackAsTheTitleTheBrandAndThePeopleOfTheSet()
     {
-        var design = Design(new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name }, Image("Photo", Picture("stand-in")), Image("Badge", Picture("badge")));
+        var design = Design(new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name }, Image("Photo", Picture("stand-in")), Image("Crest", Picture("badge")));
         (design.PersonName, design.PersonRole, design.Company) = ("Sample Person", "Sample Role", "Sample Company");
         design.Elements[1].In.Add(new LowerThirdKeyframe { U = 0.25, X = 12, Ease = EaseKind.Bounce });
         var asked = Ask(design, new BrandKit { CompanyName = "Acme", PrimaryColor = "#010203" },
@@ -233,6 +235,33 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal(["", "", ""], root["design"]!["Elements"]!.AsArray().Select(e => (string)e!["Path"]!));
         Assert.Equal("", (string)root["brand"]!["LogoPath"]!);
         Assert.DoesNotContain("left-behind", files.Titles, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A picture is called after its file when it is placed: what stays here would have gone along by name. So would the words of an element that
+    /// was the operator's own line once and shows the person's name now. An element somebody named keeps its name.
+    /// </summary>
+    [Fact]
+    public void AnElementCalledAfterItsFileAndWordsNobodySeesStayHere()
+    {
+        var hidden = Image("Image", "", enabled: false);
+        LowerThirdDesigner.PlaceFile(hidden, Picture(Canary + " Winner"));
+        Assert.Equal(Canary + " Winner", hidden.Name);
+        var shown = Image("Image", "");
+        LowerThirdDesigner.PlaceFile(shown, Picture(Canary + " Backdrop"));
+        var name = new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name, Text = Canary + " wins at nine" };
+        var asked = Ask(Design(name, Image("Photo", ""), shown, hidden, Image("Badge", Picture("badge-2026"))), null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") });
+        Assert.Equal(["'Image' is hidden: its picture stays here"], Titles(asked).Notes.Select(n => n.Words));
+        var files = Written(asked);
+        Assert.DoesNotContain(Canary, files.Titles, StringComparison.Ordinal);
+        Assert.Equal(["Name", "Photo", "Image", "Image", "Badge"], JsonNode.Parse(files.Titles)!["design"]!["Elements"]!.AsArray().Select(e => (string)e!["Name"]!));
+
+        // the place of the photographs is found by a word in its name: there the name stays, and is said
+        var portrait = Image("Image", "");
+        LowerThirdDesigner.PlaceFile(portrait, Picture("Portrait Kim"));
+        asked = Ask(Design(name, Image("Badge", Picture("badge")), portrait), null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") });
+        Assert.Equal("'Portrait Kim' is called after its file, and that name goes along", Titles(asked).Notes[0].Words);
+        Assert.Contains("Portrait Kim", Written(asked).Titles, StringComparison.Ordinal);
     }
 
     [Fact]
