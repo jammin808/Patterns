@@ -78,7 +78,7 @@ the bytes as they lie on the disk, and parses those same bytes afterwards.
 | `media.as` | `sequence` or `still`. A still has no `rate` and no `hold`, and one frame |
 | `media.rate` | a fraction in its lowest terms, `num` 1 to 240000 over `den` 1 to 1001, between 1 and 240 pictures a second. Never 59.94 |
 | `media.frames` | the pictures of each output, 1 to 99999. A folder of a sequence has exactly that many, `<person>_<width>x<height>_00000.png` and on without a gap |
-| `media.hold` | `first`, the first frame that stands still, and `out`, the first of the way out, counted from 0. Either may be `null`; the field is not there when the set has no hold |
+| `media.hold` | `first`, the first frame that stands still, and `out`, the first of the way out, counted from 0. Either may be `null`; where neither is one of the frames, the field is not there |
 | `media.picture` | this one value in version 1. The alpha is straight and the colour under alpha 0 is black, so weigh a neighbour's colour by its alpha when you scale. `colour` and `scan` are said, not measured |
 | `media.outputs` | one person at one size each, in the set's order. `person` is the set's word for them (`p0001`, `id-1042`), and `media/people.csv` says who that is. `shape` is `wide`, `square` or `tall` |
 | `sheet` | the pages, and how many people are on them and how many were held back. No page and no field says who |

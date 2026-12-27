@@ -318,6 +318,18 @@ public sealed class PackageFolderTests : IDisposable
         Assert.False(Directory.Exists(Out));
     }
 
+    /// <summary>At fifty pictures a second a hold of five milliseconds, and a way out as short, fall between two of them: the package names no hold, and is one.</summary>
+    [Theory]
+    [InlineData(210, 5, 5)]
+    [InlineData(205, 10, 0)]
+    public void AHoldThatFallsOnNoFrameIsNoHoldAndNoTrouble(int inMs, int holdMs, int outMs)
+    {
+        (_show.Design.InMs, _show.Design.HoldMs, _show.Design.OutMs) = (inMs, holdMs, outMs);
+        Exported();
+        var made = PackageCheck.Whole(Good().Folder);
+        Assert.Equal((PackageState.Valid, 11, null), (made.State, made.Manifest!.Media.Frames, made.Manifest.Media.Hold));
+    }
+
     [Fact]
     public void AnotherBuildAloneIsANote()
     {

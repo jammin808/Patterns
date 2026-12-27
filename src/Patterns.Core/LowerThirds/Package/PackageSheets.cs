@@ -32,11 +32,10 @@ public static class PackageSheets
 
     /// <summary>
     /// The frame a cell shows: the first that stands still. A hold too short for a frame of its own has none, and then it is the last before the way
-    /// out, where the title is as whole as it gets.
+    /// out, where the title is as whole as it gets, or the last there is.
     /// </summary>
     public static int FrameOf(PackageMedia media) => media.Hold switch
     {
-        null => 0,
         { First: { } first } => first,
         { Out: { } leaves } => Math.Max(0, leaves - 1),
         _ => media.Frames - 1,

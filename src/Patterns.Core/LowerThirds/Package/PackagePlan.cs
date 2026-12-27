@@ -218,7 +218,8 @@ public sealed record PackagePlan
             _refusals.AddRange(titles.Refusals);
             _notes.AddRange(titles.Notes);
             // the set's order is that of its own list, whatever order the people stand in now
-            var hold = told.Still ? null : new PackageHold(told.FirstHold, told.FirstOut);
+            // both are between two frames for a hold shorter than one: there is then none to name
+            var hold = (told.FirstHold, told.FirstOut) is (null, null) ? null : new PackageHold(told.FirstHold, told.FirstOut);
             var media = new PackageMedia(told.Still, told.Still ? null : request.Rate, (int)Math.Min(told.Frames, int.MaxValue), hold, told.People.SelectMany(p => request.Sizes.Select(s => new PackageOutput(p, s))).ToList());
             var held = PackageSheets.HeldBack(title, request);
             var pages = PackageSheets.Pages(media, held).Count;

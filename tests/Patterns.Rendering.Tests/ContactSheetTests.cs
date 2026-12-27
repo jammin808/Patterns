@@ -104,6 +104,7 @@ public sealed class ContactSheetTests
         var one = new PackageOutput("p0001", Wide);
         PackageMedia With(PackageHold? hold) => new(hold is null, hold is null ? null : new ExportRate(50, 1), hold is null ? 1 : 6, hold, [one]);
         Assert.Equal([2, 3, 0, 5, 0], new[] { new PackageHold(2, 4), new PackageHold(null, 4), new PackageHold(null, 0), new PackageHold(null, null), null }.Select(h => PackageSheets.FrameOf(With(h))));
+        Assert.Equal(5, PackageSheets.FrameOf(With(new PackageHold(0, 1)) with { Hold = null }));
         var still = With(null);
         var pack = new Pack { Files = { ["media/p0001/64x36/p0001_64x36.png"] = Filled(Wide, Of(1)) } };
         Sheet(still, pack);
