@@ -125,15 +125,36 @@ public static class ExportMarker
     {
         var file = new FileInfo(Path.Combine(folder, Name));
         if (!file.Exists || ExportDisk.IsLink(file) || file.Length > LargestBytes) return null;
-        return Of(File.ReadAllBytes(file.FullName), new JsonDocumentOptions(), ExportRecord.Of);
+        return Of(File.ReadAllBytes(file.FullName), new JsonDocumentOptions(), (root, version) => ExportRecord.Of(root, version));
     }
 
     /// <summary>
     /// What a marker's bytes say of how the set plays and what it holds; null for one of any version but this build's, for one that is not as
     /// an export writes it, and for one with a field twice, which two programs read two ways.
     /// </summary>
-    internal static ExportTold? Told(ReadOnlyMemory<byte> bytes)
-        => Of(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false }, (root, version) => version == Version && ExportRecord.Of(root, version) is { } record ? ExportTold.Of(root, record) : null);
+    /// <param name="tokens">The most words, numbers and brackets it may have. They are counted before any is kept: what keeps them takes many times the bytes they are written in.</param>
+    public static ExportTold? Told(ReadOnlyMemory<byte> bytes, long tokens = long.MaxValue, CancellationToken stop = default)
+        => IsWithin(bytes.Span, tokens, stop)
+            ? Of(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false }, (root, version) => version == Version && ExportRecord.Of(root, version, stop) is { } record ? ExportTold.Of(root, record) : null)
+            : null;
+
+    private static bool IsWithin(ReadOnlySpan<byte> bytes, long tokens, CancellationToken stop)
+    {
+        var json = new Utf8JsonReader(bytes);
+        try
+        {
+            for (var n = 0L; json.Read(); n++)
+            {
+                if (n == tokens) return false;
+                if (n % 4096 == 0) stop.ThrowIfCancellationRequested();
+            }
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;                                         // no JSON at all
+        }
+    }
 
     private static T? Of<T>(ReadOnlyMemory<byte> bytes, JsonDocumentOptions options, Func<JsonElement, int, T?> take) where T : class
     {

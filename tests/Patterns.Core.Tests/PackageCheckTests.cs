@@ -454,6 +454,73 @@ public sealed class PackageCheckTests : IDisposable
         Assert.Equal("files", PackageCheck.Whole(Pack).Refusal?.At);
     }
 
+    /// <summary>
+    /// A list as an export writes it, with <paramref name="outputs"/> outputs of one person and <paramref name="junk"/> fields nobody asks for,
+    /// among the people it was made of or in a field of their own.
+    /// </summary>
+    private static byte[] StrangersList(int outputs, int junk, bool amongPeople)
+    {
+        var h = new string('a', 64);
+        var (rows, files, sizes) = (new StringBuilder(), new StringBuilder(), Enumerable.Range(0, outputs).Select(n => new ExportSize(1000 + n % 1000, 1000 + n / 1000)).ToList());
+        foreach (var size in sizes)
+        {
+            rows.Append(CultureInfo.InvariantCulture, $"\"p0001/{size}\":{{\"fingerprint\":\"{new ExportParts(h, h, h, h, h, h, h).Fingerprint(size)}\",\"fonts\":\"{h}\",\"files\":\"{h}\"}},");
+            files.Append(CultureInfo.InvariantCulture, $"\"p0001/{size}/a.png\":1,");
+        }
+        var more = string.Concat(Enumerable.Range(0, junk).Select(n => string.Create(CultureInfo.InvariantCulture, $",\"{n:x8}\":0")));
+        return Encoding.UTF8.GetBytes($"{{\"kind\":\"patterns lower thirds\",\"version\":2,\"as\":\"still\",\"rate\":\"50\",\"frames\":1,\"sizes\":[],\"people\":[],\"notes\":[],\"sheet\":\"{h}\",\"more\":{{\"a\":0{(amongPeople ? "" : more)}}},"
+            + $"\"made\":{{\"designs\":{{\"wide\":\"{h}\",\"square\":\"{h}\",\"tall\":\"{h}\"}},\"brand\":\"{h}\",\"frames\":\"{h}\",\"maker\":\"{h}\",\"people\":{{\"p0001\":{{\"words\":\"{h}\",\"pictures\":\"{h}\"}}{(amongPeople ? more : "")}}}}},"
+            + $"\"outputs\":{{{rows.ToString().TrimEnd(',')}}},\"files\":{{{files}\"people.csv\":1}}}}");
+    }
+
+    /// <summary>What a list costs goes by its length. One with many outputs and as many people nobody asked for costs no more than one with the same words elsewhere, and a stop is heard on the way.</summary>
+    [Fact]
+    public void AStrangersListCostsWhatItsLengthDoes()
+    {
+        static TimeSpan Time(byte[] list)
+        {
+            var best = TimeSpan.MaxValue;
+            for (var n = 0; n < 3; n++)
+            {
+                var watch = Stopwatch.StartNew();
+                Assert.Equal(3000, ExportMarker.Told(list)!.Record.Outputs.Count);
+                best = watch.Elapsed < best ? watch.Elapsed : best;
+            }
+            return best;
+        }
+        var (among, beside) = (Time(StrangersList(3000, 200_000, amongPeople: true)), Time(StrangersList(3000, 200_000, amongPeople: false)));
+        Assert.True(among < beside * 4 + TimeSpan.FromMilliseconds(200), $"{among.TotalMilliseconds:F0} ms with the people among them, {beside.TotalMilliseconds:F0} ms without");
+
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => ExportMarker.Told(StrangersList(1, 0, amongPeople: false), stop: stop.Token));
+    }
+
+    /// <summary>A list that is longer than one of so many files can be is not opened, and one that has more words is refused before any of it is kept: a megabyte of brackets is many megabytes of memory.</summary>
+    [Fact]
+    public void AListOfMoreWordsThanItsFilesIsRefusedBeforeItIsKept()
+    {
+        var made = Made();
+        var most = PackageLimits.ListBytes(made.Files.Count);
+        byte[] Brackets(long length) => Encoding.ASCII.GetBytes("{\"a\":[" + string.Concat(Enumerable.Repeat("[],", (int)((length - 9) / 3))) + "0]}");
+        void Refused(byte[] list, bool opened)
+        {
+            Put(PackageMedia.List, list);
+            Listed(made);
+            var disk = new Disk();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var c = PackageCheck.Whole(Pack, disk: disk);
+            var kept = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal((PackageState.Refused, "media.list", opened), (c.State, c.Refusal?.At, disk.Opened.Contains("patterns-export.json")));
+            Assert.True(kept < most + 2 * 1024 * 1024, $"{kept} bytes for a list of {list.Length}");
+        }
+        Refused(Brackets(most + 100), opened: false);
+        Refused(Brackets(most), opened: true);
+        // every list of ours has room: a person, an output and a file each, by the longest words there are
+        Assert.True(PackageLimits.ListTokens(PackageLimits.Files) >= 19L * PackageLimits.Files && PackageLimits.ListBytes(PackageLimits.Files) == PackageLimits.Manifest);
+        Assert.Equal((10_000L + 20 * 7, 1024L * 1024 + 1024 * 7), (PackageLimits.ListTokens(7), PackageLimits.ListBytes(7)));
+    }
+
     /// <summary>An approval is good for the package it names, once every byte of that was read and agrees, and for nothing else.</summary>
     [Fact]
     public void AnApprovalIsOfTheseExactFiles()

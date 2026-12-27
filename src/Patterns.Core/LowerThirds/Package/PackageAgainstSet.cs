@@ -13,9 +13,9 @@ internal static class PackageAgainstSet
     private static PackageRefusal Other(string at, string words) => PackageRefusal.Of(PackageRefusal.Disagrees, at, 0, words);
 
     /// <param name="list">The bytes of the set's own list, found to be those the manifest names.</param>
-    public static PackageRefusal? Trouble(PackageManifest manifest, ReadOnlyMemory<byte> list)
+    public static PackageRefusal? Trouble(PackageManifest manifest, ReadOnlyMemory<byte> list, CancellationToken stop)
     {
-        if (ExportMarker.Told(list) is not { } set) return NoList;
+        if (ExportMarker.Told(list, PackageLimits.ListTokens(manifest.Files.Count), stop) is not { } set) return NoList;
         var media = manifest.Media;
         const string another = "the set's own list says another";
         if (media.Still != set.Still) return Other("media.as", another);

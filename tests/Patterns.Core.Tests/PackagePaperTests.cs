@@ -69,6 +69,7 @@ public class PackagePaperTests
         string[] said =
         [
             $"{N(PackageLimits.Files)} files, a list of {N(PackageLimits.Manifest)} bytes (128 MiB) and {N(PackageLimits.Depth)} levels deep, {N(ExportLimits.People)} people, {N(ExportLimits.Sizes)} sizes. A text that is no path has at most {N(PackageLimits.Text)} characters",
+            $"has at most {N(PackageLimits.ListRoom)} bytes and {N(PackageLimits.ListRoomOfAFile)} more for each file listed here, and never more than this list may have; and at most {N(PackageLimits.Rows)} JSON tokens and {N(PackageLimits.ListTokensOfAFile)} more for each\nfile",
             $"at most {N(PackagePath.Parts)} parts and {N(PackagePath.Longest)} characters",
             $"has at most {N(PackagePath.LongestPart)} characters",
             $"| `name` | 1 to {N(ExportNames.SetNameLength)} characters",

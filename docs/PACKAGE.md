@@ -108,6 +108,9 @@ in a folder by itself. **No path is asked of a disk before it was found to be su
 
 250000 files, a list of 134217728 bytes (128 MiB) and 8 levels deep, 9999 people, 8 sizes. A text that is no path has at most 1000 characters.
 
+The set's own list, `media/patterns-export.json`, has at most 1048576 bytes and 1024 more for each file listed here, and never more than this list may have; and at most 10000 JSON tokens and 20 more for each
+file. Count them with a reader that keeps nothing, before a parser keeps them: a megabyte of empty brackets takes many megabytes of memory. More than that is `disagrees`.
+
 ## 3. The hash
 
 The SHA-256 of `patterns-package.json` as it lies on the disk, written `sha256:` and 64 small hex digits. It is the package's identity, and it is in no file of the package but the approval. The desk shows its first twelve digits in fours, `1a2b 3c4d 5e6f`, for two people

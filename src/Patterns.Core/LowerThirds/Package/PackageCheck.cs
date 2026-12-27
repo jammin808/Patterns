@@ -167,12 +167,12 @@ public sealed class PackageCheck
         var listed = manifest.Files.ToDictionary(f => f.Path, StringComparer.Ordinal);
         var list = listed[PackageMedia.List];
         // the list goes first: what plays the pictures goes by it, and no speed of a picture is worth reading them for when the two disagree
-        if (list.Size > ExportMarker.LargestBytes) return Ended(result with { Refusal = PackageAgainstSet.NoList }, PackageState.Refused);
+        if (list.Size > PackageLimits.ListBytes(manifest.Files.Count)) return Ended(result with { Refusal = PackageAgainstSet.NoList }, PackageState.Refused);
         if (good.Remove(list.Path))
         {
             var said = Bytes(new ExportEntry(list.Path, IsFolder: false, IsLink: false, list.Size), out var held);
             result = result with { BytesRead = said.Length };
-            if (Agrees(list, held ? PackageManifest.HashOf(said) : null) && PackageAgainstSet.Trouble(manifest, said) is { } other) return Ended(result with { Refusal = other }, PackageState.Refused);
+            if (Agrees(list, held ? PackageManifest.HashOf(said) : null) && PackageAgainstSet.Trouble(manifest, said, _stop) is { } other) return Ended(result with { Refusal = other }, PackageState.Refused);
         }
         var (done, total) = (manifest.Files.Count - good.Count, result.Bytes);
         foreach (var file in manifest.Files.Where(f => good.Contains(f.Path)))

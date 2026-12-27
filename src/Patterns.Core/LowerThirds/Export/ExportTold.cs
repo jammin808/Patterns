@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Patterns.Core.LowerThirds.Export;
 
 /// <summary>How a finished set says it is to be played, beside what it says of its files. The words are as they stand in the marker.</summary>
-internal sealed record ExportTold(bool Still, string Rate, long Frames, int? FirstHold, int? FirstOut, IReadOnlyList<string> Sizes, IReadOnlyList<string> People, ExportRecord Record)
+public sealed record ExportTold(bool Still, string Rate, long Frames, int? FirstHold, int? FirstOut, IReadOnlyList<string> Sizes, IReadOnlyList<string> People, ExportRecord Record)
 {
     /// <summary>The hold the set was made with; null for a set that does not say it.</summary>
     public int? HoldMs { get; private init; }

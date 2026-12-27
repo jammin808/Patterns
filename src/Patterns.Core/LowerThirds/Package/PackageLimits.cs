@@ -10,6 +10,19 @@ public static class PackageLimits
     /// <summary>The longest manifest, in bytes.</summary>
     public const int Manifest = 128 * 1024 * 1024;
 
+    /// <summary>
+    /// The longest list a set may have of itself, in bytes, by how many files the manifest lists: a file, with an output and a person of its own, takes
+    /// less than the thousand, and what is not of a file has the first million.
+    /// </summary>
+    public static long ListBytes(int files) => Math.Min(Manifest, ListRoom + (long)files * ListRoomOfAFile);
+
+    /// <summary>The most words, numbers and brackets in that list: two of a file, nine of an output and eight of a person, and room for the notes.</summary>
+    public static long ListTokens(int files) => Rows + (long)files * ListTokensOfAFile;
+
+    public const int ListRoom = 1024 * 1024;
+    public const int ListRoomOfAFile = 1024;
+    public const int ListTokensOfAFile = 20;
+
     /// <summary>The longest titles, in bytes.</summary>
     public const int Titles = 16 * 1024 * 1024;
 
