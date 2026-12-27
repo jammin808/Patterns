@@ -39,6 +39,13 @@ public sealed class PackageTakingTests : IDisposable
 
     private static readonly byte[] Png = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
+    /// <summary>What stands for a picture here opens: one that says its size in its last bytes has that size.</summary>
+    private static ExportSize? SizeOf(ReadOnlyMemory<byte> file)
+    {
+        var last = Encoding.UTF8.GetString(file.Span[Png.Length..]).Split(' ')[^1];
+        return ExportSize.TryParse(last, out var size) ? size : last == "broken" ? null : new ExportSize(200, 200);
+    }
+
     private string Picture(string name, string holds)
     {
         var path = Path.Combine(_dir, name);
@@ -100,7 +107,7 @@ public sealed class PackageTakingTests : IDisposable
         var places = TitlePictures.Places(titles, Media);
         var said = TitlesTaking.Of(titles, places, Into(show));
         Assert.Equal("", said.Refusal);
-        Assert.Equal("", TitlePictures.Copy(package.Folder, titles, Media).Trouble);
+        Assert.Equal("", TitlePictures.Copy(package.Folder, titles, Media, SizeOf).Trouble);
         var taken = TitlesTaking.Run(titles, places, Into(show), said);
         Assert.Equal("", taken.Refusal);
         Assert.True(taken.Says(said));
@@ -235,14 +242,14 @@ public sealed class PackageTakingTests : IDisposable
         Directory.CreateDirectory(Media);
         File.WriteAllText(Path.Combine(Media, "mine.png"), "mine");
         string[] There() => Directory.GetFiles(Media).Select(f => Path.GetFileName(f)!).Order().ToArray();
-        var full = TitlePictures.Copy(package.Folder, titles, Media, disk: new Disk { FailsAtWrite = 2 });
+        var full = TitlePictures.Copy(package.Folder, titles, Media, SizeOf, disk: new Disk { FailsAtWrite = 2 });
         Assert.Equal(("the disk did not give or take a picture", 0), (full.Trouble, full.Made));
         Assert.Equal(["mine.png"], There());
 
         var held = 0;
-        Assert.Throws<OperationCanceledException>(() => TitlePictures.Copy(package.Folder, titles, Media, () =>
+        Assert.Throws<OperationCanceledException>(() => TitlePictures.Copy(package.Folder, titles, Media, SizeOf, () =>
         {
-            if (++held == 3) throw new OperationCanceledException();
+            if (++held == 5) throw new OperationCanceledException();
         }));
         Assert.Equal(["mine.png"], There());
 
@@ -251,7 +258,7 @@ public sealed class PackageTakingTests : IDisposable
         var bytes = File.ReadAllBytes(second);
         bytes[^1] ^= 1;
         File.WriteAllBytes(second, bytes);
-        Assert.Equal($"'{titles.Pictures[1].Path}' is not the file it was when the package was checked: check it again", TitlePictures.Copy(package.Folder, titles, Media).Trouble);
+        Assert.Equal($"'{titles.Pictures[1].Path}' is not the file it was when the package was checked: check it again", TitlePictures.Copy(package.Folder, titles, Media, SizeOf).Trouble);
         Assert.Equal(["mine.png"], There());
         bytes[^1] ^= 1;
         File.WriteAllBytes(second, bytes);
@@ -259,16 +266,44 @@ public sealed class PackageTakingTests : IDisposable
         // something else has the name, and stays
         var name = TitlePictures.NameOf(titles.Pictures[1]);
         File.WriteAllText(Path.Combine(Media, name), "not it");
-        Assert.Equal($"the show's media folder has something else called '{name}': it is moved away by hand first", TitlePictures.Copy(package.Folder, titles, Media).Trouble);
+        Assert.Equal($"the show's media folder has something else called '{name}': it is moved away by hand first", TitlePictures.Copy(package.Folder, titles, Media, SizeOf).Trouble);
         Assert.Equal(new[] { "mine.png", name }.Order(), There());
         Assert.Equal("not it", File.ReadAllText(Path.Combine(Media, name)));
         File.Delete(Path.Combine(Media, name));
 
         // what was there before is not this copy's to take away
-        Assert.Equal(2, TitlePictures.Copy(package.Folder, titles, Media).Made);
-        var again = TitlePictures.Copy(package.Folder, titles, Media);
+        Assert.Equal(2, TitlePictures.Copy(package.Folder, titles, Media, SizeOf).Made);
+        var again = TitlePictures.Copy(package.Folder, titles, Media, SizeOf);
         again.Undo();
         Assert.Equal(3, There().Length);
+    }
+
+    /// <summary>
+    /// A picture that does not open, one larger than any title opens, and several that are it together: found before a file is copied, on the thread
+    /// that copies. Somebody's photograph takes the place of the design's own, and is not counted beside it.
+    /// </summary>
+    [Fact]
+    public void APictureThatWouldNotDrawIsFoundBeforeOneIsCopied()
+    {
+        var design = Design();
+        design.Elements.Add(new LowerThirdElement { Name = "Light", Kind = LowerThirdElementKind.Image, Path = Picture("light.png", "light 10000x10000") });
+        design.Elements[0].Path = Picture("own.png", "own 10000x10000");
+        string Said(string name, string holds)
+        {
+            var package = Package(name, design, null, new LowerThirdEntry { Name = "Kim Lee", Photo = Picture("kim.png", "kim") }, new LowerThirdEntry { Name = "Ivy Lee", Photo = Picture(name + ".png", holds) }, new LowerThirdEntry { Name = "Sam Patel" });
+            var titles = Opened(package);
+            var asked = 0;
+            var copy = TitlePictures.Copy(package.Folder, titles, Media, SizeOf, () => asked++);
+            Assert.Equal(copy.Trouble.Length == 0 ? 1 + 2 * titles.Pictures.Count : asked, asked);
+            var one = titles.People[1].Photo;
+            return copy.Trouble.Replace(one, "it", StringComparison.Ordinal);
+        }
+        Assert.Equal("'it' is no picture", Said("broken", "ivy broken"));
+        Assert.Equal("'it' is 16000x16000, 256 megapixels, and at most 200 are opened at once", Said("large", "ivy 16000x16000"));
+        Assert.Equal("one title of it opens 201 megapixels of pictures, and at most 200 are opened at once", Said("together", "ivy 10100x10000"));
+        Assert.False(Directory.Exists(Media));
+        Assert.Equal("", Said("just", "ivy 9900x10000"));
+        Assert.Equal(4, Directory.GetFiles(Media).Length);
     }
 
     /// <summary>Every preset, with everything a design can have, is what the reader takes: it refuses nothing that is written here.</summary>

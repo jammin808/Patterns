@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
@@ -146,6 +148,76 @@ public sealed class TitlePackageTests : IDisposable
         Assert.Equal((1920, 1080), (manifest.Media.Outputs[0].Size.Width, manifest.Media.Outputs[0].Size.Height));
     }
 
+    private static void Chunk(Stream png, string name, byte[] holds)
+    {
+        byte[] all = [.. Encoding.ASCII.GetBytes(name), .. holds];
+        var crc = uint.MaxValue;
+        foreach (var b in all)
+        {
+            crc ^= b;
+            for (var i = 0; i < 8; i++) crc = (crc >> 1) ^ ((crc & 1) * 0xEDB88320u);
+        }
+        var word = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(word, holds.Length);
+        png.Write(word);
+        png.Write(all);
+        BinaryPrimitives.WriteUInt32BigEndian(word, ~crc);
+        png.Write(word);
+    }
+
+    /// <summary>A white picture of one bit a pixel: some thirty kilobytes that open to a gigabyte at 16,000 a side.</summary>
+    private static byte[] OneBit(int side)
+    {
+        var head = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(head, side);
+        BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(4), side);
+        head[8] = 1;
+        using var rows = new MemoryStream();
+        using (var packed = new ZLibStream(rows, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            var row = new byte[1 + (side + 7) / 8];
+            row.AsSpan(1).Fill(0xFF);
+            for (var y = 0; y < side; y++) packed.Write(row);
+        }
+        using var png = new MemoryStream();
+        png.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        Chunk(png, "IHDR", head);
+        Chunk(png, "IDAT", rows.ToArray());
+        Chunk(png, "IEND", []);
+        return png.ToArray();
+    }
+
+    /// <summary>
+    /// A list may name any bytes a picture. What would open to more than a title ever opens, or not open to its last row, is refused by its name while
+    /// the package's own thread has it: the thread that draws would open it under the lock every output reads its pictures through.
+    /// </summary>
+    [Fact]
+    public void AStrangersPictureIsOpenedBeforeItIsTaken()
+    {
+        var (request, _) = Exported(new ExportSize(320, 180));
+        var manifest = Packaged(request);
+        var package = Path.Combine(request.Folder, "Opening-r001");
+        var media = Path.Combine(_dir, "media");
+        const string at = "desk/pictures/0002.png";
+        var good = File.ReadAllBytes(Path.Combine(package, at));
+        string Said(byte[] bytes)
+        {
+            File.WriteAllBytes(Path.Combine(package, at), bytes);
+            var listed = manifest with { Files = manifest.Files.Select(f => f.Path == at ? new PackageFile(at, bytes.Length, PackageManifest.HashOf(bytes)) : f).ToList() };
+            var (titles, why) = PackageTitlesFile.Open(package, listed);
+            Assert.True(titles is not null, why);
+            return TitlePackage.Pictures(package, titles!, media).Trouble;
+        }
+        var large = OneBit(16_000);
+        Assert.InRange(large.Length, 1, 100_000);
+        Assert.Equal($"'{at}' is 16000x16000, 256 megapixels, and at most 200 are opened at once", Said(large));
+        Assert.Equal($"'{at}' is no picture", Said([.. good.AsSpan(0, 8), .. "and no more of it"u8]));
+        Assert.Equal($"'{at}' is no picture", Said(good[..(good.Length / 2)]));
+        Assert.False(Directory.Exists(media));
+        Assert.Equal("", Said(OneBit(100)));
+        Assert.Equal("", Said(good));
+    }
+
     /// <summary>The title that another show takes in, drawn there by the same brand kit on the same machine, is the package's picture bit for bit.</summary>
     [Fact]
     public void TakenIntoAnotherShowItDrawsThePackagesPictures()
@@ -163,7 +235,7 @@ public sealed class TitlePackageTests : IDisposable
         show.LowerThirds.Designs.Clear();
         show.LowerThirds.Entries.Clear();
         var media = Path.Combine(_dir, "media");
-        Assert.Equal("", TitlePictures.Copy(package, titles!, media).Trouble);
+        Assert.Equal("", TitlePackage.Pictures(package, titles!, media).Trouble);
         var into = new TitlesShow(show.LowerThirds, show.Brand, [], []);
         var places = TitlePictures.Places(titles!, media);
         Assert.Equal("", TitlesTaking.Run(titles!, places, into, TitlesTaking.Of(titles!, places, into)).Refusal);

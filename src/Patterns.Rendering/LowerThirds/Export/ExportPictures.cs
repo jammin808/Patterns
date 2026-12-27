@@ -42,14 +42,23 @@ public sealed class ExportPictures(IReadOnlyDictionary<string, FileMark> planned
     /// </summary>
     public static ExportSize? SizeOf(string path)
     {
-        ExportSize size;
-        using (var codec = SKCodec.Create(path))
-        {
-            if (codec is null) return null;
-            size = new ExportSize(codec.Info.Width, codec.Info.Height);
-        }
-        if (size.Pixels > ExportLimits.PicturePixels) return size;
+        using var codec = SKCodec.Create(path);
+        var size = HeaderOf(codec);
+        if (size is not { Pixels: <= ExportLimits.PicturePixels }) return size;
         using var picture = ImageCache.Decode(path);
         return picture is null ? null : size;
     }
+
+    /// <summary>As <see cref="SizeOf(string)"/> has it, of a file that was read.</summary>
+    public static ExportSize? SizeOf(ReadOnlyMemory<byte> file)
+    {
+        using var data = SKData.CreateCopy(file.Span);
+        using var codec = SKCodec.Create(data);
+        var size = HeaderOf(codec);
+        if (size is not { Pixels: <= ExportLimits.PicturePixels }) return size;
+        using var picture = ImageCache.Decode(data);
+        return picture is null ? null : size;
+    }
+
+    private static ExportSize? HeaderOf(SKCodec? codec) => codec is null ? null : new ExportSize(codec.Info.Width, codec.Info.Height);
 }

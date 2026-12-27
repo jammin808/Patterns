@@ -4,7 +4,8 @@ namespace Patterns.Core.LowerThirds.Package;
 
 /// <summary>
 /// The pictures of a package's titles brought into a show's own media folder. Each is named after what is in it and hashed as it is copied:
-/// the first picture of every package has the same name, and by that name one person's face could come under another's.
+/// the first picture of every package has the same name, and by that name one person's face could come under another's. Each is opened here first,
+/// whole: what a file of a stranger's opens to is found on the package's own thread, and never on the one that draws.
 /// </summary>
 public sealed class TitlePictures
 {
@@ -31,15 +32,30 @@ public sealed class TitlePictures
     public static IReadOnlyDictionary<string, string> Places(PackageTitlesFile titles, string media) => titles.Pictures.ToDictionary(p => p.Path, p => Path.Combine(media, NameOf(p)), StringComparer.Ordinal);
 
     /// <summary>
-    /// Copies every picture that is not there. It throws for a stop and for nothing else, and leaves nothing of its own behind then.
-    /// <paramref name="before"/> is called before each, and may hold it there.
+    /// Copies every picture that is not there, once all of them were opened. It throws for a stop and for nothing else, and leaves nothing of its own behind then.
+    /// <paramref name="before"/> is called before each is opened and before each is copied, and may hold it there.
     /// </summary>
-    public static TitlePictures Copy(string package, PackageTitlesFile titles, string media, Action? before = null, ExportDisk? disk = null)
+    /// <param name="package">The package's folder.</param>
+    /// <param name="titles">What was read of it.</param>
+    /// <param name="media">The show's media folder.</param>
+    /// <param name="sizeOf">The size of the picture these bytes are, null when they do not open whole; one larger than any title opens is not opened, and only its size is said.</param>
+    /// <param name="before">Called before each.</param>
+    /// <param name="disk">The disk.</param>
+    public static TitlePictures Copy(string package, PackageTitlesFile titles, string media, Func<ReadOnlyMemory<byte>, ExportSize?> sizeOf, Action? before = null, ExportDisk? disk = null)
     {
         var copy = new TitlePictures(disk ?? ExportDisk.Real);
         try
         {
             before?.Invoke();
+            var pixels = new Dictionary<string, long>(StringComparer.Ordinal);
+            foreach (var picture in titles.Pictures)
+            {
+                before?.Invoke();
+                if (copy.Opened(package, picture, sizeOf) is not { } size) break;
+                pixels[picture.Path] = size.Pixels;
+            }
+            if (copy.Trouble.Length == 0 && Heaviest(titles, pixels) is > ExportLimits.PicturePixels and var together) copy.Trouble = $"one title of it opens {Megapixels(together)} megapixels of pictures, and at most {Megapixels(ExportLimits.PicturePixels)} are opened at once";
+            if (copy.Trouble.Length > 0) return copy;
             var bytes = titles.Pictures.Sum(p => p.Size);
             if (titles.Pictures.Count > 0)
             {
@@ -73,18 +89,41 @@ public sealed class TitlePictures
         _made.Clear();
     }
 
-    private void One(string package, PackageFile picture, string media)
+    /// <summary>The file as the check read it; null when it is another one by now, which is said.</summary>
+    private byte[]? Checked(string package, PackageFile picture)
     {
-        if (Read(package, picture, _disk) is not { } bytes)
-        {
-            Trouble = $"'{picture.Path}' is not the file it was when the package was checked: check it again";
-            return;
-        }
-        if (!bytes.AsSpan().StartsWith(Png))
+        var bytes = Read(package, picture, _disk);
+        if (bytes is null) Trouble = $"'{picture.Path}' is not the file it was when the package was checked: check it again";
+        return bytes;
+    }
+
+    private ExportSize? Opened(string package, PackageFile picture, Func<ReadOnlyMemory<byte>, ExportSize?> sizeOf)
+    {
+        if (Checked(package, picture) is not { } bytes) return null;
+        if (!bytes.AsSpan().StartsWith(Png) || sizeOf(bytes) is not { } size)
         {
             Trouble = $"'{picture.Path}' is no picture";
-            return;
+            return null;
         }
+        if (size.Pixels <= ExportLimits.PicturePixels) return size;
+        Trouble = $"'{picture.Path}' is {size}, {Megapixels(size.Pixels)} megapixels, and at most {Megapixels(ExportLimits.PicturePixels)} are opened at once";
+        return null;
+    }
+
+    private static string Megapixels(long pixels) => ExportWords.Count(pixels / 1_000_000);
+
+    /// <summary>The pixels of the one title that opens the most: the design's own pictures, and the photograph of whoever is in it. The show's logo is its own.</summary>
+    private static long Heaviest(PackageTitlesFile titles, Dictionary<string, long> pixels)
+    {
+        var photo = LowerThirdsConfig.PhotoElement(titles.Design);
+        var own = titles.Design.Elements.Where(e => e != photo).Select(e => e.Path).ToList();
+        return titles.People.Select(p => photo is null ? "" : p.Photo.Length > 0 ? p.Photo : photo.Path).Append(photo?.Path ?? "").Distinct(StringComparer.Ordinal)
+            .Max(face => own.Append(face).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).Sum(p => pixels[p]));
+    }
+
+    private void One(string package, PackageFile picture, string media)
+    {
+        if (Checked(package, picture) is not { } bytes) return;
         var name = NameOf(picture);
         if (_disk.At(media, name) is { } there)
         {

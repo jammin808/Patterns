@@ -54,7 +54,7 @@ public sealed partial class TitlePackageService
             var (outcome, why) = ("Refused", "");
             try
             {
-                pictures = TitlePictures.Copy(folder, titles, media, () => lane.Hold(errand));
+                pictures = TitlePackage.Pictures(folder, titles, media, () => lane.Hold(errand));
                 why = pictures.Trouble;
                 if (why.Length == 0)
                 {

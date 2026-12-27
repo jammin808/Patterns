@@ -146,20 +146,25 @@ public static class ImageCache
         try
         {
             using var data = SKData.Create(path);
-            if (data is null) return null;
-            using var codec = SKCodec.Create(data);
-            if (codec is null) return null;
-            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var bmp = new SKBitmap(info);
-            if (codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success) return null;
-            bmp.SetImmutable();
-            return SKImage.FromBitmap(bmp);
+            return data is null ? null : Decode(data);
         }
         catch (Exception ex)
         {
             Log.Warn($"Image '{path}' could not be decoded.", ex);
             return null;
         }
+    }
+
+    /// <summary>As <see cref="Decode(string)"/> has it, of a file that was read.</summary>
+    internal static SKImage? Decode(SKData data)
+    {
+        using var codec = SKCodec.Create(data);
+        if (codec is null) return null;
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var bmp = new SKBitmap(info);
+        if (codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success) return null;
+        bmp.SetImmutable();
+        return SKImage.FromBitmap(bmp);
     }
 
     public static SKImage? Get(string? path)
