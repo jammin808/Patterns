@@ -266,12 +266,13 @@ public sealed class LowerThirdDesigner
     /// <summary>
     /// A chosen file placed on an element: its path, and its name — an element still called
     /// "Image" tells the operator nothing; the file's name does. A name the operator has already
-    /// typed is theirs and is left alone.
+    /// typed is theirs and is left alone; the name of the file before this one is not.
     /// </summary>
     public static void PlaceFile(LowerThirdElement e, string path)
     {
+        var before = Path.GetFileNameWithoutExtension(e.Path);
         e.Path = path;
-        if (e.Name.Length == 0 || e.Name == e.Kind.ToString()) e.Name = Path.GetFileNameWithoutExtension(path);
+        if (e.Name.Length == 0 || e.Name == e.Kind.ToString() || e.Name == before) e.Name = Path.GetFileNameWithoutExtension(path);
     }
 
     /// <summary>"The file is not there" — empty while the element's picture or clip opens, or for an element with no file.</summary>

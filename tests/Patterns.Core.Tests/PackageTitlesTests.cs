@@ -125,6 +125,7 @@ public sealed class PackageTitlesTests : IDisposable
             new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name },
             Image("Photo", face),
             new LowerThirdElement { Name = "Logo", Kind = LowerThirdElementKind.Logo },
+            new LowerThirdElement { Name = "When", TextKind = LowerThirdTextKind.DateAndTime },
             new LowerThirdElement { Name = "Line" });
         design.Layouts = [new LowerThirdLayout { Shape = LowerThirdShape.Tall, Places = { new LowerThirdPlace() } }];
         var brand = new BrandKit();
@@ -141,8 +142,8 @@ public sealed class PackageTitlesTests : IDisposable
                 var mark = $"{Canary}{++n:000}{of.GetType().Name}{p.Name}";
                 if (of is LowerThirdEntry && p.Name == nameof(LowerThirdEntry.SheetId)) mark = $"{Canary}{n:000}";
                 p.SetValue(of, mark);
-                // an element's words go along where they are what it shows
-                marks.Add(mark, fate == PackageFate.Carried && (p.Name != nameof(LowerThirdElement.Text) || of is not LowerThirdElement || of == design.Elements[^1]));
+                // an element's words go along where they are what it shows, and the name of one that shows a picture, which may be the picture's, nowhere
+                marks.Add(mark, fate == PackageFate.Carried && (p.Name != nameof(LowerThirdElement.Name) || of is not LowerThirdElement { Kind: LowerThirdElementKind.Image }) && (p.Name != nameof(LowerThirdElement.Text) || of is not LowerThirdElement || of == design.Elements[^1]));
             }
         }
         foreach (var e in design.Elements)
@@ -195,6 +196,8 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal(("", "", ""), (back.PersonName, back.PersonRole, back.Company));
         Assert.Equal(["", "desk/pictures/0001.png", "desk/pictures/0002.png"], back.Elements.Select(e => e.Path));
         (back.Id, back.PersonName, back.PersonRole, back.Company) = (design.Id, design.PersonName, design.PersonRole, design.Company);
+        Assert.Equal("Image", back.Elements[2].Name);
+        back.Elements[2].Name = design.Elements[2].Name;
         for (var i = 0; i < 3; i++) back.Elements[i].Path = design.Elements[i].Path;
         Assert.Equal(JsonUtil.Serialize(design), JsonUtil.Serialize(back));
         Assert.Equal(JsonUtil.Serialize(asked.Brand), JsonUtil.Serialize(JsonUtil.Deserialize<BrandKit>(root["brand"]!.ToJsonString())!));
@@ -238,8 +241,8 @@ public sealed class PackageTitlesTests : IDisposable
     }
 
     /// <summary>
-    /// A picture is called after its file when it is placed: what stays here would have gone along by name. So would the words of an element that
-    /// was the operator's own line once and shows the person's name now. An element somebody named keeps its name.
+    /// A picture is called after its file when it is placed: what stays here would have gone along by name, and so would the name of the file that was there before
+    /// it. So would the words of an element that was the operator's own line once and shows the person's name now. The pictures go along as what they are.
     /// </summary>
     [Fact]
     public void AnElementCalledAfterItsFileAndWordsNobodySeesStayHere()
@@ -249,19 +252,59 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal(Canary + " Winner", hidden.Name);
         var shown = Image("Image", "");
         LowerThirdDesigner.PlaceFile(shown, Picture(Canary + " Backdrop"));
+        // named after somebody, and holding another file or none by now
+        var moved = Image(Canary + " stood here", Picture("badge-2026"));
+        var emptied = Image(Canary, "", enabled: false);
+        var clip = new LowerThirdElement { Name = Canary + " walks on", Kind = LowerThirdElementKind.Media, Path = Picture("loop") };
         var name = new LowerThirdElement { Name = "Name", TextKind = LowerThirdTextKind.Name, Text = Canary + " wins at nine" };
-        var asked = Ask(Design(name, Image("Photo", ""), shown, hidden, Image("Badge", Picture("badge-2026"))), null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") });
-        Assert.Equal(["'Image' is hidden: its picture stays here"], Titles(asked).Notes.Select(n => n.Words));
+        var asked = Ask(Design(name, Image("Photo", ""), shown, hidden, moved, emptied, clip), null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") });
+        Assert.Equal([$"'{Canary} Winner' is hidden: its picture stays here"], Titles(asked).Notes.Select(n => n.Words));
         var files = Written(asked);
         Assert.DoesNotContain(Canary, files.Titles, StringComparison.Ordinal);
-        Assert.Equal(["Name", "Photo", "Image", "Image", "Badge"], JsonNode.Parse(files.Titles)!["design"]!["Elements"]!.AsArray().Select(e => (string)e!["Name"]!));
+        Assert.Equal(["Name", "Photo", "Image", "Image 2", "Image 3", "Image 4", "Media"], Names(files));
+        Assert.Equal(Canary + " Winner", hidden.Name);
 
-        // the place of the photographs is found by a word in its name: there the name stays, and is said
+        // the place of the photographs is found by a word in its name, and is found by it there
         var portrait = Image("Image", "");
-        LowerThirdDesigner.PlaceFile(portrait, Picture("Portrait Kim"));
+        LowerThirdDesigner.PlaceFile(portrait, Picture("Portrait " + Canary));
         asked = Ask(Design(name, Image("Badge", Picture("badge")), portrait), null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") });
-        Assert.Equal("'Portrait Kim' is called after its file, and that name goes along", Titles(asked).Notes[0].Words);
-        Assert.Contains("Portrait Kim", Written(asked).Titles, StringComparison.Ordinal);
+        files = Written(asked);
+        Assert.DoesNotContain(Canary, files.Titles, StringComparison.Ordinal);
+        Assert.Equal(["Name", "Image", "Photo"], Names(files));
+    }
+
+    private static IEnumerable<string> Names(Files files) => JsonNode.Parse(files.Titles)!["design"]!["Elements"]!.AsArray().Select(e => (string)e!["Name"]!);
+
+    /// <summary>An element that is called after its file is called after the next one, and one an operator named keeps the name.</summary>
+    [Fact]
+    public void TheNameOfAFileGoesWithTheFile()
+    {
+        var e = Image("Image", "");
+        foreach (var file in new[] { "Kim Winner", "backdrop" })
+        {
+            LowerThirdDesigner.PlaceFile(e, Picture(file));
+            Assert.Equal(file, e.Name);
+        }
+        e.Name = "Badge";
+        LowerThirdDesigner.PlaceFile(e, Picture("another"));
+        Assert.Equal("Badge", e.Name);
+    }
+
+    /// <summary>A date and a time that were typed go along where something shows them, and stay here where nothing does.</summary>
+    [Theory]
+    [InlineData(null, true, "", "")]
+    [InlineData(LowerThirdTextKind.Date, true, "12 May", "")]
+    [InlineData(LowerThirdTextKind.Time, true, "", "21:00")]
+    [InlineData(LowerThirdTextKind.DateAndTime, true, "12 May", "21:00")]
+    [InlineData(LowerThirdTextKind.DateAndTime, false, "", "")]
+    public void ADateNobodySeesStaysHere(LowerThirdTextKind? kind, bool enabled, string date, string time)
+    {
+        var design = Design();
+        if (kind is { } shown) design.Elements.Add(new LowerThirdElement { Name = "When", TextKind = shown, Enabled = enabled });
+        (design.DateText, design.TimeText) = ("12 May", "21:00");
+        var written = JsonNode.Parse(Written(Ask(design)).Titles)!["design"]!;
+        Assert.Equal((date, time), ((string)written["DateText"]!, (string)written["TimeText"]!));
+        Assert.Equal(("12 May", "21:00"), (design.DateText, design.TimeText));
     }
 
     [Fact]

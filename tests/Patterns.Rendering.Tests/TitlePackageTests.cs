@@ -103,7 +103,7 @@ public sealed class TitlePackageTests : IDisposable
             Assert.DoesNotContain(Canary, e.Path, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(_dir.ToString()!, text, StringComparison.OrdinalIgnoreCase);
             if (e.Path != PackageManifest.TitlesFile) Assert.DoesNotContain(Canary, text, StringComparison.OrdinalIgnoreCase);
-            else Assert.Equal(request.Design.Elements.Count, text.Split(Canary).Length - 1);
+            else Assert.Equal(request.Design.Elements.Count(e => e.Kind is not (LowerThirdElementKind.Image or LowerThirdElementKind.Media)), text.Split(Canary).Length - 1);
         }
         // the winner's red is in their pictures, and on no page
         using var page = SKBitmap.Decode(Path.Combine(package, "sheet", "sheet-001.png"));

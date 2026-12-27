@@ -38,9 +38,10 @@ public sealed class PackageTitles
         _design = asked.Design.Clone(newId: false);
         _brand = JsonUtil.Clone(plan.Brand);
         foreach (var e in _design.Elements.Where(e => e is not { Kind: LowerThirdElementKind.Text, TextKind: LowerThirdTextKind.Custom })) e.Text = "";       // left over from when it was the operator's own words: nobody sees it
-        FileNames();
+        Dates();
         Texts(plan);
         Pictures(plan, asked);
+        PictureNames();
         _design.PersonName = _design.PersonRole = _design.Company = "";
         PicturePixels = _pictures.Sum(path => sizeOf(path)?.Pixels ?? 0);
     }
@@ -164,21 +165,31 @@ public sealed class PackageTitles
     }
 
     /// <summary>
-    /// A picture that is placed is called after its file, and that is often somebody: such an element goes along as what it is. Where a person's
-    /// photograph finds its place by that name it keeps it, and the operator reads so.
+    /// A picture that is placed is called after its file, and that is often somebody, whose name stays when another picture takes its place: whatever
+    /// shows a picture goes along as what it is. A person's photograph finds its place by the word in the name.
     /// </summary>
-    private void FileNames()
+    private void PictureNames()
     {
         var photo = LowerThirdsConfig.PhotoElement(_design);
-        foreach (var e in _design.Elements.Where(e => e.Path.Length > 0 && e.Name.Trim().Length > 0))
+        var called = new Dictionary<LowerThirdElementKind, int>();
+        foreach (var e in _design.Elements.Where(e => e.Kind is LowerThirdElementKind.Image or LowerThirdElementKind.Media))
         {
-            if (!string.Equals(e.Name.Trim(), System.IO.Path.GetFileNameWithoutExtension(e.Path).Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-            var name = e.Name;
-            e.Name = e.Kind.ToString();
-            if (ReferenceEquals(LowerThirdsConfig.PhotoElement(_design), photo)) continue;
-            e.Name = name;
-            Note($"{Called(e)} is called after its file, and that name goes along");
+            if (ReferenceEquals(e, photo))
+            {
+                e.Name = "Photo";
+                continue;
+            }
+            var n = called[e.Kind] = called.GetValueOrDefault(e.Kind) + 1;
+            e.Name = n == 1 ? e.Kind.ToString() : string.Create(CultureInfo.InvariantCulture, $"{e.Kind} {n}");
         }
+    }
+
+    /// <summary>A date or a time that was typed and that nothing shows is left over, as another element's words are.</summary>
+    private void Dates()
+    {
+        bool Shown(LowerThirdTextKind kind) => _design.Elements.Any(e => e is { Enabled: true, Kind: LowerThirdElementKind.Text } && (e.TextKind == kind || e.TextKind == LowerThirdTextKind.DateAndTime));
+        if (!Shown(LowerThirdTextKind.Date)) _design.DateText = "";
+        if (!Shown(LowerThirdTextKind.Time)) _design.TimeText = "";
     }
 
     private string Used(string path)
