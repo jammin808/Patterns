@@ -5652,6 +5652,20 @@ They read the round's commits before they were pushed. Fourteen findings; all we
 - **A key a deck holds of one of two namesakes was not on the page's list (106.19, low).** The status line counted it among the others.
 - **An element is called after its file, and that is often a person (106.20, low);** so were words an element held and did not show.
 
+### What two more readers found, and what became of it
+
+They attacked the mends. Nineteen findings; all were reproduced on the tree before them, and all are mended (106.23 to 106.32).
+
+- **A picture of five megabytes opened to gigabytes of text, on the thread that draws too (106.23, high).** Its size was read and its other parts were not looked at. **Two pictures inside the limit put each other out of the cache on every frame (106.25, high):** the limit was a number, and the cache goes by the machine.
+- **A megabyte of `{}` in the titles' file became gigabytes of elements (106.24, high),** and STOP did not reach it. **The heaviest title was looked for person by person, element by element (106.25, medium).**
+- **An approval that went or came while the files were read was still said, or was a difference (106.26, medium). STOP or a show that went live after the last look did not stop the writing (106.26, medium).**
+- **The page stayed at "Taking" when the show went live as the titles went in (106.27, medium). A stopped approval threw the check away (106.27, low). Its words said the files differ when they were not read (106.28, low), and its time was that of the press and not of the last byte (106.26, low).**
+- **The tool's rule and the desk's were two (106.29, high):** a winner whose name had lost its letters was held back on the desk and printed by the tool. It is one function now, and a table of sheets is run through both. **A second row of a held-back person was free (106.29, high); a torn name's mark went by its number to somebody else (106.29, medium).**
+- **`Contact sheet: hold back`, `Winner (hold back)`, `Not on the contact sheet`, `Withhold`, `Embargo` were passed over in silence (106.30, high),** and the changelog said that such a sheet is refused. They refuse, and any column that is not read is named. **`Hold time` with nothing in it refused a sheet (106.30, low).** *Hold music* with nothing in it is read now too, where the test of 106.16 had it refused.
+- **Two sheets later a namesake was taken for the person a cue had lost (106.31, medium):** she had left the list as well, and came back under her own number with his role.
+- **An element placed twice, emptied or renamed kept a person's name (106.32, medium), and a typed date nobody shows went along (106.32, low).**
+- **The README counted 4,653 tests (106.33, low).** A test holds its number to the changelog's now.
+
 ### The round's lesson
 
 What is approved is bytes, and help changes bytes. The round was tempted to help several times: to read a value past its limit as the limit, to take a word it did not know for no, to write a list again so as to compare it, to fill in a name from
@@ -5659,6 +5673,7 @@ last time, to copy a picture that is nearly the one listed. Each would have put 
 
 The second lesson is the readers'. A rule was written in one place and a second door did not know it: the show's import kept the marks and the tool's did not, the check read every byte and the approval did not, the export opened every picture and the taking did not. The papers said what the code
 was meant to do. Each door has a test of its own now.
+The third is the second readers': a second copy of a rule is wrong somewhere, however carefully it is written. The tool runs the desk's import now, and the two cannot differ.
 
 ### The review's items, answered
 
@@ -5669,6 +5684,6 @@ was meant to do. Each door has a test of its own now.
 
 ### The ledger, and the suites
 
-- **Added:** L185 to L192. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-four; closed: fifty-eight.
-- On the finished tree: Core 2,702, Rendering 1,152, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,198, 205 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
+- **Added:** L185 to L193. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-five; closed: fifty-eight.
+- On the finished tree: Core 2,754, Rendering 1,153, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,251, 258 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).

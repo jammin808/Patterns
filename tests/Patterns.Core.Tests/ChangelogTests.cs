@@ -56,6 +56,17 @@ public class ChangelogTests
             Assert.True(rounds[i] == rounds[i - 1] - 1, $"round {rounds[i - 1] - 1} has no entry (found {rounds[i]} after {rounds[i - 1]})");
     }
 
+    /// <summary>The README and the plan's newest round say the same number of tests as the newest entry.</summary>
+    [Fact]
+    public void ThePapersCountTheSameTests()
+    {
+        var (round, entry) = Entries()[0];
+        var count = Regex.Match(entry, @"([\d,]+) tests").Groups[1].Value;
+        var readme = Regex.Match(File.ReadAllText(Path.Combine(Root, "README.md")), @"# (\d+) tests in seven suites").Groups[1].Value;
+        Assert.Equal(count.Replace(",", "", StringComparison.Ordinal), readme);
+        Assert.Contains(count, Plan[Plan.LastIndexOf($". Round {round} ", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryEntryNamesItsDateItsTagOneOfItsPlanSectionsAndTheSuitesCount()
     {
