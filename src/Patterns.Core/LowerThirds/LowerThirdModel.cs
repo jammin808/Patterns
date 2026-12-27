@@ -784,12 +784,12 @@ public sealed class LowerThirdsConfig : Observable
     /// not kept, for the letters that were there may be anybody's: its word is nobody's for good.
     /// </summary>
     /// <param name="id">The desk's id they had.</param>
-    /// <param name="hadNamesake">Somebody else had their name, role and company.</param>
+    /// <param name="namesakes">Whoever else had their name.</param>
     /// <param name="loss">Which loss it is (<see cref="NextLoss"/>); everybody who left together has one.</param>
-    public string Lose(LowerThirdEntry person, string id, bool hadNamesake, int loss)
+    public string Lose(LowerThirdEntry person, string id, IEnumerable<LowerThirdEntry> namesakes, int loss)
     {
         if (NameFit.HoldsMarks(person.Name)) return LostPerson.Nobody(person.Name);
-        var lost = LostPerson.Of(person, id, hadNamesake, loss);
+        var lost = LostPerson.Of(person, id, namesakes, loss);
         Lost ??= new ShowCollection<LostPerson>();
         for (var i = Lost.Count - 1; i >= 0; i--)
         {

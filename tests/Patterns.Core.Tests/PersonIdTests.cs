@@ -881,6 +881,33 @@ public class PersonIdTests
         Assert.Equal(["'Kim Lee, CEO' is now 'Kim Lee, Chair' — cue 2"], show.Names);
     }
 
+    /// <summary>
+    /// A namesake who left the list too and comes back under their own number with the other's role is still that namesake: her number stood beside
+    /// the lost one's. With and without a sheet between that has her alone, and with a cue of hers.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ANamesakeWhoComesBackUnderHerNumberIsNotThem(bool stays, bool hers)
+    {
+        const string head = "Id,Name,Role\n", all = head + "1,Kim Lee,CEO\n2,Kim Lee,Chair\n3,Zoe Hart,Host";
+        var show = Show.Of(all);
+        var cues = show.Entries.Take(hers ? 2 : 1).Select(e => show.Cue(e.Id)).ToList();
+        if (stays) show.Import(append: false, head + "2,Kim Lee,Chair\n3,Zoe Hart,Host");
+        show.Import(append: false, head + "3,Zoe Hart,Host");
+        var words = show.Import(append: false, head + "2,Kim Lee,CEO\n3,Zoe Hart,Host");
+        Assert.StartsWith($"names in the cues: {cues.Count} still to be picked — ", words, StringComparison.Ordinal);
+        Assert.All(cues, c => Assert.Null(show.State.LowerThirds.FindEntry(c.Actions[0].Value)));
+
+        // the show saved and opened knows it too, and the right sheet brings each back
+        var opened = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show.State))!;
+        Assert.Null(opened.LowerThirds.FindEntry(cues[0].Actions[0].Value));
+        show.Import(append: false, all);
+        Assert.Equal(cues.Select((_, i) => i == 0 ? "1" : "2"), cues.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.SheetId));
+    }
+
     /// <summary>While the number somebody had in the sheet is another's, whoever comes with their words may be a namesake: the cue goes on waiting.</summary>
     [Fact]
     public void WhoseNumberIsAnothersNowStaysToBePicked()

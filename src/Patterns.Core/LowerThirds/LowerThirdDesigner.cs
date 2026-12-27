@@ -539,7 +539,7 @@ public sealed class LowerThirdDesigner
     /// <param name="was">They as they were before the import.</param>
     /// <param name="loss">The one number of everybody this import loses.</param>
     private string Lose(LowerThirdEntry was, List<LowerThirdEntry> before, int loss)
-        => _lowers.Lose(was, was.Id, before.Exists(e => e.Id != was.Id && SameName(e.Name, was.Name) && e.HasWordsOf(was)), loss);
+        => _lowers.Lose(was, was.Id, before.Where(e => e.Id != was.Id && SameName(e.Name, was.Name)), loss);
 
     /// <summary>
     /// Whoever an import took for somebody here and who may be a namesake: the name is the same, the role or the company is not,
