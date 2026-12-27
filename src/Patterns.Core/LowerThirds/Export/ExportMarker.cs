@@ -43,10 +43,10 @@ public static class ExportMarker
             json.WriteString("as", plan.Still ? "still" : "sequence");
             json.WriteString("rate", plan.Rate.ToString());
             json.WriteNumber("frames", plan.Frames);
+            json.WriteNumber("holdMs", plan.RunHoldMs);
             if (plan.Still) json.WriteNumber("atSeconds", plan.StillAt);
             else
             {
-                json.WriteNumber("holdMs", plan.RunHoldMs);
                 Frame(json, "firstHoldFrame", plan.Clock.FirstHold);
                 Frame(json, "firstOutFrame", plan.Clock.FirstOut);
             }

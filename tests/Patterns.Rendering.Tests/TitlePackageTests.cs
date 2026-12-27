@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using Patterns.Core.LowerThirds;
+using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.LowerThirds.Package;
+using Patterns.Core.Model;
+using Patterns.Rendering.LowerThirds.Export;
+using Patterns.Rendering.LowerThirds.Package;
+using Patterns.Tests;
+using SkiaSharp;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Patterns.Core.Tests;
+
+/// <summary>
+/// A set that was drawn and the show it was drawn of, as one folder to hand on: the pictures as they are, the title live beside them, the fonts
+/// by name, and of the desk it was made on nothing.
+/// </summary>
+[Collection("InputBus")]
+public sealed class TitlePackageTests : IDisposable
+{
+    private const string Canary = "Quillfeather";
+
+    private readonly ITestOutputHelper _out;
+    private readonly TempFolder _dir = TempRun.Folder("lt-package-");
+
+    public TitlePackageTests(ITestOutputHelper output) => _out = output;
+
+    public void Dispose() => _dir.Dispose();
+
+    private static string Words(IEnumerable<ExportFinding> findings) => string.Join("; ", findings.Select(f => f.Words));
+
+    private string Photo(string name, SKColor color)
+    {
+        var path = Path.Combine(_dir, name);
+        using var surface = SKSurface.Create(new SKImageInfo(200, 200, SKColorType.Bgra8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(color);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+        return path;
+    }
+
+    /// <summary>The show's title drawn into its set, with the marks of a desk in every place that is nobody's business.</summary>
+    private (PackageRequest Request, string Set) Exported(params ExportSize[] sizes)
+    {
+        var design = LowerThirdPresets.Create("Headshot");
+        (design.Name, design.Timed, design.HoldMs) = ("Opening", true, 200);
+        (design.PersonName, design.PersonRole) = ($"{Canary} sample", $"{Canary} sample role");
+        // a picture that is placed is called after its file, and that is often a person
+        foreach (var e in design.Elements) e.Name = $"{Canary} {e.Name}";
+        design.Elements.Add(new LowerThirdElement { Name = $"{Canary} light", Kind = LowerThirdElementKind.Particles, W = 60, H = 60, Particles = { Glow = true, Count = 3 } });
+        List<LowerThirdEntry> people =
+        [
+            new() { Name = "Kim Lee", Role = "Chair", SheetId = "42", Photo = Photo($"{Canary}-kim.png", new SKColor(40, 90, 200)), Note = $"{Canary} is late" },
+            new() { Name = "Ivy Lee", Role = "Winner", Photo = Photo($"{Canary}-ivy.png", new SKColor(250, 0, 0)), HoldBack = true, Note = $"{Canary} wins" },
+        ];
+        var asked = new ExportRequest { Design = design, Brand = new BrandKit(), People = people, Sizes = sizes, Folder = Path.Combine(_dir, "sets") };
+        var plan = LowerThirdExport.Plan(asked);
+        Assert.True(plan.Ready, Words(plan.Refusals));
+        var made = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
+        Assert.True(made.Outcome == ExportOutcome.Done, made.Words);
+        return (new PackageRequest { Set = made.Folder, Design = design, Brand = asked.Brand, People = people, Folder = Path.Combine(_dir, "packages") }, made.Folder);
+    }
+
+    private PackageManifest Packaged(PackageRequest request)
+    {
+        var plan = TitlePackage.Plan(request);
+        Assert.True(plan.Ready, Words(plan.Refusals));
+        var clock = Stopwatch.StartNew();
+        var made = TitlePackage.Run(plan, null, null, CancellationToken.None);
+        Assert.True(made.Outcome == ExportOutcome.Done, made.Words);
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{made.Words} in {clock.Elapsed.TotalSeconds:0.00} s"));
+        var check = PackageCheck.Whole(made.Folder);
+        Assert.Equal((PackageState.Valid, made.Hash), (check.State, check.Hash));
+        return check.Manifest!;
+    }
+
+    [Fact]
+    public void ADrawnSetIsHandedOnWithItsTitleAndNothingOfTheDesk()
+    {
+        var (request, set) = Exported(new ExportSize(320, 180));
+        var manifest = Packaged(request);
+        var package = Path.Combine(request.Folder, "Opening-r001");
+
+        // the faces the words were drawn with, ours by what is in them
+        Assert.NotEmpty(manifest.Fonts);
+        Assert.All(manifest.Fonts, f => Assert.Equal(("Inter", "patterns", "OFL-1.1"), (f.Family.Split(' ')[0], f.From, f.Licence)));
+        Assert.Contains(manifest.Fonts, f => f.Style == "SemiBold");
+        // what the operator was told when it was drawn, with no element named
+        Assert.Contains(manifest.Notes, n => n.Contains("light adds on the wall", StringComparison.Ordinal));
+        Assert.Equal((1, 1), (manifest.Sheet.Shown, manifest.Sheet.HeldBack));
+
+        // each file as text, whatever it is: the words of a desk are only where the title itself carries them
+        foreach (var e in ExportDisk.Walk(package).Where(e => !e.IsFolder))
+        {
+            var text = Encoding.Latin1.GetString(File.ReadAllBytes(ExportDisk.Below(package, e.Path)));
+            Assert.DoesNotContain(Canary, e.Path, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(_dir.ToString()!, text, StringComparison.OrdinalIgnoreCase);
+            if (e.Path != PackageManifest.TitlesFile) Assert.DoesNotContain(Canary, text, StringComparison.OrdinalIgnoreCase);
+            else Assert.Equal(request.Design.Elements.Count, text.Split(Canary).Length - 1);
+        }
+        // the winner's red is in their pictures, and on no page
+        using var page = SKBitmap.Decode(Path.Combine(package, "sheet", "sheet-001.png"));
+        Assert.DoesNotContain(page.Pixels, c => c.Red > 150 && c.Green < 100 && c.Blue < 100);
+        Assert.Contains(page.Pixels, c => c.Blue > 150 && c.Red < 100);
+        Assert.Equal(["desk/pictures/0001.png", "desk/pictures/0002.png"], manifest.Files.Select(f => f.Path).Where(p => p.StartsWith("desk/pictures/", StringComparison.Ordinal)));
+        // the desk's own plan of an export that would take the place of these pictures says why it cannot
+        var into = LowerThirdExport.Plan(new ExportRequest { Design = request.Design, Brand = request.Brand, People = request.People, Sizes = [new ExportSize(320, 180)], Folder = package, Name = "media" });
+        Assert.Equal("'Opening-r001' is a package, and nothing in a package is ever changed: choose a folder outside it", into.There!.Against);
+        Assert.Null(LowerThirdExport.Plan(new ExportRequest { Design = request.Design, Brand = request.Brand, People = request.People, Sizes = [new ExportSize(320, 180)], Folder = Path.GetDirectoryName(set)! }).There!.Against);
+    }
+
+    /// <summary>The title moved in the show, or somebody's photograph was replaced, after the set was drawn.</summary>
+    [Fact]
+    public void ATitleThatMovedSinceIsRefusedAndSoIsAPhotographThatWasReplaced()
+    {
+        var (request, _) = Exported(new ExportSize(320, 180));
+        var name = request.Design.Elements.First(e => e is { Kind: LowerThirdElementKind.Text, TextKind: LowerThirdTextKind.Name });
+        name.X += 2;
+        Assert.Contains("the design changed", Words(TitlePackage.Plan(request).Refusals), StringComparison.Ordinal);
+        name.X -= 2;
+        var plan = TitlePackage.Plan(request);
+        Assert.True(plan.Ready, Words(plan.Refusals));
+        var photo = request.People[0].Photo;
+        var bytes = File.ReadAllBytes(photo);
+        Photo(Path.GetFileName(photo), new SKColor(1, 2, 3));
+        Assert.Contains("id-42: their picture changed", Words(TitlePackage.Plan(request).Refusals), StringComparison.Ordinal);
+        // and between the plan and the run
+        var made = TitlePackage.Run(plan, null, null, CancellationToken.None);
+        Assert.Equal((ExportOutcome.Failed, "a picture of the title is not the file it was when the package was begun: no package is made"), (made.Outcome, made.Words));
+        Assert.Empty(Directory.GetFileSystemEntries(request.Folder));
+        File.WriteAllBytes(photo, bytes);
+        Packaged(request);
+    }
+
+    /// <summary>How long a late change takes to hand on, to be read in the test's output: the pictures of two people, copied, drawn from and read back.</summary>
+    [Fact]
+    public void ASetOfFullPicturesIsPackagedInSeconds()
+    {
+        var (request, _) = Exported(new ExportSize(1920, 1080));
+        var manifest = Packaged(request);
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{manifest.Files.Count} files, {manifest.Files.Sum(f => f.Size) / 1e6:0.0} MB"));
+        Assert.Equal((1920, 1080), (manifest.Media.Outputs[0].Size.Width, manifest.Media.Outputs[0].Size.Height));
+    }
+}

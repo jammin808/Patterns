@@ -146,7 +146,7 @@ public sealed class PackageCheck
 
     private PackageChecked Look(bool whole, ref PackageChecked result)
     {
-        if (_disk.At(_folder, "") is not { IsFolder: true }) return Ended(result, PackageState.Unread) with { Unread = "there is no such folder" };
+        if (_disk.At(_folder, "") is not { IsFolder: true }) return Ended(result, PackageState.Unread) with { Unread = "the folder: there is none here of that name" };
         if (Ask(PackageManifest.Begin) is not null) return Ended(result, PackageState.Unfinished);
         if (Ask(PackageManifest.Name) is not { } own) return Ended(result with { Refusal = PackageManifest.None }, PackageState.Unfinished);
         if (own.IsLink || own.IsFolder)

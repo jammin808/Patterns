@@ -1,6 +1,7 @@
 using System.Globalization;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.LowerThirds.Package;
 using SkiaSharp;
 
 namespace Patterns.Rendering.LowerThirds.Export;
@@ -28,6 +29,48 @@ public sealed class ExportFaces(PaintCache paints)
             }
         }
         return found;
+    }
+
+    /// <summary>The font files inside this program, whose licence is known, by what is in them: a file of the same name on a machine is another font.</summary>
+    private static readonly Lazy<HashSet<string>> Ours = new(() =>
+    {
+        var files = typeof(Typefaces).Assembly;
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in files.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var file = files.GetManifestResourceStream(name)!;
+            using var bytes = new MemoryStream();
+            file.CopyTo(bytes);
+            found.Add(ExportHash.Of(bytes.ToArray()));
+        }
+        return found;
+    });
+
+    /// <summary>Every face that was asked for so far, as somebody who has to find the font reads it.</summary>
+    public IReadOnlyList<PackageFont> Named()
+        => _known.Where(f => f.Value is not null).Select(f =>
+        {
+            var hash = f.Value![..ExportHash.Length];
+            return new PackageFont(f.Key.FamilyName is { Length: > 0 } family ? family : "without a name", StyleOf(f.Key), PackageManifest.HashOf(hash), Ours.Value.Contains(hash));
+        }).Distinct().ToList();
+
+    /// <summary>"SemiBold", "Regular Italic", "Bold Condensed"; a weight between two that have names is its number.</summary>
+    private static string StyleOf(SKTypeface face)
+    {
+        var weight = face.FontWeight switch
+        {
+            100 => "Thin",
+            200 => "ExtraLight",
+            300 => "Light",
+            400 => "Regular",
+            500 => "Medium",
+            600 => "SemiBold",
+            700 => "Bold",
+            800 => "ExtraBold",
+            900 => "Black",
+            var n => n.ToString(CultureInfo.InvariantCulture),
+        };
+        return weight + (face.FontWidth < (int)SKFontStyleWidth.Normal ? " Condensed" : face.FontWidth > (int)SKFontStyleWidth.Normal ? " Expanded" : "") + (face.FontSlant == SKFontStyleSlant.Upright ? "" : " Italic");
     }
 
     private static string? Read(SKTypeface face)

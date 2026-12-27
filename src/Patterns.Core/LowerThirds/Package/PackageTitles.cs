@@ -17,6 +17,9 @@ public sealed class PackageTitles
     /// <summary>The folder of the pictures in the package.</summary>
     public const string PicturesFolder = "desk/pictures";
 
+    /// <summary>The path of one picture, counted from 1.</summary>
+    public static string PictureName(int number) => string.Create(CultureInfo.InvariantCulture, $"{PicturesFolder}/{number:0000}.png");
+
     internal const string Kind = "patterns titles";
     internal const int Version = 1;
 
@@ -76,7 +79,7 @@ public sealed class PackageTitles
             var hash = ExportHash.Of(bytes);
             if (!written.TryGetValue(hash, out var name))
             {
-                name = string.Create(CultureInfo.InvariantCulture, $"{PicturesFolder}/{written.Count + 1:0000}.png");
+                name = PictureName(written.Count + 1);
                 into.Write(name, bytes);
                 written.Add(hash, name);
             }

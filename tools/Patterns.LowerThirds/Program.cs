@@ -10,16 +10,16 @@ using Patterns.Rendering.LowerThirds.Export;
 namespace Patterns.LowerThirds;
 
 /// <summary>
-/// Lower thirds of a show as picture files, with no desk and no display, and two folders of them against each other. The plan and the run are the ones the desk calls;
+/// Lower thirds of a show as picture files and as delivery packages, with no desk and no display, and two folders of pictures against each other. The plan and the run are the ones the desk calls;
 /// here are only the words of the command line. The show is read and never written.
 /// </summary>
 internal static class Program
 {
-    private const int Made = 0;
-    private const int Failed = 1;
-    private const int BadCommand = 2;
-    private const int Refused = 3;
-    private const int Cancelled = 4;
+    internal const int Made = 0;
+    internal const int Failed = 1;
+    internal const int BadCommand = 2;
+    internal const int Refused = 3;
+    internal const int Cancelled = 4;
 
     public static int Main(string[] args)
     {
@@ -48,6 +48,7 @@ internal static class Program
     private static int Run(ToolOut output, string[] args, CancellationToken stop)
     {
         if (args is ["compare", ..]) return Compare.Run(output, args, stop);
+        if (args is ["verify", ..]) return PackageVerbs.Verify(output, args, stop);
         var options = ToolOptions.Parse(args, out var refusal);
         if (options is null) return Ended(output, BadCommand, refusal);
         var show = ShowReader.Read(options.Show, out var problem);
@@ -55,7 +56,7 @@ internal static class Program
         return options.List ? List(output, show) : Export(output, options, show, stop);
     }
 
-    private static int Ended(ToolOut output, int code, string words)
+    internal static int Ended(ToolOut output, int code, string words)
     {
         output.Line((code == Made ? "OK " : "ERR ") + words);
         return code;
@@ -92,6 +93,10 @@ internal static class Program
             if (read is null) return Ended(output, BadCommand, $"--people: {problem}");
             people = read;
         }
+        // the whole process looks for the show's own files here: set once, before a plan looks any of them up
+        ShowFiles.MediaDirectory = options.Media ?? Path.Combine(Path.GetDirectoryName(options.Show) ?? "", "media");
+        RenderingModule.Register();
+        if (options.Package) return PackageVerbs.Make(output, options, show, place, people, stop);
         var chosen = new List<int>();
         foreach (var words in options.Persons)
         {
@@ -99,9 +104,6 @@ internal static class Program
             chosen.Add(number);
         }
 
-        // the whole process looks for the show's own files here: set once, before the plan looks any of them up
-        ShowFiles.MediaDirectory = options.Media ?? Path.Combine(Path.GetDirectoryName(options.Show) ?? "", "media");
-        RenderingModule.Register();
         var plan = LowerThirdExport.Plan(new ExportRequest
         {
             Design = designs[place - 1],

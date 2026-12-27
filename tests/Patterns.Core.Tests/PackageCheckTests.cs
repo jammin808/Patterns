@@ -279,7 +279,7 @@ public sealed class PackageCheckTests : IDisposable
     }
 
     /// <summary>A folder that stands for another. Windows asks for a right to make a symbolic link and for none to make a junction.</summary>
-    private static void Link(string at, string to)
+    internal static void Link(string at, string to)
     {
         if (!OperatingSystem.IsWindows())
         {
