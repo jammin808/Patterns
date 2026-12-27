@@ -20,6 +20,9 @@ public static class TitlePackage
         return PackagePlan.Of(request, new PackageProbes(asked => LowerThirdExport.Decided(asked, paints, faces, sizes, step, look), sizes.Of, faces.Named));
     }
 
+    /// <summary>Those of a package's faces that this machine has not got, each by what is in its file: another of the same name is another face, and a title would be drawn in it without a word.</summary>
+    public static IReadOnlyList<PackageFont> NotHere(IReadOnlyList<PackageFont> fonts) => ExportFaces.NotHere(fonts);
+
     /// <summary>
     /// The plan's package, checked whole and in its place, or not there at all. It never throws for what a disk, a picture or a stop can do.
     /// <paramref name="before"/> is called before each file that is copied, drawn from or read back, and may hold it there: that is how a

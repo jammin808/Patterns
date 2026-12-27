@@ -13,6 +13,7 @@ public enum PackageWork
     Making,
     Checking,
     Approving,
+    Taking,
 }
 
 /// <summary>The desk's packages as they stand: what is under way, what was made last and what was looked at last.</summary>
@@ -47,6 +48,20 @@ public sealed record PackageStatus
     /// <summary>Why the last approval was not given. The words may hold a path, and are for the page alone.</summary>
     public string Trouble { get; init; } = "";
 
+    /// <summary>The titles of the package that was read whole last, for this show; null when there is none, or for <see cref="TitlesWhy"/>.</summary>
+    public PackageTitlesFile? Titles { get; init; }
+
+    /// <summary>Why the titles of a package that is good cannot be taken in.</summary>
+    public string TitlesWhy { get; init; } = "";
+
+    /// <summary>The faces its pictures are set in that are not on this machine.</summary>
+    public IReadOnlyList<PackageFont> FacesNotHere { get; init; } = [];
+
+    /// <summary>What the last taking did to the show, or null; and why it did nothing.</summary>
+    public TitlesTaking? Taken { get; init; }
+
+    public string TakeTrouble { get; init; } = "";
+
     /// <summary>What became of the last work, as the journal and the log say it: nobody and no path is named. "" before the first.</summary>
     public string Said { get; init; } = "";
 
@@ -54,11 +69,11 @@ public sealed record PackageStatus
 }
 
 /// <summary>
-/// The desk's delivery packages: made of a finished set, checked byte by byte, and approved by a person at the desk. All of it goes on the
+/// The desk's delivery packages: made of a finished set, checked byte by byte, and approved by a person at the desk, its titles taken into this show. All of it goes on the
 /// export's one thread and by its rules (<see cref="LowerThirdExportService"/>): one thing at a time, none begun while the show is live, and
 /// what is under way held until the show is over. No wire verb, deck key or proposal reaches any of it.
 /// </summary>
-public sealed class TitlePackageService(LowerThirdExportService lane, ShowLog journal)
+public sealed partial class TitlePackageService(LowerThirdExportService lane, ShowLog journal)
 {
     /// <summary>What a package would do to a live show.</summary>
     public const string LiveWords = "a package is read and written on the machine that runs it";
@@ -131,7 +146,7 @@ public sealed class TitlePackageService(LowerThirdExportService lane, ShowLog jo
     public string? Make(PackageRequest request)
     {
         var asked = request.Copy();
-        return Begin(PackageWork.Making, "a package is being made", s => s with { Result = null, Folder = "", Check = null, HeldBack = [], Trouble = "" }, errand =>
+        return Begin(PackageWork.Making, "a package is being made", Afresh, errand =>
         {
             PackagePlan? plan = null;
             PackageResult result;
@@ -148,8 +163,9 @@ public sealed class TitlePackageService(LowerThirdExportService lane, ShowLog jo
             {
                 result = new PackageResult(ExportOutcome.Failed, "", $"it ended on something it does not know: {ex.GetType().Name}", Why: ex.GetType().Name);
             }
+            var titles = TitlesOf(result.Folder, result.Check, errand);
             var said = Keep("PackageMake", PackageWords.Target(plan), result.Outcome.ToString(), PackageWords.Made(plan, result));
-            return s => s with
+            return s => titles.Into(s) with
             {
                 Result = result,
                 Folder = result.Folder,
@@ -167,11 +183,12 @@ public sealed class TitlePackageService(LowerThirdExportService lane, ShowLog jo
     public string? Check(string folder, bool whole, IEnumerable<string> people)
     {
         var names = people.ToList();
-        return Begin(PackageWork.Checking, "a package is being checked", s => s with { Result = null, Folder = folder, Check = null, HeldBack = [], Trouble = "" }, errand =>
+        return Begin(PackageWork.Checking, "a package is being checked", s => Afresh(s) with { Folder = folder }, errand =>
         {
             var check = Look(folder, whole, errand);
+            var titles = TitlesOf(folder, check, errand);
             var said = Keep("PackageCheck", PackageWords.Target(check, names), check.State.ToString(), PackageWords.Checked(check));
-            return s => s with { Check = check, Said = said };
+            return s => titles.Into(s) with { Check = check, Said = said };
         });
     }
 
@@ -244,9 +261,12 @@ public sealed class TitlePackageService(LowerThirdExportService lane, ShowLog jo
     public void Leave()
     {
         if (Status.Running || (Status.Check is null && Status.Result is null && Status.Trouble.Length == 0)) return;
-        lock (_gate) _now = _now with { Result = null, Folder = "", Check = null, HeldBack = [], Trouble = "" };
+        lock (_gate) _now = Afresh(_now);
         Show();
     }
+
+    /// <summary>What is known of the last package is of that one alone.</summary>
+    private static PackageStatus Afresh(PackageStatus s) => NoTitles.Into(s) with { Result = null, Folder = "", Check = null, HeldBack = [], Trouble = "", Taken = null, TakeTrouble = "" };
 
     /// <summary>Begins a piece of work. <paramref name="work"/> runs on the export's thread and gives back what it comes to.</summary>
     private string? Begin(PackageWork kind, string under, Func<PackageStatus, PackageStatus> first, Func<LowerThirdExportService.Errand, Func<PackageStatus, PackageStatus>> work)

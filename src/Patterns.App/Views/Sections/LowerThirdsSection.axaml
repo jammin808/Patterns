@@ -279,6 +279,31 @@
                 <Button Classes="chip" Name="PackageApprove" Content="APPROVE" Command="{Binding ApproveCommand}" HorizontalAlignment="Left" ToolTip.Tip="Writes your name, the time and this package's hash beside it, once" />
               </StackPanel>
               <TextBlock Name="PackageApproveWhy" Text="{Binding ApproveWhy}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ApproveWhy, Converter={StaticResource NotEmpty}}" />
+              <StackPanel Name="PackageTitles" Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasTitles}">
+                <TextBlock Text="ITS TITLES, FOR THIS SHOW" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Name="PackageTakeWords" Text="{Binding TakeWords}" FontSize="13" TextWrapping="Wrap" />
+                <ScrollViewer MaxHeight="150" Focusable="True" IsVisible="{Binding HasTaking}" AutomationProperties.Name="Who is new or changes">
+                  <ItemsControl Name="PackageTakeChanges" ItemsSource="{Binding TakeChanges}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <ItemsControl Name="PackageTakeNotes" ItemsSource="{Binding TakeNotes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="4" IsVisible="{Binding HasTaking}">
+                  <TextBlock Name="PackageTakeNote" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.TakeNote}" />
+                  <Button Classes="chip" Name="PackageTake" Content="TAKE THE TITLES IN" Command="{Binding TakeCommand}" HorizontalAlignment="Left" ToolTip.Tip="Copies the pictures beside the show, adds the design and brings the people up to the list above. All of it, or nothing" />
+                </StackPanel>
+                <TextBlock Name="PackageTakeResult" Text="{Binding TakeResult}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding TakeResult, Converter={StaticResource NotEmpty}}" />
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </Border>

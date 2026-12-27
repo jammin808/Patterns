@@ -54,6 +54,26 @@ public sealed class ExportFaces(PaintCache paints)
             return new PackageFont(f.Key.FamilyName is { Length: > 0 } family ? family : "without a name", StyleOf(f.Key), PackageManifest.HashOf(hash), Ours.Value.Contains(hash));
         }).Distinct().ToList();
 
+    /// <summary>The faces that are neither inside this program nor on this machine with the same bytes.</summary>
+    public static IReadOnlyList<PackageFont> NotHere(IReadOnlyList<PackageFont> fonts)
+    {
+        var here = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        return fonts.Where(f => !Ours.Value.Contains(f.Hash[^ExportHash.Length..]) && !Installed(f.Family, here).Contains(f.Hash)).ToList();
+    }
+
+    private static HashSet<string> Installed(string family, Dictionary<string, HashSet<string>> known)
+    {
+        if (known.TryGetValue(family, out var hashes)) return hashes;
+        hashes = new HashSet<string>(StringComparer.Ordinal);
+        using var styles = SKFontManager.Default.GetFontStyles(family);
+        for (var i = 0; i < styles.Count; i++)
+        {
+            using var face = styles.CreateTypeface(i);
+            if (face is not null && Read(face) is { } read) hashes.Add(PackageManifest.HashOf(read[..ExportHash.Length]));
+        }
+        return known[family] = hashes;
+    }
+
     /// <summary>"SemiBold", "Regular Italic", "Bold Condensed"; a weight between two that have names is its number.</summary>
     private static string StyleOf(SKTypeface face)
     {

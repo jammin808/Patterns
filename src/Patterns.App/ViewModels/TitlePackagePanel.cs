@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Patterns.App.Services;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.LowerThirds.Package;
 using Patterns.Core.Model;
@@ -10,7 +11,7 @@ using Patterns.Core.Services;
 namespace Patterns.App.ViewModels;
 
 /// <summary>
-/// The export panel's part below its result: the delivery package of the set the page names, and the check and the approval of any package.
+/// The export panel's part below its result: the delivery package of the set the page names, the check and the approval of any package, and its titles taken into this show.
 /// It decides nothing of a package: the plan and its words are <see cref="PackagePlan"/>'s, a check's are <see cref="PackageWords"/>', and the
 /// work is <see cref="TitlePackageService"/>'s. MAKE is on for a plan of what the page asks for now and for nothing else; APPROVE only for the
 /// folder that is written here, once every byte of it was read, with a name typed for it.
@@ -22,6 +23,9 @@ public sealed class TitlePackagePanel : Observable
 
     /// <summary>What a package holds. The mark that keeps somebody off the sheet keeps them out of nothing else.</summary>
     public const string Confidential = "A package has everybody's pictures, names and faces in it: only its contact sheet is for showing round. Whoever is held back is left out of the sheet alone, and is still in the package, in the show and on the phone page.";
+
+    /// <summary>What taking the titles in does not do, and what it cannot take back.</summary>
+    public const string TakeNote = "Nothing goes on air, the ★ stays, and this show keeps its own brand kit. It cannot be undone: the design can be deleted, the people are mended by hand.";
 
     private readonly MainViewModel _vm;
     private readonly AppServices _services;
@@ -36,6 +40,9 @@ public sealed class TitlePackagePanel : Observable
     private string? _set;
     private ExportPlan? _of;
     private string _told = "";
+    private PackageTitlesFile? _titles;
+    private TitlesTaking? _taking;
+    private TitlesTaking? _taken;
 
     internal TitlePackagePanel(MainViewModel vm, AppServices services, LowerThirdExportPanel export)
     {
@@ -56,6 +63,7 @@ public sealed class TitlePackagePanel : Observable
         CheckCommand = new RelayCommand(() => Look(whole: true), () => CanLook);
         QuickCommand = new RelayCommand(() => Look(whole: false), () => CanLook);
         ApproveCommand = new RelayCommand(Approve, () => CanApprove);
+        TakeCommand = new RelayCommand(Take, () => CanTake);
         BrowseCommand = new RelayCommand(() => _ = BrowseAsync("The folder the package is made in", path => FolderText = path));
         BrowseLookedCommand = new RelayCommand(() => _ = BrowseAsync("The package to look at", path => LookedText = path));
         OpenFolderCommand = new RelayCommand(() => _vm.OpenFolder(Check is null ? "" : _packages.Status.Folder));
@@ -68,6 +76,7 @@ public sealed class TitlePackagePanel : Observable
     public RelayCommand CheckCommand { get; }
     public RelayCommand QuickCommand { get; }
     public RelayCommand ApproveCommand { get; }
+    public RelayCommand TakeCommand { get; }
     public RelayCommand BrowseCommand { get; }
     public RelayCommand BrowseLookedCommand { get; }
     public RelayCommand OpenFolderCommand { get; }
@@ -131,6 +140,7 @@ public sealed class TitlePackagePanel : Observable
             var words = s.Work switch
             {
                 PackageWork.Approving => "Approving…",
+                PackageWork.Taking => "Copying the pictures into the show…",
                 PackageWork.Checking => "Reading every byte… " + far,
                 _ => s.Step?.Stage switch
                 {
@@ -225,6 +235,52 @@ public sealed class TitlePackagePanel : Observable
             if (!AsksName) return "";
             return PackageApproval.Trouble(_by) ?? _packages.Refusal() ?? "";
         }
+    }
+
+    // ---- its titles, into this show -------------------------------------------------------------------------------------
+
+    /// <summary>The package was read whole, and has titles this Patterns can take in, or says why not.</summary>
+    public bool HasTitles => Check is { State: PackageState.Valid };
+
+    /// <summary>What a press would do to this show, before it is pressed.</summary>
+    public string TakeWords => !HasTitles ? "" : _packages.Status.TitlesWhy is { Length: > 0 } why ? $"Its titles cannot be taken into this show: {why}"
+        : _taking is not { } t ? ""
+        : t.Refusal.Length > 0 ? t.Refusal
+        : $"Its title joins this show as {NameChecks.Quoted(t.Design)}. {ExportWords.Of(t.New, "person is", "people are")} new, {ExportWords.Count(t.Changed)} changed:";
+
+    public IReadOnlyList<string> TakeChanges => HasTitles && _taking is { Refusal.Length: 0 } t ? t.Changes.Count == 0 ? ["nobody in the list changes"] : t.Changes : [];
+
+    public IReadOnlyList<string> TakeNotes => HasTitles && _taking is { Refusal.Length: 0 } t
+        ? LowerThirdExportPanel.AtMost(_packages.Status.FacesNotHere.Select(f => $"△ the pictures are set in '{f.Family} {f.Style}', and that font is not on this machine: the title draws in another here").Concat(t.Notes.Select(n => "△ " + n)).ToList())
+        : [];
+
+    public bool HasTaking => HasTitles && _taking is { Refusal.Length: 0 };
+
+    public bool CanTake => HasTaking && _packages.Refusal() is null;
+
+    /// <summary>What the last press did, or why it did nothing.</summary>
+    public string TakeResult => !HasTitles ? "" : _packages.Status switch
+    {
+        { TakeTrouble: { Length: > 0 } why } => "✕ Not taken in: " + why,
+        { Taken: { } t } => $"✓ {NameChecks.Quoted(t.Design)} is in this show, with {ExportWords.Of(t.New, "new person", "new people")} and {ExportWords.Count(t.Changed)} changed: {TitlesTaking.Late}",
+        _ => "",
+    };
+
+    private IReadOnlyDictionary<string, string> Places(PackageTitlesFile titles) => TitlePictures.Places(titles, _services.Store.MediaDirectory);
+
+    /// <summary>Works out again what a press would do: once for each package, and after each press.</summary>
+    private void WorkOut()
+    {
+        _titles = _packages.Status.Titles;
+        _taken = _packages.Status.Taken;
+        _taking = _titles is { } titles ? TitlesTaking.Of(titles, Places(titles), _vm.TitlesInto) : null;
+    }
+
+    private void Take()
+    {
+        if (!CanTake || _packages.Status.Titles is not { } titles || _taking is not { } said) return;
+        var places = Places(titles);
+        Say(_packages.Take(_services.Store.MediaDirectory, () => _vm.TakeTitles(titles, places, said), Names), "Not taken in");
     }
 
     // ---- asked, begun ----------------------------------------------------------------------------------------------------
@@ -332,6 +388,7 @@ public sealed class TitlePackagePanel : Observable
             _looked = s.Folder;                                            // what was made was read back whole: it is the one that is looked at
             _by = "";
         }
+        if (!s.Running && (!ReferenceEquals(s.Titles, _titles) || !ReferenceEquals(s.Taken, _taken) || s.TakeTrouble.Length > 0)) WorkOut();
         if (!s.Running && s.Said != _told)
         {
             _told = s.Said;
@@ -347,6 +404,7 @@ public sealed class TitlePackagePanel : Observable
         CheckCommand.RaiseCanExecuteChanged();
         QuickCommand.RaiseCanExecuteChanged();
         ApproveCommand.RaiseCanExecuteChanged();
+        TakeCommand.RaiseCanExecuteChanged();
     }
 
     private static readonly string[] Told =
@@ -354,6 +412,7 @@ public sealed class TitlePackagePanel : Observable
         nameof(IsAsking), nameof(Counts), nameof(Findings), nameof(IsRunning), nameof(Progress), nameof(ProgressWords), nameof(ResultWords),
         nameof(LookedText), nameof(CheckWords), nameof(CheckFindings), nameof(Digits), nameof(HasDigits), nameof(HasSheet), nameof(HeldBack), nameof(ApprovalWords),
         nameof(AsksName), nameof(ByText), nameof(ApproveWhy),
+        nameof(HasTitles), nameof(TakeWords), nameof(TakeChanges), nameof(TakeNotes), nameof(HasTaking), nameof(TakeResult),
     };
 
     private async Task BrowseAsync(string title, Action<string> take)

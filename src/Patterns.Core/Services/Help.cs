@@ -357,10 +357,11 @@ public static class HelpTopics
                 "Below it, PACKAGE makes one folder to hand on out of a finished set: the pictures, a contact sheet, the titles and a list with every file's hash. A release is never replaced; a late change is a new release.",
                 "CHECK reads every byte of any package and says what is not as listed; a quick look reads the names and sizes alone. Two people have the same package when its twelve digits are the same.",
                 "APPROVE puts your name to a package that was just checked whole. It is a note and not a signature, and it ends with the first byte that changes. A package holds everybody's names and faces: show round its contact sheet, not the package.",
+                "TAKE THE TITLES IN, under a package that was checked whole, brings its title and its people into this show: its pictures are copied beside the show, who is new and who changes is listed first, and it is all of it or nothing. This show's brand stays; look at a title before you use it.",
             },
             "PERSON <n|name> · LOWERTHIRD <design> WITH <person> · LOWERTHIRD PREVIEW WITH <person>",
             new[] { "Lower thirds", "Panel", "Cues" },
-            new[] { "people", "person", "library", "speaker", "name", "role", "company", "photo", "headshot", "entry", "guest", "more", "drop-down", "fold", "export", "files", "png", "sequence", "still", "alpha", "transparent", "id", "same name", "changed", "made again", "hold back", "winner", "contact sheet", "package", "release", "hash", "check", "approve", "approval", "deliver" }),
+            new[] { "people", "person", "library", "speaker", "name", "role", "company", "photo", "headshot", "entry", "guest", "more", "drop-down", "fold", "export", "files", "png", "sequence", "still", "alpha", "transparent", "id", "same name", "changed", "made again", "hold back", "winner", "contact sheet", "package", "release", "hash", "check", "approve", "approval", "deliver", "take in", "titles in" }),
 
         new HelpTopic("lower-thirds", HelpGroup.RunningTheShow,
             "Lower thirds: the designer — elements, keyframes, styles, media",

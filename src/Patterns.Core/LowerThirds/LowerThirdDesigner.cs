@@ -361,21 +361,38 @@ public sealed class LowerThirdDesigner
             Log.Error("People list read failed.", ex);
             return new PeopleImport($"Could not read {Path.GetFileName(path)}: {ex.Message}", Ok: false, Replaced: false, []);
         }
-        var report = LowerThirdLibrary.Import(table);
-        if (report.Refusal.Length > 0) return new PeopleImport($"Could not read {Path.GetFileName(path)}: {report.Refusal}", Ok: false, Replaced: false, []);
+        return Import(LowerThirdLibrary.Import(table), Path.GetFileName(path), append, stacks, devices);
+    }
+
+    /// <summary>
+    /// People who come with ids and names of their own and not from a sheet, added to the library by the rules of an appended one, its refusals with them.
+    /// A field that is empty keeps what the library has, and nobody is held back no more by it. <paramref name="became"/> is given whoever each of them is now.
+    /// </summary>
+    /// <param name="from">Where they come from, as the words have it.</param>
+    public PeopleImport AddPeople(IReadOnlyList<LowerThirdEntry> people, string from, IEnumerable<CueStackConfig>? stacks, IEnumerable<DeviceConfig>? devices, ICollection<LowerThirdEntry> became)
+    {
+        var report = new LowerThirdLibraryImport { Rows = people.Count, HasIds = people.Any(p => p.SheetId is not null) };
+        report.Entries.AddRange(people);
+        report.Refusal = PersonIds.Refusal(people.Select((p, i) => (i + 1, p.SheetId)));
+        return Import(report, from, append: true, stacks, devices, became);
+    }
+
+    private PeopleImport Import(LowerThirdLibraryImport report, string from, bool append, IEnumerable<CueStackConfig>? stacks, IEnumerable<DeviceConfig>? devices, ICollection<LowerThirdEntry>? became = null)
+    {
+        if (report.Refusal.Length > 0) return new PeopleImport($"Could not read {from}: {report.Refusal}", Ok: false, Replaced: false, []);
         var entries = _lowers.Entries;
         var replaced = !append && report.Entries.Count > 0;
         var (picks, waiting) = Picks(stacks, devices);
         var before = entries.Select(e => e.Clone()).ToList();
         var (said, loss) = (_lowers.Words(), _lowers.NextLoss());
         var mends = report.Entries.Count > 0 ? TakeMends(report.Entries, replaced, picks, before, loss) : new Mends();
-        if (mends.Refusal.Length > 0) return new PeopleImport($"Could not read {Path.GetFileName(path)}: {mends.Refusal}", Ok: false, Replaced: false, []);
+        if (mends.Refusal.Length > 0) return new PeopleImport($"Could not read {from}: {mends.Refusal}", Ok: false, Replaced: false, []);
         var (added, updated, renumbered) = (0, 0, 0);
         if (replaced) (added, updated, renumbered) = LowerThirdLibrary.Replace(entries, report.Entries, report.HasIds, report.HasHolds);
         else
         {
             var ids = entries.Select(e => (Person: e, Id: e.SheetId)).ToList();
-            (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries, report.SaidNo);
+            (added, updated) = LowerThirdLibrary.Merge(entries, report.Entries, report.SaidNo, became);
             renumbered = ids.Count(was => was.Id is not null && !PersonIds.Same(was.Id, was.Person.SheetId));
         }
         KeepWhoTheyMean(picks, mends, before, loss);
@@ -390,7 +407,7 @@ public sealed class LowerThirdDesigner
         foreach (var of in waiting.GroupBy(p => p.Word.Trim(), StringComparer.OrdinalIgnoreCase)) mends.Waited(_lowers.FindEntry(of.Key), _lowers.LostBy(of.Key), of.ToList());
         var perhaps = PerhapsAnother(before, picks, mends, renumbered);
         KeysThatMoved(before, said, picks, mends);
-        var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({Path.GetFileName(path)}){mends.Counted}{HeldBack(before, report)}";
+        var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({from}){mends.Counted}{HeldBack(before, report)}";
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
         words += NumberThatMoved(before, picks) + perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];

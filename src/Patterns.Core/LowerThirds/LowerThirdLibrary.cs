@@ -133,9 +133,9 @@ public static class LowerThirdLibrary
     /// Imported entries into a library: an entry who is there already (<see cref="PeopleMatch"/>) updates that one
     /// (its id, and every cue that names it, stay; a field the list leaves empty keeps what it
     /// had), a new one is added at the end. Whoever is held back stays so until a row says no (<paramref name="saidNo"/>); of two
-    /// rows of one person the one that holds them back counts.
+    /// rows of one person the one that holds them back counts. <paramref name="became"/> is given whoever each row is now.
     /// </summary>
-    public static (int Added, int Updated) Merge(ICollection<LowerThirdEntry> into, IEnumerable<LowerThirdEntry> entries, IReadOnlySet<LowerThirdEntry>? saidNo = null)
+    public static (int Added, int Updated) Merge(ICollection<LowerThirdEntry> into, IEnumerable<LowerThirdEntry> entries, IReadOnlySet<LowerThirdEntry>? saidNo = null, ICollection<LowerThirdEntry>? became = null)
     {
         var rows = entries.ToList();
         var match = PeopleMatch.Of(into.ToList(), rows, replacing: false);
@@ -145,6 +145,7 @@ public static class LowerThirdLibrary
         {
             var existing = match.PersonOf(i) ?? (match.FirstOf(i) < i ? rows[match.FirstOf(i)] : null);
             if (rows[i].HoldBack) held.Add(existing ?? rows[i]);
+            became?.Add(existing ?? rows[i]);
             if (existing is null)
             {
                 into.Add(rows[i]);

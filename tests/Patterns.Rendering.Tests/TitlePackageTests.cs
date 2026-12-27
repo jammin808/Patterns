@@ -145,4 +145,41 @@ public sealed class TitlePackageTests : IDisposable
         _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{manifest.Files.Count} files, {manifest.Files.Sum(f => f.Size) / 1e6:0.0} MB"));
         Assert.Equal((1920, 1080), (manifest.Media.Outputs[0].Size.Width, manifest.Media.Outputs[0].Size.Height));
     }
+
+    /// <summary>The title that another show takes in, drawn there by the same brand kit on the same machine, is the package's picture bit for bit.</summary>
+    [Fact]
+    public void TakenIntoAnotherShowItDrawsThePackagesPictures()
+    {
+        var (request, _) = Exported(new ExportSize(320, 180));
+        var manifest = Packaged(request);
+        var package = Path.Combine(request.Folder, "Opening-r001");
+        var (titles, why) = PackageTitlesFile.Open(package, manifest);
+        Assert.True(titles is not null, why);
+        Assert.Empty(TitlePackage.NotHere(manifest.Fonts));
+        var other = new PackageFont("Nowhere Sans", "Bold", PackageManifest.HashOf(ExportHash.Of("not here")), Ours: false);
+        Assert.Equal([other], TitlePackage.NotHere([.. manifest.Fonts, other]));
+
+        var show = new ShowState();
+        show.LowerThirds.Designs.Clear();
+        show.LowerThirds.Entries.Clear();
+        var media = Path.Combine(_dir, "media");
+        Assert.Equal("", TitlePictures.Copy(package, titles!, media).Trouble);
+        var into = new TitlesShow(show.LowerThirds, show.Brand, [], []);
+        var places = TitlePictures.Places(titles!, media);
+        Assert.Equal("", TitlesTaking.Run(titles!, places, into, TitlesTaking.Of(titles!, places, into)).Refusal);
+        // nothing of the first desk is asked for any more
+        foreach (var p in request.People) File.Delete(p.Photo);
+        var plan = LowerThirdExport.Plan(new ExportRequest { Design = show.LowerThirds.Designs[0], Brand = show.Brand, People = show.LowerThirds.Entries, Sizes = [new ExportSize(320, 180)], Folder = Path.Combine(_dir, "again") });
+        Assert.True(plan.Ready, Words(plan.Refusals));
+        var made = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
+        Assert.True(made.Outcome == ExportOutcome.Done, made.Words);
+        var pictures = manifest.Files.Select(f => f.Path).Where(p => p.StartsWith("media/", StringComparison.Ordinal) && p.EndsWith(".png", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2 * manifest.Media.Frames, pictures.Count);
+        foreach (var path in pictures)
+        {
+            using var was = SKBitmap.Decode(Path.Combine(package, path));
+            using var now = SKBitmap.Decode(Path.Combine(made.Folder, path["media/".Length..]));
+            Assert.True(was.Bytes.AsSpan().SequenceEqual(now.Bytes), path);
+        }
+    }
 }

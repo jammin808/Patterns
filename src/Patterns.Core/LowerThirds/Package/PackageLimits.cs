@@ -10,6 +10,12 @@ public static class PackageLimits
     /// <summary>The longest manifest, in bytes.</summary>
     public const int Manifest = 128 * 1024 * 1024;
 
+    /// <summary>The longest titles, in bytes.</summary>
+    public const int Titles = 16 * 1024 * 1024;
+
+    /// <summary>The largest picture of the titles, in bytes.</summary>
+    public const int TitlePicture = 256 * 1024 * 1024;
+
     /// <summary>How deep a manifest's objects and lists go.</summary>
     public const int Depth = 8;
 
