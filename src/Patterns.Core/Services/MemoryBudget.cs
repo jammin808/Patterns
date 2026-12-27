@@ -45,6 +45,12 @@ public static class MemoryBudget
     public static long PictureCacheBytes(double totalMB) => ClassOf(totalMB) switch { MachineClass.Small => 128 * MB, MachineClass.Big => 512 * MB, _ => 256 * MB };
 
     /// <summary>
+    /// The pixels one title may bring into the show: what the picture cache keeps, less a 4K picture for whatever else is up. Past the cache each picture
+    /// of a title puts another out, and every frame opens them all again under the lock every output reads through.
+    /// </summary>
+    public static long TitlePixels(long cacheBytes) => Math.Max(0, cacheBytes - 3840 * 2160 * 4) / 4;
+
+    /// <summary>
     /// A live source's frame pool's target: 48 MB small, 64 standard, 96 big — eight 1080p frames on
     /// a standard machine. A target, not a cap: a pool needs four buffers to work, and four 4K frames
     /// pass 64 MB; <see cref="Media.FramePool.EffectiveBytes"/> says what a pool really costs and the

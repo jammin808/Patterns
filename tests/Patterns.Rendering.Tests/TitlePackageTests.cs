@@ -9,6 +9,7 @@ using Patterns.Core.LowerThirds.Package;
 using Patterns.Core.Model;
 using Patterns.Rendering.LowerThirds.Export;
 using Patterns.Rendering.LowerThirds.Package;
+using Patterns.Rendering.Media;
 using Patterns.Tests;
 using SkiaSharp;
 using Xunit;
@@ -199,6 +200,60 @@ public sealed class TitlePackageTests : IDisposable
         for (var i = 0; i < texts; i++) Chunk(with, "zTXt", text.ToArray());
         with.Write(png.AsSpan(png.Length - end));
         return with.ToArray();
+    }
+
+    /// <summary>
+    /// What a title opens is kept from one frame to the next: a title whose pictures would put each other out of the cache is refused with the numbers, by
+    /// what this machine keeps, and the second frame of one that is taken opens no file.
+    /// </summary>
+    [Fact]
+    public void ATitleThatIsTakenIsDrawnFromWhatIsKept()
+    {
+        var budget = ImageCache.BudgetBytes;
+        ImageCache.ClearForTests();
+        try
+        {
+            string Large(string name, int side)
+            {
+                var path = Path.Combine(_dir, name);
+                using var pixels = new SKBitmap(new SKImageInfo(side, side, SKColorType.Bgra8888, SKAlphaType.Premul));
+                pixels.Erase(name.Length % 2 == 0 ? SKColors.Teal : SKColors.Maroon);
+                using var data = pixels.Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(path, data.ToArray());
+                return path;
+            }
+            const int side = 1500;
+            var design = LowerThirdPresets.Create("Headshot");
+            (design.Name, design.Timed, design.InMs, design.HoldMs, design.OutMs) = ("Opening", true, 0, 200, 0);
+            foreach (var name in new[] { "one.png", "two2.png" }) design.Elements.Add(new LowerThirdElement { Name = name, Kind = LowerThirdElementKind.Image, W = 40, H = 40, Path = Large(name, side) });
+            var asked = new ExportRequest { Design = design, Brand = new BrandKit(), People = [new() { Name = "Kim Lee", Photo = Photo("kim.png", SKColors.Navy) }], Sizes = [new ExportSize(160, 90)], Still = true, Folder = Path.Combine(_dir, "sets") };
+            var plan = LowerThirdExport.Plan(asked);
+            Assert.True(plan.Ready, Words(plan.Refusals));
+            var set = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
+            var manifest = Packaged(new PackageRequest { Set = set.Folder, Design = design, Brand = asked.Brand, People = asked.People, Folder = Path.Combine(_dir, "packages") });
+            var package = Path.Combine(_dir, "packages", "Opening-r001");
+            var titles = PackageTitlesFile.Open(package, manifest).Titles!;
+            const long both = 2L * side * side * 4 + 200 * 200 * 4, spare = 3840 * 2160 * 4;
+
+            ImageCache.BudgetBytes = both + spare - 4;
+            var no = TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media"));
+            Assert.Equal("one title of it opens 5 megapixels, and this machine keeps at most 4 of a title for the air: make its pictures smaller", no.Trouble);
+            Assert.False(Directory.Exists(Path.Combine(_dir, "media")));
+            ImageCache.BudgetBytes = both + spare;
+            Assert.Equal("", TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media")).Trouble);
+
+            var there = TitlePictures.Places(titles, Path.Combine(_dir, "media")).Values.Distinct().ToList();
+            Assert.Equal(3, there.Count);
+            foreach (var path in there) Assert.NotNull(ImageCache.Get(path));
+            var held = ImageCache.HeldIds();
+            foreach (var path in there) Assert.NotNull(ImageCache.Get(path));
+            Assert.Equal(0, ImageCache.CountNotIn(held));
+        }
+        finally
+        {
+            ImageCache.BudgetBytes = budget;
+            ImageCache.ClearForTests();
+        }
     }
 
     /// <summary>

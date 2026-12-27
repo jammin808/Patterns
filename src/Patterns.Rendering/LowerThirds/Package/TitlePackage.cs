@@ -1,6 +1,8 @@
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.LowerThirds.Package;
+using Patterns.Core.Services;
 using Patterns.Rendering.LowerThirds.Export;
+using Patterns.Rendering.Media;
 
 namespace Patterns.Rendering.LowerThirds.Package;
 
@@ -23,8 +25,12 @@ public static class TitlePackage
     /// <summary>Those of a package's faces that this machine has not got, each by what is in its file: another of the same name is another face, and a title would be drawn in it without a word.</summary>
     public static IReadOnlyList<PackageFont> NotHere(IReadOnlyList<PackageFont> fonts) => ExportFaces.NotHere(fonts);
 
-    /// <summary>The pictures of a package's titles in a show's media folder, each opened first as the air opens it; <see cref="TitlePictures.Copy"/>.</summary>
-    public static TitlePictures Pictures(string package, PackageTitlesFile titles, string media, Action? before = null) => TitlePictures.Copy(package, titles, media, ExportPictures.SizeOf, before);
+    /// <summary>The pictures of a package's titles in a show's media folder, each opened first as the air opens it; <see cref="TitlePictures.Copy"/>. No title of it opens more than this machine's air keeps.</summary>
+    public static TitlePictures Pictures(string package, PackageTitlesFile titles, string media, Action? before = null)
+    {
+        var most = Math.Min(ExportLimits.PicturePixels, MemoryBudget.TitlePixels(ImageCache.BudgetBytes));
+        return TitlePictures.Copy(package, titles, media, file => ExportPictures.SizeOf(file, most), before, most: most);
+    }
 
     /// <summary>
     /// The plan's package, checked whole and in its place, or not there at all. It never throws for what a disk, a picture or a stop can do.

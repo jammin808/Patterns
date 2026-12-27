@@ -1,4 +1,5 @@
 using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds.Package;
 
@@ -16,6 +17,7 @@ public sealed class TitlePictures
 
     private readonly ExportDisk _disk;
     private readonly List<string> _made = [];
+    private long _most;
 
     private TitlePictures(ExportDisk disk) => _disk = disk;
 
@@ -41,9 +43,10 @@ public sealed class TitlePictures
     /// <param name="sizeOf">The size of the picture these bytes are, null when they do not open whole or hold more than a picture; one larger than any title opens is not opened, and only its size is said.</param>
     /// <param name="before">Called before each.</param>
     /// <param name="disk">The disk.</param>
-    public static TitlePictures Copy(string package, PackageTitlesFile titles, string media, Func<ReadOnlyMemory<byte>, ExportSize?> sizeOf, Action? before = null, ExportDisk? disk = null)
+    /// <param name="most">The pixels one title may open here: what the air keeps between two frames. More is opened again on every one.</param>
+    public static TitlePictures Copy(string package, PackageTitlesFile titles, string media, Func<ReadOnlyMemory<byte>, ExportSize?> sizeOf, Action? before = null, ExportDisk? disk = null, long most = ExportLimits.PicturePixels)
     {
-        var copy = new TitlePictures(disk ?? ExportDisk.Real);
+        var copy = new TitlePictures(disk ?? ExportDisk.Real) { _most = most };
         try
         {
             before?.Invoke();
@@ -54,7 +57,12 @@ public sealed class TitlePictures
                 if (copy.Opened(package, picture, sizeOf) is not { } size) break;
                 pixels[picture.Path] = size.Pixels;
             }
-            if (copy.Trouble.Length == 0 && Heaviest(titles, pixels) is > ExportLimits.PicturePixels and var together) copy.Trouble = $"one title of it opens {Megapixels(together)} megapixels of pictures, and at most {Megapixels(ExportLimits.PicturePixels)} are opened at once";
+            if (copy.Trouble.Length == 0)
+            {
+                var (count, together) = Heaviest(titles, pixels);
+                if (count > MemoryBudget.PictureCapacity) copy.Trouble = $"one title of it opens {ExportWords.Count(count)} pictures, and at most {ExportWords.Count(MemoryBudget.PictureCapacity)} are kept for the air";
+                else if (together > most) copy.Trouble = $"one title of it opens {copy.Past(together)}";
+            }
             if (copy.Trouble.Length > 0) return copy;
             var bytes = titles.Pictures.Sum(p => p.Size);
             if (titles.Pictures.Count > 0)
@@ -105,20 +113,24 @@ public sealed class TitlePictures
             Trouble = $"'{picture.Path}' is no picture, or holds more than its pixels";
             return null;
         }
-        if (size.Pixels <= ExportLimits.PicturePixels) return size;
-        Trouble = $"'{picture.Path}' is {size}, {Megapixels(size.Pixels)} megapixels, and at most {Megapixels(ExportLimits.PicturePixels)} are opened at once";
+        if (size.Pixels <= _most) return size;
+        Trouble = $"'{picture.Path}' is {size}, {Past(size.Pixels)}";
         return null;
     }
 
-    private static string Megapixels(long pixels) => ExportWords.Count(pixels / 1_000_000);
+    /// <summary>"96 megapixels of pictures, and the air of this machine keeps 58".</summary>
+    private string Past(long pixels) => $"{ExportWords.Count((pixels + 999_999) / 1_000_000)} megapixels, and this machine keeps at most {ExportWords.Count(_most / 1_000_000)} of a title for the air: make its pictures smaller";
 
-    /// <summary>The pixels of the one title that opens the most: the design's own pictures, and the photograph of whoever is in it. The show's logo is its own.</summary>
-    private static long Heaviest(PackageTitlesFile titles, Dictionary<string, long> pixels)
+    /// <summary>
+    /// How many pictures and pixels the one title opens that opens the most: the design's own, and the photograph of whoever is in it. The show's logo is
+    /// its own. The design's are added up once, however many people there are.
+    /// </summary>
+    private static (int Count, long Pixels) Heaviest(PackageTitlesFile titles, Dictionary<string, long> pixels)
     {
         var photo = LowerThirdsConfig.PhotoElement(titles.Design);
-        var own = titles.Design.Elements.Where(e => e != photo).Select(e => e.Path).ToList();
-        return titles.People.Select(p => photo is null ? "" : p.Photo.Length > 0 ? p.Photo : photo.Path).Append(photo?.Path ?? "").Distinct(StringComparer.Ordinal)
-            .Max(face => own.Append(face).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).Sum(p => pixels[p]));
+        var own = titles.Design.Elements.Where(e => e != photo && e.Path.Length > 0).Select(e => e.Path).ToHashSet(StringComparer.Ordinal);
+        var faces = titles.People.Select(p => photo is null ? "" : p.Photo).Append(photo?.Path ?? "").Where(face => face.Length > 0 && !own.Contains(face)).Select(face => pixels[face]).ToList();
+        return (own.Count + (faces.Count > 0 ? 1 : 0), own.Sum(p => pixels[p]) + faces.DefaultIfEmpty().Max());
     }
 
     private void One(string package, PackageFile picture, string media)

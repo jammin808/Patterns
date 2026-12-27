@@ -299,11 +299,29 @@ public sealed class PackageTakingTests : IDisposable
             return copy.Trouble.Replace(one, "it", StringComparison.Ordinal);
         }
         Assert.Equal("'it' is no picture, or holds more than its pixels", Said("broken", "ivy broken"));
-        Assert.Equal("'it' is 16000x16000, 256 megapixels, and at most 200 are opened at once", Said("large", "ivy 16000x16000"));
-        Assert.Equal("one title of it opens 201 megapixels of pictures, and at most 200 are opened at once", Said("together", "ivy 10100x10000"));
+        Assert.Equal("'it' is 16000x16000, 256 megapixels, and this machine keeps at most 200 of a title for the air: make its pictures smaller", Said("large", "ivy 16000x16000"));
+        Assert.Equal("one title of it opens 201 megapixels, and this machine keeps at most 200 of a title for the air: make its pictures smaller", Said("together", "ivy 10100x10000"));
         Assert.False(Directory.Exists(Media));
         Assert.Equal("", Said("just", "ivy 9900x10000"));
         Assert.Equal(4, Directory.GetFiles(Media).Length);
+    }
+
+    /// <summary>The limit is the machine's, and the count is one too: past either, each picture puts another out and all of them are opened on every frame.</summary>
+    [Fact]
+    public void ATitleOpensNoMoreThanTheMachineKeeps()
+    {
+        var design = Design();
+        design.Elements.Add(new LowerThirdElement { Name = "Light", Kind = LowerThirdElementKind.Image, Path = Picture("light.png", "light 6000x5000") });
+        var package = Package("p", design, null, new LowerThirdEntry { Name = "Kim Lee", Photo = Picture("kim.png", "kim 6000x5000") });
+        Assert.Equal("one title of it opens 60 megapixels, and this machine keeps at most 58 of a title for the air: make its pictures smaller", TitlePictures.Copy(package.Folder, Opened(package), Media, SizeOf, most: 58_800_000).Trouble);
+        Assert.False(Directory.Exists(Media));
+        Assert.Equal((128, 256, 512), (Kept(4_096), Kept(16_384), Kept(65_536)));
+        static long Kept(double machine) => (MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(machine)) * 4 + 3840 * 2160 * 4) / (1024 * 1024);
+
+        design = Design();
+        for (var i = 0; i < MemoryBudget.PictureCapacity; i++) design.Elements.Add(new LowerThirdElement { Name = $"Light {i}", Kind = LowerThirdElementKind.Image, Path = Picture($"light{i}.png", $"light {i} 10x10") });
+        package = Package("q", design, null, new LowerThirdEntry { Name = "Kim Lee", Photo = Picture("kim.png", "kim 10x10") });
+        Assert.Equal("one title of it opens 33 pictures, and at most 32 are kept for the air", TitlePictures.Copy(package.Folder, Opened(package), Media, SizeOf).Trouble);
     }
 
     /// <summary>The titles' file of a package with something else in it, as somebody could have written it and listed it.</summary>
@@ -341,6 +359,37 @@ public sealed class PackageTakingTests : IDisposable
         using var stop = new CancellationTokenSource();
         stop.Cancel();
         Assert.Throws<OperationCanceledException>(() => Read(package, _ => { }, stop: stop.Token));
+    }
+
+    /// <summary>Ten thousand people, and a title of ten thousand elements with a picture each: what one title opens is worked out once for the title and once for each of them, not once for every two. By what is allocated: there each picture of a person takes a list of all of them anew.</summary>
+    [Fact]
+    public void TheHeaviestTitleOfManyIsFoundAtOnce()
+    {
+        const int many = ExportLimits.People, faces = 2_000;
+        static string Id(int i) => i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var package = Package("p", Design(), null, [.. Enumerable.Range(0, faces).Select(i => new LowerThirdEntry { Name = "Kim Lee", SheetId = Id(i), Photo = Picture($"{i}.png", $"face {i} 10x10") })]);
+        var output = package.Manifest.Media.Outputs[0];
+        var manifest = package.Manifest with { Media = package.Manifest.Media with { Outputs = Enumerable.Range(0, many).Select(i => output with { Person = ExportNames.PersonFolder(i + 1, Id(i)) }).ToList() } };
+        static JsonArray Many(JsonArray of, string id, string prefix) => new([.. Enumerable.Range(0, many).Select(i =>
+        {
+            var one = of[i % of.Count]!.DeepClone();
+            one[id] = prefix + Id(i);
+            return one;
+        })]);
+        var (titles, why) = Read(package, json =>
+        {
+            json["people"] = Many(json["people"]!.AsArray(), "id", "");
+            var light = json["design"]!["Elements"]!.AsArray().First(e => (string)e!["Kind"]! == nameof(LowerThirdElementKind.Image))!.DeepClone();
+            var elements = Many([light], "Id", "e");
+            for (var i = 0; i < many; i++) (elements[i]!["Name"], elements[i]!["Path"]) = ("Light", (string)json["people"]![i]!["picture"]!);
+            json["design"]!["Elements"] = elements;
+        }, manifest);
+        Assert.True(titles is not null, why);
+        Assert.Equal((many, many, faces), (titles!.People.Count, titles.Design.Elements.Count, titles.Pictures.Count));
+        var had = GC.GetAllocatedBytesForCurrentThread();
+        var trouble = TitlePictures.Copy(package.Folder, titles, Media, SizeOf).Trouble;
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - had, 1, 100L * 1024 * 1024);
+        Assert.Equal("one title of it opens 2000 pictures, and at most 32 are kept for the air", trouble);
     }
 
     /// <summary>Every preset, with everything a design can have, is what the reader takes: it refuses nothing that is written here.</summary>
