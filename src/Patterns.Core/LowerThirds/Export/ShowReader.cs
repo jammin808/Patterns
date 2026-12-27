@@ -98,7 +98,13 @@ public static class ShowReader
                 problem = $"'{name}' is not read: {read.Refusal}";
                 return null;
             }
-            notes = library is null || read.HasHolds ? read.Notes : [.. read.Notes, .. LowerThirdLibrary.HoldAsIn(library, read.Entries)];
+            (IReadOnlyList<string> Notes, string Refusal) held = library is null || read.HasHolds ? ([], "") : LowerThirdLibrary.HoldAsIn(library, read.Entries);
+            if (held.Refusal.Length > 0)
+            {
+                problem = $"'{name}' is not read: {held.Refusal}";
+                return null;
+            }
+            notes = [.. read.Notes, .. held.Notes];
             if (read.Entries.Count > 0) return read.Entries;
             problem = $"'{name}' has nobody in it{(read.Notes.Count > 0 ? ": " + read.Notes[0] : "")}";
             return null;

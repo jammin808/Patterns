@@ -225,11 +225,83 @@ public class HoldBackTests
         var library = People.Select(e => e.Clone()).ToList();
         var sheet = "Id,Name,Role\n" + rows + "\n";
         var read = LowerThirdLibrary.Import(CsvTable.Parse(sheet)).Entries;
-        var said = string.Join("; ", LowerThirdLibrary.HoldAsIn(library, read));
-        Import(sheet);
-        Assert.Equal(People.Select(e => (e.Name, e.Role, e.HoldBack)), read.Select(e => (e.Name, e.Role, e.HoldBack)));
-        Assert.NotEqual("", said);
-        if (Held.Any()) Assert.StartsWith($"no 'Hold back' column: {Held.Count()} ", said, StringComparison.Ordinal);
+        var (notes, refusal) = LowerThirdLibrary.HoldAsIn(library, read);
+        var words = Import(sheet).Words;
+        var gone = words.Contains(" — held back, and in the list no more: ", StringComparison.Ordinal);
+        Assert.Equal(gone, refusal.Length > 0);
+        if (gone) Assert.StartsWith("1 person the show holds back is not in it under the name the show has, ", refusal, StringComparison.Ordinal);
+        else
+        {
+            Assert.Equal(People.Select(e => (e.Name, e.Role, e.HoldBack)), read.Select(e => (e.Name, e.Role, e.HoldBack)));
+            Assert.StartsWith($"no 'Hold back' column: {Held.Count()} ", Assert.Single(notes), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A winner's mark is on whoever they may be in the next sheet, on the desk and beside it: where the name had lost letters and is whole now, where the number is
+    /// somebody else's, where they have a second row, and where it is added to the list. Each row says who has it, "" for nobody.
+    /// </summary>
+    [Theory]
+    // the letters are back, with no ids and with ids numbered anew
+    [InlineData(",J?rgen Winner,Best Actor*\n,Sam Patel,Guest", ",Sam Patel,Guest\n,Jörgen Winner,Best Actor", "Jörgen Winner")]
+    [InlineData("1,J?rgen Winner,Best Actor*\n2,Sam Patel,Guest", "1,Sam Patel,Guest\n2,Jörgen Winner,Best Actor", "Jörgen Winner")]
+    [InlineData("1,J?rgen Winner,Best Actor*\n2,Sam Patel,Guest", "1,Jörgen Winner,Best Actor\n2,Sam Patel,Guest", "Jörgen Winner")]
+    // the number is somebody new's, and theirs is new
+    [InlineData("1,J?rgen Winner,Best Actor*\n2,Sam Patel,Guest", "1,Bea New,Host\n2,Sam Patel,Guest\n3,Jörgen Winner,Best Actor", "Bea New, Jörgen Winner")]
+    // it may be either of them, or them in another part
+    [InlineData(",J?rgen Winner,*\n,Sam Patel,Guest", ",Jörgen Winner,Host\n,Jürgen Winner,Guest\n,Sam Patel,Guest", "Jörgen Winner, Jürgen Winner")]
+    [InlineData("1,J?rgen Winner,Best Actor*\n2,Sam Patel,Guest", "5,Jörgen Winner,Host\n2,Sam Patel,Guest", "Jörgen Winner")]
+    // a second row, of the same words or of others
+    [InlineData("1,Ann Winner,Best Actor*\n2,Bob Guest,Guest", "1,Ann Winner,Best Actor\n2,Bob Guest,Guest\n9,Ann Winner,Best Actor", "Ann Winner, Ann Winner")]
+    [InlineData("1,Ann Winner,Best Actor*\n2,Bob Guest,Guest", "1,Ann Winner,Best Actor\n2,Bob Guest,Guest\n9,Ann Winner,Best Song", "Ann Winner, Ann Winner")]
+    [InlineData("1,J?rgen Winner,Best Actor*", "1,Jörgen Winner,Best Actor\n9,Jörgen Winner,Best Song", "Jörgen Winner, Jörgen Winner")]
+    // a namesake who was known and not held back stays so, and one who is new does not
+    [InlineData("1,Kim Lee,CEO*\n2,Kim Lee,CFO", "1,Kim Lee,CEO\n2,Kim Lee,CFO\n3,Kim Lee,Host", "Kim Lee, Kim Lee")]
+    public void AWinnerStaysHeldBackWhateverTheNextSheetMakesOfThem(string show, string sheet, string held)
+    {
+        static LowerThirdEntry[] Rows(string csv) => LowerThirdLibrary.Import(CsvTable.Parse("Id,Name,Role\n" + csv + "\n")).Entries.ToArray();
+        void Shown()
+        {
+            People.Clear();
+            foreach (var e in Rows(show))
+            {
+                e.HoldBack = e.Role.EndsWith('*');
+                e.Role = e.Role.TrimEnd('*');
+                People.Add(e);
+            }
+        }
+        Shown();
+        var read = Rows(sheet);
+        Assert.Equal("", LowerThirdLibrary.HoldAsIn(People.ToList(), read).Refusal);
+        Assert.Equal(held, string.Join(", ", read.Where(e => e.HoldBack).Select(e => e.Name).Order(StringComparer.Ordinal)));
+        Assert.Equal(Rows(sheet).Select(e => (e.SheetId, e.Name, e.Role)), read.Select(e => (e.SheetId, e.Name, e.Role)));
+        Assert.Single(People, e => e.HoldBack);
+        var words = Import("Id,Name,Role\n" + sheet + "\n").Words;
+        Assert.Equal(held, string.Join(", ", Held.Order(StringComparer.Ordinal)));
+        Assert.Contains($" — no 'Hold back' column: {Held.Count()} ", words, StringComparison.Ordinal);
+
+        // added to the list rather than put in its place: whoever has the name is held back there too
+        Shown();
+        Import("Id,Name,Role\n" + sheet + "\n", append: true);
+        foreach (var name in held.Split(", ").Where(n => n.EndsWith(" Winner", StringComparison.Ordinal))) Assert.All(People.Where(e => e.Name == name), e => Assert.True(e.HoldBack));
+    }
+
+    /// <summary>What is said of a second row, and of a sheet that lacks somebody: the desk says it, and beside a show nothing is made of it.</summary>
+    [Fact]
+    public void WhoCameUnderTheNameAndWhoIsMissingIsSaid()
+    {
+        Import("Id,Name,Role,Hold back\n1,Ann Winner,Best Actor,yes\n2,Bob Guest,Guest,\n");
+        var words = Import("Id,Name,Role\n9,Ann Winner,Best Song\n", append: true).Words;
+        Assert.True(words.Contains(" — no 'Hold back' column: 2 people stay held back, and now 'Ann Winner, Best Song', who came under the name", StringComparison.Ordinal), words);
+
+        var path = Path.Combine(TempRun.Folder("patterns-hold-back-").Path, "people.csv");
+        File.WriteAllText(path, "Id,Name,Role\n2,Bob Guest,Guest\n3,Annabel Winner,Best Actor\n", Encoding.UTF8);
+        Assert.Null(LowerThirds.Export.ShowReader.People(path, out var notes, out var problem, People.ToList()));
+        Assert.Empty(notes);
+        Assert.Equal("'people.csv' is not read: 2 people the show holds back are not in it under the name the show has, and the contact sheet might show them under another. Give it a 'Hold back' column that says who is held back", problem);
+        File.WriteAllText(path, "Id,Name,Role,Hold back\n2,Bob Guest,Guest,\n3,Annabel Winner,Best Actor,yes\n", Encoding.UTF8);
+        Assert.Equal([false, true], LowerThirds.Export.ShowReader.People(path, out _, out _, People.ToList())!.Select(e => e.HoldBack));
+        TempRun.Remove(Path.GetDirectoryName(path)!);
     }
 
     [Fact]

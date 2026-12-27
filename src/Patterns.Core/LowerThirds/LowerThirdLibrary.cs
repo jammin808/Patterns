@@ -187,14 +187,15 @@ public static class LowerThirdLibrary
     /// <summary>
     /// The sheet in place of the library. Everything about a person is what the sheet says; whoever was here before keeps the
     /// id the cues hold, and their sheet's id and their being held back when this sheet has no such column (<paramref name="hasIds"/>, <paramref name="hasHolds"/>).
-    /// <c>Renumbered</c> is how many people the sheet gives another id than they had.
+    /// <c>Renumbered</c> is how many people the sheet gives another id than they had. <paramref name="became"/> is given whoever each row is now.
     /// </summary>
-    internal static (int Added, int Updated, int Renumbered) Replace(ICollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows, bool hasIds, bool hasHolds)
+    internal static (int Added, int Updated, int Renumbered) Replace(ICollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows, bool hasIds, bool hasHolds, ICollection<LowerThirdEntry>? became = null)
     {
         var match = PeopleMatch.Of(library.ToList(), rows, replacing: true);
         var now = new List<LowerThirdEntry>(rows.Count);
         for (var i = 0; i < rows.Count; i++)
         {
+            became?.Add(rows[match.FirstOf(i)]);
             if (match.FirstOf(i) < i)
             {
                 Update(rows[match.FirstOf(i)], rows[i]);
@@ -214,38 +215,33 @@ public static class LowerThirdLibrary
 
     /// <summary>
     /// Whoever has the mark of somebody held back is surely them. Of a name that is or was several people's (<paramref name="shared"/>) the number or the
-    /// place they were found by may be a namesake's: there their role, company and picture have to be the same too.
+    /// place they were found by may be a namesake's: there their role, company and picture have to be the same too. A name that had lost letters is
+    /// theirs where the new one is surely that one spelt whole (<see cref="NameFit.Fits(LowerThirdEntry, LowerThirdEntry)"/>); the number alone may be somebody else's by now.
     /// </summary>
     internal static bool IsStill(LowerThirdEntry was, LowerThirdEntry now, IReadOnlySet<string> shared)
-        => NameFit.HoldsMarks(was.Name) || (string.Equals(was.Name.Trim(), now.Name.Trim(), StringComparison.OrdinalIgnoreCase) && (!shared.Contains(was.Name.Trim()) || was.LooksLike(now)));
+        => string.Equals(was.Name.Trim(), now.Name.Trim(), StringComparison.OrdinalIgnoreCase) ? !shared.Contains(was.Name.Trim()) || was.LooksLike(now)
+            : NameFit.HoldsMarks(was.Name) && NameFit.Fits(was, now);
 
     /// <summary>What a sheet without the column leaves as it was.</summary>
     internal static string StayHeld(int people) => $"no '{HoldHeader}' column: {people.ToString(CultureInfo.InvariantCulture)} {(people == 1 ? "person stays" : "people stay")} held back";
 
     /// <summary>
-    /// The rows of a sheet without the column, with the marks an import of it in place of <paramref name="library"/> leaves: whoever a held person is, and in doubt
-    /// everybody of their name. The rows stay as many as they are and where they are. Given back is what there is to say of it.
+    /// The rows of a sheet without the column, given the marks an import of it in place of <paramref name="library"/> leaves: it is that import, of copies. The rows
+    /// stay as many as they are and where they are. A sheet that lacks somebody who is held back there is refused, for nobody says whether a row is them under another name.
     /// </summary>
-    public static IReadOnlyList<string> HoldAsIn(IReadOnlyCollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows)
+    public static (IReadOnlyList<string> Notes, string Refusal) HoldAsIn(IReadOnlyCollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows)
     {
-        var held = library.Where(e => e.HoldBack).ToList();
-        if (held.Count == 0) return [];
-        var match = PeopleMatch.Of(library, rows, replacing: true);
-        var of = rows.Select((row, i) => (Row: row, Was: match.PersonOf(i))).Where(r => r.Was is not null).ToLookup(r => r.Was!, r => r.Row, ReferenceEqualityComparer.Instance);
-        var called = rows.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        var shared = LowerThirdDesigner.SharedNames(library).Concat(LowerThirdDesigner.SharedNames(rows)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var gone = 0;
-        foreach (var was in held)
+        if (!library.Any(e => e.HoldBack) || rows.Count == 0) return ([], "");
+        var show = new LowerThirdsConfig();
+        foreach (var e in library) show.Entries.Add(e.Clone());
+        var (gone, became) = new LowerThirdDesigner(show).Held(rows.Select(e => e.Clone()).ToList());
+        if (gone > 0)
         {
-            var now = of[was].ToList();
-            if (now.Count == 0 || !now.TrueForAll(e => IsStill(was, e, shared))) now.AddRange(called[was.Name.Trim()]);
-            foreach (var e in now) e.HoldBack = true;
-            if (now.Count == 0) gone++;
+            return ([], $"{ExportWords.Of(gone, "person", "people")} the show holds back {(gone == 1 ? "is" : "are")} not in it under the name the show has, and the contact sheet might show them under another. "
+                + $"Give it a '{HoldHeader}' column that says who is held back");
         }
-        var said = new List<string>();
-        if (rows.Count(e => e.HoldBack) is > 0 and var still) said.Add(StayHeld(still) + ", as in the show");
-        if (gone > 0) said.Add($"{ExportWords.Of(gone, "person is", "people are")} held back in the show and not in the sheet: look for them in it under another name");
-        return said;
+        for (var i = 0; i < rows.Count; i++) rows[i].HoldBack = became[i].HoldBack;
+        return ([StayHeld(rows.Count(e => e.HoldBack)) + ", as in the show"], "");
     }
 
     private static void Update(LowerThirdEntry existing, LowerThirdEntry row)

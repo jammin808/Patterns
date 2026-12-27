@@ -308,6 +308,12 @@ public sealed class LowerThirdToolTests : IDisposable
         Assert.True(made.Code == 0, made.Words + made.Warned);
         Assert.Contains(", 1 person held back from the contact sheet\n", (await Run("verify", Path.Combine(_dir, "packages", "Clean-r001"), "--quick")).Words, StringComparison.Ordinal);
 
+        // a sheet that lacks who is held back may have them under another name, and no package is made of it
+        File.WriteAllText(sheet, "Id,Name,Role\n2,Bob Guest,Guest\n3,Annabel Winner,Best Actor\n");
+        var no = await Packaged(show, "--people", sheet);
+        Assert.Equal(2, no.Code);
+        Assert.Contains("'people.csv' is not read: 1 person the show holds back is not in it under the name the show has", no.Words + no.Warned, StringComparison.Ordinal);
+
         // the sheet has the last word where it has one
         File.WriteAllText(sheet, "Id,Name,Role,Hold back\n1,Ann Winner,Best Actor,\n2,Bob Guest,Guest,\n");
         Assert.Contains("; 0 people held back from the contact sheet\n", (await Packaged(show, "--people", sheet, "--dry-run")).Words, StringComparison.Ordinal);
