@@ -18,7 +18,8 @@ public readonly record struct PackageStep(PackageStage Stage, long Done, long Of
 
 /// <summary>What became of a package. <paramref name="Why"/> is a failure's kind with nobody and no file named, for the rows that are kept.</summary>
 /// <param name="Hash">The package's identity; "" where none was made.</param>
-public sealed record PackageResult(ExportOutcome Outcome, string Folder, string Words, string Hash = "", long Files = 0, long Bytes = 0, string Why = "");
+/// <param name="Check">What the reading back of every byte found, of the package that was made; null where none was.</param>
+public sealed record PackageResult(ExportOutcome Outcome, string Folder, string Words, string Hash = "", long Files = 0, long Bytes = 0, string Why = "", PackageChecked? Check = null);
 
 /// <summary>The contact sheet of a package, from its own files.</summary>
 /// <param name="file">A file of the package by its path in it, as it lies on the disk.</param>
@@ -199,7 +200,7 @@ public sealed partial class PackageFolder : IExportFiles, IDisposable
         _disk.Rename(_part, _plan.Place);
         _open = false;
         var all = _written.Sum(f => f.Size) + bytes.Length;
-        return new PackageResult(ExportOutcome.Done, _plan.Place, $"'{_plan.Name}' is made: {ExportWords.Of(_written.Count, "file", "files")}, {ExportPlan.Megabytes(all)} MB, written and read back{Left()}", check.Hash, _written.Count, all);
+        return new PackageResult(ExportOutcome.Done, _plan.Place, $"'{_plan.Name}' is made: {ExportWords.Of(_written.Count, "file", "files")}, {ExportPlan.Megabytes(all)} MB, written and read back{Left()}", check.Hash, _written.Count, all, Check: check);
     }
 
     // ---- after --------------------------------------------------------------------------------------------

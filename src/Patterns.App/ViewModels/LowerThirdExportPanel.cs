@@ -29,6 +29,8 @@ public sealed class LowerThirdExportPanel : Observable
     /// <summary>The findings listed; past them a line says how many more.</summary>
     public const int MostFindings = 12;
 
+    internal const string Working = "Working it out…";
+
     private static readonly string[] Sections = { nameof(ShowState.LowerThirds), nameof(ShowState.Brand) };
     private static readonly char[] BetweenSizes = { ',', ';', ' ' };
 
@@ -75,9 +77,13 @@ public sealed class LowerThirdExportPanel : Observable
         {
             if (p is not null) _vm.OpenFolder(p.Folder);
         });
+        Package = new TitlePackagePanel(vm, services, this);
         _exports.Changed += OnService;
         services.Bus.SectionsPublished += OnPublished;
     }
+
+    /// <summary>The package of the set this page names, and the check of any.</summary>
+    public TitlePackagePanel Package { get; }
 
     public RelayCommand ToggleCommand { get; }
     public RelayCommand StartCommand { get; }
@@ -96,7 +102,7 @@ public sealed class LowerThirdExportPanel : Observable
 
     // ---- what is asked for ------------------------------------------------------------------------------
 
-    private LowerThirdDesign? Design => _vm.SelectedLowerThird is { } d && _vm.State.LowerThirds.Designs.Contains(d) ? d : null;
+    internal LowerThirdDesign? Design => _vm.SelectedLowerThird is { } d && _vm.State.LowerThirds.Designs.Contains(d) ? d : null;
 
     public string Title => Design is { } d ? $"{NameChecks.Quoted(d.Name)} AS FILES" : "NO LOWER THIRD IS SELECTED";
 
@@ -158,7 +164,8 @@ public sealed class LowerThirdExportPanel : Observable
             if (!IsAsking) return "";
             if (_exports.Live) return LivePolicy.Refusal(LowerThirdExportService.LiveWords, armed: true, outputsLive: true)!;
             if (_trouble.Length > 0) return _trouble;
-            if (_timer.IsEnabled || _exports.Looking) return "Working it out…";
+            if (_timer.IsEnabled || _exports.Looking) return Working;
+            if (_exports.Beside is { } other) return $"{other.Under}…";
             if (_exports.Looked is not { } plan) return "It could not be worked out: the log says on what.";
             return ExportWords.Counts(plan);
         }
@@ -188,8 +195,26 @@ public sealed class LowerThirdExportPanel : Observable
     public IReadOnlyList<string> Changes
         => Against is not { Changes.IsNew: false } a ? Array.Empty<string>() : AtMost(ExportList.Why(a.Plan, a.Changes, names: true)).Prepend(ExportList.Counts(a.Plan, a.Changes, a.Same)).ToList();
 
-    private static IReadOnlyList<string> AtMost(IReadOnlyList<string> all)
+    internal static IReadOnlyList<string> AtMost(IReadOnlyList<string> all)
         => all.Count <= MostFindings ? all : all.Take(MostFindings).Append($"… and {ExportWords.Count(all.Count - MostFindings)} more").ToList();
+
+    /// <summary>The set this page names, once it is there and is a set; else null with why there is nothing to package.</summary>
+    internal string? SetToPackage(out string why)
+    {
+        why = "";
+        if (!IsOpen) return null;
+        if (!IsAsking) why = _exports.Refusal() ?? "";
+        else if (_trouble.Length > 0) why = "A package is made of a set that is there: " + _trouble;
+        else if (_timer.IsEnabled || _exports.Looking) why = Working;
+        else if (Plan is not { Folder.Length: > 0 } plan) why = Counts;
+        else if (plan.There is not { Against: null, Changes: { } there }) why = $"A package is made of a set that is there: {plan.There?.Against ?? (plan.Ready ? "nobody could tell what is in its place" : "mend what stands against the export first")}";
+        else if (there.IsNew) why = $"A package is made of a finished set, and '{plan.SetName}' is not there yet: START makes it";
+        else return Path.Combine(plan.Folder, plan.SetName);
+        return null;
+    }
+
+    /// <summary>The plan on the page; another one each time something may have changed.</summary>
+    internal ExportPlan? Shown => Plan;
 
     private ExportPlan? Plan => _timer.IsEnabled || _trouble.Length > 0 || _exports.Live ? null : _exports.Looked;
 
@@ -258,6 +283,7 @@ public sealed class LowerThirdExportPanel : Observable
         IsOpen = false;
         _timer.Stop();
         _exports.Forget();
+        Package.Close();
         Tell();
     }
 
@@ -274,6 +300,7 @@ public sealed class LowerThirdExportPanel : Observable
     public void StopTimers()
     {
         _timer.Stop();
+        Package.StopTimers();
         _exports.Changed -= OnService;
         _services.Bus.SectionsPublished -= OnPublished;
     }
@@ -367,7 +394,7 @@ public sealed class LowerThirdExportPanel : Observable
 
     private void OnService()
     {
-        var busy = _exports.Live || _exports.Status.Running;
+        var busy = _exports.Live || _exports.Busy;
         if (_busy && !busy) Asked();
         _busy = busy;
         FillPeople();
@@ -398,6 +425,8 @@ public sealed class LowerThirdExportPanel : Observable
     {
         foreach (var name in Told) Raise(name);
         StartCommand.RaiseCanExecuteChanged();
+        if (IsOpen) Package.Follow();
+        Package.Tell();
     }
 
     private static readonly string[] Told =

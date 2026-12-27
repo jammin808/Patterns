@@ -214,7 +214,7 @@ public class DeskMenuTests
         foreach (var (menu, id, item) in new[] { (DeskMenus.LowerThird(d, d.Designs[1]), "lt.export", "D2"), (DeskMenus.Person(d, d.People[1]), "person.export", "P2") })
         {
             var entry = menu.Find(id)!;
-            Assert.Equal(("Export as files", MenuScope.Go, "Opens the page's export. Nothing changes on air or in the show."), (entry.Text, entry.Scope, entry.Detail));
+            Assert.Equal(("Export as files", MenuScope.Go, "Opens the page's export, as a set of files and as a package. Nothing changes on air or in the show."), (entry.Text, entry.Scope, entry.Detail));
             Assert.Equal(new MenuRoute("Lower thirds", "export:" + item), entry.Route);
             Assert.True(entry.IsEnabled);
             Assert.False(entry.HasWire);

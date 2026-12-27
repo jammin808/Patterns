@@ -8,6 +8,7 @@ using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
+using Patterns.Rendering;
 using Patterns.Tests;
 using Xunit;
 
@@ -79,6 +80,7 @@ public sealed class LowerThirdExportServiceTests : IDisposable
     private static LowerThirdExportService Alone(ShowLog journal, bool desk, Func<bool> isLive)
     {
         UiThread.Capture();
+        RenderingModule.Register();                                      // as every desk does: a plan asks the drawing side about each name
         return new LowerThirdExportService(journal, desk, isLive);
     }
 

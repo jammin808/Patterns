@@ -492,4 +492,152 @@ public sealed class PackageCheckTests : IDisposable
         Approve(by: new string('a', 80));
         Assert.Equal(ApprovalStanding.Approved, PackageCheck.Whole(Pack).Standing);
     }
+
+    // ---- given at the desk ---------------------------------------------------------------------------------------
+
+    private static readonly DateTime Now = new DateTime(2026, 12, 24, 15, 6, 55, DateTimeKind.Utc).AddMilliseconds(987);
+
+    private byte[]? Approval => File.Exists(At(PackageManifest.Approval)) ? File.ReadAllBytes(At(PackageManifest.Approval)) : null;
+
+    /// <summary>One form, one time, and what this Patterns reads: it goes with the package wherever that is copied, and one byte of a picture ends it.</summary>
+    [Fact]
+    public void AnApprovalIsGivenOnceAndGoesWithThePackage()
+    {
+        var made = Made();
+        var seen = PackageCheck.Whole(Pack);
+        var given = PackageApproval.Give(Pack, seen, "  A. \"Producer\" ", Now);
+        Assert.Equal("", given.Why);
+        Assert.Equal((ApprovalStanding.Approved, PackageState.Valid, new PackageApproval(seen.Hash, "A. \"Producer\"", Now.AddMilliseconds(-987))), (given.Check!.Standing, given.Check.State, given.Check.Approval));
+        var bytes = Approval!;
+        Assert.Equal($"{{\n  \"kind\": \"patterns package approval\",\n  \"version\": 1,\n  \"package\": \"{seen.Hash}\",\n  \"by\": \"A. \\\"Producer\\\"\",\n  \"at\": \"2026-12-24T15:06:55Z\"\n}}\n", Encoding.UTF8.GetString(bytes));
+        Assert.Equal(given.Check.Approval, PackageCheck.Whole(Pack).Approval);
+
+        // what is there is not written over, by the check from before it and by one that knows of it
+        foreach (var check in new[] { seen, PackageCheck.Whole(Pack) })
+        {
+            var again = PackageApproval.Give(Pack, check, "Somebody Else", Now);
+            Assert.Equal((null, "it has an approval already, and none is written over"), (again.Check, again.Why));
+        }
+        Assert.Equal(bytes, Approval);
+
+        var stick = Path.Combine(_dir, "stick", "another name");
+        foreach (var e in ExportDisk.Walk(Pack).Where(e => !e.IsFolder))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ExportDisk.Below(stick, e.Path))!);
+            File.Copy(At(e.Path), ExportDisk.Below(stick, e.Path));
+        }
+        Assert.Equal(ApprovalStanding.Approved, PackageCheck.Whole(stick).Standing);
+        var picture = ExportDisk.Below(stick, made.Files.First(f => f.Path.EndsWith(".png", StringComparison.Ordinal)).Path);
+        var pixels = File.ReadAllBytes(picture);
+        pixels[^1] ^= 1;
+        File.WriteAllBytes(picture, pixels);
+        Assert.Equal((PackageState.Differs, ApprovalStanding.Unproved), (PackageCheck.Whole(stick).State, PackageCheck.Whole(stick).Standing));
+    }
+
+    /// <summary>Nobody approves what was not read to its last byte, nor what is another package or another folder's files by the time they press.</summary>
+    [Fact]
+    public void AnApprovalIsRefusedForAnythingButWhatWasReadWhole()
+    {
+        var made = Made();
+        var seen = PackageCheck.Whole(Pack);
+        void No(string why, PackageChecked? check, string by = "A. Producer")
+        {
+            var no = PackageApproval.Give(Pack, check, by, Now);
+            Assert.Null(no.Check);
+            Assert.Contains(why, no.Why, StringComparison.Ordinal);
+            Assert.Null(Approval);
+        }
+        No("check the package first, every byte of it", null);
+        No("check the package first, every byte of it", PackageCheck.Quick(Pack));
+        No("check the package first, every byte of it", seen with { State = PackageState.Differs });
+        foreach (var blank in new[] { "", "  " }) No("type your name to approve", seen, blank);
+        No("at most 80 characters", seen, new string('a', 81));
+        foreach (var odd in new[] { "a\u202eb", "a\nb", "a\ud83d" }) No("a mark in it", seen, odd);
+
+        var manifest = File.ReadAllBytes(At(PackageManifest.Name));
+        Put(PackageManifest.Name, [.. manifest, (byte)'\n']);
+        No("it is another package than the one that was checked", seen);
+        File.Delete(At(PackageManifest.Name));
+        No("it is another package than the one that was checked", seen);
+        Put(PackageManifest.Name, manifest);
+
+        var picture = made.Files.First(f => f.Path.EndsWith(".png", StringComparison.Ordinal)).Path;
+        var pixels = File.ReadAllBytes(At(picture));
+        Put(picture, [.. pixels, 1]);
+        No("its files are not as listed any more", seen);
+        File.Delete(At(picture));
+        No("its files are not as listed any more", seen);
+        Put(picture, pixels);
+        Put("more.txt", "one more");
+        No("its files are not as listed any more", seen);
+        File.Delete(At("more.txt"));
+
+        Approve(package: "sha256:" + new string('0', 64));
+        var other = Approval;
+        Assert.Contains("an approval of another package is there, and none is written over", PackageApproval.Give(Pack, seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+        Assert.Equal(other, Approval);
+        Put(PackageManifest.Approval, "{ \"kind\": \"patterns pack");
+        Assert.Contains("Delete that file by hand", PackageApproval.Give(Pack, seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+        File.Delete(At(PackageManifest.Approval));
+
+        // of the same length the press does not see it: every whole check after it does
+        Put(picture, [.. pixels[..^1], (byte)(pixels[^1] ^ 1)]);
+        Assert.NotNull(PackageApproval.Give(Pack, seen, "A. Producer", Now).Check);
+        Assert.StartsWith("not approved", PackageWords.OfApproval(PackageCheck.Whole(Pack)), StringComparison.Ordinal);
+    }
+
+    /// <summary>The machine's disk, that refuses to take a file: before a byte of it, or with half of it there.</summary>
+    private sealed class Refuses(Exception why, bool half = false) : ExportDisk
+    {
+        protected override void Fill(FileStream file, ReadOnlySpan<byte> bytes)
+        {
+            if (!half) File.Delete(file.Name);
+            else base.Fill(file, bytes[..(bytes.Length / 2)]);
+            throw why;
+        }
+    }
+
+    /// <summary>A folder that takes nothing says so, and an approval half written is said to be one that nobody can read.</summary>
+    [Fact]
+    public void ADiskThatTakesNoApprovalIsSaidAndNothingIsApproved()
+    {
+        Made();
+        var seen = PackageCheck.Whole(Pack);
+        foreach (var (why, words) in new (Exception, string)[]
+        {
+            (new UnauthorizedAccessException("no"), "nothing may be written in this folder"),
+            (new IOException("no", unchecked((int)0x80070070)), "the disk is full"),
+            (new IOException("no"), "the disk did not take the file"),
+        })
+        {
+            var no = PackageApproval.Give(Pack, seen, "A. Producer", Now, new Refuses(why));
+            Assert.Equal((null, "not approved: " + words, null), (no.Check, no.Why, Approval));
+        }
+        var half = PackageApproval.Give(Pack, seen, "A. Producer", Now, new Refuses(new IOException("no"), half: true));
+        Assert.Null(half.Check);
+        Assert.EndsWith($"Delete '{PackageManifest.Approval}' by hand to approve again", half.Why, StringComparison.Ordinal);
+        Assert.Equal((PackageState.Valid, ApprovalStanding.Unreadable), (PackageCheck.Whole(Pack).State, PackageCheck.Whole(Pack).Standing));
+        File.Delete(At(PackageManifest.Approval));
+        Assert.StartsWith("not approved: the disk did not give", PackageApproval.Give(Path.Combine(_dir, "none"), seen, "A. Producer", Now).Why, StringComparison.Ordinal);
+    }
+
+    /// <summary>What is kept of a check names nobody: not a person, not who approved, not a path, and not a name this show knows to be somebody's.</summary>
+    [Fact]
+    public void WhatIsKeptOfACheckNamesNobody()
+    {
+        var made = Made();
+        Approve(by: "Zoe Quillfeather");
+        var c = PackageCheck.Whole(Pack);
+        Assert.Equal(("Clean-r003", "a package named after a person"), (PackageWords.Target(c, ["Zoe Quillfeather"]), PackageWords.Target(c, ["Zoe Quillfeather", "clean"])));
+        Assert.Equal($"valid, 2 people, {made.Files.Count} files, every byte read, approved, {PackageManifest.Short(c.Hash)}", PackageWords.Checked(c));
+        Assert.Equal($"complete, 2 people, {made.Files.Count} files by name and size, no byte read, an approval is there, {PackageManifest.Short(c.Hash)}", PackageWords.Checked(PackageCheck.Quick(Pack)));
+
+        Put("Zoe Quillfeather.txt", "a note");
+        Assert.Equal($"differs in 1 thing, {PackageManifest.Short(c.Hash)}", PackageWords.Checked(PackageCheck.Whole(Pack)));
+        Put(PackageManifest.Name, "{ \"name\": \"Zoe Quillfeather\" }");
+        c = PackageCheck.Whole(Pack);
+        Assert.Equal(("a package", $"refused, other-kind, {PackageManifest.Short(c.Hash)}"), (PackageWords.Target(c, []), PackageWords.Checked(c)));
+        c = PackageCheck.Whole(Path.Combine(_dir, "Zoe Quillfeather"));
+        Assert.Equal(("a package", "not read: the disk did not answer"), (PackageWords.Target(c, []), PackageWords.Checked(c)));
+    }
 }

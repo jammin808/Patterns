@@ -1,6 +1,7 @@
 using System.Globalization;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Model;
+using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds.Package;
 
@@ -25,6 +26,15 @@ public sealed record PackageRequest
 
     /// <summary>Null is the next after the highest that is there.</summary>
     public int? Release { get; init; }
+
+    /// <summary>The same request with copies of its own of everything somebody can edit.</summary>
+    public PackageRequest Copy() => this with
+    {
+        Design = Design.Clone(newId: false),
+        Brand = JsonUtil.Clone(Brand),
+        People = People.Select(p => p.Clone()).ToList(),
+        Library = Library.Select(p => p.Clone()).ToList(),
+    };
 }
 
 /// <summary>What the plan of a package has to ask of a drawing side.</summary>

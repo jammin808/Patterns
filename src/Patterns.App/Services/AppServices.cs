@@ -167,6 +167,10 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
 
     /// <summary>The desk's lower thirds as picture files: one export at a time, off the desk's thread.</summary>
     public LowerThirdExportService Exports { get; }
+
+    /// <summary>The desk's delivery packages: made of a finished set, checked and approved, on the exports' thread.</summary>
+    public TitlePackageService Packages { get; }
+
     public AudioAnalyserService Analyser { get; }
     public RecoveryStore Recovery { get; }
 
@@ -693,6 +697,7 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         Layouts = new LowerThirdLayoutReader(Bus);
         Names.Changed += OnNamesRead;
         Exports = new LowerThirdExportService(Kernel.Journal, IsDesk, () => LivePolicy.IsLive(CueStack?.Armed ?? false, OutputsLive));
+        Packages = new TitlePackageService(Exports, Kernel.Journal);
         Metrics = new SystemMetricsService(this);
         Analyser = new AudioAnalyserService(this);
         Ownership = new OutputOwnershipService(this);

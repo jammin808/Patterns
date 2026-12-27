@@ -210,6 +210,78 @@
             </ItemsControl>
           </ScrollViewer>
         </StackPanel>
+        <Border Name="PackagePart" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,4,0,0" DataContext="{Binding Package}" x:DataType="vm:TitlePackagePanel">
+          <StackPanel Spacing="4">
+            <TextBlock Text="PACKAGE" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="One folder to hand on: the finished set, a contact sheet, the titles for another Patterns, and a list with the hash of every file. A release is never replaced." />
+            <TextBlock Name="PackageConfidential" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.Confidential}" />
+            <StackPanel Spacing="4" IsEnabled="{Binding IsAsking}">
+              <Grid ColumnDefinitions="110,*">
+                <TextBlock Classes="label" Text="Release" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageRelease" Text="{Binding ReleaseText, Mode=TwoWay}" Watermark="Empty = the next" ToolTip.Tip="A number. One that is there already is refused" />
+              </Grid>
+              <Grid ColumnDefinitions="110,*,8,Auto">
+                <TextBlock Classes="label" Text="Folder" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageFolder" Text="{Binding FolderText, Mode=TwoWay}" ToolTip.Tip="The package gets a folder of its own in here" />
+                <Button Grid.Column="3" Classes="mini" Content="Browse…" Command="{Binding BrowseCommand}" AutomationProperties.Name="Browse for the package's folder" />
+              </Grid>
+              <TextBlock Name="PackageCounts" Text="{Binding Counts}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding Counts, Converter={StaticResource NotEmpty}}" />
+              <ItemsControl Name="PackageFindings" ItemsSource="{Binding Findings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="chip go" Name="PackageMake" Content="MAKE" Command="{Binding MakeCommand}" HorizontalAlignment="Left" ToolTip.Tip="Copies the set, writes the sheet and the titles, and reads every byte back; it waits while the show is live" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding IsRunning}">
+              <TextBlock Name="PackageProgress" Text="{Binding ProgressWords}" FontSize="13" TextWrapping="Wrap" />
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4" MinWidth="0" MinHeight="0" AutomationProperties.Name="{Binding ProgressWords}" />
+              <Button Classes="chip" Name="PackageStop" Content="STOP" Command="{Binding StopCommand}" HorizontalAlignment="Left" ToolTip.Tip="Stops after the file under way; nothing of a package that was being made is kept" />
+            </StackPanel>
+            <TextBlock Name="PackageResultWords" Text="{Binding ResultWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding ResultWords, Converter={StaticResource NotEmpty}}" />
+            <TextBlock Text="CHECK A PACKAGE" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0" />
+            <StackPanel Spacing="4" IsEnabled="{Binding IsAsking}">
+              <Grid ColumnDefinitions="110,*,8,Auto">
+                <TextBlock Classes="label" Text="Package" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageLooked" Text="{Binding LookedText, Mode=TwoWay}" Watermark="Any package's folder, on a stick too" />
+                <Button Grid.Column="3" Classes="mini" Content="Browse…" Command="{Binding BrowseLookedCommand}" AutomationProperties.Name="Browse for a package to check" />
+              </Grid>
+              <WrapPanel>
+                <Button Classes="chip" Name="PackageCheck" Content="CHECK" Margin="0,0,6,4" Command="{Binding CheckCommand}" ToolTip.Tip="Reads every byte and holds it to the package's list. Nothing is written" />
+                <Button Classes="mini" Name="PackageQuick" Content="QUICK LOOK" Margin="0,0,6,4" Command="{Binding QuickCommand}" ToolTip.Tip="The names and sizes alone. It never says a package is valid" />
+              </WrapPanel>
+              <TextBlock Name="PackageCheckWords" Text="{Binding CheckWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding CheckWords, Converter={StaticResource NotEmpty}}" />
+              <ItemsControl Name="PackageCheckFindings" ItemsSource="{Binding CheckFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="4" IsVisible="{Binding HasDigits}">
+                <SelectableTextBlock Name="PackageDigits" Text="{Binding Digits}" FontSize="16" FontWeight="SemiBold" ToolTip.Tip="The first twelve digits of the package's hash: the same digits are the same package" AutomationProperties.Name="The package's twelve digits" />
+                <WrapPanel>
+                  <Button Classes="mini" Content="OPEN FOLDER" Margin="0,0,6,4" Command="{Binding OpenFolderCommand}" />
+                  <Button Classes="mini" Name="PackageSheet" Content="OPEN CONTACT SHEET" Margin="0,0,6,4" Command="{Binding OpenSheetCommand}" IsVisible="{Binding HasSheet}" />
+                </WrapPanel>
+              </StackPanel>
+              <TextBlock Name="PackageHeldBack" Text="{Binding HeldBack}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HeldBack, Converter={StaticResource NotEmpty}}" />
+              <TextBlock Name="PackageApproval" Text="{Binding ApprovalWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding ApprovalWords, Converter={StaticResource NotEmpty}}" />
+              <StackPanel Spacing="4" IsVisible="{Binding AsksName}">
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="label" Text="Your name" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Name="PackageBy" Text="{Binding ByText, Mode=TwoWay}" MaxLength="80" />
+                </Grid>
+                <TextBlock Name="PackageNote" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.Note}" />
+                <Button Classes="chip" Name="PackageApprove" Content="APPROVE" Command="{Binding ApproveCommand}" HorizontalAlignment="Left" ToolTip.Tip="Writes your name, the time and this package's hash beside it, once" />
+              </StackPanel>
+              <TextBlock Name="PackageApproveWhy" Text="{Binding ApproveWhy}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ApproveWhy, Converter={StaticResource NotEmpty}}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </Border>
     <Border Name="ImportedNames" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
