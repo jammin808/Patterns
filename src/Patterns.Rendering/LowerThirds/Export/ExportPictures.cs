@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Rendering.Media;
 using SkiaSharp;
@@ -49,15 +50,36 @@ public sealed class ExportPictures(IReadOnlyDictionary<string, FileMark> planned
         return picture is null ? null : size;
     }
 
-    /// <summary>As <see cref="SizeOf(string)"/> has it, of a file that was read.</summary>
+    /// <summary>
+    /// As <see cref="SizeOf(string)"/> has it, of a stranger's PNG that was read, and null too for one that holds more than its pixels: a text packed into
+    /// a kilobyte opens to megabytes each time the file does, whatever the picture's size, and a file may have thousands. What is written here has none.
+    /// </summary>
     public static ExportSize? SizeOf(ReadOnlyMemory<byte> file)
     {
+        if (!IsOnlyPixels(file.Span)) return null;
         using var data = SKData.CreateCopy(file.Span);
         using var codec = SKCodec.Create(data);
         var size = HeaderOf(codec);
         if (size is not { Pixels: <= ExportLimits.PicturePixels }) return size;
         using var picture = ImageCache.Decode(data);
         return picture is null ? null : size;
+    }
+
+    private const int PngMark = 8, ChunkHead = 8, ChunkEnd = 4;
+
+    /// <summary>Each chunk of the PNG is one the pixels need, up to its end and with nothing behind that.</summary>
+    private static bool IsOnlyPixels(ReadOnlySpan<byte> png)
+    {
+        for (var at = PngMark; png.Length - at >= ChunkHead + ChunkEnd;)
+        {
+            var kind = png.Slice(at + 4, 4);
+            if (!kind.SequenceEqual("IHDR"u8) && !kind.SequenceEqual("PLTE"u8) && !kind.SequenceEqual("tRNS"u8) && !kind.SequenceEqual("sBIT"u8) && !kind.SequenceEqual("IDAT"u8) && !kind.SequenceEqual("IEND"u8)) return false;
+            var next = at + (long)ChunkHead + BinaryPrimitives.ReadUInt32BigEndian(png[at..]) + ChunkEnd;
+            if (kind.SequenceEqual("IEND"u8)) return next == png.Length;
+            if (next > png.Length) return false;
+            at = (int)next;
+        }
+        return false;
     }
 
     private static ExportSize? HeaderOf(SKCodec? codec) => codec is null ? null : new ExportSize(codec.Info.Width, codec.Info.Height);

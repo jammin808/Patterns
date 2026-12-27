@@ -187,6 +187,20 @@ public sealed class TitlePackageTests : IDisposable
         return png.ToArray();
     }
 
+    /// <summary>The same picture with packed texts before its end, each of so many letters.</summary>
+    private static byte[] WithTexts(byte[] png, int texts, int letters)
+    {
+        const int end = 12;
+        using var text = new MemoryStream();
+        text.Write("note\0\0"u8);
+        using (var packed = new ZLibStream(text, CompressionLevel.Optimal, leaveOpen: true)) packed.Write(new byte[letters].Select(_ => (byte)'a').ToArray());
+        using var with = new MemoryStream();
+        with.Write(png.AsSpan(0, png.Length - end));
+        for (var i = 0; i < texts; i++) Chunk(with, "zTXt", text.ToArray());
+        with.Write(png.AsSpan(png.Length - end));
+        return with.ToArray();
+    }
+
     /// <summary>
     /// A list may name any bytes a picture. What would open to more than a title ever opens, or not open to its last row, is refused by its name while
     /// the package's own thread has it: the thread that draws would open it under the lock every output reads its pictures through.
@@ -208,11 +222,17 @@ public sealed class TitlePackageTests : IDisposable
             Assert.True(titles is not null, why);
             return TitlePackage.Pictures(package, titles!, media).Trouble;
         }
+        // texts that open to four gigabytes each time the file does, in some four megabytes; and one of a few letters, which says the same of the file
+        var none = $"'{at}' is no picture, or holds more than its pixels";
+        Assert.Equal(none, Said(WithTexts(good, 1, 8)));
+        Assert.Equal(none, Said(WithTexts(good, 300, 15_000_000)));
+        Assert.Equal(none, Said([.. good, .. "and more"u8]));
+
         var large = OneBit(16_000);
         Assert.InRange(large.Length, 1, 100_000);
-        Assert.Equal($"'{at}' is 16000x16000, 256 megapixels, and at most 200 are opened at once", Said(large));
-        Assert.Equal($"'{at}' is no picture", Said([.. good.AsSpan(0, 8), .. "and no more of it"u8]));
-        Assert.Equal($"'{at}' is no picture", Said(good[..(good.Length / 2)]));
+        Assert.StartsWith($"'{at}' is 16000x16000, 256 megapixels, and this machine keeps at most ", Said(large), StringComparison.Ordinal);
+        Assert.Equal(none, Said([.. good.AsSpan(0, 8), .. "and no more of it"u8]));
+        Assert.Equal(none, Said(good[..(good.Length / 2)]));
         Assert.False(Directory.Exists(media));
         Assert.Equal("", Said(OneBit(100)));
         Assert.Equal("", Said(good));

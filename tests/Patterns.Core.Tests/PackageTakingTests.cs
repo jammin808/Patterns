@@ -298,7 +298,7 @@ public sealed class PackageTakingTests : IDisposable
             var one = titles.People[1].Photo;
             return copy.Trouble.Replace(one, "it", StringComparison.Ordinal);
         }
-        Assert.Equal("'it' is no picture", Said("broken", "ivy broken"));
+        Assert.Equal("'it' is no picture, or holds more than its pixels", Said("broken", "ivy broken"));
         Assert.Equal("'it' is 16000x16000, 256 megapixels, and at most 200 are opened at once", Said("large", "ivy 16000x16000"));
         Assert.Equal("one title of it opens 201 megapixels of pictures, and at most 200 are opened at once", Said("together", "ivy 10100x10000"));
         Assert.False(Directory.Exists(Media));

@@ -38,7 +38,7 @@ public sealed class TitlePictures
     /// <param name="package">The package's folder.</param>
     /// <param name="titles">What was read of it.</param>
     /// <param name="media">The show's media folder.</param>
-    /// <param name="sizeOf">The size of the picture these bytes are, null when they do not open whole; one larger than any title opens is not opened, and only its size is said.</param>
+    /// <param name="sizeOf">The size of the picture these bytes are, null when they do not open whole or hold more than a picture; one larger than any title opens is not opened, and only its size is said.</param>
     /// <param name="before">Called before each.</param>
     /// <param name="disk">The disk.</param>
     public static TitlePictures Copy(string package, PackageTitlesFile titles, string media, Func<ReadOnlyMemory<byte>, ExportSize?> sizeOf, Action? before = null, ExportDisk? disk = null)
@@ -102,7 +102,7 @@ public sealed class TitlePictures
         if (Checked(package, picture) is not { } bytes) return null;
         if (!bytes.AsSpan().StartsWith(Png) || sizeOf(bytes) is not { } size)
         {
-            Trouble = $"'{picture.Path}' is no picture";
+            Trouble = $"'{picture.Path}' is no picture, or holds more than its pixels";
             return null;
         }
         if (size.Pixels <= ExportLimits.PicturePixels) return size;
