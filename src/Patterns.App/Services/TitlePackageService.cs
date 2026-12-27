@@ -57,6 +57,9 @@ public sealed record PackageStatus
     /// <summary>The faces its pictures are set in that are not on this machine.</summary>
     public IReadOnlyList<PackageFont> FacesNotHere { get; init; } = [];
 
+    /// <summary>What taking them would do to this show, as it was when they were read or taken last; null when there are none, or it could not be worked out.</summary>
+    public TitlesTaking? Taking { get; init; }
+
     /// <summary>What the last taking did to the show, or null; and why it did nothing.</summary>
     public TitlesTaking? Taken { get; init; }
 
@@ -91,6 +94,9 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
 
     /// <summary>A plan was asked for and is not made.</summary>
     public bool Looking { get; private set; }
+
+    /// <summary>The show a package's titles would be taken into, asked for on the desk's thread, and its media folder; null where there is no desk to take any.</summary>
+    public (Func<TitlesShow> Show, string Media)? Into { get; set; }
 
     /// <summary>Raised on the desk's thread when any of the above changed.</summary>
     public event Action? Changed;

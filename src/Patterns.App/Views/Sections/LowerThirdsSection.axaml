@@ -283,7 +283,13 @@
                 <TextBlock Text="ITS TITLES, FOR THIS SHOW" FontWeight="SemiBold" FontSize="13" />
                 <TextBlock Name="PackageTakeWords" Text="{Binding TakeWords}" FontSize="13" TextWrapping="Wrap" />
                 <ScrollViewer MaxHeight="150" Focusable="True" IsVisible="{Binding HasTaking}" AutomationProperties.Name="Who is new or changes">
+                  <!-- the lines in view and no more, as above -->
                   <ItemsControl Name="PackageTakeChanges" ItemsSource="{Binding TakeChanges}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="x:String">
                         <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />

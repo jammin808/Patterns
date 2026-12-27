@@ -10,13 +10,17 @@ namespace Patterns.App.Services;
 /// </summary>
 public sealed partial class TitlePackageService
 {
-    /// <summary>What a package that every byte agrees of has for this desk: its titles or why they are not taken, and the faces of its pictures that are not on this machine.</summary>
-    private sealed record Titles(PackageTitlesFile? File, string Why, IReadOnlyList<PackageFont> NotHere)
+    /// <summary>What a package that every byte agrees of has for this desk: its titles or why they are not taken, the faces of its pictures that are not on this machine, and what taking them would do.</summary>
+    private sealed record Titles(PackageTitlesFile? File, string Why, IReadOnlyList<PackageFont> NotHere, TitlesTaking? Taking = null)
     {
-        public PackageStatus Into(PackageStatus s) => s with { Titles = File, TitlesWhy = Why, FacesNotHere = NotHere };
+        public PackageStatus Into(PackageStatus s) => s with { Titles = File, TitlesWhy = Why, FacesNotHere = NotHere, Taking = Taking };
     }
 
     private static readonly Titles NoTitles = new(null, "", []);
+
+    /// <summary>What taking them would do to the show as it is now. The desk's thread makes the copy it is worked out on, and nothing more: a list of a thousand people takes a second and longer.</summary>
+    private TitlesTaking? WorkedOut(PackageTitlesFile titles, LowerThirdExportService.Errand errand)
+        => Into is not { } into ? null : TitlesTaking.Of(titles, TitlePictures.Places(titles, into.Media), OnTheDesk(() => into.Show().Copy(), errand));
 
     private Titles TitlesOf(string folder, PackageChecked? check, LowerThirdExportService.Errand errand)
     {
@@ -25,7 +29,7 @@ public sealed partial class TitlePackageService
         {
             lane.Hold(errand);
             var (titles, why) = PackageTitlesFile.Open(folder, manifest);
-            return new Titles(titles, why, titles is null ? [] : TitlePackage.NotHere(manifest.Fonts));
+            return new Titles(titles, why, titles is null ? [] : TitlePackage.NotHere(manifest.Fonts), titles is null ? null : WorkedOut(titles, errand));
         }
         catch (OperationCanceledException)
         {
@@ -73,27 +77,46 @@ public sealed partial class TitlePackageService
             if (why.Length > 0) pictures?.Undo();
             else outcome = "Done";
             var said = Keep("PackageTake", PackageWords.Target(seen, names), outcome, $"{(why.Length > 0 ? "not taken in" : taken!.Counts(pictures!.Made))}, {PackageManifest.Short(seen.Hash)}");
-            return s => s with { Taken = why.Length > 0 ? null : taken, TakeTrouble = why, Said = said };
+            var again = Again(titles, errand);
+            return s => s with { Taken = why.Length > 0 ? null : taken, TakeTrouble = why, Said = said, Taking = again.Known ? again.Taking : s.Taking };
         });
     }
 
-    private TitlesTaking OnTheDesk(Func<TitlesTaking> take, LowerThirdExportService.Errand errand)
+    /// <summary>What another press would do; not known when this one was stopped, and then what was said before stands.</summary>
+    private (bool Known, TitlesTaking? Taking) Again(PackageTitlesFile titles, LowerThirdExportService.Errand errand)
+    {
+        try
+        {
+            return (true, WorkedOut(titles, errand));
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, null);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"What a package's titles would do to the show could not be worked out: {ex.GetType().Name}.");       // its message may hold a name
+            return (true, null);
+        }
+    }
+
+    private T OnTheDesk<T>(Func<T> work, LowerThirdExportService.Errand errand) where T : class
     {
         while (true)
         {
             lane.Hold(errand);
-            var asked = new Asked(() => lane.Live ? null : take());
+            var asked = new Asked<T>(() => lane.Live ? null : work());
             UiThread.Post(asked.Answer);
-            if (asked.Wait(errand.Stop.Token) is { } taken) return taken;     // the show went live before the desk came to it: it is asked again afterwards
+            if (asked.Wait(errand.Stop.Token) is { } done) return done;     // the show went live before the desk came to it: it is asked again afterwards
         }
     }
 
     /// <summary>One thing the desk's thread does for the worker, or never: a desk that closes gives it up, and it is not begun then.</summary>
-    private sealed class Asked(Func<TitlesTaking?> work)
+    private sealed class Asked<T>(Func<T?> work) where T : class
     {
         private readonly object _gate = new();
         private bool _begun, _over, _givenUp;
-        private TitlesTaking? _answer;
+        private T? _answer;
         private Exception? _failed;
 
         public void Answer()
@@ -118,7 +141,7 @@ public sealed partial class TitlePackageService
             }
         }
 
-        public TitlesTaking? Wait(CancellationToken stop)
+        public T? Wait(CancellationToken stop)
         {
             using var stopped = stop.Register(() =>
             {

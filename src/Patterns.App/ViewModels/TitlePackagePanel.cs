@@ -40,9 +40,6 @@ public sealed class TitlePackagePanel : Observable
     private string? _set;
     private ExportPlan? _of;
     private string _told = "";
-    private PackageTitlesFile? _titles;
-    private TitlesTaking? _taking;
-    private TitlesTaking? _taken;
 
     internal TitlePackagePanel(MainViewModel vm, AppServices services, LowerThirdExportPanel export)
     {
@@ -68,6 +65,7 @@ public sealed class TitlePackagePanel : Observable
         BrowseLookedCommand = new RelayCommand(() => _ = BrowseAsync("The package to look at", path => LookedText = path));
         OpenFolderCommand = new RelayCommand(() => _vm.OpenFolder(Check is null ? "" : _packages.Status.Folder));
         OpenSheetCommand = new RelayCommand(() => _vm.OpenFolder(HasSheet ? Path.Combine(_packages.Status.Folder, PackageSheets.Folder) : ""));
+        _packages.Into = (() => _vm.TitlesInto, _services.Store.MediaDirectory);
         _packages.Changed += OnService;
     }
 
@@ -242,19 +240,21 @@ public sealed class TitlePackagePanel : Observable
     /// <summary>The package was read whole, and has titles this Patterns can take in, or says why not.</summary>
     public bool HasTitles => Check is { State: PackageState.Valid };
 
+    private TitlesTaking? Taking => _packages.Status.Taking;
+
     /// <summary>What a press would do to this show, before it is pressed.</summary>
     public string TakeWords => !HasTitles ? "" : _packages.Status.TitlesWhy is { Length: > 0 } why ? $"Its titles cannot be taken into this show: {why}"
-        : _taking is not { } t ? ""
+        : Taking is not { } t ? ""
         : t.Refusal.Length > 0 ? t.Refusal
         : $"Its title joins this show as {NameChecks.Quoted(t.Design)}. {ExportWords.Of(t.New, "person is", "people are")} new, {ExportWords.Count(t.Changed)} changed:";
 
-    public IReadOnlyList<string> TakeChanges => HasTitles && _taking is { Refusal.Length: 0 } t ? t.Changes.Count == 0 ? ["nobody in the list changes"] : t.Changes : [];
+    public IReadOnlyList<string> TakeChanges => HasTitles && Taking is { Refusal.Length: 0 } t ? t.Changes.Count == 0 ? ["nobody in the list changes"] : t.Changes : [];
 
-    public IReadOnlyList<string> TakeNotes => HasTitles && _taking is { Refusal.Length: 0 } t
+    public IReadOnlyList<string> TakeNotes => HasTitles && Taking is { Refusal.Length: 0 } t
         ? LowerThirdExportPanel.AtMost(_packages.Status.FacesNotHere.Select(f => $"△ the pictures are set in '{f.Family} {f.Style}', and that font is not on this machine: the title draws in another here").Concat(t.Notes.Select(n => "△ " + n)).ToList())
         : [];
 
-    public bool HasTaking => HasTitles && _taking is { Refusal.Length: 0 };
+    public bool HasTaking => HasTitles && Taking is { Refusal.Length: 0 };
 
     public bool CanTake => HasTaking && _packages.Refusal() is null;
 
@@ -266,20 +266,10 @@ public sealed class TitlePackagePanel : Observable
         _ => "",
     };
 
-    private IReadOnlyDictionary<string, string> Places(PackageTitlesFile titles) => TitlePictures.Places(titles, _services.Store.MediaDirectory);
-
-    /// <summary>Works out again what a press would do: once for each package, and after each press.</summary>
-    private void WorkOut()
-    {
-        _titles = _packages.Status.Titles;
-        _taken = _packages.Status.Taken;
-        _taking = _titles is { } titles ? TitlesTaking.Of(titles, Places(titles), _vm.TitlesInto) : null;
-    }
-
     private void Take()
     {
-        if (!CanTake || _packages.Status.Titles is not { } titles || _taking is not { } said) return;
-        var places = Places(titles);
+        if (!CanTake || _packages.Status.Titles is not { } titles || Taking is not { } said) return;
+        var places = TitlePictures.Places(titles, _services.Store.MediaDirectory);
         Say(_packages.Take(_services.Store.MediaDirectory, () => _vm.TakeTitles(titles, places, said), Names), "Not taken in");
     }
 
@@ -388,7 +378,6 @@ public sealed class TitlePackagePanel : Observable
             _looked = s.Folder;                                            // what was made was read back whole: it is the one that is looked at
             _by = "";
         }
-        if (!s.Running && (!ReferenceEquals(s.Titles, _titles) || !ReferenceEquals(s.Taken, _taken) || s.TakeTrouble.Length > 0)) WorkOut();
         if (!s.Running && s.Said != _told)
         {
             _told = s.Said;

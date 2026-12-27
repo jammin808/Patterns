@@ -6,7 +6,11 @@ using Patterns.Core.Services;
 namespace Patterns.Core.LowerThirds.Package;
 
 /// <summary>What a show has that a package's titles are taken into.</summary>
-public sealed record TitlesShow(LowerThirdsConfig Lowers, BrandKit Brand, IReadOnlyList<CueStackConfig> Stacks, IReadOnlyList<DeviceConfig> Devices);
+public sealed record TitlesShow(LowerThirdsConfig Lowers, BrandKit Brand, IReadOnlyList<CueStackConfig> Stacks, IReadOnlyList<DeviceConfig> Devices)
+{
+    /// <summary>All of it as it is at this moment, for another thread to read.</summary>
+    public TitlesShow Copy() => new(JsonUtil.Clone(Lowers), JsonUtil.Clone(Brand), Stacks.Select(JsonUtil.Clone).ToList(), Devices.Select(JsonUtil.Clone).ToList());
+}
 
 /// <summary>
 /// A package's titles in a show: the design joins it as a new one, and the people are those of a sheet that is added to its library
@@ -43,12 +47,7 @@ public sealed record TitlesTaking
 
     /// <summary>What taking them would do to this show, which is not touched. <paramref name="places"/> is where each picture will be, by its path in the package.</summary>
     public static TitlesTaking Of(PackageTitlesFile titles, IReadOnlyDictionary<string, string> places, TitlesShow show)
-        => Do(titles, places, show with
-        {
-            Lowers = JsonUtil.Clone(show.Lowers),
-            Stacks = show.Stacks.Select(JsonUtil.Clone).ToList(),
-            Devices = show.Devices.Select(JsonUtil.Clone).ToList(),
-        });
+        => Do(titles, places, show.Copy());
 
     /// <summary>Takes them, if that does what <paramref name="said"/> says and nothing else; a refusal leaves the show as it is.</summary>
     public static TitlesTaking Run(PackageTitlesFile titles, IReadOnlyDictionary<string, string> places, TitlesShow show, TitlesTaking said)

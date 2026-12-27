@@ -1,8 +1,12 @@
 using System.Diagnostics;
+using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
+using Patterns.App.Views.Sections;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.LowerThirds.Package;
@@ -14,6 +18,7 @@ using Patterns.Rendering.LowerThirds.Package;
 using Patterns.Tests;
 using SkiaSharp;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Patterns.App.Tests;
 
@@ -26,19 +31,25 @@ public sealed class TitlesTakenInTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private static void Until(Func<bool> done, string what)
+    private readonly ITestOutputHelper _out;
+
+    public TitlesTakenInTests(ITestOutputHelper output) => _out = output;
+
+    private static void Until(Func<bool> done, string what, Action<TimeSpan, long>? turn = null)
     {
         var clock = Stopwatch.StartNew();
         while (!done())
         {
             Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "waited a minute for " + what);
+            var (began, had) = (clock.Elapsed, GC.GetAllocatedBytesForCurrentThread());
             Dispatcher.UIThread.RunJobs();
+            turn?.Invoke(clock.Elapsed - began, GC.GetAllocatedBytesForCurrentThread() - had);
             Thread.Sleep(5);
         }
     }
 
     /// <summary>A whole package of one person, met by their id, and one who is new, with one picture for both: a title with a photograph is made for nobody without one.</summary>
-    private string Package()
+    private string Package(List<LowerThirdEntry>? crowd = null)
     {
         RenderingModule.Register();                                      // as every desk does: a plan asks the drawing side about each name
         var photo = Path.Combine(_dir, Canary + ".png");
@@ -49,10 +60,10 @@ public sealed class TitlesTakenInTests : IDisposable
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
             File.WriteAllBytes(photo, data.ToArray());
         }
-        var design = LowerThirdPresets.Create("Headshot");
+        var design = LowerThirdPresets.Create(crowd is null ? "Headshot" : "Clean");
         (design.Name, design.Timed, design.InMs, design.HoldMs, design.OutMs) = ("Opening", true, 100, 200, 100);
-        List<LowerThirdEntry> people = [new() { Name = $"Kim {Canary}", Role = "Chair", SheetId = "42", Photo = photo }, new() { Name = "Sam Patel", Role = "Guest", SheetId = "7", Photo = photo }];
-        var plan = LowerThirdExport.Plan(new ExportRequest { Design = design, Brand = new BrandKit(), People = people, Sizes = [new ExportSize(160, 90)], Folder = Path.Combine(_dir, "sets") });
+        List<LowerThirdEntry> people = crowd ?? [new() { Name = $"Kim {Canary}", Role = "Chair", SheetId = "42", Photo = photo }, new() { Name = "Sam Patel", Role = "Guest", SheetId = "7", Photo = photo }];
+        var plan = LowerThirdExport.Plan(new ExportRequest { Design = design, Brand = new BrandKit(), People = people, Sizes = [crowd is null ? new ExportSize(160, 90) : new ExportSize(64, 36)], Still = crowd is not null, Folder = Path.Combine(_dir, "sets") });
         Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
         var set = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
         var package = TitlePackage.Plan(new PackageRequest { Set = set.Folder, Design = design, Brand = new BrandKit(), People = people, Folder = Path.Combine(_dir, "packages") });
@@ -171,6 +182,92 @@ public sealed class TitlesTakenInTests : IDisposable
         {
             b.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A package of a thousand people: the page draws the lines in view and no more, and no turn of the desk's thread is long.
+    /// </summary>
+    [AvaloniaFact]
+    public void AThousandPeopleDoNotHoldTheDesk()
+    {
+        const int people = 1000;
+        var package = Package(Enumerable.Range(1, people).Select(i => new LowerThirdEntry { Name = $"Guest {i}", Role = $"Role {i}" }).ToList());
+        var b = Boot();
+        try
+        {
+            b.Vm.State.LowerThirds.Entries.Clear();
+            for (var i = people; i > 0; i--) b.Vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = $"Guest {i}", Role = "Host", Company = "Acme" });
+            var host = new Window { DataContext = b.Vm, Width = 420, Height = 900, Content = new LowerThirdsSection() };
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var panel = b.Vm.ExportFiles.Package;
+            b.Vm.ExportFiles.Open(b.Vm.State.LowerThirds.Designs[0], null);
+            Dispatcher.UIThread.RunJobs();
+            var longest = TimeSpan.Zero;
+            panel.LookedText = package;
+            panel.CheckCommand.Execute(null);
+            Until(() => !panel.IsRunning && panel.CanLook, "the check", (turn, _) =>
+            {
+                if (turn > longest) longest = turn;
+            });
+            _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"the longest turn of the desk's thread: {longest.TotalMilliseconds:0} ms"));
+            Assert.Equal($"Its title joins this show as 'Opening'. 0 people are new, {people} changed:", panel.TakeWords);
+            Assert.Equal(people, panel.TakeChanges.Count);
+            Assert.InRange(longest.TotalMilliseconds, 0, 1000);
+
+            var list = host.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "PackageTakeChanges");
+            string[] Drawn() => list.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text!).ToArray();
+            Assert.Contains($"'Guest {people}': role 'Host' → 'Role {people}'", Drawn()[0], StringComparison.Ordinal);
+            Assert.InRange(Drawn().Length, 1, 40);
+
+            longest = TimeSpan.Zero;
+            panel.TakeCommand.Execute(null);
+            Until(() => !panel.IsRunning && panel.CanLook, "the press", (turn, _) =>
+            {
+                if (turn > longest) longest = turn;
+            });
+            _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"the longest turn with the press in it: {longest.TotalMilliseconds:0} ms"));
+            Assert.StartsWith("✓ 'Opening' is in this show", panel.TakeResult, StringComparison.Ordinal);
+            host.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>What taking a package would do is worked out on the export's thread. The desk's makes the copy of the show it is worked out on, and what that thread allocates shows that it does no more.</summary>
+    [AvaloniaFact]
+    public void TheDesksThreadCopiesTheShowAndComparesNothing()
+    {
+        static List<LowerThirdEntry> People(string role) => Enumerable.Range(1, 400).Select(i => new LowerThirdEntry { Name = $"Guest {i}", Role = role }).ToList();
+        static long Allocated(Action of)
+        {
+            var had = GC.GetAllocatedBytesForCurrentThread();
+            of();
+            return GC.GetAllocatedBytesForCurrentThread() - had;
+        }
+        var package = Package(People("Speaker"));
+        UiThread.Capture();
+        Directory.CreateDirectory(Path.Combine(_dir, "desk"));
+        var journal = new ShowLog(Path.Combine(_dir, "desk"));
+        using var exports = new LowerThirdExportService(journal, true, () => false);
+        var show = new TitlesShow(new LowerThirdsConfig { Entries = [.. People("Host")] }, new BrandKit(), [], []);
+        var media = Path.Combine(_dir, "media");
+        var packages = new TitlePackageService(exports, journal) { Into = (() => show, media) };
+
+        var most = 0L;
+        Assert.Null(packages.Check(package, whole: true, []));
+        Until(() => !packages.Status.Running && !exports.Busy, "the check", (_, made) => most = Math.Max(most, made));
+        Assert.Equal(400, packages.Status.Taking!.Changes.Count);
+
+        TitlesTaking? here = null;
+        var whole = Allocated(() => here = TitlesTaking.Of(packages.Status.Titles!, TitlePictures.Places(packages.Status.Titles!, media), show));
+        var copy = Allocated(() => Assert.Equal(400, show.Copy().Lowers.Entries.Count));
+        Assert.Equal(here!.Changes, packages.Status.Taking.Changes);
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"most in one turn {most}, a copy {copy}, all of it {whole} bytes"));
+        Assert.True(whole > copy * 3 / 2, $"a copy takes {copy} bytes and all of it {whole}: this tells nothing");
+        Assert.InRange(most, 1, (copy + whole) / 2);
     }
 
     /// <summary>The service with no desk round it: the show goes live between the press and the edit, and the desk closes there.</summary>
