@@ -416,33 +416,40 @@ public sealed class LowerThirdDesigner
 
     /// <summary>
     /// What the import made of whoever was held back from the contact sheet, or "" where nobody was or nothing changed. A sheet that
-    /// does not say takes the mark from nobody: where whoever has it is of another name now, everybody of the name it was given to
-    /// has it too, for one of them may be who was meant. Whoever is in the list no more cannot keep it, and is said by name.
+    /// does not say takes the mark from nobody: where whoever has it may be somebody else now (<see cref="LowerThirdLibrary.IsStill"/>), everybody of the name it was given to
+    /// has it too, for one of them may be who was meant. Whoever is in the list no more cannot keep it, and is said by name, with the column or without.
     /// </summary>
     private string HeldBack(List<LowerThirdEntry> before, LowerThirdLibraryImport report)
     {
         var held = before.FindAll(e => e.HoldBack);
         if (held.Count == 0 || report.Entries.Count == 0) return "";
         var now = _lowers.Entries.GroupBy(e => e.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var named = _lowers.Entries.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        static string Gone(List<string> who) => who.Count == 0 ? "" : $" — held back, and in the list no more: {FirstOf(who)}";
         if (report.HasHolds)
         {
             var free = held.FindAll(was => now.TryGetValue(was.Id, out var e) && !e.HoldBack).ConvertAll(e => NameChecks.Quoted(e.Name));
-            return free.Count == 0 ? "" : $" — held back no more: {FirstOf(free)}";
+            var left = held.FindAll(was => !now.ContainsKey(was.Id) && !named[was.Name.Trim()].Any(e => e.HoldBack)).ConvertAll(e => NameChecks.Quoted(e.InFull));
+            return (free.Count == 0 ? "" : $" — held back no more: {FirstOf(free)}") + Gone(left);
         }
-        var named = _lowers.Entries.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        var (gone, others) = (new List<string>(), new List<string>());
+        var shared = SharedNames(before).Concat(SharedNames(_lowers.Entries)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var (gone, others, unsure) = (new List<string>(), new List<string>(), new List<string>());
         foreach (var was in held)
         {
             var kept = now.GetValueOrDefault(was.Id);
-            if (kept is not null && (SameName(was.Name, kept.Name) || NameFit.HoldsMarks(was.Name))) continue;
+            if (kept is not null && LowerThirdLibrary.IsStill(was, kept, shared)) continue;
             var called = named[was.Name.Trim()].ToList();
             foreach (var e in called) e.HoldBack = true;
-            if (kept is not null) others.Add(IsNow(was.InFull, kept.InFull));
-            else if (called.Count == 0) gone.Add(NameChecks.Quoted(was.InFull));
+            if (kept is null)
+            {
+                if (called.Count == 0) gone.Add(NameChecks.Quoted(was.InFull));
+            }
+            else if (SameName(was.Name, kept.Name)) unsure.Add(NameChecks.Quoted(kept.Name));
+            else others.Add(IsNow(was.InFull, kept.InFull));
         }
         var still = _lowers.Entries.Count(e => e.HoldBack);
-        return (still == 0 ? "" : $" — no 'Hold back' column: {still.ToString(CultureInfo.InvariantCulture)} {(still == 1 ? "person stays" : "people stay")} held back" + (others.Count == 0 ? "" : $", and {FirstOf(others)}"))
-            + (gone.Count == 0 ? "" : $" — held back, and in the list no more: {FirstOf(gone)}");
+        return (still == 0 ? "" : " — " + LowerThirdLibrary.StayHeld(still) + (unsure.Count == 0 ? "" : $", everybody called {FirstOf(unsure.Distinct(StringComparer.OrdinalIgnoreCase).ToList())} among them") + (others.Count == 0 ? "" : $", and {FirstOf(others)}"))
+            + Gone(gone);
     }
 
     /// <summary>
@@ -571,7 +578,7 @@ public sealed class LowerThirdDesigner
         return $"{NameChecks.Quoted(was, at)} is now {NameChecks.Quoted(now, at)}";
     }
 
-    private static IEnumerable<string> SharedNames(IEnumerable<LowerThirdEntry> people)
+    internal static IEnumerable<string> SharedNames(IEnumerable<LowerThirdEntry> people)
         => people.GroupBy(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Skip(1).Any()).Select(g => g.Key);
 
     /// <summary>

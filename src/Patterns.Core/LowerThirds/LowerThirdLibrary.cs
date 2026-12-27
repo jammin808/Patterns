@@ -211,6 +211,16 @@ public static class LowerThirdLibrary
         return (now.Count, rows.Count - now.Count, match.Renumbered);
     }
 
+    /// <summary>
+    /// Whoever has the mark of somebody held back is surely them. Of a name that is or was several people's (<paramref name="shared"/>) the number or the
+    /// place they were found by may be a namesake's: there their role, company and picture have to be the same too.
+    /// </summary>
+    internal static bool IsStill(LowerThirdEntry was, LowerThirdEntry now, IReadOnlySet<string> shared)
+        => NameFit.HoldsMarks(was.Name) || (string.Equals(was.Name.Trim(), now.Name.Trim(), StringComparison.OrdinalIgnoreCase) && (!shared.Contains(was.Name.Trim()) || was.LooksLike(now)));
+
+    /// <summary>What a sheet without the column leaves as it was.</summary>
+    internal static string StayHeld(int people) => $"no '{HoldHeader}' column: {people.ToString(CultureInfo.InvariantCulture)} {(people == 1 ? "person stays" : "people stay")} held back";
+
     private static void Update(LowerThirdEntry existing, LowerThirdEntry row)
     {
         existing.Name = row.Name;

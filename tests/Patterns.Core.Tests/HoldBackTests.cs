@@ -163,6 +163,52 @@ public class HoldBackTests
         Assert.Equal(2, Held.Count());
     }
 
+    /// <summary>
+    /// Of two of one name the number does not say who is who once their rows change places: the mark goes to both, and it is said. The same people in
+    /// another order, or one of them with a new role whose name nobody shares, are sure.
+    /// </summary>
+    [Fact]
+    public void AMarkIsNotPassedBetweenNamesakes()
+    {
+        const string two = "Id,Name,Role,Hold back\n1,Ann Lee,CEO,yes\n2,Ann Lee,CFO,\n";
+        foreach (var append in new[] { false, true })
+        {
+            People.Clear();
+            Import(two);
+            var words = Import("Id,Name,Role\n1,Ann Lee,CFO\n2,Ann Lee,CEO\n", append).Words;
+            Assert.Contains(" — no 'Hold back' column: 2 people stay held back, everybody called 'Ann Lee' among them", words, StringComparison.Ordinal);
+            Assert.Equal(2, Held.Count());
+
+            People.Clear();
+            Import(two);
+            words = Import("Id,Name,Role\n2,Ann Lee,CFO\n1,Ann Lee,CEO\n", append).Words;
+            Assert.Contains(" — no 'Hold back' column: 1 person stays held back — ", words, StringComparison.Ordinal);
+            Assert.Equal("CEO", Assert.Single(People, e => e.HoldBack).Role);
+
+            // whoever was the only one of the name is in doubt once there are two and neither is as they were
+            People.Clear();
+            Import("Id,Name,Role,Hold back\n1,Ann Lee,CEO,yes\n");
+            Import("Id,Name,Role\n1,Ann Lee,Chair\n", append);
+            Assert.Equal("Chair", Assert.Single(People, e => e.HoldBack).Role);
+            Import("Id,Name,Role\n1,Ann Lee,Host\n2,Ann Lee,Guest\n", append);
+            Assert.Equal(2, Held.Count());
+        }
+    }
+
+    /// <summary>With the column a mark that is given to nobody any more is said, whoever has the name now.</summary>
+    [Fact]
+    public void AMarkThatIsGoneWithItsPersonIsSaid()
+    {
+        Import("Id,Name,Role,Hold back\n1,Ann Lee,CEO,yes\n2,Ann Lee,CFO,\n3,Zoe Hart,,yes\n");
+        var words = Import("Id,Name,Role,Hold back\n8,Ann Lee,Host,\n9,Ann Lee,Guest,\n").Words;
+        Assert.Contains(" — held back, and in the list no more: 'Ann Lee, CEO', 'Zoe Hart'", words, StringComparison.Ordinal);
+        Assert.Empty(Held);
+
+        // whoever is held back under the name has the mark
+        Import("Id,Name,Role,Hold back\n1,Ann Lee,CEO,yes\n2,Ann Lee,CFO,\n");
+        Assert.DoesNotContain("in the list no more", Import("Id,Name,Role,Hold back\n8,Ann Lee,Host,yes\n9,Ann Lee,Guest,\n").Words, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ItGoesOutWithTheListAndComesBack()
     {
