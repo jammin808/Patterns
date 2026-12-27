@@ -5636,10 +5636,29 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 - **Four tests of the desk's export stood on another test's desk (106.7, low; one of them Round 105's).** They ask the service with no desk round it, and whether a name draws is asked of the drawing side, which only a desk had woken. Run alone they were refused.
   They wake it themselves now.
 
+### What the independent readers found, and what became of it
+
+They read the round's commits before they were pushed. Fourteen findings; all were real, and all are mended (106.10 to 106.21).
+
+- **A stranger's list could hold the package's thread for 35 seconds and more (106.10, high).** For each output the people were looked for from the start of the list, and STOP was not looked at. They are read once; the list has a limit by the number of files, in bytes and in words, counted before anything is kept.
+- **The tool's package printed a winner (106.18, high).** `package --people` with a sheet that has no column `Hold back` left out nobody, where the same sheet read into the show takes the mark from nobody.
+- **An approval was written over a changed file (106.12, medium).** The press looked at names and sizes, and the papers said it read the list. It reads every byte.
+- **A header like `hold_back` or `Hold back?` was no column (106.16, medium),** and everybody was printed.
+- **A mark passed from one namesake to another, and one who left beside the column was not said (106.17, medium).**
+- **A picture that is none, or that opens to a gigabyte, was found by the thread that draws (106.15, medium).**
+- **A CHECK of a large package held the desk's thread (106.21, medium and low):** the comparison, and then a line drawn for each person.
+- **What came or changed while a package was read was not seen (106.11, low).** The folder is looked at once more, and a package being made has the same look before its name.
+- **A hold shorter than a frame could not be packaged (106.13, low); a folder with a number past the largest release stopped every MAKE (106.14, low).**
+- **A key a deck holds of one of two namesakes was not on the page's list (106.19, low).** The status line counted it among the others.
+- **An element is called after its file, and that is often a person (106.20, low);** so were words an element held and did not show.
+
 ### The round's lesson
 
 What is approved is bytes, and help changes bytes. The round was tempted to help several times: to read a value past its limit as the limit, to take a word it did not know for no, to write a list again so as to compare it, to fill in a name from
 last time, to copy a picture that is nearly the one listed. Each would have put something else than what was looked at under the same approval, and said nothing. It refuses instead, and says which.
+
+The second lesson is the readers'. A rule was written in one place and a second door did not know it: the show's import kept the marks and the tool's did not, the check read every byte and the approval did not, the export opened every picture and the taking did not. The papers said what the code
+was meant to do. Each door has a test of its own now.
 
 ### The review's items, answered
 
@@ -5650,6 +5669,6 @@ last time, to copy a picture that is nearly the one listed. Each would have put 
 
 ### The ledger, and the suites
 
-- **Added:** L185 to L191. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-three; closed: fifty-eight.
-- On the finished tree: Core 2,673, Rendering 1,150, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,223 by twelfths: 5,165, 172 more than round 105's. One was red in its first run and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
+- **Added:** L185 to L192. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-four; closed: fifty-eight.
+- On the finished tree: Core 2,702, Rendering 1,152, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,198, 205 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).
