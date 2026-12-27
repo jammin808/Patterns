@@ -24,6 +24,10 @@ fault containment, and settings that can never brick startup.
 
 ## What it does
 
+- **A package to hand on (round 106)** — PACKAGE, below EXPORT FILES' result, makes one folder out of a finished set: the pictures, a contact sheet, a read-me, the live title and a list of every file with its hash (`Clean-r001`; a change is the next
+  release, never an edit). CHECK reads every byte of any package, on a stick too, and names each file that is not as listed. APPROVE puts a person's name to a package that was just checked whole, a note that ends with the first byte that changes. Whoever is marked
+  *Hold back from the contact sheet*, on their page or in the sheet's column `Hold back`, is left out of it and counted; they are still in the package, which holds everybody's names and faces. TAKE THE TITLES IN brings a checked package's design, people and pictures into another show, after a
+  list of what changes, with nothing put on air. `Patterns.LowerThirds package` and `verify` do the making and the checking from a command line. For whoever writes a program that takes one in: [docs/PACKAGE.md](docs/PACKAGE.md).
 - **A lower third for each shape of screen (round 105)** — a design may hold a layout for square canvases and one for tall ones beside its main one. WIDE, SQUARE and TALL
   over the designer's stage choose what the boxes edit, and every output, wall, NDI feed and exported size draws the layout of its own shape at the same instant: one title, the same
   words, colours and motion. Where a design has no layout for a screen, or runs past its side there, the page, the Super Check's *Layouts* row, the cue, the reply of ON and the deck say so, with by how

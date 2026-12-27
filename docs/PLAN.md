@@ -18749,3 +18749,93 @@ One pure reading compares the designs the show uses with the canvases of the out
 *On the show laptop, one lower third with a tall layout, on a wide and a portrait output at once, read beside the Super Check's row `Layouts`: green, every lower third inside its screens, and with the
 tall layout taken away amber, naming the portrait output and by how much.*
 Then an export of two people at two sizes, one role changed, and the export again: the journal's row, "2 outputs made again, 2 kept", beside the folder's times (`docs/QUALIFICATION.md` §33). Unwalked.
+
+## 124. Round 106 — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+### 124.1 What opened the round, and what the files said
+
+The ecosystem plan's E8, on the owner's yes of 2026-12-22 to that plan's list, and the owner's answers since. The evidence is the plan's and what the round measured here. No rig report, and no new files in
+`docs/field/`. Two things were missing. A set of pictures that is carried to another machine could be changed, cut short or mixed on the way, and nobody could say so. And "that is the one we agreed on" was a sentence between
+two people and not a fact about files.
+
+**OGraf is put off.** The plan has it in E8, in both directions. Asked whether there is a system to play it on, the owner said no (2026-12-24). Its design is kept, and L189 says what brings it back.
+
+| Unit | What | Where |
+|---|---|---|
+| 106.1 | The package's list, its limits, and the paths a package may have | `PackageManifest`, `PackageManifestReader`, `PackagePath`, `PackageLimits` |
+| 106.2 | A package is checked file by file, and an approval is of its exact bytes | `PackageCheck`, `PackageAgainstSet`, `PackageApproval` |
+| 106.3 | A person is held back from the contact sheet | `LowerThirdEntry.HoldBack`, `LowerThirdLibrary`, `LowerThirdDesigner` |
+| 106.4 | The live title, its brand and its people go along, and nothing else of the desk | `PackageTitles`, `PackageTexts`, `PackagePictures` |
+| 106.5 | A contact sheet drawn from the package's own files, and a read-me | `ContactSheet`, `PackageSheets` |
+| 106.6 | The package is made, checked whole before it has its name; the tool's `package` and `verify` | `PackagePlan`, `PackageFolder`, `TitlePackage`, `PackageVerbs` |
+| 106.7 | MAKE, CHECK and APPROVE on the desk | `TitlePackageService`, `LowerThirdExportService.Beside`, `TitlePackagePanel` |
+| 106.8 | A package's titles taken into another show | `PackageTitlesFile`, `TitlePictures`, `TitlesTaking` |
+| 106.9 | These papers, and `docs/PACKAGE.md` for whoever writes a reader | — |
+
+Round 105 got one more unit on the way, 105.21, which is in that round's papers.
+
+### 124.2 The package (106.1, 106.2, 106.6)
+
+- **A folder, `clean-r003`,** with the exported set as it is, a contact sheet, a read-me, the live title and one list, `patterns-package.json`. The whole form is in `docs/PACKAGE.md`, held to the code by a test.
+- **The list's own bytes are the package.** Every other file is in it by path, length and SHA-256, and the SHA-256 of the list as it lies on the disk is the package's identity. Nothing is written again to work it
+  out, so no reader needs our way of writing. Twelve digits of it are for two people to read to each other; a program compares all of it.
+- **It says how the pictures play and never who is on them:** the rate as a fraction, the frames, the hold, the sizes, and the set's own word for each person. No name, computer, path, time or version of Patterns is in it. The names are in
+  `media/people.csv` and `desk/titles.json`, which are part of the package.
+- **A stranger's list is read as one.** A field twice, a number a second reader would read otherwise, a value this version has not, and a path that is not of the letters every disk has are refused before a disk is asked for anything.
+  An unknown field is passed over and named. The words never repeat what the file says.
+- **It has its name when it is whole.** It is made beside its place under another name with a file that says so, each file hashed from the bytes that are written and held to what the set's own list says, the list last, then every byte is read back, then the rename.
+  Wherever it ends, there is a whole package of that name or none.
+- **Never replaced.** A release that is there is refused, compared without case. A change is the next release. Nothing is made inside a package, an export neither.
+- **The set must be the show's title.** The fingerprints the set keeps (105.7) are compared with the show as it is. Where the design, a person, a picture, the brand or a font is another by now, the package is refused with which: finished pictures and a live title that differ are never handed on together.
+- **The check** ends in one of seven words. `Valid` is only said after every byte was read; names and sizes alone say `Complete`. A disk that does not answer is `Unread` and no difference. A link is named and never followed.
+  The list and the set's own list must say the same rate, frames, hold, sizes and people, since a player goes by the one and a person by the other.
+
+### 124.3 The approval (106.2, 106.7)
+
+A small file beside the list: the package's hash, a name, a time. **It is a note and not a signature,** and the page says so. APPROVE is on after a check of this folder, in this panel, that read every byte. The press reads the list again and refuses when it is another. The name is typed each time. An approval that is there is never written over. It ends by
+itself: a changed byte makes it an approval of something else, and the next release has none. There is no verb, deck key, proposal or command of the tool for it: an approval by a program is an approval by nobody.
+
+### 124.4 Who is held back (106.3, 106.5)
+
+"Hold back from the contact sheet" is on the person's page and in the speaker sheet's column `Hold back`. A word there that is neither yes nor no refuses the whole sheet, because a word taken for no would print a winner. The contact sheet is drawn
+from the package's own pictures, leaves the held-back out, and counts them on every page without saying who. **What it does not do:** they are still in STATE, on the phone page and in the package, since the operator must be able to call them (the owner's to say, §124.8).
+
+### 124.5 The live title goes along (106.4), and comes out again (106.8)
+
+- **Every text of the model is on one of three lists:** carried, written anew, or left out. A test walks the model and fails for a text on none. Left out are notes, desk ids, what was on air and sound devices. A path in any words refuses the package. The pictures go along as their pixels alone, so a camera's name or a
+  place in a photograph does not, and they are numbered, for a file's name is often a person's.
+- **TAKE THE TITLES IN,** after a check that read every byte. The titles are a stranger's file: read, written again and compared value by value, so a value outside the model's own limits is refused and not mended; a picture only by a path the list has; nothing that moves with sound or shows the time of day.
+- **The pictures get the name of their content.** Two packages both have a `0001.png`, and one person's face must not come to stand under another's name.
+- **What changes is said before the press, from what to what,** by the rules of an appended sheet (105.6, 105.11), its refusals with them. The press compares: when the show moved on in between, nothing is done and the list is new. It is all or nothing, the copied pictures with it.
+- **Nothing goes on air.** The ★, EDIT SAFE and the show's own brand kit stay. What is on the air keeps its words. Where this show's colours, its logo or its company draw the title otherwise, or a font of the pictures is not on this machine, the page says so first.
+- **There is no undo.** The page says so, and names the design and how many people were new or changed.
+
+### 124.6 The desk (106.7)
+
+A part "Package" stands below the export's result. Its work goes on the export's one thread, one thing at a time, and by its rule for a live show: none begins, and one under way holds between two files and every megabyte, until DISARM. The journal has one row for each thing done
+(`PackageMake`, `PackageCheck`, `PackageApprove`, `PackageTake`), the log one line and the status line the same words: the package's name, counts, twelve digits. They name no person, no approver and no path; a package named after somebody of the show is "a package named after a person".
+
+### 124.7 The proof
+
+- **Suites:** Core 2,673, Rendering 1,150, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,223 by twelfths: 5,165, green on the finished tree but for one older test that wanted a second run on a busy machine (REVIEW round 106); the module's 54 tests.
+- **A making ended at every step:** the tests stop, fail and kill it at every single thing it asks of the disk, and find a whole package or none.
+- **Nothing of the desk leaks:** a show with a marker word in every private place is packaged and every byte of the folder is searched for it.
+- **The same picture on a second show:** a package's title taken into an empty show, its first show's files deleted, exported again there: every picture the same, bit for bit. On one machine, with one brand kit.
+- **Measured here** (Linux, four cores with other work on them, Debug, files in the system's cache): a set of 147 files, 7.8 MB, copied, drawn and read back in 0.15 s; 405 files by the tool in 1.0 s from its start to its exit. A stick and a show laptop's disk are not measured.
+- **Faults put in on purpose, each caught by a test and taken out:** they are in each unit's commit.
+
+### 124.8 What the round did not do
+
+- **Not reached, on purpose:** STATE, the wire, the deck, the Eye, the Run strip and the Super Check. It is file work off the air, and its result is a folder. `docs/REMOTE.md` and `docs/COMPANION.md` are unchanged for that reason. Patterns plays no package, so a bad one matters where one is played. The assistant knows as little of it as of the export (L168).
+- **Not done:** OGraf, out and in (L189). PlayMap takes a package's pictures in as a picture sequence, and does not yet check a package, stage it or go back to an older one: that is the plan's E15. Several titles in one package; a zip; fonts, which most may not be handed on; a button that tidies old releases.
+- **A late change is slow by design.** While the show is live neither an export nor a package is made. The late name is then the live title of Patterns.
+- **Where the code differs from the brief it was built from:** a set's list is version 2 since Round 105 and a set of version 1 is refused; a still's list holds its hold now, so a still exported by Round 105 with a hold of its own may have to be exported again first; the brand kit has five colours, not six; the ids of a design's elements travel, since a layout knows them by those;
+  OPEN SHEET opens the package's `sheet` folder and never a stranger's file; a refused approval has a journal row as well.
+- **The owner's, with the default taken:** a package without an approval may go into PlayMap's show, with an amber word; whoever is held back stays in STATE and on the phone page; one title design for each package.
+- **Not told apart (L190):** somebody held back who leaves the list and comes back by a sheet without the column is not held back any more.
+- **Nothing of it had run on Windows when this was written.** CI runs there what of the suites can run there, once the round is pushed; the show laptop is L188.
+
+### 124.9 The rig's reading
+
+This round has no verb an output can show. *On the show laptop, a package made while the outputs run, read beside the journal's row "made" and its twelve digits; then the same twelve digits from a CHECK of the copy on the stick, on a second machine
+(`docs/QUALIFICATION.md` §34).* Unwalked.

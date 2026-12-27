@@ -10,6 +10,20 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 106 — 2026-12-27 — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+`round-106` · PLAN §124 · REVIEW round 106 · 5,165 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E8 and the owner's answers of 2026-12-22 and 2026-12-24, measurements on this bench, no rig report · Walk: `unwalked` (a package beside a running show, and its copy on a stick: QUALIFICATION §34)
+
+- **PACKAGE, below the export's result (106.1, 106.6, 106.7).** MAKE turns a finished set into one folder to hand on, `Clean-r001`: the pictures, a contact sheet, a read-me, the live title and a list of every file with its hash. It has its name only once every byte was read back. A release is never replaced; a change is the
+  next one. A set that is no longer the show's title is refused, with what changed.
+- **CHECK (106.2, 106.7)** reads every byte of any package, on a stick or from another desk, and names what differs, is missing or is there too much. Two people have the same package when its twelve digits are the same.
+- **APPROVE (106.2, 106.7)** puts a person's name to a package that was just checked whole. One changed byte, and it is not approved any more. It is a note and not a signature, and no wire, deck, assistant or tool can give one.
+- **Hold back from the contact sheet (106.3, 106.5):** a tick on the person's page, or the column `Hold back` in the speaker sheet. The contact sheet leaves them out and says how many, not who. **They are still in the package, in STATE and on the phone page:** show round the sheet, not the package.
+- **TAKE THE TITLES IN (106.4, 106.8)** brings a checked package's design, people and pictures into another show. The page lists who is new and what changes, from what to what, before the press. Nothing goes on air, the ★ and this show's brand kit stay. There is no undo.
+- **The tool** has `package` and `verify` (106.6). `docs/PACKAGE.md` is for whoever writes a program that takes a package in (106.9).
+- **Not done:** OGraf is put off, as there is no system here to play it. PlayMap does not check or stage a package yet.
+- **Not reached, said:** the show laptop, a stick, a second machine (PLAN §124.8).
+
 ## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
 
 `round-105` · PLAN §123 · REVIEW round 105 · 4,993 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)

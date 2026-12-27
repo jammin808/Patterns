@@ -992,6 +992,22 @@ second START; the journal's row says "2 outputs made again, 2 kept", and in the 
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | unwalked |
 
+## 34. A package made beside a running show, and its copy on a stick (round 106)
+
+What the suites cannot say: what copying and reading back several gigabytes costs a running show, how Explorer copies a folder of thousands of files, what a cheap stick gives back, and Windows' own refusals.
+
+**Set up.** The show laptop with its outputs on, a clip playing, the stack not armed. A finished set of about 5 GB (two sizes, some eighty people, or a long hold). A USB stick of its own. A second Windows machine with the same build.
+
+**Do.** PACKAGE → MAKE, and in the middle of it arm the stack for ten seconds, then DISARM. APPROVE it. Copy the folder to the stick with Explorer, press CHECK on the stick's folder while it is still copying, then again when Windows says it is done. Change one picture on the stick in an image editor and save it at the same place; CHECK. Put the
+right picture back from the package and CHECK. On the second machine CHECK the stick, read the approval, and TAKE THE TITLES IN to an empty show.
+
+**Pass.** The outputs keep their rate: write the worst frame from `patterns.metrics.csv` for the minute before and the minutes with MAKE. The panel says it waits while the stack is armed. The journal's row "made" and the one of the last check have the same twelve digits. The check of the half copy never says valid. The changed picture is named by its path and the package is not approved then. The second
+machine says `valid` and `approved by`, with the same digits, and draws the title in the package's look, or names what is another here. Nothing appears on its outputs.
+
+| Date | Commit | Set's GB / files | MAKE took | Worst frame before / with it | Waited while armed | Digits: made / stick / second machine | Half copy said | Changed file named | Approval on the second machine | Titles taken in | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

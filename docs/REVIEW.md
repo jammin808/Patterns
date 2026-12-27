@@ -5616,3 +5616,40 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 - **Added:** L174 to L184, and none by 105.21. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
 - On the finished tree: Core 2,538, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,993, all green, 337 more than round 104's. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).
+
+## Round 106 review — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+### What was found, and fixed
+
+- **A list and a set could say two speeds (106.2, high for the round).** A player goes by the set's own list and a person by the package's. The check holds the two to each other and refuses a package in which they differ.
+- **A half-copied package can already have its list (106.2, medium; in the plan's reading).** What copies a folder chooses its own order. The check decides, and never the list's presence.
+- **A disk that did not answer would have taken an approval away (106.2, medium for the unit).** It is `Unread` and no difference.
+- **A word nobody understood in the column `Hold back` was no (106.3, high for the unit, in its first form).** It would have printed a winner. It refuses the sheet, by its row.
+- **A mark moved to another person with a sheet read in place (106.3, high for the unit, in its first form).** It is a person's and goes by the name when a row changes hands, and the page says so.
+- **A photograph's own words would have gone along (106.4, medium).** A camera's name, a place and a small preview are in the file and not in the picture. The pictures are written again from their pixels.
+- **A path stood in the plan of the brief as "the panel says so" (106.4, low).** The refusal names the element on the desk alone; the list and the journal never do.
+- **A still could not be asked for again (106.6, medium; in the export since Round 105).** Its marker did not say its hold, and its fingerprint is made from it. It does now, and such a still from Round 105 may have to be exported once more.
+- **`clean-r001` beside `Clean-r001` was another release (106.6, medium for the unit).** It is one folder on Windows. They are compared without case.
+- **Two packages both have a `0001.png` (106.8, high for the unit; from the brief's reading of the show file's import).** A picture is known there by its name and length, and one person's face could have come to stand under another's name. The pictures of a package are named after what is in them.
+- **A title taken in could have been mended in silence (106.8, medium for the unit).** The show file's reader takes a value past a limit to the limit. That is right for our own file and wrong for a stranger's. What is read is written again and compared, and a difference refuses.
+- **The show can move between the list and the press (106.8, medium for the unit).** The press works it out again and compares before it changes anything.
+- **Four tests of the desk's export stood on another test's desk (106.7, low; one of them Round 105's).** They ask the service with no desk round it, and whether a name draws is asked of the drawing side, which only a desk had woken. Run alone they were refused.
+  They wake it themselves now.
+
+### The round's lesson
+
+What is approved is bytes, and help changes bytes. The round was tempted to help several times: to read a value past its limit as the limit, to take a word it did not know for no, to write a list again so as to compare it, to fill in a name from
+last time, to copy a picture that is nearly the one listed. Each would have put something else than what was looked at under the same approval, and said nothing. It refuses instead, and says which.
+
+### The review's items, answered
+
+- **The ecosystem plan's E8, its first half:** one folder for each release that is never edited; `verify` names the file that differs; an approval is of the exact content; finished pictures and the live title together; no name in a file's name, no private path, no font. A winner is left out of the contact sheet.
+- **What the plan has wrong:** a hash of the files was to be in the list and the approval in it too; then approving changes what was approved. The approval is a file of its own. And "a package names the exact file that differs" holds for the files, not for a list somebody wrote anew round changed pictures: only the hash told by another way shows that.
+- **OGraf:** put off by the owner's answer of 2026-12-24 (L189).
+- **Does it need the machine?** A package beside a running show, a stick, Explorer and a second machine are the rig's (`docs/QUALIFICATION.md` §34).
+
+### The ledger, and the suites
+
+- **Added:** L185 to L191. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-three; closed: fifty-eight.
+- On the finished tree: Core 2,673, Rendering 1,150, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,223 by twelfths: 5,165, 172 more than round 105's. One was red in its first run and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
+- Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).
