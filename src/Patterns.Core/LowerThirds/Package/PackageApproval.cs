@@ -44,20 +44,19 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
     public static PackageApproval? Read(ReadOnlySpan<byte> bytes) => new PackageManifestReader().Approval(bytes);
 
     /// <summary>
-    /// Writes somebody's name beside a package, once. <paramref name="seen"/> is a check that read every byte of this folder; the manifest is
-    /// read again here, and the approval is refused when it is another by now, or when a name or a size no longer agrees. An approval that is
+    /// Writes somebody's name beside a package, once. <paramref name="seen"/> is a check that read every byte of this folder, and every byte is
+    /// read again here: the name is refused where one is another by now, whatever its file's length and time say. An approval that is
     /// there is never written over. Never throws for what a disk can do.
     /// </summary>
-    public static PackageApproved Give(string folder, PackageChecked? seen, string? by, DateTime utcNow, ExportDisk? disk = null)
+    public static PackageApproved Give(string folder, PackageChecked? seen, string? by, DateTime utcNow, ExportDisk? disk = null, Action<PackageProgress>? progress = null, CancellationToken stop = default)
     {
         disk ??= ExportDisk.Real;
         if (Trouble(by) is { } trouble) return new(null, trouble);
         if (seen is not { State: PackageState.Valid }) return new(null, "not approved: check the package first, every byte of it");
-        var now = PackageCheck.Quick(folder, disk);
-        if (now.State == PackageState.Unread) return new(null, $"not approved: the disk did not give {now.Unread}");
-        if (now.Hash != seen.Hash) return new(null, "not approved: it is another package than the one that was checked. Check it again");
-        if (now.State != PackageState.Complete) return new(null, "not approved: its files are not as listed any more. Check it again");
-        if (now.Standing != ApprovalStanding.None) return new(null, Taken(now));
+        // what the names and the sizes show is said before anything is read
+        if (No(PackageCheck.Quick(folder, disk), PackageState.Complete, seen.Hash) is { } no) return new(null, no);
+        var now = PackageCheck.Whole(folder, progress, disk, stop);
+        if (No(now, PackageState.Valid, seen.Hash) is { } spoiled) return new(null, spoiled);
         var approval = new PackageApproval(now.Hash, by!.Trim(), new DateTime(utcNow.Ticks - utcNow.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));
         var path = Path.Combine(folder, PackageManifest.Approval);
         try
@@ -72,8 +71,19 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
             var why = ex is UnauthorizedAccessException ? "nothing may be written in this folder" : ExportDisk.IsFull((IOException)ex) ? "the disk is full" : "the disk did not take the file";
             return new(null, $"not approved: {why}" + (left.Standing == ApprovalStanding.Unreadable ? $". Delete '{PackageManifest.Approval}' by hand to approve again" : ""));
         }
-        return new(seen with { Standing = ApprovalStanding.Approved, Approval = approval }, "");
+        return new(now with { Standing = ApprovalStanding.Approved, Approval = approval }, "");
     }
+
+    /// <summary>Why a look at the folder lets nobody approve it, or null.</summary>
+    private static string? No(PackageChecked now, PackageState good, string hash) => now switch
+    {
+        { State: PackageState.Unread } => $"not approved: the disk did not give {now.Unread}",
+        { State: PackageState.Stopped } => "not approved: it was stopped",
+        _ when now.Hash != hash => "not approved: it is another package than the one that was checked. Check it again",
+        _ when now.State != good => "not approved: its files are not as listed any more. Check it again",
+        { Standing: not ApprovalStanding.None } => Taken(now),
+        _ => null,
+    };
 
     /// <summary>Why this is no name to approve with, or null.</summary>
     public static string? Trouble(string? by)

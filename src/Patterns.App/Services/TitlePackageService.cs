@@ -197,11 +197,7 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
         try
         {
             lane.Hold(errand);
-            return !whole ? PackageCheck.Quick(folder) : PackageCheck.Whole(folder, far =>
-            {
-                Now(s => s with { Reading = far });
-                lane.Hold(errand);
-            }, stop: errand.Stop.Token);
+            return !whole ? PackageCheck.Quick(folder) : PackageCheck.Whole(folder, Far(errand), stop: errand.Stop.Token);
         }
         catch (OperationCanceledException)
         {
@@ -213,7 +209,14 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
         }
     }
 
-    /// <summary>Puts somebody's name to the package that was checked last, and only when that read every byte of it. The manifest is read again as it is written.</summary>
+    /// <summary>Told between two pieces of a file: the page says how far it is, and it goes no further while the show is live.</summary>
+    private Action<PackageProgress> Far(LowerThirdExportService.Errand errand) => far =>
+    {
+        Now(s => s with { Reading = far });
+        lane.Hold(errand);
+    };
+
+    /// <summary>Puts somebody's name to the package that was checked last, and only when that read every byte of it. Every byte is read again before the name is written.</summary>
     public string? Approve(string by, IEnumerable<string> people)
     {
         if (PackageApproval.Trouble(by) is { } trouble) return trouble;
@@ -226,7 +229,7 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
             try
             {
                 lane.Hold(errand);
-                done = PackageApproval.Give(folder, seen, by, DateTime.UtcNow);
+                done = PackageApproval.Give(folder, seen, by, DateTime.UtcNow, progress: Far(errand), stop: errand.Stop.Token);
             }
             catch (OperationCanceledException)
             {

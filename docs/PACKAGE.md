@@ -163,7 +163,7 @@ The last one is there because a player goes by the set's own list and a person r
 { "kind": "patterns package approval", "version": 1, "package": "sha256:3b066804f6d1d077173cfe4d06002e6a61e6f21c2b2e648417962115f1afcd8e", "by": "Name as typed", "at": "2026-12-24T15:06:55Z" }
 ```
 
-At most 4096 bytes, by the same rules for texts and fields. `by` is 1 to 80 characters, typed each time; `at` is UTC to the second. A person gives it at the desk, after a check that read every byte. There is no line on the wire, no key on a deck, no proposal of the assistant and no command of the tool for it.
+At most 4096 bytes, by the same rules for texts and fields. `by` is 1 to 80 characters, typed each time; `at` is UTC to the second. A person gives it at the desk, after a check that read every byte, and every byte is read again before it is written. There is no line on the wire, no key on a deck, no proposal of the assistant and no command of the tool for it.
 
 | It is | When |
 |---|---|

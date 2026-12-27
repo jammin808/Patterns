@@ -686,10 +686,18 @@ public sealed class PackageCheckTests : IDisposable
         Assert.Contains("Delete that file by hand", PackageApproval.Give(Pack, seen, "A. Producer", Now).Why, StringComparison.Ordinal);
         File.Delete(At(PackageManifest.Approval));
 
-        // of the same length the press does not see it: every whole check after it does
+        // other bytes of the same length and the same time, since they were read: only reading them shows it
+        var time = File.GetLastWriteTimeUtc(At(picture));
         Put(picture, [.. pixels[..^1], (byte)(pixels[^1] ^ 1)]);
-        Assert.NotNull(PackageApproval.Give(Pack, seen, "A. Producer", Now).Check);
-        Assert.StartsWith("not approved", PackageWords.OfApproval(PackageCheck.Whole(Pack)), StringComparison.Ordinal);
+        File.SetLastWriteTimeUtc(At(picture), time);
+        No("its files are not as listed any more", seen);
+        Put(picture, pixels);
+
+        // what the desk then says of it was read by the press itself; a stop in the middle writes nothing
+        using var stop = new CancellationTokenSource();
+        Assert.Equal("not approved: it was stopped", PackageApproval.Give(Pack, seen, "A. Producer", Now, progress: _ => stop.Cancel(), stop: stop.Token).Why);
+        Assert.Null(Approval);
+        Assert.Equal(seen.BytesRead, PackageApproval.Give(Pack, seen with { BytesRead = 0 }, "A. Producer", Now).Check?.BytesRead);
     }
 
     /// <summary>The machine's disk, that refuses to take a file: before a byte of it, or with half of it there.</summary>

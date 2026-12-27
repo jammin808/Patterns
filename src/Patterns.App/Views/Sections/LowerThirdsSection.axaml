@@ -276,7 +276,7 @@
                   <TextBox Grid.Column="1" Name="PackageBy" Text="{Binding ByText, Mode=TwoWay}" MaxLength="80" />
                 </Grid>
                 <TextBlock Name="PackageNote" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.Note}" />
-                <Button Classes="chip" Name="PackageApprove" Content="APPROVE" Command="{Binding ApproveCommand}" HorizontalAlignment="Left" ToolTip.Tip="Writes your name, the time and this package's hash beside it, once" />
+                <Button Classes="chip" Name="PackageApprove" Content="APPROVE" Command="{Binding ApproveCommand}" HorizontalAlignment="Left" ToolTip.Tip="Reads every byte once more, then writes your name, the time and this package's hash beside it, once" />
               </StackPanel>
               <TextBlock Name="PackageApproveWhy" Text="{Binding ApproveWhy}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ApproveWhy, Converter={StaticResource NotEmpty}}" />
               <StackPanel Name="PackageTitles" Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasTitles}">

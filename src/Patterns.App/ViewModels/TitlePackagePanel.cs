@@ -139,7 +139,7 @@ public sealed class TitlePackagePanel : Observable
             if (s.Waiting) return $"Waiting: the show is live. It goes on after DISARM (or OUTPUTS OFF).{(far.Length > 0 ? " " + far : "")}";
             var words = s.Work switch
             {
-                PackageWork.Approving => "Approving…",
+                PackageWork.Approving => "Reading every byte once more… " + far,
                 PackageWork.Taking => "Copying the pictures into the show…",
                 PackageWork.Checking => "Reading every byte… " + far,
                 _ => s.Step?.Stage switch
