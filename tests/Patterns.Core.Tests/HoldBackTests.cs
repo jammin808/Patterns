@@ -209,6 +209,29 @@ public class HoldBackTests
         Assert.DoesNotContain("in the list no more", Import("Id,Name,Role,Hold back\n8,Ann Lee,Host,yes\n9,Ann Lee,Guest,\n").Words, StringComparison.Ordinal);
     }
 
+    /// <summary>A sheet that is read beside a show, and taken into none, has the marks the import of it would leave, row for row.</summary>
+    [Theory]
+    [InlineData("1,Ann Winner,Best Actor\n2,Bob Guest,Guest\n3,Kim Lee,CEO\n4,Kim Lee,CFO")]
+    [InlineData("2,Bob Guest,Guest\n1,Ann Winner,Best Actor")]
+    [InlineData(",Bob Guest,Guest\n,Ann Winner,")]
+    [InlineData("1,Anne Winner,Best Actor\n2,Bob Guest,Guest")]
+    [InlineData("1,Bob Guest,Guest\n2,Ann Winner,Best Actor")]
+    [InlineData("3,Kim Lee,CFO\n4,Kim Lee,CEO\n5,Ann Winner,Host\n6,Ann Winner,Guest")]
+    [InlineData("8,Kim Lee,Host\n9,Tom Baker,")]
+    [InlineData("4,Kim Lee,CFO\n7,Lena Fox,")]
+    public void ASheetReadBesideAShowHoldsWhomItsImportWould(string rows)
+    {
+        Import("Id,Name,Role,Hold back\n1,Ann Winner,Best Actor,yes\n2,Bob Guest,Guest,\n3,Kim Lee,CEO,yes\n4,Kim Lee,CFO,\n");
+        var library = People.Select(e => e.Clone()).ToList();
+        var sheet = "Id,Name,Role\n" + rows + "\n";
+        var read = LowerThirdLibrary.Import(CsvTable.Parse(sheet)).Entries;
+        var said = string.Join("; ", LowerThirdLibrary.HoldAsIn(library, read));
+        Import(sheet);
+        Assert.Equal(People.Select(e => (e.Name, e.Role, e.HoldBack)), read.Select(e => (e.Name, e.Role, e.HoldBack)));
+        Assert.NotEqual("", said);
+        if (Held.Any()) Assert.StartsWith($"no 'Hold back' column: {Held.Count()} ", said, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ItGoesOutWithTheListAndComesBack()
     {

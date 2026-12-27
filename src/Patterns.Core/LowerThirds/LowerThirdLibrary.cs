@@ -1,4 +1,5 @@
 using System.Globalization;
+using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.Services;
 
 namespace Patterns.Core.LowerThirds;
@@ -220,6 +221,32 @@ public static class LowerThirdLibrary
 
     /// <summary>What a sheet without the column leaves as it was.</summary>
     internal static string StayHeld(int people) => $"no '{HoldHeader}' column: {people.ToString(CultureInfo.InvariantCulture)} {(people == 1 ? "person stays" : "people stay")} held back";
+
+    /// <summary>
+    /// The rows of a sheet without the column, with the marks an import of it in place of <paramref name="library"/> leaves: whoever a held person is, and in doubt
+    /// everybody of their name. The rows stay as many as they are and where they are. Given back is what there is to say of it.
+    /// </summary>
+    public static IReadOnlyList<string> HoldAsIn(IReadOnlyCollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows)
+    {
+        var held = library.Where(e => e.HoldBack).ToList();
+        if (held.Count == 0) return [];
+        var match = PeopleMatch.Of(library, rows, replacing: true);
+        var of = rows.Select((row, i) => (Row: row, Was: match.PersonOf(i))).Where(r => r.Was is not null).ToLookup(r => r.Was!, r => r.Row, ReferenceEqualityComparer.Instance);
+        var called = rows.ToLookup(e => e.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        var shared = LowerThirdDesigner.SharedNames(library).Concat(LowerThirdDesigner.SharedNames(rows)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gone = 0;
+        foreach (var was in held)
+        {
+            var now = of[was].ToList();
+            if (now.Count == 0 || !now.TrueForAll(e => IsStill(was, e, shared))) now.AddRange(called[was.Name.Trim()]);
+            foreach (var e in now) e.HoldBack = true;
+            if (now.Count == 0) gone++;
+        }
+        var said = new List<string>();
+        if (rows.Count(e => e.HoldBack) is > 0 and var still) said.Add(StayHeld(still) + ", as in the show");
+        if (gone > 0) said.Add($"{ExportWords.Of(gone, "person is", "people are")} held back in the show and not in the sheet: look for them in it under another name");
+        return said;
+    }
 
     private static void Update(LowerThirdEntry existing, LowerThirdEntry row)
     {

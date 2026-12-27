@@ -284,6 +284,35 @@ public sealed class LowerThirdToolTests : IDisposable
 
     private Task<Ended> Packaged(string show, params string[] more) => Run(new[] { "package", "--set", Set, "--show", show, "--design", "Clean", "--out", Path.Combine(_dir, "packages") }.Concat(more).ToArray());
 
+    /// <summary>A sheet with no word of whom the show holds back does not put them on the contact sheet, whether the set was drawn from that sheet or from the show.</summary>
+    [Fact]
+    public async Task ASheetWithoutTheColumnHoldsBackWhomTheShowDoes()
+    {
+        var show = Show(s =>
+        {
+            s.LowerThirds.Entries.Clear();
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Ann Winner", Role = "Best Actor", SheetId = "1", HoldBack = true });
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Bob Guest", Role = "Guest", SheetId = "2" });
+        });
+        var sheet = Path.Combine(_dir, "people.csv");
+        File.WriteAllText(sheet, "Id,Name,Role\n1,Ann Winner,Best Actor\n2,Bob Guest,Guest\n");
+        foreach (var more in new[] { new[] { "--people", sheet }, [] })
+        {
+            Assert.Equal(0, (await Run(new[] { "export", "--show", show, "--design", "Clean", "--size", "192x108", "--as", "still", "--out", Out }.Concat(more).ToArray())).Code);
+            var dry = await Packaged(show, "--people", sheet, "--dry-run");
+            Assert.True(dry.Code == 0, dry.Words + dry.Warned);
+            Assert.Contains("note: no 'Hold back' column: 1 person stays held back, as in the show\n", dry.Words, StringComparison.Ordinal);
+            Assert.Contains("; 1 person held back from the contact sheet\n", dry.Words, StringComparison.Ordinal);
+        }
+        var made = await Packaged(show, "--people", sheet);
+        Assert.True(made.Code == 0, made.Words + made.Warned);
+        Assert.Contains(", 1 person held back from the contact sheet\n", (await Run("verify", Path.Combine(_dir, "packages", "Clean-r001"), "--quick")).Words, StringComparison.Ordinal);
+
+        // the sheet has the last word where it has one
+        File.WriteAllText(sheet, "Id,Name,Role,Hold back\n1,Ann Winner,Best Actor,\n2,Bob Guest,Guest,\n");
+        Assert.Contains("; 0 people held back from the contact sheet\n", (await Packaged(show, "--people", sheet, "--dry-run")).Words, StringComparison.Ordinal);
+    }
+
     /// <summary>From the show to a package another process finds whole, and what each ending is.</summary>
     [Fact]
     public async Task ASetBecomesAPackageThatVerifyCallsValid()

@@ -88,7 +88,7 @@ internal static class Program
         IReadOnlyList<LowerThirdEntry> people = show.LowerThirds.Entries;
         if (options.People is { } sheet)
         {
-            var read = ShowReader.People(sheet, out var notes, out problem);
+            var read = ShowReader.People(sheet, out var notes, out problem, options.Package ? show.LowerThirds.Entries : null);
             foreach (var note in notes) output.Line("note: " + note);
             if (read is null) return Ended(output, BadCommand, $"--people: {problem}");
             people = read;
