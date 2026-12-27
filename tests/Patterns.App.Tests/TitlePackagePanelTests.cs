@@ -466,6 +466,18 @@ public sealed class TitlePackagePanelTests : IDisposable
             Without(3, "the approval");
             Assert.Equal(ApprovalStanding.Approved, packages.Status.Check!.Standing);
 
+            // an approval that is stopped found nothing: what was checked can be approved by the next press
+            File.Delete(Path.Combine(at, PackageManifest.Approval));
+            Assert.Null(packages.Check(at, whole: true, []));
+            Until(() => !packages.Status.Running && !exports.Busy, "the check without it");
+            Assert.Null(packages.Approve("A. Producer", []));
+            packages.Cancel();
+            Until(() => !packages.Status.Running && !exports.Busy, "the stopped approval");
+            Assert.Equal((PackageState.Valid, "not approved: it was stopped", false), (packages.Status.Check!.State, packages.Status.Trouble, File.Exists(Path.Combine(at, PackageManifest.Approval))));
+            Assert.Null(packages.Approve("A. Producer", []));
+            Until(() => !packages.Status.Running && !exports.Busy, "the next press");
+            Assert.Equal(ApprovalStanding.Approved, packages.Status.Check!.Standing);
+
             // stopped: nothing of the next one is left, and it can be asked for again
             Assert.Null(packages.Make(request));
             packages.Cancel();

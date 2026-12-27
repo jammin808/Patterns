@@ -244,7 +244,7 @@ public sealed class TitlePackagePanel : Observable
 
     /// <summary>What a press would do to this show, before it is pressed.</summary>
     public string TakeWords => !HasTitles ? "" : _packages.Status.TitlesWhy is { Length: > 0 } why ? $"Its titles cannot be taken into this show: {why}"
-        : Taking is not { } t ? ""
+        : Taking is not { } t ? _packages.Status.Taken is null ? "" : "What taking it in again would do was not worked out. Check it again for that."
         : t.Refusal.Length > 0 ? t.Refusal
         : $"Its title joins this show as {NameChecks.Quoted(t.Design)}. {ExportWords.Of(t.New, "person is", "people are")} new, {ExportWords.Count(t.Changed)} changed:";
 

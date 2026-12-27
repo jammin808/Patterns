@@ -315,6 +315,19 @@ public sealed class TitlesTakenInTests : IDisposable
         Assert.Equal(LivePolicy.Refusal(TitlePackageService.LiveWords, true, true), packages.Take(media, () => said, []));
         Live(false);
 
+        // the show goes live as the titles go in: they are in, the page says so, and what another press would do is left for another check
+        packages.Into = (() => new TitlesShow(new LowerThirdsConfig(), new BrandKit(), [], []), media);
+        Assert.Null(packages.Take(media, () =>
+        {
+            Live(true);
+            return said;
+        }, []));
+        Until(() => !packages.Status.Running && !exports.Busy, "the end of it in a live show");
+        Assert.Same(said, packages.Status.Taken);
+        Assert.Equal((null, "Done"), (packages.Status.Taking, journal.Tail(100)[^1].Outcome));
+        Live(false);
+        packages.Into = null;
+
         // an edit that is refused takes its pictures away with it
         Directory.Delete(media, recursive: true);
         Assert.Null(packages.Take(media, () => throw new InvalidOperationException("no"), []));

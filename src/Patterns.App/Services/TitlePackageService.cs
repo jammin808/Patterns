@@ -239,7 +239,7 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
             }
             catch (OperationCanceledException)
             {
-                done = new PackageApproved(null, "not approved: it was stopped");
+                done = PackageApproved.WasStopped;
             }
             catch (Exception ex)
             {
@@ -247,8 +247,9 @@ public sealed partial class TitlePackageService(LowerThirdExportService lane, Sh
             }
             var given = done.Check is not null;
             var said = Keep("PackageApprove", PackageWords.Target(seen, names), given ? "Approved" : "Refused", given ? PackageWords.Approved(seen) : "not approved");
-            // one that is refused was not as it was seen, or could not be written beside: whoever wants to go on looks again
-            return s => s with { Check = done.Check, Trouble = done.Why, Said = said };
+            // one that is refused was not as it was seen, or could not be written beside: whoever wants to go on looks again. One that was stopped found
+            // nothing else than was seen, and every byte is read again by the next press anyhow
+            return s => s with { Check = done.Stopped ? s.Check : done.Check, Trouble = done.Why, Said = said };
         });
     }
 

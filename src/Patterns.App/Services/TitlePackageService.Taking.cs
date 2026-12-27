@@ -19,8 +19,12 @@ public sealed partial class TitlePackageService
     private static readonly Titles NoTitles = new(null, "", []);
 
     /// <summary>What taking them would do to the show as it is now. The desk's thread makes the copy it is worked out on, and nothing more: a list of a thousand people takes a second and longer.</summary>
-    private TitlesTaking? WorkedOut(PackageTitlesFile titles, LowerThirdExportService.Errand errand)
-        => Into is not { } into ? null : TitlesTaking.Of(titles, TitlePictures.Places(titles, into.Media), OnTheDesk(() => into.Show().Copy(), errand));
+    private TitlesTaking? WorkedOut(PackageTitlesFile titles, LowerThirdExportService.Errand errand, bool wait = true)
+    {
+        if (Into is not { } into) return null;
+        var show = wait ? OnTheDesk(() => into.Show().Copy(), errand) : Once(() => into.Show().Copy(), errand);
+        return show is null ? null : TitlesTaking.Of(titles, TitlePictures.Places(titles, into.Media), show);
+    }
 
     private Titles TitlesOf(string folder, PackageChecked? check, LowerThirdExportService.Errand errand)
     {
@@ -82,12 +86,15 @@ public sealed partial class TitlePackageService
         });
     }
 
-    /// <summary>What another press would do; not known when this one was stopped, and then what was said before stands.</summary>
+    /// <summary>
+    /// What another press would do; not known when this one was stopped, and then what was said before stands. It waits for no show: the edit is done, and
+    /// the page says so though the show went live as it was made.
+    /// </summary>
     private (bool Known, TitlesTaking? Taking) Again(PackageTitlesFile titles, LowerThirdExportService.Errand errand)
     {
         try
         {
-            return (true, WorkedOut(titles, errand));
+            return (true, WorkedOut(titles, errand, wait: false));
         }
         catch (OperationCanceledException)
         {
@@ -105,10 +112,16 @@ public sealed partial class TitlePackageService
         while (true)
         {
             lane.Hold(errand);
-            var asked = new Asked<T>(() => lane.Live ? null : work());
-            UiThread.Post(asked.Answer);
-            if (asked.Wait(errand.Stop.Token) is { } done) return done;     // the show went live before the desk came to it: it is asked again afterwards
+            if (Once(work, errand) is { } done) return done;               // the show went live before the desk came to it: it is asked again afterwards
         }
+    }
+
+    /// <summary>The same, and null where the show is live when the desk comes to it.</summary>
+    private T? Once<T>(Func<T> work, LowerThirdExportService.Errand errand) where T : class
+    {
+        var asked = new Asked<T>(() => lane.Live ? null : work());
+        UiThread.Post(asked.Answer);
+        return asked.Wait(errand.Stop.Token);
     }
 
     /// <summary>One thing the desk's thread does for the worker, or never: a desk that closes gives it up, and it is not begun then.</summary>
