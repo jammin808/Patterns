@@ -334,6 +334,45 @@ public sealed class PackageCheckTests : IDisposable
         Assert.Equal(PackageState.Valid, PackageCheck.Whole(Pack).State);
     }
 
+    /// <summary>A file that comes, goes or changes once the reading is past it is no part of what was read. What a system leaves, and an approval, are no difference then either.</summary>
+    [Fact]
+    public void WhatHappensWhileTheFilesAreReadIsNamed()
+    {
+        var made = Made();
+        var first = made.Files.First(f => f.Path.EndsWith("00000.png", StringComparison.Ordinal));
+        var bytes = File.ReadAllBytes(At(first.Path));
+        (string, string)[] After(Action does)
+        {
+            var c = PackageCheck.Whole(Pack, p =>
+            {
+                if (p.Files == made.Files.Count && p.Bytes == p.OfBytes) does();
+            });
+            Assert.Equal(c.Found == 0 ? PackageState.Valid : PackageState.Differs, c.State);
+            Assert.All(c.Findings, f => Assert.Contains("while the files were read", f.Words, StringComparison.Ordinal));
+            return c.Findings.Select(f => (f.Code, f.Path)).ToArray();
+        }
+        Assert.Equal([(PackageFinding.Extra, "stray.txt")], After(() => Put("stray.txt", "x")));
+        File.Delete(At("stray.txt"));
+        Assert.Equal([(PackageFinding.Moved, first.Path)], After(() =>
+        {
+            Put(first.Path, [.. bytes[..^1], (byte)(bytes[^1] ^ 1)]);
+            File.SetLastWriteTimeUtc(At(first.Path), new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        }));
+        Put(first.Path, bytes);
+        Assert.Equal([(PackageFinding.Moved, PackageManifest.Name), (PackageFinding.Missing, first.Path)], After(() =>
+        {
+            File.Delete(At(first.Path));
+            File.AppendAllText(At(PackageManifest.Name), "\n");
+        }).OrderByDescending(f => f.Item1, StringComparer.Ordinal));
+        Put(first.Path, bytes);
+        Listed(made);
+        Assert.Empty(After(() =>
+        {
+            Put("media/Thumbs.db", "x");
+            Approve();
+        }));
+    }
+
     /// <summary>A disk that does not answer says nothing of the package: wherever it stops, the check says which file and what the system said, and never that the package differs.</summary>
     [Fact]
     public void ADiskThatFailsIsNoDifference()

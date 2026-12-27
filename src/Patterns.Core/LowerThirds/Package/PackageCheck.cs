@@ -31,7 +31,7 @@ public sealed record PackageFinding(string Code, string Path, string Words)
         Hash = "hash",
         /// <summary>A name that stands for something elsewhere: named, and never followed.</summary>
         Link = "link",
-        /// <summary>Its length or its time changed while it was read.</summary>
+        /// <summary>Its length or its time changed while the package was read.</summary>
         Moved = "moved";
 }
 
@@ -99,6 +99,8 @@ public sealed class PackageCheck
     private readonly Action<PackageProgress>? _progress;
     private readonly CancellationToken _stop;
     private readonly List<PackageFinding> _found = [];
+    private readonly Dictionary<string, DateTime?> _read = new(StringComparer.Ordinal);      // when each file that was read was last written; null for one that did not hold still
+    private List<ExportEntry> _there = [];                        // the folder as it was first looked at
     private int _count;
     private string _at = "";                                      // the file the disk is being asked for
 
@@ -180,6 +182,7 @@ public sealed class PackageCheck
             Agrees(file, HashOf(file, done++, ref result));
         }
         _progress?.Invoke(new PackageProgress(manifest.Files.Count, manifest.Files.Count, result.BytesRead, total));
+        Meanwhile();
         return Ended(result, _count == 0 ? PackageState.Valid : PackageState.Differs);
     }
 
@@ -218,7 +221,7 @@ public sealed class PackageCheck
     private HashSet<string> Walk(PackageManifest manifest, ref PackageChecked result)
     {
         _at = "";
-        var entries = _disk.Look(_folder);
+        var entries = _there = _disk.Look(_folder);
         var listed = manifest.Files.ToDictionary(f => f.Path, f => f.Size, StringComparer.Ordinal);
         var folders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in listed.Keys)
@@ -251,6 +254,23 @@ public sealed class PackageCheck
         var bytes = manifest.Files.Aggregate(Int128.Zero, (sum, f) => sum + f.Size);
         result = result with { Bytes = bytes > long.MaxValue ? long.MaxValue : (long)bytes, OfASystem = systems.ToList() };
         return good;
+    }
+
+    /// <summary>What came, went or changed in the folder while the files were read: a file is read once, and what is said is of the folder as it is at the end.</summary>
+    private void Meanwhile()
+    {
+        _at = "";
+        _stop.ThrowIfCancellationRequested();
+        static bool Counts(ExportEntry e) => e.Path != PackageManifest.Approval && (e.IsFolder || e.IsLink || !PackagePath.IsOfASystem(e.Path.AsSpan(e.Path.LastIndexOf('/') + 1)));
+        var before = _there.Where(Counts).ToDictionary(e => e.Path, StringComparer.Ordinal);
+        foreach (var e in _disk.Look(_folder).Where(Counts).OrderBy(e => e.Path, StringComparer.Ordinal))
+        {
+            var read = _read.TryGetValue(e.Path, out var written);
+            var said = read && written is null;           // it did not hold still, and that was said then
+            if (!before.Remove(e.Path, out var was)) Find(e.IsLink ? PackageFinding.Link : PackageFinding.Extra, e.Path, "it came while the files were read");
+            else if (!said && (e != was || (read && ExportDisk.Written(ExportDisk.Below(_folder, e.Path)) != written))) Find(PackageFinding.Moved, e.Path, "it changed while the files were read");
+        }
+        foreach (var path in before.Keys.Order(StringComparer.Ordinal)) Find(PackageFinding.Missing, path, "it went while the files were read");
     }
 
     /// <summary>The file's bytes are those listed; <paramref name="hash"/> is null for one that did not hold still, which is said already.</summary>
@@ -315,12 +335,17 @@ public sealed class PackageCheck
                     take(buffer.AsSpan(0, n));
                 }
             }
-            if (left == 0 && ExportDisk.Written(full) == written) return true;
+            if (left == 0 && ExportDisk.Written(full) == written)
+            {
+                _read[path] = written;
+                return true;
+            }
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+        _read[path] = null;
         Find(PackageFinding.Moved, path, "it changed while it was read");
         return false;
     }

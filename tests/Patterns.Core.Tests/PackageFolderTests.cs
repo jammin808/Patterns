@@ -243,6 +243,20 @@ public sealed class PackageFolderTests : IDisposable
         Assert.All(steps.GroupBy(s => s.Stage), g => Assert.Equal(g.Last().Of, g.Last().Done));
     }
 
+    /// <summary>What somebody puts into the folder while it is read back is in no package.</summary>
+    [Fact]
+    public void AFileThatCameWhileItWasReadBackKeepsThePackageFromItsName()
+    {
+        Exported();
+        var made = Made(Plan(), progress: step =>
+        {
+            if (step.Stage != PackageStage.Checking || step.Done != step.Of) return;
+            foreach (var part in Directory.GetDirectories(Out, "*part*")) File.WriteAllText(Path.Combine(part, "stray.txt"), "x");
+        });
+        Assert.Equal((ExportOutcome.Failed, false), (made.Outcome, Directory.Exists(First)));
+        Assert.Contains("it does not read back as it was written", made.Words, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheSameSetTwiceIsTheSamePackageAndInOnePlaceTheNextRelease()
     {

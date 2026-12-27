@@ -118,7 +118,8 @@ to read to each other. A program compares the whole.
 
 ## 4. The check
 
-In this order: the file that says a package is under way; the list's length, bytes and hash; its fields; everything in the folder by name and size; the set's own list; then every byte. Nothing is written, and no link is followed.
+In this order: the file that says a package is under way; the list's length, bytes and hash; its fields; everything in the folder by name and size; the set's own list; then every byte; and the folder once more, for what came, went or
+changed while it was read. Nothing is written, and no link is followed.
 
 | State | Means |
 |---|---|
@@ -136,7 +137,7 @@ In this order: the file that says a package is under way; the list's length, byt
 | `extra` | there, and not listed. A folder too, empty or not |
 | `size`, `hash` | another length, or other bytes of the same length |
 | `link` | a link or a junction, whatever its name |
-| `moved` | its length or its time changed while it was read |
+| `moved` | its length or its time changed while the package was read |
 
 `Thumbs.db`, `desktop.ini`, `.DS_Store` and names that begin with `._` are left by Windows and Macs on a stick. They are named and are no difference.
 
