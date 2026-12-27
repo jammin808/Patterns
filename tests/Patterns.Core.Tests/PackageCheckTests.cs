@@ -773,6 +773,23 @@ public sealed class PackageCheckTests : IDisposable
         Assert.Equal(Now.AddSeconds(60).AddMilliseconds(-987), given.Check!.Approval!.At);
     }
 
+    /// <summary>Of an approval whose package was not read to its end nobody says that the files were found to be others.</summary>
+    [Fact]
+    public void AnApprovalOfFilesThatWereNotReadSaysNothingOfThem()
+    {
+        var made = Made();
+        Approve();
+        var picture = made.Files.First(f => f.Path.EndsWith(".png", StringComparison.Ordinal)).Path;
+        const string unread = "not approved: an approval of this list is there, and the files were not all read";
+        using var stop = new CancellationTokenSource();
+        var stopped = PackageCheck.Whole(Pack, disk: new Turns(0, stop.Cancel) { Opens = Path.GetFileName(picture) }, stop: stop.Token);
+        Assert.Equal((PackageState.Stopped, ApprovalStanding.Unproved, unread), (stopped.State, stopped.Standing, PackageWords.OfApproval(stopped)));
+        var broken = PackageCheck.Whole(Pack, disk: new Turns(0, () => throw new IOException("no")) { Opens = Path.GetFileName(picture) });
+        Assert.Equal((PackageState.Unread, unread), (broken.State, PackageWords.OfApproval(broken)));
+        Put("more.txt", "x");
+        Assert.Equal("not approved: an approval of this list is there, and the files were not found as listed", PackageWords.OfApproval(PackageCheck.Whole(Pack)));
+    }
+
     /// <summary>The machine's disk, that refuses to take a file: before a byte of it, or with half of it there.</summary>
     private sealed class Refuses(Exception why, bool half = false) : ExportDisk
     {
