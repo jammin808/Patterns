@@ -522,11 +522,31 @@ public class PersonIdTests
             show.Import(append, "Id,Name,Role\n" + sheet);
             Assert.Empty(show.Names);
 
-            // with no cue they are named all the same, behind the counts
+            // with no cue they are named all the same: behind the counts, or first where a deck's key goes by the desk's id because the name was several people's
             show = Show.Of("Id,Name,Role\n" + was);
-            Assert.Contains($" — {string.Join(", ", said.Split('|').Select(s => s.Split(" — ")[0]))}, and no cue names them", show.Import(append, "Id,Name,Role\n" + sheet), StringComparison.Ordinal);
-            Assert.Empty(show.Names);
+            var several = show.State.LowerThirds.PeopleCalled("Alex Morgan") > 1;
+            var pairs = said.Split('|').Select(s => s.Split(" — ")[0]).ToList();
+            words = show.Import(append, "Id,Name,Role\n" + sheet);
+            Assert.Equal(several ? pairs.Select(s => s + " — on a deck's key") : [], show.Names);
+            if (several) Assert.StartsWith(pairs.Count > 1 ? $"names on a deck's keys: {pairs.Count} changed — {string.Join(", ", pairs)} — " : $"{pairs[0]} on a deck's key — ", words, StringComparison.Ordinal);
+            Assert.Equal(!several, words.Contains($" — {string.Join(", ", pairs)}, and no cue names them", StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>Five of one name, whose rows moved on by one: a deck's key of any of them goes by the desk's id and shows another now, and each is on the list to look at.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryKeyOfANamesakeWhoIsAnotherNowIsOnTheList(bool append)
+    {
+        static string Of(params int[] roles) => "Id,Name,Role\n" + string.Concat(roles.Select((r, i) => $"{i + 1},Ann Lee,R{r}\n"));
+        var show = Show.Of(Of(1, 2, 3, 4, 5));
+        var keys = show.State.LowerThirds.Words();
+        var words = show.Import(append, Of(5, 1, 2, 3, 4));
+        Assert.Equal("R5", show.State.LowerThirds.FindEntry(keys[0])!.Role);
+        Assert.Equal(new[] { 5, 1, 2, 3, 4 }.Select((now, i) => $"'Ann Lee, R{i + 1}' is now 'Ann Lee, R{now}' — on a deck's key"), show.Names);
+        Assert.StartsWith("names on a deck's keys: 5 changed — 'Ann Lee, R1' is now 'Ann Lee, R5', ", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("no cue names", words, StringComparison.Ordinal);
     }
 
     /// <summary>A namesake with another number in the place of one who left is taken for them in a sheet that replaces the list, and said; by a sheet that is added they are two.</summary>

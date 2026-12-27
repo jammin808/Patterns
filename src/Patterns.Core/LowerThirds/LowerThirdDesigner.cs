@@ -405,7 +405,7 @@ public sealed class LowerThirdDesigner
             foreach (var e in entries.Where(e => e.HereAtLoss is null && were.Contains(e.Id))) e.HereAtLoss = loss;
         }
         foreach (var of in waiting.GroupBy(p => p.Word.Trim(), StringComparer.OrdinalIgnoreCase)) mends.Waited(_lowers.FindEntry(of.Key), _lowers.LostBy(of.Key), of.ToList());
-        var perhaps = PerhapsAnother(before, picks, mends, renumbered);
+        var perhaps = PerhapsAnother(before, said, picks, mends, renumbered);
         KeysThatMoved(before, said, picks, mends);
         var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({from}){mends.Counted}{HeldBack(before, report)}";
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
@@ -520,17 +520,17 @@ public sealed class LowerThirdDesigner
     /// Whoever an import took for somebody here and who may be a namesake: the name is the same, the role or the company is not,
     /// and the name is or was several people's (their picture tells them too), or several rows were read as the one, or their
     /// number changed where the others' did not, or a name like theirs has their old number. A cue that shows them is said first,
-    /// by both, and is one to read; the rest are the words this returns. Behind them stands whoever else has another role or
+    /// by both, and is one to read, and so is a key a deck holds of them by the desk's id (<paramref name="words"/>, everybody's as a line that left the desk had it); the rest are the words this returns. Behind them stands whoever else has another role or
     /// company: most likely a new one, and no more than told.
     /// </summary>
-    private string PerhapsAnother(List<LowerThirdEntry> before, List<Pick> picks, Mends mends, int renumbered)
+    private string PerhapsAnother(List<LowerThirdEntry> before, IReadOnlyList<string> words, List<Pick> picks, Mends mends, int renumbered)
     {
         var people = _lowers.Entries.GroupBy(e => e.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var shared = SharedNames(before).Concat(SharedNames(_lowers.Entries)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var kept = before.Count(was => people.TryGetValue(was.Id, out var now) && PersonIds.Same(was.SheetId, now.SheetId));
         var few = !mends.Anew && (renumbered == 1 || kept >= renumbered);
         var (quiet, told) = (new List<string>(), new List<string>());
-        foreach (var was in before)
+        foreach (var (was, word) in before.Zip(words))
         {
             if (!people.TryGetValue(was.Id, out var now) || !SameName(was.Name, now.Name)) continue;
             var called = shared.Contains(was.Name.Trim());
@@ -545,6 +545,7 @@ public sealed class LowerThirdDesigner
             var said = pictures ? IsNow(WithPicture(was), WithPicture(now)) : IsNow(was.InFull, now.InFull);
             var of = picks.FindAll(p => p.Person is not null && p.Id == was.Id);
             if (of.Count > 0) mends.Now(said, of);
+            else if (word == was.Id) mends.OnKeys(said);
             else quiet.Add(said);
         }
         return (quiet.Count == 0 ? "" : $" — {FirstOf(quiet)}, and no cue names them") + (told.Count == 0 ? "" : $" — another role or company now: {FirstOf(told)}");
