@@ -49,7 +49,9 @@ public static class LowerThirdLibrary
     private const string IdHeader = "Id";
 
     private const string HoldHeader = "Hold back";
-    private static readonly string[] HoldHeaders = { HoldHeader, "Holdback", "Hold-back", "Held back", "Hold back from the contact sheet" };
+
+    /// <summary>What that column may be called, by the letters alone.</summary>
+    private static readonly string[] HoldHeaders = { "HOLDBACK", "HELDBACK", "HOLDBACKYESNO", "HELDBACKYESNO", "HOLDBACKFROMTHECONTACTSHEET" };
     private static readonly string[] Yes = { "yes", "y", "true", "1", "x" };
     private static readonly string[] No = { "no", "n", "false", "0" };
 
@@ -65,8 +67,8 @@ public static class LowerThirdLibrary
     /// Every row with a name becomes an entry (a First name and a Last name column are joined
     /// when there is no Name column); a row without one is noted and skipped. Nothing is
     /// resolved — a photo path is kept as written. A sheet whose ids cannot stand is refused whole, and so is one that holds
-    /// somebody back in a word that is neither yes nor no (<see cref="LowerThirdLibraryImport.Refusal"/>): read as no, it would
-    /// show who wins.
+    /// somebody back in a word that is neither yes nor no, or in a column that may be the one for it and is not called so
+    /// (<see cref="LowerThirdLibraryImport.Refusal"/>): read as no, or not at all, it would show who wins.
     /// </summary>
     public static LowerThirdLibraryImport Import(TableData table)
     {
@@ -85,14 +87,14 @@ public static class LowerThirdLibrary
         }
 
         result.HasIds = table.Column(IdHeader) >= 0;
-        result.HasHolds = table.Column(HoldHeaders) >= 0;
+        var (holds, unknown) = HoldColumn(table.Headers);
+        result.HasHolds = holds.Length > 0;
         var ids = new List<(int Row, string? Id)>();
-        var unknown = "";
         for (var r = 0; r < table.Rows.Count; r++)
         {
             var rowNo = r + 2; // the header is row 1 in the sheet
             result.Rows++;
-            var hold = table.Get(r, HoldHeaders);
+            var hold = holds.Length > 0 ? table.Get(r, holds) : "";
             var held = Yes.Contains(hold, StringComparer.OrdinalIgnoreCase);
             var saidNo = No.Contains(hold, StringComparer.OrdinalIgnoreCase);
             if (hold.Length > 0 && !held && !saidNo && unknown.Length == 0)
@@ -127,6 +129,28 @@ public static class LowerThirdLibrary
         result.Refusal = PersonIds.Refusal(ids) is { Length: > 0 } refusal ? refusal : unknown;
         if (result.Refusal.Length > 0) result.Entries.Clear();
         return result;
+    }
+
+    /// <summary>The header of the column that says who is held back, or ""; and why the sheet is refused, or "".</summary>
+    private static (string Header, string Refusal) HoldColumn(IReadOnlyList<string> headers)
+    {
+        var found = "";
+        foreach (var header in headers)
+        {
+            var letters = string.Concat(header.Where(char.IsLetter)).ToUpperInvariant();
+            if (HoldHeaders.Contains(letters, StringComparer.Ordinal))
+            {
+                if (found.Length > 0) return ("", $"Two columns say who is held back, {NameChecks.Quoted(found)} and {NameChecks.Quoted(header)}. Nothing was read: take one of them out.");
+                found = header;
+                continue;
+            }
+            var first = string.Concat(header.SkipWhile(c => !char.IsLetter(c)).TakeWhile(char.IsLetter)).ToUpperInvariant();
+            if (first is "HOLD" or "HELD" || letters.StartsWith("ONHOLD", StringComparison.Ordinal) || letters.StartsWith("HOLDBACK", StringComparison.Ordinal) || letters.StartsWith("HELDBACK", StringComparison.Ordinal))
+            {
+                return ("", $"The column {NameChecks.Quoted(header)} may say who is held back, and that one is called '{HoldHeader}'. Nothing was read: call it that, with yes or no in it, or take it out.");
+            }
+        }
+        return (found, "");
     }
 
     /// <summary>

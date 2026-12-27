@@ -32,7 +32,7 @@ public class HoldBackTests
     [InlineData(false, "", " ", "no", "No", "n", "false", "FALSE", "0")]
     public void EveryWordForYesAndForNo(bool held, params string[] words)
     {
-        foreach (var header in new[] { "Hold back", "HOLD BACK", "Held back", "Holdback" })
+        foreach (var header in new[] { "Hold back", "HOLD BACK", "Held back", "Holdback", "Hold-back", "Hold back?", "Hold back (yes/no)", "Hold_back", "Hold  back", "HoldBack:", "Hold back from the contact sheet" })
         {
             var read = LowerThirdLibrary.Import(CsvTable.Parse($"Name,{header}\n" + string.Concat(words.Select((w, i) => $"Person {i},{w}\n"))));
             Assert.Equal("", read.Refusal);
@@ -68,6 +68,34 @@ public class HoldBackTests
                 Assert.Equal(before, JsonUtil.Serialize(_show));
             }
         }
+    }
+
+    /// <summary>A column that looks like the one and is not called so is never passed over in silence: whoever wrote it believes a winner is held back.</summary>
+    [Theory]
+    [InlineData("Hold")]
+    [InlineData("Held")]
+    [InlineData("HOLD?")]
+    [InlineData("On hold")]
+    [InlineData("On-hold")]
+    [InlineData("Hold back from sheet")]
+    [InlineData("HoldbackFromSheet")]
+    [InlineData("Held for later")]
+    public void AColumnThatMayBeItRefusesTheSheetByItsName(string header)
+    {
+        Import("Id,Name,Role,Hold back\n1,Jane Doe,Chair,yes\n");
+        var before = JsonUtil.Serialize(_show);
+        foreach (var append in new[] { false, true })
+        {
+            foreach (var headers in new[] { $"Id,Name,Role,{header}", $"Id,Name,{header},Hold back" })
+            {
+                var import = Import($"{headers}\n1,Jane Doe,yes,\n", append);
+                Assert.Equal((false, $"Could not read people.csv: The column '{header}' may say who is held back, and that one is called 'Hold back'. Nothing was read: call it that, with yes or no in it, or take it out."), (import.Ok, import.Words));
+                Assert.Equal(before, JsonUtil.Serialize(_show));
+            }
+        }
+        Assert.Equal("Could not read people.csv: Two columns say who is held back, 'Hold back' and 'Held back'. Nothing was read: take one of them out.", Import("Name,Hold back,Held back\nJane Doe,,yes\n").Words);
+        // a word that only begins so is another
+        Assert.True(Import("Name,Holding company,Holder\nJane Doe,Acme,x\n").Ok);
     }
 
     [Fact]
