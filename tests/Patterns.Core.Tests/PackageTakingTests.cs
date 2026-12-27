@@ -306,6 +306,43 @@ public sealed class PackageTakingTests : IDisposable
         Assert.Equal(4, Directory.GetFiles(Media).Length);
     }
 
+    /// <summary>The titles' file of a package with something else in it, as somebody could have written it and listed it.</summary>
+    private static (PackageTitlesFile? Titles, string Why) Read((string Folder, PackageManifest Manifest) package, Action<JsonNode> change, PackageManifest? manifest = null, CancellationToken stop = default)
+    {
+        var json = JsonNode.Parse(File.ReadAllBytes(Path.Combine(package.Folder, PackageManifest.TitlesFile)))!;
+        change(json);
+        return PackageTitlesFile.Read(Encoding.UTF8.GetBytes(json.ToJsonString()), manifest ?? package.Manifest, stop);
+    }
+
+    /// <summary>
+    /// Two brackets in a list are an element of the title with everything it can have, a thousand times as much: they are counted in the file, all lists
+    /// together, before one of them is made.
+    /// </summary>
+    [Fact]
+    public void AListOfNothingsIsCountedBeforeOneIsMade()
+    {
+        var package = Package("p", Design(), null, new LowerThirdEntry { Name = "Kim Lee", SheetId = "42", Photo = Picture("kim.png", "kim") });
+        static JsonArray Nothings(int many) => new([.. Enumerable.Range(0, many).Select(_ => new JsonObject())]);
+        const string why = "'design' has more than 10000 things in its lists";
+        foreach (var fill in new Action<JsonNode>[]
+        {
+            d => d["Elements"] = Nothings(350_000),
+            d => d["Layouts"] = Nothings(10_001),
+            // each list is short, and they are ten thousand of them
+            d => d["Layouts"] = new JsonArray([.. Enumerable.Range(0, 200).Select(_ => new JsonObject { ["Places"] = Nothings(100) })]),
+        })
+        {
+            var had = GC.GetAllocatedBytesForCurrentThread();
+            var titles = Read(package, json => fill(json["design"]!));
+            Assert.Equal((null, why), titles);
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - had, 1, 500L * 1024 * 1024);
+        }
+
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => Read(package, _ => { }, stop: stop.Token));
+    }
+
     /// <summary>Every preset, with everything a design can have, is what the reader takes: it refuses nothing that is written here.</summary>
     [Fact]
     public void WhatIsWrittenHereIsReadHere()

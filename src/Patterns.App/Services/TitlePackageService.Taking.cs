@@ -28,7 +28,7 @@ public sealed partial class TitlePackageService
         try
         {
             lane.Hold(errand);
-            var (titles, why) = PackageTitlesFile.Open(folder, manifest);
+            var (titles, why) = PackageTitlesFile.Open(folder, manifest, stop: errand.Stop.Token);
             return new Titles(titles, why, titles is null ? [] : TitlePackage.NotHere(manifest.Fonts), titles is null ? null : WorkedOut(titles, errand));
         }
         catch (OperationCanceledException)

@@ -35,14 +35,14 @@ public sealed record PackageTitlesFile
     /// <summary>The pictures the design and the people show, each once.</summary>
     public required IReadOnlyList<PackageFile> Pictures { get; init; }
 
-    /// <summary>What a package's titles say, or why nothing of them is taken. <paramref name="manifest"/> is of the same package and was checked.</summary>
-    public static (PackageTitlesFile? Titles, string Why) Read(ReadOnlyMemory<byte> bytes, PackageManifest manifest)
+    /// <summary>What a package's titles say, or why nothing of them is taken. <paramref name="manifest"/> is of the same package and was checked. It throws for a stop.</summary>
+    public static (PackageTitlesFile? Titles, string Why) Read(ReadOnlyMemory<byte> bytes, PackageManifest manifest, CancellationToken stop = default)
     {
         if (bytes.Length > PackageLimits.Titles) return (null, TooLong);
         try
         {
             using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = Depth, AllowDuplicateProperties = false });
-            return (new Reader(manifest).Read(json.RootElement), "");
+            return (new Reader(manifest, stop).Read(json.RootElement), "");
         }
         catch (RefusedException ex)
         {
@@ -55,15 +55,15 @@ public sealed record PackageTitlesFile
         }
     }
 
-    /// <summary>The titles of a package on a disk. They are read again and held to the manifest, for the check of it is over.</summary>
-    public static (PackageTitlesFile? Titles, string Why) Open(string folder, PackageManifest manifest, ExportDisk? disk = null)
+    /// <summary>The titles of a package on a disk. They are read again and held to the manifest, for the check of it is over. It throws for a stop.</summary>
+    public static (PackageTitlesFile? Titles, string Why) Open(string folder, PackageManifest manifest, ExportDisk? disk = null, CancellationToken stop = default)
     {
         var listed = manifest.Files.First(f => f.Path == PackageManifest.TitlesFile);
         if (listed.Size > PackageLimits.Titles) return (null, TooLong);
         try
         {
             var bytes = TitlePictures.Read(folder, listed, disk ?? ExportDisk.Real);
-            return bytes is null ? (null, $"'{listed.Path}' is not the file it was when the package was checked: check it again") : Read(bytes, manifest);
+            return bytes is null ? (null, $"'{listed.Path}' is not the file it was when the package was checked: check it again") : Read(bytes, manifest, stop);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -76,10 +76,11 @@ public sealed record PackageTitlesFile
     private sealed class RefusedException(string why) : JsonException(why);
 
     /// <summary>One file being read.</summary>
-    private sealed class Reader(PackageManifest manifest)
+    private sealed class Reader(PackageManifest manifest, CancellationToken stop)
     {
         private readonly Dictionary<string, PackageFile> _listed = manifest.Files.Where(f => f.Path.StartsWith(PackageTitles.PicturesFolder + "/", StringComparison.Ordinal)).ToDictionary(f => f.Path, StringComparer.Ordinal);
         private readonly List<PackageFile> _pictures = [];
+        private readonly HashSet<string> _used = new(StringComparer.Ordinal);
 
         public PackageTitlesFile Read(JsonElement root)
         {
@@ -117,9 +118,12 @@ public sealed record PackageTitlesFile
         // ---- a design and a brand kit ----------------------------------------------------------------
 
         /// <summary>What the model makes of an element of the file, which written again has every field of it as it was.</summary>
-        private static T Same<T>(JsonElement file, string what)
+        private T Same<T>(JsonElement file, string what)
         {
             if (file.ValueKind != JsonValueKind.Object) throw new RefusedException($"'{what}' is not what a package has there");
+            // counted in the file as it stands: two brackets of a list become a whole element of the model, a thousand times as much
+            var rows = 0;
+            Count(file, what, ref rows);
             T read;
             try
             {
@@ -132,6 +136,22 @@ public sealed record PackageTitlesFile
             }
             Same(file, JsonSerializer.SerializeToElement(read, Strict), what);
             return read;
+        }
+
+        /// <summary>All that is in all the lists of it, however deep.</summary>
+        private void Count(JsonElement file, string what, ref int rows)
+        {
+            if (file.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var field in file.EnumerateObject()) Count(field.Value, what, ref rows);
+            }
+            if (file.ValueKind != JsonValueKind.Array) return;
+            stop.ThrowIfCancellationRequested();
+            foreach (var one in file.EnumerateArray())
+            {
+                if (++rows > PackageLimits.Rows) throw new RefusedException(string.Create(CultureInfo.InvariantCulture, $"'{what}' has more than {PackageLimits.Rows} things in its lists"));
+                Count(one, what, ref rows);
+            }
         }
 
         private static bool Plain(string at) => at.Length <= 120 && at.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '[' or ']');
@@ -151,7 +171,6 @@ public sealed record PackageTitlesFile
             }
             if (same && was.ValueKind == JsonValueKind.Array)
             {
-                if (was.GetArrayLength() > PackageLimits.Rows) throw new RefusedException(string.Create(CultureInfo.InvariantCulture, $"'{at}' has more than {PackageLimits.Rows} in it"));
                 var i = 0;
                 foreach (var (one, then) in was.EnumerateArray().Zip(now.EnumerateArray())) Same(one, then, string.Create(CultureInfo.InvariantCulture, $"{at}[{i++}]"));
                 same = was.GetArrayLength() == now.GetArrayLength();
@@ -205,7 +224,7 @@ public sealed record PackageTitlesFile
         private string Use(PackageFile file)
         {
             if (file.Size > PackageLimits.TitlePicture) throw new RefusedException($"'{file.Path}' is larger than any picture a title has");
-            if (!_pictures.Contains(file)) _pictures.Add(file);
+            if (_used.Add(file.Path)) _pictures.Add(file);
             return file.Path;
         }
 
@@ -219,6 +238,7 @@ public sealed record PackageTitlesFile
             var (people, i) = (new List<LowerThirdEntry>(folders.Count), 0);
             foreach (var one in file.EnumerateArray())
             {
+                stop.ThrowIfCancellationRequested();
                 var at = string.Create(CultureInfo.InvariantCulture, $"people[{i}]");
                 Fields(one, $"'{at}'", "id", "name", "role", "company", "holdBack", "picture");
                 string Text(string field)
