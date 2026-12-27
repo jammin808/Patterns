@@ -80,6 +80,17 @@ public class HoldBackTests
     [InlineData("Hold back from sheet")]
     [InlineData("HoldbackFromSheet")]
     [InlineData("Held for later")]
+    [InlineData("Contact sheet: hold back")]
+    [InlineData("Winner (hold back)")]
+    [InlineData("Winner - hold back")]
+    [InlineData("To hold back")]
+    [InlineData("Is held back")]
+    [InlineData("Must be held back")]
+    [InlineData("Please hold back")]
+    [InlineData("Not on the contact sheet")]
+    [InlineData("Withhold")]
+    [InlineData("Withheld?")]
+    [InlineData("Embargo")]
     public void AColumnThatMayBeItRefusesTheSheetByItsName(string header)
     {
         Import("Id,Name,Role,Hold back\n1,Jane Doe,Chair,yes\n");
@@ -88,7 +99,7 @@ public class HoldBackTests
         {
             foreach (var headers in new[] { $"Id,Name,Role,{header}", $"Id,Name,{header},Hold back" })
             {
-                var import = Import($"{headers}\n1,Jane Doe,yes,\n", append);
+                var import = Import($"{headers}\n1,Jane Doe,yes,yes\n", append);
                 Assert.Equal((false, $"Could not read people.csv: The column '{header}' may say who is held back, and that one is called 'Hold back'. Nothing was read: call it that, with yes or no in it, or take it out."), (import.Ok, import.Words));
                 Assert.Equal(before, JsonUtil.Serialize(_show));
             }
@@ -96,6 +107,42 @@ public class HoldBackTests
         Assert.Equal("Could not read people.csv: Two columns say who is held back, 'Hold back' and 'Held back'. Nothing was read: take one of them out.", Import("Name,Hold back,Held back\nJane Doe,,yes\n").Words);
         // a word that only begins so is another
         Assert.True(Import("Name,Holding company,Holder\nJane Doe,Acme,x\n").Ok);
+    }
+
+    /// <summary>
+    /// "Hold" is a word of a running order too: such a column says nobody is held back where it has nothing in it, or only times. Ones and noughts say yes and no, and so
+    /// does a word. A name that says it outright is refused with nothing under it too: whoever wrote it is about to use it.
+    /// </summary>
+    [Theory]
+    [InlineData("Hold time", true, "")]
+    [InlineData("Hold (s)", true, "8", "12.5", "1")]
+    [InlineData("Held at", true, "19:00", "", "7:30 pm")]
+    [InlineData("Hold", true, "8 s", "10 sec", "1.5 min.")]
+    [InlineData("Hold music", true, "")]
+    [InlineData("Hold", false, "1", "0")]
+    [InlineData("Hold", false, "8", "x")]
+    [InlineData("Hold", false, "winner")]
+    [InlineData("Hold music", false, "yes")]
+    [InlineData("Held at", false, "-")]
+    [InlineData("Embargo", false, "")]
+    [InlineData("Winner (hold back)", false, "")]
+    public void AColumnOfTimesHoldsNobodyBack(string header, bool read, params string[] cells)
+    {
+        Import("Name,Hold back\nPerson 0,yes\n");
+        var import = Import($"Name,{header}\n" + string.Concat(cells.Select((c, i) => $"Person {i},{c}\n")));
+        Assert.True(read == import.Ok, import.Words);
+        Assert.Equal(["Person 0"], Held);
+        if (read) Assert.EndsWith($" — Column not read: '{header}'.", import.Words, StringComparison.Ordinal);
+        else Assert.Contains($"The column '{header}' may say who is held back", import.Words, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever wrote a column believes it is read: one that is not is said by its name, behind what is said of the rows.</summary>
+    [Fact]
+    public void AColumnThatIsNotReadIsSaid()
+    {
+        var read = LowerThirdLibrary.Import(CsvTable.Parse("Name,ROLE,Secret,Id,,Prize,Hold back?\n,Host,yes,1,,2,\nJane Doe,Chair,,2,x,,yes\n"));
+        Assert.Equal(["Row 2: no name — skipped.", "Columns not read: 'Secret', 'Prize'."], read.Notes);
+        Assert.Empty(LowerThirdLibrary.Import(CsvTable.Parse(LowerThirdLibrary.Template())).Notes);
     }
 
     [Fact]

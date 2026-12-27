@@ -51,6 +51,12 @@ public static class LowerThirdLibrary
 
     private const string HoldHeader = "Hold back";
 
+    /// <summary>What says of a column that it holds somebody back, wherever in its name it stands, by the letters alone.</summary>
+    private static readonly string[] HoldWords = { "HOLDBACK", "HELDBACK", "WITHHOLD", "WITHHELD", "EMBARGO", "CONTACTSHEET" };
+
+    /// <summary>What stands behind a number that is a length of time or a time of day.</summary>
+    private static readonly string[] TimeWords = { "", "ms", "s", "sec", "secs", "seconds", "m", "min", "mins", "minutes", "h", "am", "pm" };
+
     /// <summary>What that column may be called, by the letters alone.</summary>
     private static readonly string[] HoldHeaders = { "HOLDBACK", "HELDBACK", "HOLDBACKYESNO", "HELDBACKYESNO", "HOLDBACKFROMTHECONTACTSHEET" };
     private static readonly string[] Yes = { "yes", "y", "true", "1", "x" };
@@ -64,12 +70,15 @@ public static class LowerThirdLibrary
     private static readonly string[] PhotoHeaders = { "Photo", "Headshot", "Picture", "Image", "Portrait", "File", "Photo file" };
     private static readonly string[] NoteHeaders = { "Note", "Notes", "Comment", "Comments", "Remarks", "Pronunciation" };
 
+    /// <summary>Every header a value is taken from.</summary>
+    private static readonly HashSet<string> Read = new([.. NameHeaders, .. FirstNameHeaders, .. LastNameHeaders, .. RoleHeaders, .. CompanyHeaders, .. PhotoHeaders, .. NoteHeaders, IdHeader], StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Every row with a name becomes an entry (a First name and a Last name column are joined
     /// when there is no Name column); a row without one is noted and skipped. Nothing is
     /// resolved — a photo path is kept as written. A sheet whose ids cannot stand is refused whole, and so is one that holds
     /// somebody back in a word that is neither yes nor no, or in a column that may be the one for it and is not called so
-    /// (<see cref="LowerThirdLibraryImport.Refusal"/>): read as no, or not at all, it would show who wins.
+    /// (<see cref="LowerThirdLibraryImport.Refusal"/>): read as no, or not at all, it would show who wins. Any other column that is not read is noted by its name.
     /// </summary>
     public static LowerThirdLibraryImport Import(TableData table)
     {
@@ -88,7 +97,7 @@ public static class LowerThirdLibrary
         }
 
         result.HasIds = table.Column(IdHeader) >= 0;
-        var (holds, unknown) = HoldColumn(table.Headers);
+        var (holds, unknown) = HoldColumn(table);
         result.HasHolds = holds.Length > 0;
         var ids = new List<(int Row, string? Id)>();
         for (var r = 0; r < table.Rows.Count; r++)
@@ -127,17 +136,23 @@ public static class LowerThirdLibrary
             if (saidNo) result.SaidNo.Add(entry);
             ids.Add((rowNo, entry.SheetId));
         }
+        var passed = table.Headers.Where(h => h.Length > 0 && h != holds && !Read.Contains(h)).ToList();
+        if (passed.Count > 0) result.Notes.Add($"{(passed.Count == 1 ? "Column" : "Columns")} not read: {string.Join(", ", passed.Select(NameChecks.Quoted))}.");
         result.Refusal = PersonIds.Refusal(ids) is { Length: > 0 } refusal ? refusal : unknown;
         if (result.Refusal.Length > 0) result.Entries.Clear();
         return result;
     }
 
-    /// <summary>The header of the column that says who is held back, or ""; and why the sheet is refused, or "".</summary>
-    private static (string Header, string Refusal) HoldColumn(IReadOnlyList<string> headers)
+    /// <summary>
+    /// The header of the column that says who is held back, or ""; and why the sheet is refused, or "". "Hold" alone is a word of a running order too: a column that
+    /// begins with it is refused only for what it holds, and one with nothing in it, or with nothing but times ("8 s", "19:00"), says nothing of anybody.
+    /// </summary>
+    private static (string Header, string Refusal) HoldColumn(TableData table)
     {
         var found = "";
-        foreach (var header in headers)
+        for (var i = 0; i < table.Headers.Count; i++)
         {
+            var header = table.Headers[i];
             var letters = string.Concat(header.Where(char.IsLetter)).ToUpperInvariant();
             if (HoldHeaders.Contains(letters, StringComparer.Ordinal))
             {
@@ -146,12 +161,27 @@ public static class LowerThirdLibrary
                 continue;
             }
             var first = string.Concat(header.SkipWhile(c => !char.IsLetter(c)).TakeWhile(char.IsLetter)).ToUpperInvariant();
-            if (first is "HOLD" or "HELD" || letters.StartsWith("ONHOLD", StringComparison.Ordinal) || letters.StartsWith("HOLDBACK", StringComparison.Ordinal) || letters.StartsWith("HELDBACK", StringComparison.Ordinal))
+            var perhaps = first is "HOLD" or "HELD" || letters.StartsWith("ONHOLD", StringComparison.Ordinal);
+            if (Array.Exists(HoldWords, w => letters.Contains(w, StringComparison.Ordinal)) || (perhaps && !AreTimes(table.Rows.Select(r => i < r.Count ? (r[i] ?? "").Trim() : ""))))
             {
                 return ("", $"The column {NameChecks.Quoted(header)} may say who is held back, and that one is called '{HoldHeader}'. Nothing was read: call it that, with yes or no in it, or take it out.");
             }
         }
         return (found, "");
+    }
+
+    /// <summary>Every cell that has anything in it is a number or a time, and they are not all the ones and noughts that say yes and no.</summary>
+    private static bool AreTimes(IEnumerable<string> cells)
+    {
+        var said = cells.Where(c => c.Length > 0).ToList();
+        return said.Count == 0 || (said.TrueForAll(IsTime) && said.Exists(c => c is not ("0" or "1")));
+    }
+
+    private static bool IsTime(string cell)
+    {
+        var word = cell.TrimEnd('.').Length;
+        while (word > 0 && char.IsAsciiLetter(cell[word - 1])) word--;
+        return cell[..word].Any(char.IsAsciiDigit) && cell[..word].All(c => char.IsAsciiDigit(c) || c is '.' or ',' or ':' or '/' or '-' or ' ') && TimeWords.Contains(cell[word..].TrimEnd('.'), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
