@@ -616,6 +616,9 @@ public sealed class PackageFolderTests : IDisposable
             Assert.Empty(disk.Asked);
             Assert.Contains(said, Words(Plan(folder: folder).Refusals), StringComparison.Ordinal);
         }
+        // the top of the drive has nothing above it to look in
+        Assert.Null(ExportDisk.LeadsTo(Path.GetPathRoot(_dir)!));
+        Assert.Null(PackagePlace.Against(Path.GetPathRoot(_dir)!));
         Assert.Contains("'Clean' is a set of titles, and a package in it would be taken for a part of it", Words(Plan(folder: Path.Combine(Set, "p0001", "packages")).Refusals), StringComparison.Ordinal);
         // over the package itself
         var over = _show.Plan(new ExportRequest { Design = _show.Design, Brand = _show.Brand, People = _show.People, Folder = Out, Name = "Clean-r001" });

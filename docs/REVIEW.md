@@ -5680,6 +5680,10 @@ They attacked the second mends. Fourteen findings; the high and the medium ones 
 - **9,900 particles were taken in (106.40, medium):** the limit on what is read said nothing of what is drawn.
 - **Not mended, both to the safe side:** a sheet of torn names holds back everybody the marks fit (L194, low); *-* or *n/a* under *Hold* refuses the sheet, by the column's name (L195, low).
 
+### What Windows found
+
+**No export and no package could be made on Windows (106.42, high).** 106.6 looks above a folder for a package that must not be changed, and asks at every step whether the folder is a link. At the top of a drive Windows answers that with *Could not find a part of the path 'C:\'*, and Linux does not. The round's first run on the Windows runner was red in 182 tests, with three readers and every suite green before it. The top of a drive is not asked now, and the call is a banned one everywhere but in the one place that knows.
+
 ### The round's lesson
 
 What is approved is bytes, and help changes bytes. The round was tempted to help several times: to read a value past its limit as the limit, to take a word it did not know for no, to write a list again so as to compare it, to fill in a name from

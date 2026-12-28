@@ -126,6 +126,18 @@ public class ExportDisk
     /// <summary>A name that stands for something elsewhere.</summary>
     public static bool IsLink(FileSystemInfo info) => info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
 
+    /// <summary>
+    /// Where a folder that is a link leads in the end; null when it is none. The top of a drive or of a share is none, and is not asked: Windows
+    /// looks a name up in the folder above it, and answers a name without one with an error.
+    /// </summary>
+    public static string? LeadsTo(string folder)
+    {
+        if (Path.GetDirectoryName(folder) is null || new DirectoryInfo(folder) is not { Exists: true } dir || !IsLink(dir)) return null;
+#pragma warning disable RS0030 // the one place that asks, and not at the top of a drive
+        return dir.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
+#pragma warning restore RS0030
+    }
+
     /// <summary>The disk has no room left, in Windows' numbers and in the others'.</summary>
     public static bool IsFull(IOException ex) => ex.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) or 28 or 122;
 

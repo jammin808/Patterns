@@ -18796,6 +18796,7 @@ two people and not a fact about files.
 | 106.39 | A picture that is being drawn is not let go | `ImageCache`, `MemoryBudget` |
 | 106.40 | A title no computer draws in time is not taken in, and what a computer would refuse is said where the package is made | `PackageTitlesFile`, `PackageTitles`, `TitlePictures` |
 | 106.41 | The papers of these | — |
+| 106.42 | A set and a package are made on Windows: the top of a drive is not asked whether it is a link | `ExportDisk`, `PackagePlace` |
 
 Round 105 got one more unit on the way, 105.21, which is in that round's papers.
 

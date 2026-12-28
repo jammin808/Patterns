@@ -27,8 +27,7 @@ public static class PackagePlace
         for (var n = 0; n < Steps && !string.IsNullOrEmpty(at); n++)
         {
             if (Array.Exists(files, f => File.Exists(Path.Combine(at, f)))) return at;
-            var link = Directory.Exists(at) ? new DirectoryInfo(at).ResolveLinkTarget(returnFinalTarget: true) : null;
-            at = Path.GetDirectoryName(link?.FullName ?? at);
+            at = Path.GetDirectoryName(ExportDisk.LeadsTo(at) ?? at);
         }
         return null;
     }
