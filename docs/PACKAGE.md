@@ -180,3 +180,6 @@ It ends by itself: a changed byte of the list makes it one for another package, 
 
 For another Patterns, which reads it as a stranger's file: `kind` "patterns titles", `version` 1, `schema`, the show's own number, then `design`, `brand` and `people`. A player of pictures needs none of it. A design, a brand kit and a person are written as a show file has them, less every text that is the
 desk's alone: the desk's ids, notes, what was on air, the sample name, a sound device. Its version is its own: a package whose titles are of a newer show is still `Valid`.
+
+**What another Patterns takes in.** At most 16 MB of titles and 256 MB for one picture's file; a design of at most 100 elements, 8 of them particles or a fractal, which are worked out anew for every frame. One title, which is the design's own pictures and the largest photograph
+of its people, opens at most 32 pictures, and by the memory of the computer at most 33 megapixels under 8 GB, 67 under 32 GB and 134 from there on. MAKE names what a computer would refuse. A package past these is no less `Valid`, and its finished pictures play anywhere.

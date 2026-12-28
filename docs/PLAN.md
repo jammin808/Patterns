@@ -18789,6 +18789,13 @@ two people and not a fact about files.
 | 106.31 | A namesake who comes back under her own number | `LostPerson` |
 | 106.32 | A picture's element goes along as what it is; a date nobody shows stays | `PackageTitles` |
 | 106.33 | The papers of these | — |
+| 106.34 | What the third readers found, from here on: a number is no sign of who is held back | `LowerThirdDesigner`, `LowerThirdLibrary` |
+| 106.35 | The place of the photographs keeps its word under another file | `LowerThirdDesigner`, `LowerThirdsConfig` |
+| 106.36, 106.37 | What a column says is looked for word by word, and a time in a workbook is one; a column that is not read is always said | `LowerThirdLibrary`, `LowerThirdLibraryImport` |
+| 106.38 | A stopped approval keeps what it found; nobody is told after the last look | `PackageApproval`, `PackageCheck` |
+| 106.39 | A picture that is being drawn is not let go | `ImageCache`, `MemoryBudget` |
+| 106.40 | A title no computer draws in time is not taken in, and what a computer would refuse is said where the package is made | `PackageTitlesFile`, `PackageTitles`, `TitlePictures` |
+| 106.41 | The papers of these | — |
 
 Round 105 got one more unit on the way, 105.21, which is in that round's papers.
 
@@ -18819,11 +18826,11 @@ itself: a changed byte makes it an approval of something else, and the next rele
 ### 124.4 Who is held back (106.3, 106.5)
 
 "Hold back from the contact sheet" is on the person's page and in the speaker sheet's column `Hold back`. A word there that is neither yes nor no refuses the whole sheet, because a word taken for no would print a winner.
-The column is known by its letters alone, *hold_back* and *HOLD BACK?* too. Two that say it refuse the sheet, and so does any other one that has *hold back*, *held back*, *withhold*, *embargo* or *contact sheet* somewhere in its name (*Winner (hold back)*, *Not on the contact sheet*), whatever stands in it.
-A column that only begins with Hold or Held, or is *On hold*, refuses it for what it holds: with nothing in it, or with nothing but times (*Hold time*, *Held at*), it says nothing of anybody; *Hold music* with words in it has to be called something else. **A column that is not read is named after the import** and in the tool's notes, since no list of words is whole: *Secret* is not known, and is said.
+The column is known by its letters alone, *hold_back* and *HOLD BACK?* too. Two that say it refuse the sheet, and so does any other one that has *hold back*, *held back*, *withhold*, *embargo* or *contact sheet* somewhere in its name (*Winner (hold back)*, *Not on the contact sheet*), whatever stands in it. That goes by whole words: *Handheld backup* and *Withholding tax* hold nobody back.
+A column that only begins with Hold or Held, or is *On hold*, refuses it for what it holds: with nothing in it, or with nothing but times (*Hold time*, *Held at*; *8 Sek.*, *1m30s*, and what a workbook stores a time as), it says nothing of anybody; *Hold music* with words in it has to be called something else. **A column that is not read is named after the import** and in the tool's notes, since no list of words is whole: *Secret* is not known, and is said, and so is a second column for one thing (*Title* beside *Role*).
 A sheet without the column takes the mark from nobody. Where a name is or was several people's, the number may be a namesake's by now, so everybody of the name has the mark until somebody says otherwise. Whoever leaves the list with the mark is named, with the column or without.
 Where the name had lost its letters, whoever may have it whole has the mark, and whoever is new under a held-back person's name has it too: a winner's second row looks like that.
-The tool's `package --people` holds back whom an import of that sheet into the show would: it is that import, of copies. Where the show holds back somebody the sheet has not under that name, the tool makes no package and asks for the column; the desk names them. The contact sheet is drawn
+The tool's `package --people` holds back whom an import of that sheet into the show would: it is that import, of copies. Where the show holds back somebody the sheet has not under that name, the tool makes no package and asks for the column, also where their number is there: it is the next person's once a row is put in above. The desk names them. The contact sheet is drawn
 from the package's own pictures, leaves the held-back out, and counts them on every page without saying who. **What it does not do:** they are still in STATE, on the phone page and in the package, since the operator must be able to call them (the owner's to say, §124.8).
 
 ### 124.5 The live title goes along (106.4), and comes out again (106.8)
@@ -18831,8 +18838,12 @@ from the package's own pictures, leaves the held-back out, and counts them on ev
 - **Every text of the model is on one of three lists:** carried, written anew, or left out. A test walks the model and fails for a text on none. Left out are notes, desk ids, what was on air and sound devices. A path in any words refuses the package. The pictures go along as their pixels alone, so a camera's name or a
   place in a photograph does not, and they are numbered, for a file's name is often a person's. The name of an element with a picture is often its file's, or that of the file before: it goes along as *Photo* where a person's photograph finds its place by it, and as *Image*, *Image 2* or *Media* everywhere else. Words an element holds and does not show do not go along, and a typed date or time neither where nothing shows it.
 - **TAKE THE TITLES IN,** after a check that read every byte. The titles are a stranger's file: read, written again and compared value by value, so a value outside the model's own limits is refused and not mended; a picture only by a path the list has; nothing that moves with sound or shows the time of day.
-- **Every picture is opened first,** on the package's thread: one that does not open, or that makes one title open more than the machine keeps between two frames, is refused before one is copied, with both numbers. A file of a hundred kilobytes can open to a gigabyte, and the desk would have found out as it drew.
-  What a machine keeps goes by its memory (58 megapixels of a title with 16 GB, never more than 200) and is 32 pictures at most: past it each picture puts another out, and all of them are opened again on every frame.
+- **Every picture is opened first,** on the package's thread: one that does not open, or that makes one title open more than the machine keeps for the air, is refused before one is copied, with both numbers. A file of a hundred kilobytes can open to a gigabyte, and the desk would have found out as it drew.
+  What a machine keeps of one title goes by its memory, 33 megapixels under 8 GB, 67 under 32 GB and 134 from there on, and is 32 pictures at most.
+- **A picture that is being drawn stays.** The kept pictures have a budget, and the least recently drawn went first past it. With EDIT SAFE open the air's title and the preview's are drawn in turns: two whose pictures were more than the budget together put each other out, and each was opened again on every frame, under the lock every
+  output reads through (the air's frames took 330 to 650 ms with photographs of 24 and 48 megapixels). Whatever was drawn in the last second and a half stays now, up to twice the budget and a 4K picture, and twice the count; that is a title of the air and one of the preview, each as large as is taken in. Once a second what is drawn no more goes, down to the budget again.
+- **A title is what is drawn in time.** At most 100 elements, and 8 of particles or fractals, which are worked out anew for each frame: 9,900 particles were read in a second and drawn in 106 s a frame. Without a graphics card, on this bench with other work on it, a 1080p picture took 5 to 20 ms for a bar, 70 ms for one that glows, 6 to 160 ms for particles and 1.2 s for a fractal, so these numbers bound a stranger's file and promise no rate.
+- **MAKE says what another computer would refuse:** *one title opens 57 megapixels, 48 of them in the photograph of id-42: a computer with 8 GB of memory or less keeps at most 33 of a title for the air.* Whoever is handed the package has nothing but the package; the refusal there asks them to ask whoever made it. It stops nothing, for the finished pictures play anywhere.
 - **A picture is its pixels and what it takes to draw them.** Texts, profiles and anything else in the file or behind its end refuse it: packed texts of four megabytes open to four gigabytes each time the file does. Ours have none, since they are written from the pixels.
 - **The file is counted before it is made.** Two brackets in a list become a whole element, a thousand times as much; at most 10,000 things are in all the lists of a design together.
 - **The pictures get the name of their content.** Two packages both have a `0001.png`, and one person's face must not come to stand under another's name.
@@ -18848,7 +18859,7 @@ A part "Package" stands below the export's result. Its work goes on the export's
 
 ### 124.7 The proof
 
-- **Suites:** Core 2,754, Rendering 1,153, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,225 by twelfths: 5,251, green on the finished tree; the module's 54 tests. Core, Rendering and the package's tests of the App are green on .NET 10.0.16 as well.
+- **Suites:** Core 2,785, Rendering 1,155, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,225 by twelfths: 5,284, green on the finished tree; the module's 54 tests. Core, Rendering and the package's tests of the App are green on .NET 10.0.16 as well.
 - **A making ended at every step:** the tests stop, fail and kill it at every single thing it asks of the disk, and find a whole package or none.
 - **Nothing of the desk leaks:** a show with a marker word in every private place is packaged and every byte of the folder is searched for it.
 - **The same picture on a second show:** a package's title taken into an empty show, its first show's files deleted, exported again there: every picture the same, bit for bit. On one machine, with one brand kit.
@@ -18864,7 +18875,8 @@ A part "Package" stands below the export's result. Its work goes on the export's
   OPEN SHEET opens the package's `sheet` folder and never a stranger's file; a refused approval has a journal row as well.
 - **The owner's, with the default taken:** a package without an approval may go into PlayMap's show, with an amber word; whoever is held back stays in STATE and on the phone page; one title design for each package.
 - **Not told apart (L190):** somebody held back who leaves the list and comes back by a sheet without the column is not held back any more. They are named when they leave.
-- **Not mended, and older than the round (L193):** a title of the desk's own with more pictures than the machine keeps opens them again on every frame. A package with one cannot be taken in on such a machine, and says so.
+- **Not mended, and older than the round (L193):** a title of the desk's own with more pictures than twice the machine's budget and a 4K picture, or more than 64, opens them again on every frame, and the page does not say so. A package with one cannot be taken in on such a machine, and MAKE and the taking say so.
+- **Held to the safe side:** a sheet whose names lost all their letters can hold back everybody the marks fit (L194), and *-* or *n/a* in a column that begins with Hold refuses the sheet (L195).
 - **A moment stays (L192)** between the last byte the approval read and the note it writes, and a file put back with its old length and time is not seen without another check. A check after the press finds both.
 - **The press itself** compares and edits on the desk's thread, which is the only one that writes the show: 0.2 to 0.3 s for a thousand people here, once, and never while the show is live.
 - **Nothing of it had run on Windows when this was written.** CI runs there what of the suites can run there, once the round is pushed; the show laptop is L188.

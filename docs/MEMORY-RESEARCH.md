@@ -12,7 +12,7 @@ Yes — in three ways that were open, and one that was not.
 
 1. **Bytes, not counts.** Every cache was bounded by a count: ten pictures, four decoders, twelve
    held frames. Ten 8K photographs are not ten icons. Now the pictures have a byte budget the
-   machine's class sets, the least recently drawn go first past it, and the graveyard behind it is
+   machine's class sets, the least recently drawn go first past it, none of them while it is being drawn, and the graveyard behind it is
    bounded too.
 2. **No allocation in a steady second of video.** Every decoded frame — file, capture card, NDI —
    was its own native allocation, filled, wrapped, drawn for a frame or two and freed a fade

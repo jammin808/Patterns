@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Patterns.Core.LowerThirds.Export;
 using Patterns.Core.LowerThirds.Package;
+using Patterns.Core.Services;
 using Xunit;
 
 namespace Patterns.Core.Tests;
@@ -66,6 +67,7 @@ public class PackagePaperTests
     public void TheLimitsAndTheNamesAreTheCodes()
     {
         static string N(long n) => n.ToString(CultureInfo.InvariantCulture);
+        static string Kept(double machine) => N(MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(machine * 1024)) / 1_000_000);
         string[] said =
         [
             $"{N(PackageLimits.Files)} files, a list of {N(PackageLimits.Manifest)} bytes (128 MiB) and {N(PackageLimits.Depth)} levels deep, {N(ExportLimits.People)} people, {N(ExportLimits.Sizes)} sizes. A text that is no path has at most {N(PackageLimits.Text)} characters",
@@ -78,6 +80,8 @@ public class PackagePaperTests
             $"## 2. The list, `{PackageManifest.Name}`",
             $"## 5. The approval, `{PackageManifest.Approval}`",
             $"## 6. The live titles, `{PackageManifest.TitlesFile}`",
+            $"At most {N(PackageLimits.Titles / (1024 * 1024))} MB of titles and {N(PackageLimits.TitlePicture / (1024 * 1024))} MB for one picture's file; a design of at most {N(PackageLimits.Elements)} elements, {N(PackageLimits.Moving)} of them particles",
+            $"opens at most {N(MemoryBudget.PictureCapacity)} pictures, and by the memory of the computer at most {Kept(7.9)} megapixels under 8 GB, {Kept(31.9)} under 32 GB and {Kept(32)} from there on",
             $"`{PackageManifest.Begin}`",
             $"`{ExportMarker.Begin}`",
             $"  {PackageReadMe.Name} ",
