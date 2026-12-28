@@ -12,6 +12,9 @@ public sealed class LowerThirdLibraryImport
     /// <summary>"Row 4: no name — skipped."</summary>
     public List<string> Notes { get; } = new();
 
+    /// <summary>The note that names the columns nothing is taken from, or "": whoever wrote one believes it is read, so it is said whatever else there is to say.</summary>
+    public string NotRead { get; set; } = "";
+
     public int Rows { get; set; }
 
     /// <summary>The sheet has an Id column. In one without it nobody's id is said to be gone.</summary>
@@ -66,9 +69,6 @@ public static class LowerThirdLibrary
     private static readonly string[] CompanyHeaders = { "Company", "Organisation", "Organization", "Org", "Affiliation", "Employer", "From" };
     private static readonly string[] PhotoHeaders = { "Photo", "Headshot", "Picture", "Image", "Portrait", "File", "Photo file" };
     private static readonly string[] NoteHeaders = { "Note", "Notes", "Comment", "Comments", "Remarks", "Pronunciation" };
-
-    /// <summary>Every header a value is taken from.</summary>
-    private static readonly HashSet<string> Read = new([.. NameHeaders, .. FirstNameHeaders, .. LastNameHeaders, .. RoleHeaders, .. CompanyHeaders, .. PhotoHeaders, .. NoteHeaders, IdHeader], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Every row with a name becomes an entry (a First name and a Last name column are joined
@@ -133,8 +133,14 @@ public static class LowerThirdLibrary
             if (saidNo) result.SaidNo.Add(entry);
             ids.Add((rowNo, entry.SheetId));
         }
-        var passed = table.Headers.Where(h => h.Length > 0 && h != holds && !Read.Contains(h)).ToList();
-        if (passed.Count > 0) result.Notes.Add($"{(passed.Count == 1 ? "Column" : "Columns")} not read: {string.Join(", ", passed.Select(NameChecks.Quoted))}.");
+        // of two columns for one thing, under two of its names or twice under one, a value is taken from the first alone
+        var read = new[] { NameHeaders, FirstNameHeaders, LastNameHeaders, RoleHeaders, CompanyHeaders, PhotoHeaders, NoteHeaders, [IdHeader], [holds] }.Select(names => table.Column(names)).ToHashSet();
+        var passed = table.Headers.Where((h, i) => h.Length > 0 && !read.Contains(i)).ToList();
+        if (passed.Count > 0)
+        {
+            result.NotRead = $"{(passed.Count == 1 ? "Column" : "Columns")} not read: {string.Join(", ", passed.Select(NameChecks.Quoted))}.";
+            result.Notes.Add(result.NotRead);
+        }
         result.Refusal = PersonIds.Refusal(ids) is { Length: > 0 } refusal ? refusal : unknown;
         if (result.Refusal.Length > 0) result.Entries.Clear();
         return result;

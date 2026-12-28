@@ -155,6 +155,21 @@ public class HoldBackTests
         var read = LowerThirdLibrary.Import(CsvTable.Parse("Name,ROLE,Secret,Id,,Prize,Hold back?\n,Host,yes,1,,2,\nJane Doe,Chair,,2,x,,yes\n"));
         Assert.Equal(["Row 2: no name — skipped.", "Columns not read: 'Secret', 'Prize'."], read.Notes);
         Assert.Empty(LowerThirdLibrary.Import(CsvTable.Parse(LowerThirdLibrary.Template())).Notes);
+
+        // a second column for one thing is not read either, whatever its name; a name in two columns is, and so is the whole one beside it
+        static IEnumerable<string> Notes(string csv) => LowerThirdLibrary.Import(CsvTable.Parse(csv)).Notes;
+        Assert.Equal(["Columns not read: 'Title', 'Speaker', 'Comments'."], Notes("Title,Name,Speaker,Role,Notes,Comments\nChair,Jane Doe,Sam,Host,a,b\n"));
+        Assert.Equal(["Column not read: 'Role'."], Notes("Name,Role,Role\nJane Doe,Host,Chair\n"));
+        Assert.Empty(Notes("Name,First name,Last name\nJane Doe,,\n,Sam,Patel\n"));
+    }
+
+    /// <summary>The desk's words have room for one note of the rows; the column that is not read is said beside it, for a row without a name is in every running order.</summary>
+    [Fact]
+    public void TheDeskSaysAColumnThatIsNotReadWhateverIsSaidOfTheRows()
+    {
+        var words = Import("Time,Item,Speaker,Role,Secret\n19:00,Film,,,\n19:10,Award,Jane Doe,Best Actor,yes\n19:20,Film,,,\n").Words;
+        Assert.EndsWith(" — Columns not read: 'Time', 'Item', 'Secret'. — Row 2: no name — skipped.", words, StringComparison.Ordinal);
+        Assert.EndsWith(" — Row 2: no name — skipped.", Import("Name,Role\n,Host\nJane Doe,Chair\n").Words, StringComparison.Ordinal);
     }
 
     [Fact]

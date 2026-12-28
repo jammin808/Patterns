@@ -418,7 +418,8 @@ public sealed class LowerThirdDesigner
         var words = $"{mends.First}{report.Summary}: {added} added, {updated} updated ({from}){mends.Counted}{held.Words}";
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
         words += NumberThatMoved(before, picks) + perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
-        if (report.Notes.Count > 0) words += " — " + report.Notes[0];
+        if (report.NotRead.Length > 0) words += " — " + report.NotRead;
+        if (report.Notes.Find(n => n != report.NotRead) is { } note) words += " — " + note;
         return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names) { Settled = mends.Settled, HeldMissing = held.Missing };
     }
 
