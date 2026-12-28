@@ -51,11 +51,8 @@ public static class LowerThirdLibrary
 
     private const string HoldHeader = "Hold back";
 
-    /// <summary>What says of a column that it holds somebody back, wherever in its name it stands, by the letters alone.</summary>
-    private static readonly string[] HoldWords = { "HOLDBACK", "HELDBACK", "WITHHOLD", "WITHHELD", "EMBARGO", "CONTACTSHEET" };
-
-    /// <summary>What stands behind a number that is a length of time or a time of day.</summary>
-    private static readonly string[] TimeWords = { "", "ms", "s", "sec", "secs", "seconds", "m", "min", "mins", "minutes", "h", "am", "pm" };
+    /// <summary>What may stand beside a number in a length of time or a time of day.</summary>
+    private static readonly string[] TimeWords = { "ms", "s", "sec", "secs", "second", "seconds", "sek", "m", "min", "mins", "minute", "minutes", "h", "hr", "hrs", "am", "pm" };
 
     /// <summary>What that column may be called, by the letters alone.</summary>
     private static readonly string[] HoldHeaders = { "HOLDBACK", "HELDBACK", "HOLDBACKYESNO", "HELDBACKYESNO", "HOLDBACKFROMTHECONTACTSHEET" };
@@ -160,9 +157,9 @@ public static class LowerThirdLibrary
                 found = header;
                 continue;
             }
-            var first = string.Concat(header.SkipWhile(c => !char.IsLetter(c)).TakeWhile(char.IsLetter)).ToUpperInvariant();
-            var perhaps = first is "HOLD" or "HELD" || letters.StartsWith("ONHOLD", StringComparison.Ordinal);
-            if (Array.Exists(HoldWords, w => letters.Contains(w, StringComparison.Ordinal)) || (perhaps && !AreTimes(table.Rows.Select(r => i < r.Count ? (r[i] ?? "").Trim() : ""))))
+            var words = WordsOf(header);
+            var perhaps = words is ["HOLD" or "HELD" or "ONHOLD", ..] or ["ON", "HOLD", ..];
+            if (SaysHeldBack(words) || (perhaps && !AreTimes(table.Rows.Select(r => i < r.Count ? (r[i] ?? "").Trim() : ""))))
             {
                 return ("", $"The column {NameChecks.Quoted(header)} may say who is held back, and that one is called '{HoldHeader}'. Nothing was read: call it that, with yes or no in it, or take it out.");
             }
@@ -170,19 +167,43 @@ public static class LowerThirdLibrary
         return (found, "");
     }
 
+    /// <summary>The words of a header, in capitals: they end where the letters do, and before a capital behind a small letter.</summary>
+    private static List<string> WordsOf(string text)
+    {
+        var words = new List<string>();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!char.IsLetter(text[i])) continue;
+            if (i == 0 || !char.IsLetter(text[i - 1]) || (char.IsUpper(text[i]) && char.IsLower(text[i - 1]))) words.Add("");
+            words[^1] += char.ToUpperInvariant(text[i]);
+        }
+        return words;
+    }
+
+    /// <summary>What says of a column that it holds somebody back, wherever in its name it stands. By whole words: a microphone that is handheld, and a tax that is withheld at the source, hold nobody back.</summary>
+    private static bool SaysHeldBack(List<string> words)
+    {
+        for (var i = 0; i < words.Count; i++)
+        {
+            var next = i + 1 < words.Count ? words[i + 1] : "";
+            if (words[i] is "WITHHOLD" or "WITHHELD" or "CONTACTSHEET" || (words[i], next) is ("HOLD" or "HELD", "BACK") or ("CONTACT", "SHEET")) return true;
+            if (Array.Exists(["HOLDBACK", "HELDBACK", "EMBARGO"], w => words[i].StartsWith(w, StringComparison.Ordinal))) return true;
+        }
+        return false;
+    }
+
     /// <summary>Every cell that has anything in it is a number or a time, and they are not all the ones and noughts that say yes and no.</summary>
     private static bool AreTimes(IEnumerable<string> cells)
     {
         var said = cells.Where(c => c.Length > 0).ToList();
-        return said.Count == 0 || (said.TrueForAll(IsTime) && said.Exists(c => c is not ("0" or "1")));
+        return said.Count == 0 || (said.TrueForAll(IsTime) && said.Exists(c => Number(c) is not (0 or 1)));
     }
 
+    /// <summary>The number a cell is: a workbook stores a time as a part of a day, a short one with an exponent.</summary>
+    private static double? Number(string cell) => double.TryParse(cell, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) && n >= 0 ? n : null;
+
     private static bool IsTime(string cell)
-    {
-        var word = cell.TrimEnd('.').Length;
-        while (word > 0 && char.IsAsciiLetter(cell[word - 1])) word--;
-        return cell[..word].Any(char.IsAsciiDigit) && cell[..word].All(c => char.IsAsciiDigit(c) || c is '.' or ',' or ':' or '/' or '-' or ' ') && TimeWords.Contains(cell[word..].TrimEnd('.'), StringComparer.OrdinalIgnoreCase);
-    }
+        => Number(cell) is not null || (cell.Any(char.IsAsciiDigit) && cell.All(c => char.IsAsciiDigit(c) || char.IsLetter(c) || c is '.' or ',' or ':' or '/' or '-' or ' ') && WordsOf(cell).TrueForAll(w => TimeWords.Contains(w, StringComparer.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Imported entries into a library: an entry who is there already (<see cref="PeopleMatch"/>) updates that one
