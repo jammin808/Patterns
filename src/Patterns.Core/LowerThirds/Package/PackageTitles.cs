@@ -141,7 +141,7 @@ public sealed class PackageTitles
         for (var i = 0; i < _design.Elements.Count; i++)
         {
             var e = _design.Elements[i];
-            var had = e.Path.Length > 0;
+            var had = e.OwnPicture().Length > 0;
             e.Path = "";
             if (e.Kind is not (LowerThirdElementKind.Image or LowerThirdElementKind.Media)) continue;
             if (!e.Enabled)

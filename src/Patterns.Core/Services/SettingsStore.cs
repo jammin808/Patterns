@@ -1,3 +1,4 @@
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 
 namespace Patterns.Core.Services;
@@ -219,6 +220,17 @@ public sealed class SettingsStore
         {
             state.Overlays.Badge.HeightPct = BadgeOverlay.DefaultHeightPct;
             state.Overlays.Badge.OffsetYPct = BadgeOverlay.DefaultOffsetYPct;
+        }
+
+        // v12: a design keeps its own picture beside the photograph that covers it. An older file has only what was
+        // shown: a photograph of somebody in the list, in the place of the photographs, is taken for one that covers a
+        // picture nobody knows any more. Gated: such a photograph that is chosen for the design's own since is its own.
+        if (state.SchemaVersion < 12)
+        {
+            foreach (var design in state.LowerThirds.Designs)
+            {
+                if (LowerThirdsConfig.PhotoElement(design) is { } photo && state.LowerThirds.IsAPhotograph(photo.Path)) photo.Covered = new CoveredPicture(photo.Path, "");
+            }
         }
 
         // Break music: hand-edited or hand-copied entries get an id and a canonical URI, like

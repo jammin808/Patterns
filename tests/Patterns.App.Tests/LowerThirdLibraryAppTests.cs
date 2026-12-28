@@ -56,7 +56,7 @@ public class LowerThirdLibraryAppTests
             Assert.True(vm.ShowEntry(sam, headshot).Ok);
             Assert.True(vm.State.LowerThirds.IsShowing);
             Assert.Equal(("Sam Patel", "Head of Product", ""), (headshot.PersonName, headshot.PersonRole, headshot.Company));
-            Assert.Equal(jane.Photo, photo.Path); // Sam has no photo: Jane's picture stays
+            Assert.Equal("", photo.Path); // Sam has no photo, and the design no picture of its own: Jane's goes
             Assert.Equal("Sam Patel", services.Bus.Current.State.LowerThirds.Active!.PersonName);
 
             // The remote: PERSON n into the design on air, LT … WITH …, a stranger refused, STATE carrying the library and the name on screen.
@@ -90,6 +90,70 @@ public class LowerThirdLibraryAppTests
             Assert.Equal("Jane Doe", tag.PersonName); // the design on air took her
             Assert.Equal(tag.Id, vm.State.LowerThirds.ActiveId);
             panel.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>On the air, in the preview and by a cue that names nobody after another release came in: whoever has no photograph has the design's own picture.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NobodyIsShownBesideThePersonBeforesFace(bool editSafe)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, services) = (b.Vm, b.Services);
+            vm.IsSandboxActive = false;
+            LowerThirdDesign Title(string preset, int release, string? own)
+            {
+                var d = vm.NewLowerThird(preset);
+                d.Origin = new TitleOrigin { Package = "Title", Release = release, Hash = "sha256:" + release };
+                (d.InMs, d.OutMs) = (0, 0);
+                if (own is not null) LowerThirdsConfig.PhotoElement(d)!.Path = own;
+                return d;
+            }
+            var bare = Title("Clean", 1, null);
+            var pictured = Title("Headshot", 2, Path.Combine(b.Dir, "crest.png"));
+            var jane = vm.NewEntry("Jane Doe");
+            jane.Photo = Path.Combine(b.Dir, "jane.jpg");
+            var sam = vm.NewEntry("Sam Patel");
+            vm.IsSandboxActive = editSafe;
+            Dispatcher.UIThread.RunJobs();
+
+            void Do(ShowAction action)
+            {
+                Assert.True(services.Actions.Execute(action, ActionOrigin.Desk).Ok);
+                Dispatcher.UIThread.RunJobs();
+            }
+            (string, string) Shown(LowerThirdsConfig lowers) => (lowers.Active!.PersonName, Path.GetFileName(LowerThirdsConfig.PhotoElement(lowers.Active)!.Path));
+
+            Do(new ShowAction(ShowActionKind.LowerThirdShow, pictured.Id, jane.Id));
+            Assert.Equal(("Jane Doe", "jane.jpg"), Shown(services.Bus.Current.State.LowerThirds));
+            Do(new ShowAction(ShowActionKind.LowerThirdShow, pictured.Id, sam.Id));
+            Assert.Equal(("Sam Patel", "crest.png"), Shown(services.Bus.Current.State.LowerThirds));
+            if (editSafe)
+            {
+                Do(new ShowAction(ShowActionKind.LowerThirdPreview, pictured.Id, jane.Id));
+                Assert.Equal(("Jane Doe", "jane.jpg"), Shown(vm.State.LowerThirds));
+                Do(new ShowAction(ShowActionKind.LowerThirdPreview, pictured.Id, sam.Id));
+                Assert.Equal(("Sam Patel", "crest.png"), Shown(vm.State.LowerThirds));
+                vm.ClearLowerThirdPreview();
+            }
+            Do(new ShowAction(ShowActionKind.LowerThirdHide));
+
+            vm.SelectedLowerThird = bare;
+            vm.UseEntry(sam);
+            vm.SelectedLowerThird = pictured;
+            vm.UseEntry(jane);                                                          // tried in the release that is to come
+            Assert.StartsWith("'Clean' is release 2", vm.PutInPlaceOf(bare, pictured.Id), StringComparison.Ordinal);
+            var cue = new RunCueConfig { Number = "1", Name = "Title", Actions = { new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = "Clean" } } };
+            CueStacks.Caller(vm.State).Cues.Add(cue);
+            Do(new ShowAction(ShowActionKind.CueFire, cue.Id));
+            Assert.Equal(("Sam Patel", "crest.png"), Shown(services.Bus.Current.State.LowerThirds));
         }
         finally
         {

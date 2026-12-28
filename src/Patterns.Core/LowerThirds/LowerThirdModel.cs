@@ -132,6 +132,9 @@ public sealed class LowerThirdKeyframe : Observable
     public LowerThirdKeyframe Clone() => new() { U = U, X = X, Y = Y, Opacity = Opacity, Scale = Scale, Rotate = Rotate, Reveal = Reveal, Ease = Ease };
 }
 
+/// <summary>Somebody's photograph in a picture element, and the picture the design has there of its own; "" for none.</summary>
+public sealed record CoveredPicture(string Photo, string Own);
+
 /// <summary>One thing on a lower third: where it sits in the design box, what it is, how it looks, how it moves.</summary>
 public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 {
@@ -160,6 +163,7 @@ public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 
     // Pictures and clips
     private string _path = "";
+    private CoveredPicture? _covered;
     private FitMode _fit = FitMode.Fill;
     private bool _mediaMute = true;
     private double _mediaVolumePct = 100;
@@ -220,6 +224,25 @@ public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 
     /// <summary>The file of an Image or Media element.</summary>
     public string Path { get => _path; set => Set(ref _path, value ?? ""); }
+
+    /// <summary>
+    /// What a person's photograph covers here; null for none, and then not in the show at all. It counts while <see cref="Path"/> is that
+    /// photograph: another file, whoever chose it, is the design's own.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CoveredPicture? Covered { get => _covered; set => Set(ref _covered, value); }
+
+    /// <summary>The design's own file here, whoever's photograph is over it.</summary>
+    public string OwnPicture() => Covered is { Own: { } own } covered && covered.Photo == Path ? own : Path;
+
+    /// <summary>A photograph over the design's own picture, in the place of any that was there; "" shows the design's own again.</summary>
+    public void Cover(string photo)
+    {
+        var own = OwnPicture();
+        Covered = photo.Length > 0 ? new CoveredPicture(photo, own) : null;
+        Path = photo.Length > 0 ? photo : own;
+    }
+
     public FitMode Fit { get => _fit; set => Set(ref _fit, value); }
     /// <summary>A Media element's clip plays silent unless told otherwise — it is b-roll under the words.</summary>
     public bool MediaMute { get => _mediaMute; set => Set(ref _mediaMute, value); }
@@ -552,7 +575,7 @@ public sealed class LowerThirdEntry : Observable
         }
     }
 
-    /// <summary>A headshot or a badge file for the design's picture element; empty leaves the design's picture as it is.</summary>
+    /// <summary>A headshot or a badge file for the design's picture element; empty shows the design's own.</summary>
     public string Photo { get => _photo; set => Set(ref _photo, value ?? ""); }
 
     /// <summary>For the operator: pronunciation, the session, anything — never drawn.</summary>
@@ -941,20 +964,24 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>
     /// Puts an entry into a design: the name, the role and the company its text elements read
-    /// (an empty company lets the brand kit's through), and the photo into the picture element
-    /// when the entry has one. Returns the element that took the photo, or null (no photo, or
-    /// no picture element to take it — the design's picture stays as it was).
+    /// (an empty company lets the brand kit's through), and the photo into the picture element,
+    /// which shows the design's own picture when the entry has none. Returns the element that
+    /// took the photo, or null (no photo, or no picture element to take it).
     /// </summary>
     public static LowerThirdElement? Fill(LowerThirdDesign design, LowerThirdEntry entry)
     {
         design.PersonName = entry.Name;
         design.PersonRole = entry.Role;
         design.Company = entry.Company;
-        if (entry.Photo.Length == 0) return null;
+        return PutFace(design, entry.Photo);
+    }
+
+    /// <summary>A photograph into the picture element and out of every other: where it goes is told by names, which change. "" takes it out of them all.</summary>
+    internal static LowerThirdElement? PutFace(LowerThirdDesign design, string photo)
+    {
         var picture = PhotoElement(design);
-        if (picture is null) return null;
-        picture.Path = entry.Photo;
-        return picture;
+        foreach (var e in design.Elements) e.Cover(e == picture ? photo : "");
+        return photo.Length > 0 ? picture : null;
     }
 
     /// <summary>

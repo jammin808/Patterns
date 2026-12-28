@@ -105,10 +105,12 @@ public sealed class LowerThirdDesigner
         (one.PersonName, other.PersonName) = (other.PersonName, one.PersonName);
         (one.PersonRole, other.PersonRole) = (other.PersonRole, one.PersonRole);
         (one.Company, other.Company) = (other.Company, one.Company);
-        if (LowerThirdsConfig.PhotoElement(one) is { } face && LowerThirdsConfig.PhotoElement(other) is { } place && (_lowers.IsAPhotograph(face.Path) || _lowers.IsAPhotograph(place.Path)))
-        {
-            (face.Path, place.Path) = (place.Path, face.Path);
-        }
+        // a design with no place for a picture has no photograph to hand over: the library has it, if it knows who is shown
+        string Face(LowerThirdDesign shows, LowerThirdElement? had)
+            => (had is null ? LowerThirdsConfig.PersonOf(shows, _lowers.Entries)?.Photo : had.Covered is { } over && over.Photo == had.Path ? had.Path : "") ?? "";
+        var (comes, goes) = (Face(one, LowerThirdsConfig.PhotoElement(other)), Face(other, LowerThirdsConfig.PhotoElement(one)));
+        LowerThirdsConfig.PutFace(one, comes);
+        LowerThirdsConfig.PutFace(other, goes);
         foreach (var lowers in new[] { _lowers, air })
         {
             // when a run is over is told by the design under its id: by another one, or by this one edited since, it may be up still or on its way out
@@ -301,8 +303,8 @@ public sealed class LowerThirdDesigner
     /// </summary>
     public static void PlaceFile(LowerThirdElement e, string path)
     {
-        var (before, now) = (Path.GetFileNameWithoutExtension(e.Path), Path.GetFileNameWithoutExtension(path));
-        e.Path = path;
+        var (before, now) = (Path.GetFileNameWithoutExtension(e.OwnPicture()), Path.GetFileNameWithoutExtension(path));
+        (e.Covered, e.Path) = (null, path);                                     // it is the design's own, be it the photograph that is there
         if (e.Name.Length > 0 && e.Name != e.Kind.ToString() && e.Name != before) return;
         e.Name = e.Kind == LowerThirdElementKind.Image && LowerThirdsConfig.SaysPhoto(e.Name) && !LowerThirdsConfig.SaysPhoto(now) ? "Photo" : now;
     }

@@ -98,7 +98,7 @@ public class LowerThirdDesignerTests
         }
         Pressed(("", "", "", "/one.png"), ("", "", "", "/two.png"));
         LowerThirdsConfig.Fill(a, kim);
-        Pressed(("", "", "", "/two.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
+        Pressed(("", "", "", "/one.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
         LowerThirdsConfig.Fill(b, alex);                                     // tried in the release that is to come
         Pressed(("Alex Stone", "", "", "/show/alex.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
     }

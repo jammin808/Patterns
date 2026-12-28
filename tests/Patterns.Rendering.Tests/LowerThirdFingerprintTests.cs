@@ -31,7 +31,7 @@ public sealed class LowerThirdFingerprintTests : IDisposable
     private static readonly Dictionary<Type, (int Count, string[] Exempt)> Walked = new()
     {
         [typeof(LowerThirdDesign)] = (27, new[] { "Id", "Name", "Preset", "Origin", "IsDefault", "PersonName", "PersonRole", "Company" }.Concat(Shown).ToArray()),
-        [typeof(LowerThirdElement)] = (45, new[] { "Id", "Name" }),
+        [typeof(LowerThirdElement)] = (46, new[] { "Id", "Name", "Covered" }),
         [typeof(LowerThirdKeyframe)] = (8, Array.Empty<string>()),
         [typeof(ParticleOptions)] = (19, Array.Empty<string>()),
         [typeof(FractalOptions)] = (14, Array.Empty<string>()),
@@ -205,6 +205,9 @@ public sealed class LowerThirdFingerprintTests : IDisposable
                 break;
             case null when property.PropertyType == typeof(TitleOrigin):
                 others = new object[] { new TitleOrigin { Package = "Opening", Release = 2 } };
+                break;
+            case null when property.PropertyType == typeof(CoveredPicture):
+                others = new object[] { new CoveredPicture("somebody.png", "crest.png") };     // left behind by a photograph that is not there any more
                 break;
             case int n:
                 others = new object[] { n + 7, n - 7, n + 1, n - 1 };

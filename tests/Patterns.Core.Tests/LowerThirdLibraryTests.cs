@@ -18,10 +18,10 @@ public class LowerThirdLibraryTests
         Assert.Same(photo, LowerThirdsConfig.Fill(headshot, jane));
         Assert.Equal(("Jane Doe", "Chief Executive", "Acme Ltd", @"C:\show\jane.jpg"), (headshot.PersonName, headshot.PersonRole, headshot.Company, photo.Path));
 
-        // No photo: the picture stays; an empty company lets the brand kit's through.
+        // No photo: the design's own picture is back, here none; an empty company lets the brand kit's through.
         var sam = new LowerThirdEntry { Name = "Sam Patel", Role = "Head of Product" };
         Assert.Null(LowerThirdsConfig.Fill(headshot, sam));
-        Assert.Equal(@"C:\show\jane.jpg", photo.Path);
+        Assert.Equal("", photo.Path);
         Assert.Equal(("Sam Patel", "Head of Product", ""), (headshot.PersonName, headshot.PersonRole, headshot.Company));
         Assert.Equal("Head of Product", sam.Summary);
         Assert.Equal("Chief Executive · Acme Ltd", jane.Summary);
