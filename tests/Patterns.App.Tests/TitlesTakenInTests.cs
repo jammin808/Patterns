@@ -134,7 +134,7 @@ public sealed class TitlesTakenInTests : IDisposable
             Assert.True(b.Vm.IsSandboxActive);
             Assert.Equal((shown, 1), (b.Services.AirState.LowerThirds.Active!.PersonName, b.Services.AirState.LowerThirds.Designs.Count));
             // the list is of another press by now
-            Assert.Equal("Its title joins this show as 'Opening 2'. 0 people are new, 0 changed:", panel.TakeWords);
+            Assert.Equal("Its title is here already, as 'Opening', and stays as it is. 0 people are new, 0 changed:", panel.TakeWords);
             Assert.Equal("nobody in the list changes", Assert.Single(panel.TakeChanges));
 
             var row = b.Services.Kernel.Journal.Tail(500).Last(e => e.Kind == "PackageTake");
@@ -143,6 +143,52 @@ public sealed class TitlesTakenInTests : IDisposable
             Assert.Equal($"Lower thirds as a package, Opening-r001: {row.Message}", b.Vm.StatusMessage);
             Assert.DoesNotContain(b.Services.Kernel.Journal.Tail(500).Where(e => e.Kind.StartsWith("Package", StringComparison.Ordinal)), e => e.ToString().Contains(Canary, StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(File.ReadAllLines(Path.Combine(b.Services.Store.BaseDirectory, "patterns.log")), l => l.Contains(Canary, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A press that finds all of it here says so and does nothing; one that finds a picture gone puts it back; and a title that was edited is said, and another comes beside it.</summary>
+    [AvaloniaFact]
+    public void TakenTwiceItIsOneTitleAndSaidSo()
+    {
+        var package = Package();
+        var b = Boot();
+        try
+        {
+            var lowers = b.Vm.State.LowerThirds;
+            var panel = Checked(b, package);
+            void Take()
+            {
+                panel.TakeCommand.Execute(null);
+                Ended(panel);
+            }
+            Take();
+            var origin = lowers.Designs[1].Origin!;
+            Assert.Equal(("Opening", 1, b.Services.Packages.Status.Check!.Hash), (origin.Package, origin.Release, origin.Hash));
+            var before = JsonUtil.Serialize(b.Vm.State);
+            Take();
+            Assert.Equal("✕ Not taken in: all of it is here already, its title as 'Opening'", panel.TakeResult);
+            Assert.Equal(before, JsonUtil.Serialize(b.Vm.State));
+            Assert.Equal("Refused", b.Services.Kernel.Journal.Tail(100).Last(e => e.Kind == "PackageTake").Outcome);
+
+            File.Delete(Media(b).Single());
+            Take();
+            Assert.Equal("✓ 'Opening' is in this show, with 0 new people and 0 changed: what you change here is not in the package. Export and package again for the player.", panel.TakeResult);
+            Assert.Equal($"taken in, its title was here, 0 people new, 0 changed, 1 picture copied, {panel.Digits}", b.Services.Kernel.Journal.Tail(100).Last(e => e.Kind == "PackageTake").Message);
+            Assert.Single(Media(b));
+            Assert.Equal(2, lowers.Designs.Count);
+
+            lowers.Designs[1].Width += 1;
+            panel.CheckCommand.Execute(null);
+            Ended(panel);
+            Assert.StartsWith("Its title joins this show as 'Opening 2'. ", panel.TakeWords, StringComparison.Ordinal);
+            Assert.Contains("△ 'Opening' is of this package too and was changed here since: it stays as it is, and the package's comes beside it", panel.TakeNotes);
+            Take();
+            Assert.StartsWith("✓ 'Opening 2' is in this show", panel.TakeResult, StringComparison.Ordinal);
+            Assert.Equal(origin with { Taken = "" }, lowers.Designs[2].Origin! with { Taken = "" });
         }
         finally
         {

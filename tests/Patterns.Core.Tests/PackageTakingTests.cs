@@ -83,9 +83,11 @@ public sealed class PackageTakingTests : IDisposable
         });
     }
 
+    private static string HashOf(PackageManifest manifest) => PackageManifest.HashOf(manifest.Write().Bytes);
+
     private static PackageTitlesFile Opened((string Folder, PackageManifest Manifest) package)
     {
-        var (titles, why) = PackageTitlesFile.Open(package.Folder, package.Manifest);
+        var (titles, why) = PackageTitlesFile.Open(package.Folder, package.Manifest, HashOf(package.Manifest));
         Assert.True(titles is not null, why);
         return titles!;
     }
@@ -144,14 +146,71 @@ public sealed class PackageTakingTests : IDisposable
         }
         Assert.Equal(2, Directory.GetFiles(Media).Length);
 
-        // once more: another design, and nobody and no picture twice
+        // the next release of it: another design, and nobody and no picture twice
         package = Package("again", design, null, kim, ivy);
+        package.Manifest = package.Manifest with { Release = 2 };
         taken = Taken(package, show);
-        Assert.Equal(("Opening 3", 0, 0, 0), (taken.Design, taken.New, taken.Changed, taken.Changes.Count));
+        Assert.Equal(("Opening 3", false, 0, 0, 0), (taken.Design, taken.Here, taken.New, taken.Changed, taken.Changes.Count));
         Assert.Equal((3, 2, 2), (show.LowerThirds.Designs.Count, show.LowerThirds.Entries.Count, Directory.GetFiles(Media).Length));
+        Assert.Equal([null, 1, 2], show.LowerThirds.Designs.Select(d => d.Origin?.Release));
         // the package can be gone: the show has its own
         Directory.Delete(package.Folder, recursive: true);
         Assert.All(show.LowerThirds.Entries, e => Assert.True(File.Exists(e.Photo)));
+    }
+
+    /// <summary>What a cue writes into a title, another name, another folder of the show and a save are no edit of it. An edit makes it another title than the package's, and the package's comes beside it.</summary>
+    [Fact]
+    public void APackageTakenTwiceIsOneDesignAndTwoOnceItWasEdited()
+    {
+        var design = Design();
+        design.Elements.Add(new LowerThirdElement { Name = "Crest", Kind = LowerThirdElementKind.Image, Path = Picture("crest.png", "crest") });
+        LowerThirdDesigner.AddLayout(design, LowerThirdShape.Tall);
+        var kim = new LowerThirdEntry { Name = "Kim Lee", SheetId = "42", Photo = Picture("a.png", "kim") };
+        var package = Package("p", design, null, kim);
+        var show = Show();
+        Assert.False(Taken(package, show).Here);
+        var here = show.LowerThirds.Designs[0];
+        var origin = here.Origin!;
+        Assert.Equal(("set", 1, HashOf(package.Manifest)), (origin.Package, origin.Release, origin.Hash));
+        Assert.True(ExportHash.Is(origin.Taken));
+
+        Assert.NotNull(LowerThirdsConfig.Fill(here, new LowerThirdEntry { Name = "Ivy Lee", Role = "Host", Company = "Acme", Photo = "/show/ivy.png" }));
+        here.Name = "Walk-on";
+        here.Elements[^1].Path = Path.Combine("moved", Path.GetFileName(here.Elements[^1].Path));
+        show = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show))!;
+        var taken = Taken(package, show);
+        Assert.Equal(("Walk-on", true, true, 0), (taken.Design, taken.Here, taken.Nothing, taken.Notes.Count));
+        Assert.Equal(origin, Assert.Single(show.LowerThirds.Designs).Origin);
+        show.LowerThirds.Entries.Clear();
+        taken = Taken(package, show);
+        Assert.Equal((true, false, 1), (taken.Here, taken.Nothing, taken.New));
+
+        // edited, and said before the press
+        here = show.LowerThirds.Designs[0];
+        here.Elements[1].FontSizePx += 1;
+        taken = Taken(package, show);
+        Assert.Equal(("Opening", false, false), (taken.Design, taken.Here, taken.Nothing));
+        Assert.Equal(["'Walk-on' is of this package too and was changed here since: it stays as it is, and the package's comes beside it"], taken.Notes);
+        Assert.Equal(2, show.LowerThirds.Designs.Count);
+        // the one that is as it was is found from then on, wherever it is in the list
+        taken = Taken(package, show);
+        Assert.Equal(("Opening", true, 0), (taken.Design, taken.Here, taken.Notes.Count));
+        here.Elements[1].FontSizePx -= 1;
+        Assert.Equal("Walk-on", Taken(package, show).Design);
+    }
+
+    /// <summary>Where a title came from is the show's own: a package made of a taken title says nothing of it, and one that says something is refused.</summary>
+    [Fact]
+    public void WhereATitleCameFromGoesIntoNoPackage()
+    {
+        var show = Show();
+        var kim = new LowerThirdEntry { Name = "Kim Lee", SheetId = "42", Photo = Picture("a.png", "kim") };
+        Taken(Package("p", Design(), null, kim), show);
+        var second = Package("q", show.LowerThirds.Designs[0], null, kim);
+        var text = File.ReadAllText(Path.Combine(second.Folder, PackageManifest.TitlesFile));
+        Assert.DoesNotContain("Origin", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Release", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("'design' has a field this Patterns does not know", Read(second, json => json["design"]!["Origin"] = new JsonObject { ["Release"] = 7 }).Why);
     }
 
     [Fact]
@@ -331,7 +390,7 @@ public sealed class PackageTakingTests : IDisposable
     {
         var json = JsonNode.Parse(File.ReadAllBytes(Path.Combine(package.Folder, PackageManifest.TitlesFile)))!;
         change(json);
-        return PackageTitlesFile.Read(Encoding.UTF8.GetBytes(json.ToJsonString()), manifest ?? package.Manifest, stop);
+        return PackageTitlesFile.Read(Encoding.UTF8.GetBytes(json.ToJsonString()), manifest ?? package.Manifest, HashOf(package.Manifest), stop);
     }
 
     /// <summary>
@@ -490,7 +549,7 @@ public sealed class PackageTakingTests : IDisposable
         new Files(package.Folder).Write(PackageManifest.TitlesFile, Encoding.UTF8.GetBytes(json.ToJsonString()));
         var bytes = File.ReadAllBytes(file);
         var manifest = package.Manifest with { Files = package.Manifest.Files.Where(f => f.Path != PackageManifest.TitlesFile).Append(new PackageFile(PackageManifest.TitlesFile, bytes.Length, PackageManifest.HashOf(bytes))).ToList() };
-        var (titles, why) = PackageTitlesFile.Open(package.Folder, manifest, disk);
+        var (titles, why) = PackageTitlesFile.Open(package.Folder, manifest, HashOf(manifest), disk);
         Assert.Null(titles);
         Assert.Equal(words, why);
         Assert.Equal([Path.Combine(package.Folder, PackageManifest.TitlesFile)], disk.Asked);
@@ -503,13 +562,13 @@ public sealed class PackageTakingTests : IDisposable
         var file = Path.Combine(package.Folder, PackageManifest.TitlesFile);
         var text = File.ReadAllText(file);
         File.WriteAllText(file, text.Replace("Kim Lee", "Kim Low", StringComparison.Ordinal));
-        Assert.Equal("'desk/titles.json' is not the file it was when the package was checked: check it again", PackageTitlesFile.Open(package.Folder, package.Manifest).Why);
-        string Why(string json) => PackageTitlesFile.Read(Encoding.UTF8.GetBytes(json), package.Manifest).Why;
+        Assert.Equal("'desk/titles.json' is not the file it was when the package was checked: check it again", PackageTitlesFile.Open(package.Folder, package.Manifest, HashOf(package.Manifest)).Why);
+        string Why(string json) => PackageTitlesFile.Read(Encoding.UTF8.GetBytes(json), package.Manifest, HashOf(package.Manifest)).Why;
         Assert.Equal("the titles are no JSON a package has, or say one thing twice", Why(text.Replace("\"version\": 1,", "\"version\": 1, \"version\": 1,", StringComparison.Ordinal)));
         Assert.Equal("the titles are no JSON a package has, or say one thing twice", Why(text[..^20]));
         Assert.Equal("the titles: not what a package has there", Why("[]"));
         Assert.Equal("the titles are no JSON a package has, or say one thing twice", Why(text.Replace("\"role\": \"\"", "\"role\": \"\\ud800\"", StringComparison.Ordinal)));
-        Assert.Equal("the titles are longer than 16 MB", PackageTitlesFile.Read(new byte[PackageLimits.Titles + 1], package.Manifest).Why);
+        Assert.Equal("the titles are longer than 16 MB", PackageTitlesFile.Read(new byte[PackageLimits.Titles + 1], package.Manifest, HashOf(package.Manifest)).Why);
         Assert.Equal("", Why(text));
     }
 }

@@ -68,6 +68,8 @@ public sealed class TitlePackageTests : IDisposable
         return (new PackageRequest { Set = made.Folder, Design = design, Brand = asked.Brand, People = people, Folder = Path.Combine(_dir, "packages") }, made.Folder);
     }
 
+    private static string HashOf(PackageManifest manifest) => PackageManifest.HashOf(manifest.Write().Bytes);
+
     private PackageManifest Packaged(PackageRequest request)
     {
         var plan = TitlePackage.Plan(request);
@@ -232,7 +234,7 @@ public sealed class TitlePackageTests : IDisposable
             var set = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
             var manifest = Packaged(new PackageRequest { Set = set.Folder, Design = design, Brand = asked.Brand, People = asked.People, Folder = Path.Combine(_dir, "packages") });
             var package = Path.Combine(_dir, "packages", "Opening-r001");
-            var titles = PackageTitlesFile.Open(package, manifest).Titles!;
+            var titles = PackageTitlesFile.Open(package, manifest, HashOf(manifest)).Titles!;
             const long both = 2L * side * side * 4 + 200 * 200 * 4;
 
             ImageCache.BudgetBytes = both - 4;
@@ -273,7 +275,7 @@ public sealed class TitlePackageTests : IDisposable
         {
             File.WriteAllBytes(Path.Combine(package, at), bytes);
             var listed = manifest with { Files = manifest.Files.Select(f => f.Path == at ? new PackageFile(at, bytes.Length, PackageManifest.HashOf(bytes)) : f).ToList() };
-            var (titles, why) = PackageTitlesFile.Open(package, listed);
+            var (titles, why) = PackageTitlesFile.Open(package, listed, HashOf(listed));
             Assert.True(titles is not null, why);
             return TitlePackage.Pictures(package, titles!, media).Trouble;
         }
@@ -300,7 +302,7 @@ public sealed class TitlePackageTests : IDisposable
         var (request, _) = Exported(new ExportSize(320, 180));
         var manifest = Packaged(request);
         var package = Path.Combine(request.Folder, "Opening-r001");
-        var (titles, why) = PackageTitlesFile.Open(package, manifest);
+        var (titles, why) = PackageTitlesFile.Open(package, manifest, HashOf(manifest));
         Assert.True(titles is not null, why);
         Assert.Empty(TitlePackage.NotHere(manifest.Fonts));
         var other = new PackageFont("Nowhere Sans", "Bold", PackageManifest.HashOf(ExportHash.Of("not here")), Ours: false);

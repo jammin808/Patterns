@@ -23,6 +23,9 @@ public sealed record PackageTitlesFile
     {
     }
 
+    /// <summary>Which package's they are. <see cref="TitleOrigin.Taken"/> is empty until a show has them.</summary>
+    public required TitleOrigin From { get; init; }
+
     /// <summary>The design, with the package's own path for each picture it shows.</summary>
     public required LowerThirdDesign Design { get; init; }
 
@@ -35,14 +38,14 @@ public sealed record PackageTitlesFile
     /// <summary>The pictures the design and the people show, each once.</summary>
     public required IReadOnlyList<PackageFile> Pictures { get; init; }
 
-    /// <summary>What a package's titles say, or why nothing of them is taken. <paramref name="manifest"/> is of the same package and was checked. It throws for a stop.</summary>
-    public static (PackageTitlesFile? Titles, string Why) Read(ReadOnlyMemory<byte> bytes, PackageManifest manifest, CancellationToken stop = default)
+    /// <summary>What a package's titles say, or why nothing of them is taken. <paramref name="manifest"/> is of the same package and was checked, and <paramref name="hash"/> is the package's. It throws for a stop.</summary>
+    public static (PackageTitlesFile? Titles, string Why) Read(ReadOnlyMemory<byte> bytes, PackageManifest manifest, string hash, CancellationToken stop = default)
     {
         if (bytes.Length > PackageLimits.Titles) return (null, TooLong);
         try
         {
             using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = Depth, AllowDuplicateProperties = false });
-            return (new Reader(manifest, stop).Read(json.RootElement), "");
+            return (new Reader(manifest, hash, stop).Read(json.RootElement), "");
         }
         catch (RefusedException ex)
         {
@@ -56,14 +59,14 @@ public sealed record PackageTitlesFile
     }
 
     /// <summary>The titles of a package on a disk. They are read again and held to the manifest, for the check of it is over. It throws for a stop.</summary>
-    public static (PackageTitlesFile? Titles, string Why) Open(string folder, PackageManifest manifest, ExportDisk? disk = null, CancellationToken stop = default)
+    public static (PackageTitlesFile? Titles, string Why) Open(string folder, PackageManifest manifest, string hash, ExportDisk? disk = null, CancellationToken stop = default)
     {
         var listed = manifest.Files.First(f => f.Path == PackageManifest.TitlesFile);
         if (listed.Size > PackageLimits.Titles) return (null, TooLong);
         try
         {
             var bytes = TitlePictures.Read(folder, listed, disk ?? ExportDisk.Real);
-            return bytes is null ? (null, $"'{listed.Path}' is not the file it was when the package was checked: check it again") : Read(bytes, manifest, stop);
+            return bytes is null ? (null, $"'{listed.Path}' is not the file it was when the package was checked: check it again") : Read(bytes, manifest, hash, stop);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -84,7 +87,7 @@ public sealed record PackageTitlesFile
     private sealed class RefusedException(string why) : JsonException(why);
 
     /// <summary>One file being read.</summary>
-    private sealed class Reader(PackageManifest manifest, CancellationToken stop)
+    private sealed class Reader(PackageManifest manifest, string hash, CancellationToken stop)
     {
         private readonly Dictionary<string, PackageFile> _listed = manifest.Files.Where(f => f.Path.StartsWith(PackageTitles.PicturesFolder + "/", StringComparison.Ordinal)).ToDictionary(f => f.Path, StringComparer.Ordinal);
         private readonly List<PackageFile> _pictures = [];
@@ -103,7 +106,7 @@ public sealed record PackageTitlesFile
             OfDesign(design);
             Path(brand, "brand");
             if (brand.LogoPath.Length > 0) Listed(brand.LogoPath, "the logo");
-            return new PackageTitlesFile { Design = design, Brand = brand, People = People(root.GetProperty("people")), Pictures = _pictures };
+            return new PackageTitlesFile { From = new TitleOrigin { Package = manifest.Called, Release = manifest.Release, Hash = hash }, Design = design, Brand = brand, People = People(root.GetProperty("people")), Pictures = _pictures };
         }
 
         private static string Newer(string what, int has, int known)

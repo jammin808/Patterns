@@ -1,3 +1,4 @@
+using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Package;
 using Patterns.Core.Services;
 using Patterns.Rendering.LowerThirds.Package;
@@ -28,11 +29,11 @@ public sealed partial class TitlePackageService
 
     private Titles TitlesOf(string folder, PackageChecked? check, LowerThirdExportService.Errand errand)
     {
-        if (check is not { State: PackageState.Valid, Manifest: { } manifest }) return NoTitles;
+        if (check is not { State: PackageState.Valid, Manifest: { } manifest, Hash: var hash }) return NoTitles;
         try
         {
             lane.Hold(errand);
-            var (titles, why) = PackageTitlesFile.Open(folder, manifest, stop: errand.Stop.Token);
+            var (titles, why) = PackageTitlesFile.Open(folder, manifest, hash, stop: errand.Stop.Token);
             return new Titles(titles, why, titles is null ? [] : TitlePackage.NotHere(manifest.Fonts), titles is null ? null : WorkedOut(titles, errand));
         }
         catch (OperationCanceledException)
@@ -67,7 +68,7 @@ public sealed partial class TitlePackageService
                 if (why.Length == 0)
                 {
                     taken = OnTheDesk(take, errand);
-                    why = taken.Refusal;
+                    why = taken.Nothing && pictures.Made == 0 ? $"all of it is here already, its title as {NameChecks.Quoted(taken.Design)}" : taken.Refusal;
                 }
             }
             catch (OperationCanceledException)

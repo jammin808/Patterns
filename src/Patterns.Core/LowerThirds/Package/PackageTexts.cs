@@ -37,6 +37,8 @@ public static partial class PackageTexts
         Are(PackageFate.Rewritten, typeof(LowerThirdDesign), nameof(LowerThirdDesign.PersonName), nameof(LowerThirdDesign.PersonRole), nameof(LowerThirdDesign.Company));
         Are(PackageFate.LeftOut, typeof(LowerThirdDesign), nameof(LowerThirdDesign.Id), nameof(LowerThirdDesign.OnAirText), nameof(LowerThirdDesign.PreviewText));
 
+        Are(PackageFate.LeftOut, typeof(TitleOrigin), nameof(TitleOrigin.Package), nameof(TitleOrigin.Hash), nameof(TitleOrigin.Taken));
+
         // a layout knows its elements by their ids
         Are(PackageFate.Carried, typeof(LowerThirdElement), nameof(LowerThirdElement.Id), nameof(LowerThirdElement.Name), nameof(LowerThirdElement.Text), nameof(LowerThirdElement.TextColor), nameof(LowerThirdElement.FontFamily),
             nameof(LowerThirdElement.FillColor), nameof(LowerThirdElement.FillColor2), nameof(LowerThirdElement.BorderColor), nameof(LowerThirdElement.ShadowColor), nameof(LowerThirdElement.GlowColor), nameof(LowerThirdElement.ChaserColor));
@@ -56,7 +58,7 @@ public static partial class PackageTexts
         return table;
     }
 
-    /// <summary>The show's own JSON of a design or a brand kit without the texts that are left out or that nobody decided on.</summary>
+    /// <summary>The show's own JSON of a design or a brand kit without the texts that are left out or that nobody decided on, and without where a design came from.</summary>
     internal static readonly JsonSerializerOptions Json = new()
     {
         Converters = { new TolerantEnumConverterFactory() },
@@ -68,7 +70,9 @@ public static partial class PackageTexts
                 {
                     for (var i = info.Properties.Count - 1; i >= 0; i--)
                     {
-                        if (info.Properties[i] is { AttributeProvider: MemberInfo text } property && HoldsText(property.PropertyType) && Fates.GetValueOrDefault((info.Type, text.Name), PackageFate.LeftOut) == PackageFate.LeftOut) info.Properties.RemoveAt(i);
+                        var property = info.Properties[i];
+                        if (property.PropertyType == typeof(TitleOrigin)
+                            || (property.AttributeProvider is MemberInfo text && HoldsText(property.PropertyType) && Fates.GetValueOrDefault((info.Type, text.Name), PackageFate.LeftOut) == PackageFate.LeftOut)) info.Properties.RemoveAt(i);
                     }
                 },
             },

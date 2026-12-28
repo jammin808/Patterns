@@ -13,7 +13,7 @@ public sealed record TitlesShow(LowerThirdsConfig Lowers, BrandKit Brand, IReadO
 }
 
 /// <summary>
-/// A package's titles in a show: the design joins it as a new one, and the people are those of a sheet that is added to its library
+/// A package's titles in a show: the design joins it as a new one, or is found where it was taken in before and is as it was, and the people are those of a sheet that is added to its library
 /// (<see cref="LowerThirdDesigner.AddPeople"/>). It is worked out on a copy first and said, line for line, and what is done is what was
 /// said or nothing: the show may have moved since. Nothing goes on air, the default stays, and the show keeps its own brand kit.
 /// </summary>
@@ -29,8 +29,14 @@ public sealed record TitlesTaking
     /// <summary>Why nothing of it can be taken, or "".</summary>
     public string Refusal { get; private init; } = "";
 
-    /// <summary>The name the design gets here.</summary>
+    /// <summary>The name the design gets here, or has.</summary>
     public string Design { get; private init; } = "";
+
+    /// <summary>The design is in the show already as the package has it, and is not taken in once more.</summary>
+    public bool Here { get; private init; }
+
+    /// <summary>The title is here already, and nobody and no cue is another than before.</summary>
+    public bool Nothing => Here && Changes.Count == 0 && Import is { Names.Count: 0, Settled.Count: 0 };
 
     /// <summary>Everybody who is new or not as they were, a line each, from what to what.</summary>
     public IReadOnlyList<string> Changes { get; private init; } = [];
@@ -59,7 +65,7 @@ public sealed record TitlesTaking
     }
 
     /// <summary>Both say the same to whoever reads them.</summary>
-    public bool Says(TitlesTaking other) => Refusal == other.Refusal && Design == other.Design && Changes.SequenceEqual(other.Changes, StringComparer.Ordinal) && Notes.SequenceEqual(other.Notes, StringComparer.Ordinal);
+    public bool Says(TitlesTaking other) => Refusal == other.Refusal && Design == other.Design && Here == other.Here && Changes.SequenceEqual(other.Changes, StringComparer.Ordinal) && Notes.SequenceEqual(other.Notes, StringComparer.Ordinal);
 
     private static TitlesTaking Do(PackageTitlesFile titles, IReadOnlyDictionary<string, string> places, TitlesShow show)
     {
@@ -76,9 +82,16 @@ public sealed record TitlesTaking
         if (!import.Ok) return new TitlesTaking { Refusal = import.Words };
 
         // last, for a list that is refused has changed nothing
-        var design = titles.Design.Clone();
-        foreach (var e in design.Elements) e.Path = e.Path.Length > 0 ? places[e.Path] : "";
-        design = designer.Adopt(design, "Title");
+        var ofThis = lowers.Designs.Where(d => d.Origin?.Hash == titles.From.Hash).ToList();
+        var here = ofThis.Find(d => d.Origin!.Taken == ExportFingerprint.Edited(d));
+        var design = here;
+        if (design is null)
+        {
+            design = titles.Design.Clone();
+            foreach (var e in design.Elements) e.Path = e.Path.Length > 0 ? places[e.Path] : "";
+            design = designer.Adopt(design, "Title");
+            design.Origin = titles.From with { Taken = ExportFingerprint.Edited(design) };
+        }
 
         var were = before.GroupBy(e => e.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var (changes, added, changed) = (new List<string>(), 0, 0);
@@ -90,7 +103,9 @@ public sealed record TitlesTaking
             if (was is null) added++;
             else changed++;
         }
-        return new TitlesTaking { Design = design.Name, Changes = changes, New = added, Changed = changed, Notes = NotesOf(titles, design, show, before, rows, became), Import = import };
+        var notes = NotesOf(titles, design, show, before, rows, became);
+        if (here is null && ofThis.Count > 0) notes.Insert(0, $"{NameChecks.Quoted(ofThis[0].Name)} is of this package too and was changed here since: it stays as it is, and the package's comes beside it");
+        return new TitlesTaking { Design = design.Name, Here = here is not null, Changes = changes, New = added, Changed = changed, Notes = notes, Import = import };
     }
 
     // ---- the words -----------------------------------------------------------------------------------------------
@@ -143,6 +158,6 @@ public sealed record TitlesTaking
 
     private static string Named(string words) => words.Trim().Length > 0 ? NameChecks.Quoted(words) : "none";
 
-    /// <summary>"taken in, 2 people new, 1 changed, 3 pictures": nobody is named, for the journal has it.</summary>
-    public string Counts(int pictures) => $"taken in, {ExportWords.Of(New, "person", "people")} new, {Changed.ToString(CultureInfo.InvariantCulture)} changed, {ExportWords.Of(pictures, "picture", "pictures")} copied";
+    /// <summary>"taken in, 2 people new, 1 changed, 3 pictures copied": nobody is named, for the journal has it.</summary>
+    public string Counts(int pictures) => $"taken in, {(Here ? "its title was here, " : "")}{ExportWords.Of(New, "person", "people")} new, {Changed.ToString(CultureInfo.InvariantCulture)} changed, {ExportWords.Of(pictures, "picture", "pictures")} copied";
 }

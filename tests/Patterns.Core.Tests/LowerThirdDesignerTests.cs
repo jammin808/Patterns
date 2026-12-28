@@ -37,6 +37,30 @@ public class LowerThirdDesignerTests
         Assert.NotSame(loaded, adopted);
     }
 
+    /// <summary>A design that was drawn here has no release, and a show of such keeps its bytes. A copy is a title of its own, whatever it was copied from.</summary>
+    [Fact]
+    public void AReleaseIsSavedWithItsDesignAndIsOfNoCopyOfIt()
+    {
+        var show = new ShowState();
+        var design = new LowerThirdDesigner(show.LowerThirds).New("Clean");
+        var old = JsonUtil.Serialize(show);
+        Assert.DoesNotContain("Origin", old, StringComparison.Ordinal);
+        Assert.Null(JsonUtil.Deserialize<ShowState>(old)!.LowerThirds.Find(design.Id)!.Origin);
+        Assert.Equal(old, JsonUtil.Serialize(JsonUtil.Deserialize<ShowState>(old)));
+
+        var origin = new TitleOrigin { Package = "Opening", Release = 3, Hash = "sha256:ab", Taken = "cd" };
+        design.Origin = origin;
+        var back = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show))!.LowerThirds;
+        design = back.Find(design.Id)!;
+        Assert.Equal(origin, design.Origin);
+        Assert.Equal(origin, design.Clone(newId: false).Origin);
+        var designer = new LowerThirdDesigner(back);
+        Assert.Null(designer.Duplicate(design).Origin);
+        Assert.Null(designer.Adopt(design, "Title").Origin);
+        // a file somebody wrote by hand
+        Assert.Equal(new TitleOrigin { Release = 2 }, JsonUtil.Deserialize<LowerThirdDesign>("""{"Origin":{"Package":null,"Release":2,"Hash":null,"Taken":null}}""")!.Origin);
+    }
+
     [Fact]
     public void RemovingADesignHidesItMovesTheDefaultAndNamesTheNeighbour()
     {

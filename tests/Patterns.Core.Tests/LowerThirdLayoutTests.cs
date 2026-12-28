@@ -466,7 +466,7 @@ public class LowerThirdLayoutTests
         }
         Assert.True(written > 500, $"{written} properties written");
         // The ones left out of the file while they hold nothing. A new one is here on purpose or it is a mistake.
-        Assert.Equal(new[] { "LostPerson.HadNamesake", "LostPerson.Namesakes", "LostPerson.SheetId", "LowerThirdDesign.Layouts", "LowerThirdElement.LineBreaks", "LowerThirdEntry.HereAtLoss", "LowerThirdEntry.HoldBack", "LowerThirdEntry.SheetId", "LowerThirdPlace.LineBreaks", "LowerThirdsConfig.Lost" }, conditional.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "LostPerson.HadNamesake", "LostPerson.Namesakes", "LostPerson.SheetId", "LowerThirdDesign.Layouts", "LowerThirdDesign.Origin", "LowerThirdElement.LineBreaks", "LowerThirdEntry.HereAtLoss", "LowerThirdEntry.HoldBack", "LowerThirdEntry.SheetId", "LowerThirdPlace.LineBreaks", "LowerThirdsConfig.Lost" }, conditional.Order(StringComparer.Ordinal));
 
         static bool Settable(PropertyInfo p)
             => p.CanRead && p.GetIndexParameters().Length == 0 && p.GetSetMethod() is { } set
