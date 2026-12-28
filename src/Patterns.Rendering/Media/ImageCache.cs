@@ -9,7 +9,8 @@ namespace Patterns.Rendering.Media;
 /// from multiple threads). Keyed by path + write time so an updated file is picked up; failed
 /// decodes are remembered so a broken path never re-decodes per frame. Bounded in bytes — the
 /// budget a machine of this size gets (<see cref="MemoryBudget.PictureCacheBytes"/>) — and in
-/// count: ten pictures used to be the whole rule, and ten 8K photographs are not ten icons. A
+/// count: ten pictures used to be the whole rule, and ten 8K photographs are not ten icons. What is
+/// being drawn stays past both, up to a ceiling (<see cref="MemoryBudget.PictureCeilingBytes"/>, twice the count). A
 /// picture let go is not disposed: every fetch notes the sink whose frame is running on the
 /// picture's own table, and the picture retires behind the <see cref="RenderFence"/> with that
 /// table (<see cref="RetiredFrames"/>) — freed once the sinks that drew it have started another
@@ -23,7 +24,7 @@ public static class ImageCache
     private static long _budgetBytes = -1;
     private static long _bytes;
 
-    /// <summary>The pictures' byte budget: the machine's class decides unless set; least recently drawn go first past it.</summary>
+    /// <summary>The pictures' byte budget: the machine's class decides unless set; least recently drawn go first past it, and none that is being drawn.</summary>
     public static long BudgetBytes
     {
         get
@@ -146,20 +147,25 @@ public static class ImageCache
         try
         {
             using var data = SKData.Create(path);
-            if (data is null) return null;
-            using var codec = SKCodec.Create(data);
-            if (codec is null) return null;
-            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var bmp = new SKBitmap(info);
-            if (codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success) return null;
-            bmp.SetImmutable();
-            return SKImage.FromBitmap(bmp);
+            return data is null ? null : Decode(data);
         }
         catch (Exception ex)
         {
             Log.Warn($"Image '{path}' could not be decoded.", ex);
             return null;
         }
+    }
+
+    /// <summary>As <see cref="Decode(string)"/> has it, of a file that was read.</summary>
+    internal static SKImage? Decode(SKData data)
+    {
+        using var codec = SKCodec.Create(data);
+        if (codec is null) return null;
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var bmp = new SKBitmap(info);
+        if (codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success) return null;
+        bmp.SetImmutable();
+        return SKImage.FromBitmap(bmp);
     }
 
     public static SKImage? Get(string? path)
@@ -213,74 +219,46 @@ public static class ImageCache
             Entries[path] = entry;
             _bytes += entry.Bytes;
             RenderFence.Touch(entry.DrewAt);
-            EvictIfNeeded(keep: path);
+            LetGoPast(BudgetBytes, Capacity, now);
+            LetGoPast(MemoryBudget.PictureCeilingBytes(BudgetBytes), 2 * Capacity, now, drawnToo: true);
             return image;
         }
     }
 
-    /// <summary>Least recently drawn first, past the count or past the bytes — never the picture just asked for.</summary>
-    private static void EvictIfNeeded(string keep)
+    private static void LetGo(string path, Entry gone)
     {
-        var budget = BudgetBytes;
-        while (Entries.Count > 1 && (Entries.Count > Capacity || _bytes > budget))
-        {
-            string? lruKey = null;
-            long lru = long.MaxValue;
-            foreach (var (k, v) in Entries)
-            {
-                if (k == keep) continue;
-                if (v.LastUse < lru)
-                {
-                    lru = v.LastUse;
-                    lruKey = k;
-                }
-            }
-            if (lruKey is null) return;
-            var gone = Entries[lruKey];
-            Retire(gone);
-            _bytes -= gone.Bytes;
-            Entries.Remove(lruKey);
-        }
+        Retire(gone);
+        _bytes -= gone.Bytes;
+        Entries.Remove(path);
     }
 
     /// <summary>
-    /// The pressure ladder's step: lets pictures go, least recently drawn first, until the resident
-    /// bytes are within <paramref name="bytes"/> — never the last one drawn, so a picture on air stays.
-    /// Returns how many went.
+    /// Lets pictures go, least recently drawn first, until what is resident is within the bytes and the count; the last one drawn always stays, and so does every one that is being
+    /// drawn, unless <paramref name="drawnToo"/>: the next frame would open it again, whole, under the lock every output reads through.
+    /// </summary>
+    private static int LetGoPast(long bytes, int count, long now, bool drawnToo = false)
+    {
+        var gone = 0;
+        while (Entries.Count > 1 && (Entries.Count > count || _bytes > bytes))
+        {
+            var (path, oldest) = Entries.MinBy(e => e.Value.LastUse);
+            if (!drawnToo && now - oldest.LastDrawnTicks <= DrawnWithinMs) break;
+            LetGo(path, oldest);
+            gone++;
+        }
+        return gone;
+    }
+
+    /// <summary>
+    /// The pressure ladder's step: lets pictures go, least recently drawn first, until the resident bytes are within <paramref name="bytes"/> — never one that is being drawn, which
+    /// would be back on the next frame, nor the last one drawn. Returns how many went.
     /// </summary>
     public static int TrimTo(long bytes)
     {
-        var gone = 0;
         lock (Gate)
         {
-            while (Entries.Count > 1 && _bytes > bytes)
-            {
-                string? lruKey = null;
-                long lru = long.MaxValue;
-                string? newestKey = null;
-                long newest = long.MinValue;
-                foreach (var (k, v) in Entries)
-                {
-                    if (v.LastUse < lru)
-                    {
-                        lru = v.LastUse;
-                        lruKey = k;
-                    }
-                    if (v.LastUse > newest)
-                    {
-                        newest = v.LastUse;
-                        newestKey = k;
-                    }
-                }
-                if (lruKey is null || lruKey == newestKey) break;
-                var entry = Entries[lruKey];
-                Retire(entry);
-                _bytes -= entry.Bytes;
-                Entries.Remove(lruKey);
-                gone++;
-            }
+            return LetGoPast(bytes, int.MaxValue, Now);
         }
-        return gone;
     }
 
     /// <summary>Pictures the residency sweep let go for being idle, this session (round 69).</summary>
@@ -305,7 +283,8 @@ public static class ImageCache
     /// The residency sweep (round 69): a picture no sink has fetched for longer than <paramref name="graceMs"/>
     /// (and never within <see cref="DrawnWithinMs"/>) is let go — behind the fence like any other — unless
     /// <paramref name="keep"/> says the show still names it. A picture on air is fetched every frame and is
-    /// never idle; idle things leave on their own clock, not only when the budget is passed.
+    /// never idle; idle things leave on their own clock, not only when the budget is passed. Pictures that were drawn together may
+    /// have come to more than the budget: once they are drawn no more the sweep brings it back, whatever the show names.
     /// </summary>
     public static int SweepIdle(long graceMs, Func<string, bool>? keep = null, long? nowTicks = null)
     {
@@ -319,11 +298,10 @@ public static class ImageCache
                 var e = Entries[k];
                 if (now - e.LastDrawnTicks <= floor) continue;
                 if (keep is not null && keep(k)) continue;
-                Retire(e);
-                _bytes -= e.Bytes;
-                Entries.Remove(k);
+                LetGo(k, e);
                 gone++;
             }
+            gone += LetGoPast(BudgetBytes, Capacity, now);
             IdleSwept += gone;
         }
         return gone;

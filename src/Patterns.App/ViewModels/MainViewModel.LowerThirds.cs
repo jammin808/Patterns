@@ -13,6 +13,7 @@ using Patterns.Rendering;
 using Patterns.Core.Services;
 using SkiaSharp;
 using Patterns.Core.LowerThirds;
+using Patterns.Core.LowerThirds.Package;
 using Patterns.Rendering.LowerThirds;
 
 namespace Patterns.App.ViewModels;
@@ -101,7 +102,7 @@ public sealed partial class MainViewModel
             var photo = e.Photo.Length > 0 ? "photo" : "no photo";
             var note = e.Note.Length > 0 ? "note" : "no note";
             var id = e.SheetId is { } own ? $" · id {own}" : "";
-            return $"More — {company} · {photo} · {note}{id}";
+            return $"More — {company} · {photo} · {note}{id}{(e.HoldBack ? " · held back" : "")}";
         }
     }
 
@@ -110,7 +111,7 @@ public sealed partial class MainViewModel
 
     private void OnSelectedEntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryMoreHeader));
+        if (e.PropertyName is nameof(LowerThirdEntry.Company) or nameof(LowerThirdEntry.Photo) or nameof(LowerThirdEntry.Note) or nameof(LowerThirdEntry.SheetId) or nameof(LowerThirdEntry.HoldBack)) Raise(nameof(EntryMoreHeader));
         if (e.PropertyName is nameof(LowerThirdEntry.SheetId)) Raise(nameof(EntryIdTrouble));
     }
 
@@ -632,12 +633,31 @@ public sealed partial class MainViewModel
         var selected = SelectedEntry?.Id;
         LowerThirdDesigner.PeopleImport? import = null;
         _services.BulkEdit(() => import = Designer.ImportPeople(path, append, State.Stacks, State.Interactive.Devices));
+        Imported(import, selected);
+        return import?.Words ?? "";
+    }
+
+    /// <summary>What a package's titles are taken into: the show as it is edited, and never what is on the air beside it.</summary>
+    internal TitlesShow TitlesInto => new(State.LowerThirds, State.Brand, State.Stacks, State.Interactive.Devices);
+
+    /// <summary>Takes a package's titles in as one edit, if that does what <paramref name="said"/> says; else nothing.</summary>
+    internal TitlesTaking TakeTitles(PackageTitlesFile titles, IReadOnlyDictionary<string, string> places, TitlesTaking said)
+    {
+        var selected = SelectedEntry?.Id;
+        TitlesTaking? taken = null;
+        _services.BulkEdit(() => taken = TitlesTaking.Run(titles, places, TitlesInto, said));
+        if (taken!.Refusal.Length == 0) Imported(taken.Import, selected);
+        return taken;
+    }
+
+    /// <summary>After people came into the library: whoever was selected stays so, and the names in the cues to look at are put up.</summary>
+    private void Imported(LowerThirdDesigner.PeopleImport? import, string? selected)
+    {
         var entries = State.LowerThirds.Entries;
         if (import is { Replaced: true }) SelectedEntry = entries.FirstOrDefault(e => e.Id == selected);
         if (import is { Ok: true } && SelectedEntry is null && entries.Count > 0) SelectedEntry = entries[0];
         Raise(nameof(EntryIdTrouble));
         if (import is { } done && done.Names.Count + done.Settled.Count > 0) ImportedNames = done.Names.Concat(ImportedNames.Except(done.Settled)).Distinct().ToList();
-        return import?.Words ?? "";
     }
 
     public string ExportPeopleCsv() => Designer.ExportPeopleCsv();

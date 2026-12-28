@@ -76,6 +76,18 @@ public class TableFileTests
         Assert.Equal(id, read.Entries.SingleOrDefault()?.SheetId);
     }
 
+    /// <summary>A length of time typed into a workbook is stored as a part of a day, and a short one with an exponent: it is a time all the same, and holds nobody back.</summary>
+    [Theory]
+    [InlineData("9.2592592592592588E-5", true)]   // 0:00:08
+    [InlineData("0.79166666666666663", true)]     // 19:00
+    [InlineData("1", false)]
+    public void ATimeInAWorkbookHoldsNobodyBack(string cell, bool read)
+    {
+        var bytes = BuildXlsx(new[] { "Hold time", "Name", "Alex Morgan" }, "<sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row>"
+            + $"<row r=\"2\"><c r=\"A2\"><v>{cell}</v></c><c r=\"B2\" t=\"s\"><v>2</v></c></row></sheetData>");
+        Assert.Equal(read, LowerThirdLibrary.Import(XlsxTable.Read(bytes)).Refusal.Length == 0);
+    }
+
     /// <summary>The smallest workbook Excel would recognise: a workbook, its relationships, one sheet and the shared strings.</summary>
     private static byte[] BuildXlsx(string[] sharedStrings, string sheetXml)
     {

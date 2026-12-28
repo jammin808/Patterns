@@ -522,11 +522,31 @@ public class PersonIdTests
             show.Import(append, "Id,Name,Role\n" + sheet);
             Assert.Empty(show.Names);
 
-            // with no cue they are named all the same, behind the counts
+            // with no cue they are named all the same: behind the counts, or first where a deck's key goes by the desk's id because the name was several people's
             show = Show.Of("Id,Name,Role\n" + was);
-            Assert.Contains($" — {string.Join(", ", said.Split('|').Select(s => s.Split(" — ")[0]))}, and no cue names them", show.Import(append, "Id,Name,Role\n" + sheet), StringComparison.Ordinal);
-            Assert.Empty(show.Names);
+            var several = show.State.LowerThirds.PeopleCalled("Alex Morgan") > 1;
+            var pairs = said.Split('|').Select(s => s.Split(" — ")[0]).ToList();
+            words = show.Import(append, "Id,Name,Role\n" + sheet);
+            Assert.Equal(several ? pairs.Select(s => s + " — on a deck's key") : [], show.Names);
+            if (several) Assert.StartsWith(pairs.Count > 1 ? $"names on a deck's keys: {pairs.Count} changed — {string.Join(", ", pairs)} — " : $"{pairs[0]} on a deck's key — ", words, StringComparison.Ordinal);
+            Assert.Equal(!several, words.Contains($" — {string.Join(", ", pairs)}, and no cue names them", StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>Five of one name, whose rows moved on by one: a deck's key of any of them goes by the desk's id and shows another now, and each is on the list to look at.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryKeyOfANamesakeWhoIsAnotherNowIsOnTheList(bool append)
+    {
+        static string Of(params int[] roles) => "Id,Name,Role\n" + string.Concat(roles.Select((r, i) => $"{i + 1},Ann Lee,R{r}\n"));
+        var show = Show.Of(Of(1, 2, 3, 4, 5));
+        var keys = show.State.LowerThirds.Words();
+        var words = show.Import(append, Of(5, 1, 2, 3, 4));
+        Assert.Equal("R5", show.State.LowerThirds.FindEntry(keys[0])!.Role);
+        Assert.Equal(new[] { 5, 1, 2, 3, 4 }.Select((now, i) => $"'Ann Lee, R{i + 1}' is now 'Ann Lee, R{now}' — on a deck's key"), show.Names);
+        Assert.StartsWith("names on a deck's keys: 5 changed — 'Ann Lee, R1' is now 'Ann Lee, R5', ", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("no cue names", words, StringComparison.Ordinal);
     }
 
     /// <summary>A namesake with another number in the place of one who left is taken for them in a sheet that replaces the list, and said; by a sheet that is added they are two.</summary>
@@ -792,6 +812,134 @@ public class PersonIdTests
         var words = Show.Of("Id,Name,Role\n1,Zoe Hart,Producer\n2,Sam Patel,Host").Import(append: false, "Id,Name,Role\n" + sheet);
         if (said is null) Assert.DoesNotContain("id-", words, StringComparison.Ordinal);
         else Assert.Contains(said, words, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A line a deck holds of one of two of a name carries the desk's id, and the next event's sheet gives the same numbers to other
+    /// people: everybody such a line would put somebody else on the air for is said, the first on the status line, all on the page.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhoADecksKeyShowsNowIsSaid(bool append)
+    {
+        const string was = "Id,Name,Role\n1,Zoe Hart,\n2,Ana Cole,Chair\n3,Ana Cole,Guest\n4,Kim Lee,CEO\n5,Kim Lee,Host", now = "Id,Name,Role\n1,Tom Baker,\n2,Ivy Reid,\n3,Raj Patel,\n4,Una Shaw,\n5,Ben Morgan,";
+        // an empty cell of a sheet that is added to keeps what the person had
+        string Of(string name, string role) => $"'{name}{(append ? ", " + role : "")}'";
+        var all = new[] { $"'Ana Cole, Chair' is now {Of("Ivy Reid", "Chair")}", $"'Ana Cole, Guest' is now {Of("Raj Patel", "Guest")}", $"'Kim Lee, CEO' is now {Of("Una Shaw", "CEO")}", $"'Kim Lee, Host' is now {Of("Ben Morgan", "Host")}" };
+        var show = Show.Of(was);
+        var keys = show.State.LowerThirds.Words();
+        Assert.Equal(("Zoe Hart", show.Entries[1].Id), (keys[0], keys[1]));
+        var words = show.Import(append, now);
+        Assert.StartsWith($"names on a deck's keys: 4 changed — {string.Join(", ", all.Take(3))} and 1 more — 5 entries from 5 rows: ", words, StringComparison.Ordinal);
+        Assert.Contains(" — 5 names changed, no cue names them — id-1 is now 'Tom Baker'", words, StringComparison.Ordinal);
+        Assert.Equal(all.Select(s => s + " — on a deck's key"), show.Names);
+        Assert.Equal("Ivy Reid", show.State.LowerThirds.FindEntry(keys[1])!.Name);
+
+        // read again it moves nobody, and says nothing
+        Assert.StartsWith("5 entries", show.Import(append, now), StringComparison.Ordinal);
+        Assert.Empty(show.Names);
+
+        // whoever a cue shows is said with the cue and not twice; the one left is said behind them
+        show = Show.Of(was);
+        foreach (var i in new[] { 1, 2, 3 }) show.Cue(show.Entries[i].Id);
+        words = show.Import(append, now);
+        Assert.StartsWith("names in the cues: 3 changed — 'Ana Cole' is now 'Ivy Reid', 'Ana Cole' is now 'Raj Patel', 'Kim Lee' is now 'Una Shaw' — " + all[3] + " on a deck's key — 5 entries", words, StringComparison.Ordinal);
+        Assert.Equal(4, show.Names.Count);
+
+        // the same people under the same numbers, in another order and with a new role for one: nobody has another name
+        show = Show.Of(was);
+        Assert.DoesNotContain("deck's key", show.Import(append, "Id,Name,Role\n5,Kim Lee,Host\n4,kim lee ,CEO\n3,Ana Cole,Guest\n2,Ana Cole,Chair\n1,Zoe Hart,Producer"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whoever stood in the list beside somebody who left it is not them, though a later sheet gives them the name, the role and the
+    /// company of the one who left: the cue goes on waiting, and the right sheet still brings it back.
+    /// </summary>
+    [Fact]
+    public void WhoStoodBesideThemIsNotThemLater()
+    {
+        const string head = "Id,Name,Role,Photo\n", both = head + "1,Kim Lee,CEO,a.jpg\n2,Kim Lee,Chair,b.jpg";
+        var show = Show.Of(both);
+        var (ceo, chair) = (show.Cue(show.Entries[0].Id), show.Cue(show.Entries[1].Id));
+        show.Import(append: false, head + "2,Kim Lee,Chair,b.jpg");
+        var words = show.Import(append: false, head + "2,Kim Lee,CEO,b.jpg");
+        Assert.StartsWith("names in the cues: 1 still to be picked — ", words, StringComparison.Ordinal);
+        Assert.Null(show.State.LowerThirds.FindEntry(ceo.Actions[0].Value));
+        Assert.Equal(1, show.Broken());
+
+        // the same after the show was saved and opened, and after another sheet that loses somebody else
+        var opened = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show.State))!;
+        Assert.Null(opened.LowerThirds.FindEntry(ceo.Actions[0].Value));
+        show.Import(append: false, head + "2,Kim Lee,CEO,b.jpg\n7,Ann New,Host,");
+        show.Import(append: false, head + "2,Kim Lee,CEO,b.jpg");
+        Assert.Null(show.State.LowerThirds.FindEntry(ceo.Actions[0].Value));
+
+        // the one who stayed has her own role again, and is one of two of the name again: she is said, and the other is back
+        Assert.StartsWith("names in the cues: 1 changed, 1 back — 'Kim Lee, CEO' is now 'Kim Lee, Chair' — ", show.Import(append: false, both), StringComparison.Ordinal);
+        Assert.Equal(new[] { "a.jpg", "b.jpg" }, new[] { ceo, chair }.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.Photo));
+        Assert.Equal(["'Kim Lee, CEO' is now 'Kim Lee, Chair' — cue 2"], show.Names);
+    }
+
+    /// <summary>
+    /// A namesake who left the list too and comes back under their own number with the other's role is still that namesake: her number stood beside
+    /// the lost one's. With and without a sheet between that has her alone, and with a cue of hers.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ANamesakeWhoComesBackUnderHerNumberIsNotThem(bool stays, bool hers)
+    {
+        const string head = "Id,Name,Role\n", all = head + "1,Kim Lee,CEO\n2,Kim Lee,Chair\n3,Zoe Hart,Host";
+        var show = Show.Of(all);
+        var cues = show.Entries.Take(hers ? 2 : 1).Select(e => show.Cue(e.Id)).ToList();
+        if (stays) show.Import(append: false, head + "2,Kim Lee,Chair\n3,Zoe Hart,Host");
+        show.Import(append: false, head + "3,Zoe Hart,Host");
+        var words = show.Import(append: false, head + "2,Kim Lee,CEO\n3,Zoe Hart,Host");
+        Assert.StartsWith($"names in the cues: {cues.Count} still to be picked — ", words, StringComparison.Ordinal);
+        Assert.All(cues, c => Assert.Null(show.State.LowerThirds.FindEntry(c.Actions[0].Value)));
+
+        // the show saved and opened knows it too, and the right sheet brings each back
+        var opened = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show.State))!;
+        Assert.Null(opened.LowerThirds.FindEntry(cues[0].Actions[0].Value));
+        show.Import(append: false, all);
+        Assert.Equal(cues.Select((_, i) => i == 0 ? "1" : "2"), cues.Select(c => show.State.LowerThirds.FindEntry(c.Actions[0].Value)!.SheetId));
+    }
+
+    /// <summary>While the number somebody had in the sheet is another's, whoever comes with their words may be a namesake: the cue goes on waiting.</summary>
+    [Fact]
+    public void WhoseNumberIsAnothersNowStaysToBePicked()
+    {
+        const string head = "Id,Name,Role\n";
+        var show = Show.Of(head + "1,Kim Lee,CEO\n2,Ben Shaw,Host");
+        var cue = show.Cue(show.Entries[0].Id);
+        show.Import(append: false, head + "9,Ann New,Host");
+        Assert.StartsWith("names in the cues: 1 still to be picked — ", show.Import(append: false, head + "1,Zoe Hart,Producer\n5,Kim Lee,CEO"), StringComparison.Ordinal);
+        Assert.Null(show.State.LowerThirds.FindEntry(cue.Actions[0].Value));
+
+        // the number is nobody's again: another number for them alone is no doubt
+        Assert.StartsWith("names in the cues: 1 back — ", show.Import(append: false, head + "5,Kim Lee,CEO"), StringComparison.Ordinal);
+        Assert.Equal("5", show.State.LowerThirds.FindEntry(cue.Actions[0].Value)!.SheetId);
+    }
+
+    /// <summary>Whoever comes back with another picture may be a namesake with the same words: both pictures are said. The same picture in another folder is the same.</summary>
+    [Fact]
+    public void WhoComesBackWithAnotherPictureIsSaid()
+    {
+        const string head = "Id,Name,Role,Photo\n", wrong = head + "9,Ann New,Host,";
+        foreach (var (photo, said) in new[] { ("a/kim.jpg", ""), ("b/KIM.jpg", ""), ("a/other.jpg", "other.jpg"), ("", "no photo") })
+        {
+            var show = Show.Of(head + "1,Kim Lee,CEO,a/kim.jpg");
+            var cue = show.Cue(show.Entries[0].Id);
+            show.Import(append: false, wrong);
+            var words = show.Import(append: false, head + "1,Kim Lee,CEO," + photo);
+            Assert.Equal(photo, show.State.LowerThirds.FindEntry(cue.Actions[0].Value)!.Photo);
+            var line = $"'Kim Lee, CEO, kim.jpg' is now 'Kim Lee, CEO, {said}'";
+            Assert.StartsWith(said.Length == 0 ? "names in the cues: 1 back — 1 entry" : $"names in the cues: 1 changed, 1 back — {line} — 1 entry", words, StringComparison.Ordinal);
+            Assert.Equal(said.Length == 0 ? [] : [line + " — cue 1"], show.Names);
+        }
     }
 
     private static (string Name, string Id) Shown(Show show, RunCueConfig cue)

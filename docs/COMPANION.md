@@ -477,7 +477,7 @@ hue, and an Encoders section: `audio_level_knob` and `music_level_knob` for a St
 ## Round 105 — a person's key stays theirs (module 3.27.0)
 
 - **A key of *People — this show* sends the person** (3.27.0): `PERSON` and the `word` at the end of their row in STATE's `people`, which is the name while one person has it and else the desk's own id. It sent the place, so a row put in above in the
-  speaker sheet made the key *Kim Lee* show somebody else. Of two people of one name each has a key of their own, with the role under the name; both light while either is on, for the light goes by the name. A key whose person is gone is refused by the desk, with the reason.
+  speaker sheet made the key *Kim Lee* show somebody else. Of two people of one name each has a key of their own, with the role under the name; both light while either is on, for the light goes by the name. A key whose person is gone is refused by the desk, with the reason. Where an import gives such an id to somebody of another name, the import names both on the desk's page: that key shows the other one from then on.
 - **Drag the key again if it came from an older module:** a key on a page is a copy, and an old one still sends `PERSON <n>`.
 - **`lower_third_person`, the *person_n* bank keys and `/people/n` stay places:** whoever stands there. The desk's import says from which place on that is somebody else.
 - **No action, variable, feedback or wire line is new:** `lines.txt` is unchanged.

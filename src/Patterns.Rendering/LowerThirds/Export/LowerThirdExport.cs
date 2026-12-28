@@ -26,9 +26,22 @@ public static class LowerThirdExport
     public static ExportPlan Plan(ExportRequest request, ExportPictureSizes? sizes = null, Action? step = null, bool look = false)
     {
         using var paints = new PaintCache();
-        var faces = new ExportFaces(paints);
-        sizes ??= new ExportPictureSizes();
-        var plan = ExportPlan.Of(request, new ExportProbes(
+        var plan = Decided(request, paints, new ExportFaces(paints), sizes ?? new ExportPictureSizes(), step, look);
+        plan = plan with { There = ExportFolder.Looked(plan) };
+        if (!plan.Ready) return plan;
+        try
+        {
+            return plan.With(Estimated(plan, step), ExportDisk.Real.FreeBytes(plan.Folder));
+        }
+        catch (ExportDrawException ex)
+        {
+            return plan.Refused(ExportMatter.Draw, ex.Message);
+        }
+    }
+
+    /// <summary>The plan of a request with nothing drawn and no place looked at. <paramref name="faces"/> has the faces its words are set in afterwards, for as long as <paramref name="paints"/> is held.</summary>
+    internal static ExportPlan Decided(ExportRequest request, PaintCache paints, ExportFaces faces, ExportPictureSizes sizes, Action? step, bool look)
+        => ExportPlan.Of(request, new ExportProbes(
             TextProbe.Ask is { } ask ? Stepped(ask, step) : null,
             Stepped<string, ExportSize?>(sizes.Of, step),
             (d, e, brand, size) =>
@@ -41,17 +54,6 @@ public static class LowerThirdExport
             Maker = ExportMaker.Here,
             Content = Stepped<string, string>(look ? sizes.ContentOf : ExportHash.OfFile, step),
         });
-        plan = plan with { There = ExportFolder.Looked(plan) };
-        if (!plan.Ready) return plan;
-        try
-        {
-            return plan.With(Estimated(plan, step), ExportDisk.Real.FreeBytes(plan.Folder));
-        }
-        catch (ExportDrawException ex)
-        {
-            return plan.Refused(ExportMatter.Draw, ex.Message);
-        }
-    }
 
     /// <summary>
     /// The plan's set, drawn and in its folder whole, or not there at all. It never throws for what a disk, a picture or a

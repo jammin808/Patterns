@@ -47,6 +47,33 @@ public class ExportDisk
         return buffer.AsSpan(0, length);
     }
 
+    /// <summary>
+    /// One thing in a folder, or the folder itself by an empty path; null where nothing of that name is. A link is said to be one and not
+    /// followed. A disk that does not answer is an error and never an absence.
+    /// </summary>
+    public virtual ExportEntry? At(string folder, string inside)
+    {
+        var path = Below(folder, inside);
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        if (attributes.HasFlag(FileAttributes.Directory)) return new ExportEntry(inside, IsFolder: true, IsLink(new DirectoryInfo(path)), 0);
+        var file = new FileInfo(path);
+        return IsLink(file) ? new ExportEntry(inside, IsFolder: false, IsLink: true, 0) : new ExportEntry(inside, IsFolder: false, IsLink: false, file.Length);
+    }
+
+    /// <summary>All that <see cref="Walk"/> finds.</summary>
+    public virtual List<ExportEntry> Look(string folder) => Walk(folder);
+
+    /// <summary>A file to be read from its beginning, while others may read it too.</summary>
+    public virtual Stream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+
     protected virtual void Fill(FileStream file, ReadOnlySpan<byte> bytes) => file.Write(bytes);
 
     /// <summary>The bytes are on the disk, not on their way to it.</summary>
@@ -98,6 +125,18 @@ public class ExportDisk
 
     /// <summary>A name that stands for something elsewhere.</summary>
     public static bool IsLink(FileSystemInfo info) => info.LinkTarget is not null || (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+
+    /// <summary>
+    /// Where a folder that is a link leads in the end; null when it is none. The top of a drive or of a share is none, and is not asked: Windows
+    /// looks a name up in the folder above it, and answers a name without one with an error.
+    /// </summary>
+    public static string? LeadsTo(string folder)
+    {
+        if (Path.GetDirectoryName(folder) is null || new DirectoryInfo(folder) is not { Exists: true } dir || !IsLink(dir)) return null;
+#pragma warning disable RS0030 // the one place that asks, and not at the top of a drive
+        return dir.ResolveLinkTarget(returnFinalTarget: true)?.FullName;
+#pragma warning restore RS0030
+    }
 
     /// <summary>The disk has no room left, in Windows' numbers and in the others'.</summary>
     public static bool IsFull(IOException ex) => ex.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) or 28 or 122;

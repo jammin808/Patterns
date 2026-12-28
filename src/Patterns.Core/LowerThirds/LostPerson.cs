@@ -23,6 +23,8 @@ public sealed class LostPerson : Observable
     private string _photo = "";
     private string? _sheetId;
     private bool _hadNamesake;
+    private string? _namesakes;
+    private int _loss;
 
     /// <summary>The desk's id they had.</summary>
     public string Id { get => _id; set => Set(ref _id, value ?? ""); }
@@ -43,6 +45,13 @@ public sealed class LostPerson : Observable
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadNamesake { get => _hadNamesake; set => Set(ref _hadNamesake, value); }
 
+    /// <summary>The ids in the people sheet of whoever else had their name as they left, one a line, or null: under one of those a row is that other person, though it has their role by then.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Namesakes { get => _namesakes; set => Set(ref _namesakes, value); }
+
+    /// <summary>Which of the show's losses it was, counted from 1: whoever was in the list then has it, or an earlier one, as their <see cref="LowerThirdEntry.HereAtLoss"/>.</summary>
+    public int Loss { get => _loss; set => Set(ref _loss, value); }
+
     /// <summary>What a line holds in their place.</summary>
     [JsonIgnore]
     public string Word => $"{Shown(Name)[..^1]} {Mark})";
@@ -53,22 +62,30 @@ public sealed class LostPerson : Observable
     public bool IsSaidBy(string line)
         => line == Id || (line.EndsWith(Mark + ")", StringComparison.OrdinalIgnoreCase) && string.Equals(line, Word, StringComparison.OrdinalIgnoreCase));
 
-    public static LostPerson Of(LowerThirdEntry person, string id, bool hadNamesake) => new()
+    public static LostPerson Of(LowerThirdEntry person, string id, IEnumerable<LowerThirdEntry> namesakes, int loss)
     {
-        Id = id, Name = person.Name.Trim(), Role = person.Role, Company = person.Company, Photo = person.Photo, SheetId = person.SheetId, HadNamesake = hadNamesake,
-    };
+        var others = namesakes.ToList();
+        var ids = string.Join('\n', others.Select(e => e.SheetId).OfType<string>());
+        return new()
+        {
+            Id = id, Name = person.Name.Trim(), Role = person.Role, Company = person.Company, Photo = person.Photo, SheetId = person.SheetId,
+            HadNamesake = others.Exists(e => e.HasWordsOf(person)), Namesakes = ids.Length > 0 ? ids : null, Loss = loss,
+        };
+    }
 
     /// <summary>
     /// They themselves in this list, or null: the one person with their name, role and company, where nobody shared those with
     /// them either then or now. Where somebody did or does, the picture has to be theirs alone as well, and
-    /// the number in the sheet the one they had where somebody shared their words then.
+    /// the number in the sheet the one they had where somebody shared their words then. Whoever stood beside them in the list when
+    /// they left it is somebody else, whatever they are called now and though they left it too and came back under their number; and so is anybody while the number they had is another's.
     /// </summary>
-    public LowerThirdEntry? In(IEnumerable<LowerThirdEntry> people)
+    public LowerThirdEntry? In(IReadOnlyCollection<LowerThirdEntry> people)
     {
         var was = new LowerThirdEntry { Name = Name, Role = Role, Company = Company, Photo = Photo };
         var like = people.Where(e => string.Equals(e.Name.Trim(), was.Name.Trim(), StringComparison.OrdinalIgnoreCase) && e.HasWordsOf(was)).ToList();
-        if (like.Count == 1 && !HadNamesake) return like[0];
-        return like.FindAll(e => e.LooksLike(was)) is [var one] && (!HadNamesake || PersonIds.Same(one.SheetId, SheetId)) ? one : null;
+        var found = like.Count == 1 && !HadNamesake ? like[0]
+            : like.FindAll(e => e.LooksLike(was)) is [var one] && (!HadNamesake || PersonIds.Same(one.SheetId, SheetId)) ? one : null;
+        return found is null || found.HereAtLoss <= Loss || (found.SheetId is { } its && Namesakes?.Split('\n').Contains(its, StringComparer.OrdinalIgnoreCase) == true) || people.Any(e => !ReferenceEquals(e, found) && PersonIds.Same(e.SheetId, SheetId)) ? null : found;
     }
 
     /// <summary>What a line holds in place of a name nobody can be told by: nobody's in any list, now and later.</summary>

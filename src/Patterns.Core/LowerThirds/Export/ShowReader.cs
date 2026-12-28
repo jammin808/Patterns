@@ -78,7 +78,11 @@ public static class ShowReader
     }
 
     /// <summary>The people of a CSV or of an Excel file's first sheet, as the desk's own import reads them; or null and what is wrong with the file.</summary>
-    public static IReadOnlyList<LowerThirdEntry>? People(string path, out IReadOnlyList<string> notes, out string problem)
+    /// <param name="path">The file.</param>
+    /// <param name="notes">What there is to say of it.</param>
+    /// <param name="problem">What is wrong with it, or "".</param>
+    /// <param name="library">The show's own people, whose being held back a sheet that has no word of it does not end; null where nobody asks for that.</param>
+    public static IReadOnlyList<LowerThirdEntry>? People(string path, out IReadOnlyList<string> notes, out string problem, IReadOnlyCollection<LowerThirdEntry>? library = null)
     {
         var name = Path.GetFileName(path);
         notes = Array.Empty<string>();
@@ -94,7 +98,13 @@ public static class ShowReader
                 problem = $"'{name}' is not read: {read.Refusal}";
                 return null;
             }
-            notes = read.Notes;
+            (IReadOnlyList<string> Notes, string Refusal) held = library is null || read.HasHolds ? ([], "") : LowerThirdLibrary.HoldAsIn(library, read.Entries);
+            if (held.Refusal.Length > 0)
+            {
+                problem = $"'{name}' is not read: {held.Refusal}";
+                return null;
+            }
+            notes = [.. read.Notes, .. held.Notes];
             if (read.Entries.Count > 0) return read.Entries;
             problem = $"'{name}' has nobody in it{(read.Notes.Count > 0 ? ": " + read.Notes[0] : "")}";
             return null;

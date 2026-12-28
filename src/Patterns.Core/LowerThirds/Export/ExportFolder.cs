@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Patterns.Core.LowerThirds.Package;
 
 namespace Patterns.Core.LowerThirds.Export;
 
@@ -158,7 +159,7 @@ public sealed class ExportFolder : IExportFiles, IDisposable
             {
                 if (File.Exists(at)) return new ExportLook($"'{Path.GetFileName(at)}' is a file, and no folder can be made in it");
             }
-            if ((NotTheLock(plan) ?? NoPlace(plan)) is { } against) return new ExportLook(against);
+            if ((PackagePlace.InAPackage(plan.SetFolder) ?? NotTheLock(plan) ?? NoPlace(plan)) is { } against) return new ExportLook(against);
             if (!plan.Ready) return new ExportLook(null);
             using var folder = new ExportFolder(plan, ExportDisk.Real, beforeFile);
             if (Directory.Exists(plan.Folder) && folder.Leftovers("old").Find(folder.GoesBack) is { } aside) folder._there = aside;
@@ -181,9 +182,10 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     /// <summary>Takes the lock, puts right what a crash left, and says why the set cannot be made here; null when it can.</summary>
     private string? Refusal()
     {
+        if (PackagePlace.InAPackage(_plan.SetFolder) is { } package) return package;   // before a folder or a lock is made there
         _disk.MakeFolder(_plan.Folder);
         if (NotTheLock(_plan) is { } other) return other;
-        _lock = _disk.Lock(LockOf(_plan));
+        _lock = _disk.Lock(LockOf(_plan.Folder, _plan.SetName));
         if (_lock is null) return $"another export is writing '{_plan.SetName}'";
         PutRight();
         return NoPlace(_plan);
@@ -193,15 +195,28 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     private string? NoRoom()
         => _plan.Estimate is { } estimate && _disk.FreeBytes(_plan.Folder) is { } free && free < ExportLimits.Room(estimate.Bytes) ? ExportPlan.NoRoom(estimate.Bytes, free) : null;
 
-    private static string LockOf(ExportPlan plan) => Path.Combine(plan.Folder, plan.SetName + ".lock");
+    /// <summary>The lock of what is made in a folder under a name.</summary>
+    internal static string LockOf(string folder, string name) => Path.Combine(folder, name + ".lock");
 
-    private static string? NotTheLock(ExportPlan plan)
+    private static string? NotTheLock(ExportPlan plan) => NotTheLock(plan.Folder, plan.SetName);
+
+    /// <summary>Why the lock cannot be taken there whoever holds it: something else has its name.</summary>
+    internal static string? NotTheLock(string folder, string name)
     {
-        var file = new FileInfo(LockOf(plan));
+        var file = new FileInfo(LockOf(folder, name));
         return Directory.Exists(file.FullName) || (file.Exists && (file.Length > 0 || ExportDisk.IsLink(file)))
             ? $"'{file.Name}' is there and is not the export's own: move it, or give the set another name"
             : null;
     }
+
+    /// <summary>Why a folder is not one whole set and nothing else; null when it is.</summary>
+    internal static string? NotWhole(string set) => Look(set, out var first) switch
+    {
+        Standing.Whole => null,
+        Standing.Absent => "it is not there",
+        Standing.Empty => "it is empty",
+        _ => first,
+    };
 
     private static string? NoPlace(ExportPlan plan) => Look(plan.SetFolder, out var first) is Standing.Foreign or Standing.Short ? NotOurs(plan, first) : null;
 
@@ -233,12 +248,14 @@ public sealed class ExportFolder : IExportFiles, IDisposable
     /// <summary>The set the last export had moved aside when it died, whole, with nothing in its place: the next one goes by it.</summary>
     private bool GoesBack(string old) => Look(_plan.SetFolder, out _) == Standing.Absent && Look(old, out _) == Standing.Whole;
 
-    /// <summary>The folders beside the set named ".set.part-" or ".set.old-" and eight hex digits, and none else.</summary>
-    private List<string> Leftovers(string what)
+    private List<string> Leftovers(string what) => Leftovers(_plan.Folder, _plan.SetName, what);
+
+    /// <summary>The folders in a folder named ".name.part-" or ".name.old-" and eight hex digits, and none else.</summary>
+    internal static List<string> Leftovers(string folder, string name, string what)
     {
-        var head = $".{_plan.SetName}.{what}-";
+        var head = $".{name}.{what}-";
         var found = new List<string>();
-        foreach (var dir in new DirectoryInfo(_plan.Folder).EnumerateDirectories())
+        foreach (var dir in new DirectoryInfo(folder).EnumerateDirectories())
         {
             var tail = dir.Name.StartsWith(head, StringComparison.Ordinal) ? dir.Name[head.Length..] : "";
             if (tail.Length == 8 && tail.All(char.IsAsciiHexDigitLower) && !ExportDisk.IsLink(dir)) found.Add(dir.FullName);
@@ -523,9 +540,11 @@ public sealed class ExportFolder : IExportFiles, IDisposable
 
     private static string Count(long n) => ExportWords.Count(n);
 
-    /// <summary>A name beside the set that says whose it is and that no other export has.</summary>
-    private string Beside(string what)
-        => Path.Combine(_plan.Folder, $".{_plan.SetName}.{what}-{BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4)).ToString("x8", CultureInfo.InvariantCulture)}");
+    private string Beside(string what) => Beside(_plan.Folder, _plan.SetName, what);
+
+    /// <summary>A name beside what is made that says whose it is and that no other making has.</summary>
+    internal static string Beside(string folder, string name, string what)
+        => Path.Combine(folder, $".{name}.{what}-{BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4)).ToString("x8", CultureInfo.InvariantCulture)}");
 
     /// <summary>
     /// A folder of ours and all in it, what says it is ours last: a removal that does not end leaves a folder the next one

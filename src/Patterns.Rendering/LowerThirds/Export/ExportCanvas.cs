@@ -18,7 +18,7 @@ internal sealed class ExportCanvas : IDisposable
     private static readonly DateTime Now = new(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     /// <summary>One filter and the quickest packing: the default takes several times as long for about half the bytes.</summary>
-    private static readonly SKPngEncoderOptions Png = new(SKPngEncoderFilterFlags.Up, 1);
+    private static readonly SKPngEncoderOptions Packing = new(SKPngEncoderFilterFlags.Up, 1);
 
     private readonly MemoryStream _file = new();
     private SKSurface? _surface;
@@ -85,9 +85,17 @@ internal sealed class ExportCanvas : IDisposable
         _file.SetLength(0);
         using (var pixels = _surface!.PeekPixels())
         {
-            if (!pixels.Encode(_file, Png)) throw new ExportDrawException("a picture could not be made into a PNG file");
+            if (!pixels.Encode(_file, Packing)) throw new ExportDrawException("a picture could not be made into a PNG file");
         }
         return _file.GetBuffer().AsSpan(0, (int)_file.Length);
+    }
+
+    /// <summary>A picture that is there already, as a file of the same kind.</summary>
+    public static byte[] Png(SKImage picture)
+    {
+        using var pixels = picture.PeekPixels();
+        using var data = pixels?.Encode(Packing) ?? throw new ExportDrawException("a picture could not be made into a PNG file");
+        return data.ToArray();
     }
 
     private SKSurface SurfaceOf(SKSizeI size)

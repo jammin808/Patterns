@@ -18653,6 +18653,7 @@ role changed in the sheet made a whole set of files again.
 | 105.18 | The right sheet after a wrong one brings every cue and line back | `LostPerson`, `LowerThirdDesigner` |
 | 105.19 | A picture on one of two namesakes alone counts, the first changed number is named, and the devices' lines are in the cue check | `LowerThirdDesigner`, `PersonLine`, `CueValidator` |
 | 105.20 | The papers of the three | — |
+| 105.21 | Everybody a deck's key by the desk's id shows another name for is said, and whoever left comes back as nobody who stood beside them; with its papers | `LowerThirdDesigner`, `LostPerson`, `LowerThirdModel` |
 
 ### 123.2 The layouts (105.1 to 105.4)
 
@@ -18693,7 +18694,11 @@ One pure reading compares the designs the show uses with the canvases of the out
 - **Whoever a line is to be picked again for is kept in the show (105.18),** as they were: the desk's id, name, role, company, photo and the sheet's id. The line holds a word that is theirs alone, *Kim Lee (pick again 3f9c2a)*, read as *Kim Lee (pick again)*. It finds them as soon as the list
   holds that one person: the name, the role and the company the same, and nobody else with all three, then or now; where somebody has or had, the picture has to be theirs alone too, and the number theirs. So a later sheet, a hand's edit and a cue sheet read back need no rule of their own. The import gives such lines the desk's
   id again and says how many people are back and how many are still to be picked. A name that had lost letters, and one that was several people's, comes back by nothing. An older show has no such list and opens as it did; the list holds the last 1,000.
+- **Whoever stood beside them when they left is not them later (105.21),** whatever that person is called by then, and nobody is them while the number they had is another's: such a line stays to be picked. Each loss has a number, and everybody who was in the list then carries the first one they were there for (`HereAtLoss`); a show that
+  lost nobody holds nothing of it. Somebody whose words are all the same but whose picture has another file name comes back and is said as both, with the cues: *"'Kim Lee, CEO, kim.jpg' is now 'Kim Lee, CEO, other.jpg'"*. A picture under the same name in another folder is the same.
 - **What the import cannot reach it says.** Rows of one name with no id and other words are one person, and the line names them. A name that finds somebody else after the import is named, for a deck's line may hold it, and so is the first number that is somebody else's (105.19).
+- **A key by the desk's id is said whenever it shows another name (105.21).** Only somebody whose name alone does not say who they are has such a key. When the next sheet gives their numbers to other people, everybody that is true of is said, *"names on a deck's keys: 5 changed"* with the first three, and each stands on the page's list until it is read, *on a deck's key*. Whom a cue
+  or a pad has already named is not named again, and a name mended in the sheet is said the same way, for the import cannot tell the two apart.
 - **A device's line that names nobody is said where the cues are checked (105.19),** under the stack on the Cues page and in the Run page's count, by the rule the press is refused by. It holds no cue back.
 - **Of two people of one name the one on the air is lit** by the role and company the design carries; where those are the same too, neither is.
 - **In a set** the folder is `id-1042` and stays when somebody is put in above, unless the column only counts the rows: then the folder is somebody else's as the number is, and `people.csv` says whose. Without an id it is the place in the sheet, `p0001`.
@@ -18718,7 +18723,7 @@ One pure reading compares the designs the show uses with the canvases of the out
 
 ### 123.6 The proof, every reader, and what the round did not do
 
-- **Suites:** Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,211 by twelfths: 4,988, green on the finished tree; the module's 54 and its lines.
+- **Suites:** Core 2,538, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,211 by twelfths: 4,993, green on the finished tree; the module's 54 and its lines.
 - **The plan's proof:** eight people at two sizes and one role changed. Two folders of sixteen are drawn; the other fourteen have the same bytes and the same times; the whole set is, file for file, one made from nothing.
 - **Measured here** (Linux, four cores with other work on them, Debug, the files in the system's cache): eight people, Clean, 1920x1080 and 1280x720, a hold of 2 seconds at 50: 2,448 files and about 100 MB. Made from nothing in
   20 to 22 s from the tool's start to its exit; one role changed, 306 files drawn and the rest copied, 4.5 s; nothing changed, 0.7 s, every file read. `compare` finds the set kept up and the one made from nothing the same picture for picture, and `diff` the same to the byte.
@@ -18733,7 +18738,7 @@ One pure reading compares the designs the show uses with the canvases of the out
 - **What still cannot be told (L182):** a sheet that gives every number to people nobody here has heard of is read as so many changed names, each named on the status line as the name it had and the name it has; an edit that puts back both the size and the time of a picture while the set is drawn is replaced unseen; and rows of one name, some with a number and some without, may add one more person when the same sheet is read again.
   Two rows of one name with no ids are one person with the last row's role, and a number that stands beside the same name is that person whatever the role says: one namesake may stand in the other's cue, and is said by name (105.15). Fainter: a namesake with another role in the place of one who left, in a sheet that numbers most
   people anew at once or has no numbers, is among those with another role now, of whom the line names the first three. Not said: one whose role, company and photo are the same. A line a deck holds by the name alone, whose person left in one sheet, finds a stranger of that name who comes with a later one.
-  Whoever comes back with another role than they left with, in a sheet read after a wrong one, is still to be picked. Two keys of two people of one name both light while one of them is on, for the light goes by the name (L184).
+  Whoever comes back with another role than they left with, in a sheet read after a wrong one, is still to be picked. Two keys of two people of one name both light while one of them is on, for the light goes by the name (L184). A key recorded by the desk's id while two people had the name, whose person had it alone when a later sheet gave their number to somebody else, is not said as a key's: the line counts it among the changed names and names the first (105.21).
   In 12,000 random imports of small sheets where names were shared, no cue, pad or recorded line came to show a namesake with other words unsaid; as many where no name was shared said it 20 times of somebody who was themself, with a number and a role that were both new or a second row an earlier import had made of them.
 - **Where the code differs from the plan it was built from:** two numbers that change hands between two people go by the names, where the plan had the id win whatever the name; a shape's word a file does not know is saved again as Wide; *Corporate*'s tall copy comes to 93 percent; a bar that bleeds off both sides of its own stage is not said, being made so by eye;
   the Super Check's row says where a design has no layout and not which one each output draws.
@@ -18744,3 +18749,141 @@ One pure reading compares the designs the show uses with the canvases of the out
 *On the show laptop, one lower third with a tall layout, on a wide and a portrait output at once, read beside the Super Check's row `Layouts`: green, every lower third inside its screens, and with the
 tall layout taken away amber, naming the portrait output and by how much.*
 Then an export of two people at two sizes, one role changed, and the export again: the journal's row, "2 outputs made again, 2 kept", beside the folder's times (`docs/QUALIFICATION.md` §33). Unwalked.
+
+## 124. Round 106 — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+### 124.1 What opened the round, and what the files said
+
+The ecosystem plan's E8, on the owner's yes of 2026-12-22 to that plan's list, and the owner's answers since. The evidence is the plan's and what the round measured here. No rig report, and no new files in
+`docs/field/`. Two things were missing. A set of pictures that is carried to another machine could be changed, cut short or mixed on the way, and nobody could say so. And "that is the one we agreed on" was a sentence between
+two people and not a fact about files.
+
+**OGraf is put off.** The plan has it in E8, in both directions. Asked whether there is a system to play it on, the owner said no (2026-12-24). Its design is kept, and L189 says what brings it back.
+
+| Unit | What | Where |
+|---|---|---|
+| 106.1 | The package's list, its limits, and the paths a package may have | `PackageManifest`, `PackageManifestReader`, `PackagePath`, `PackageLimits` |
+| 106.2 | A package is checked file by file, and an approval is of its exact bytes | `PackageCheck`, `PackageAgainstSet`, `PackageApproval` |
+| 106.3 | A person is held back from the contact sheet | `LowerThirdEntry.HoldBack`, `LowerThirdLibrary`, `LowerThirdDesigner` |
+| 106.4 | The live title, its brand and its people go along, and nothing else of the desk | `PackageTitles`, `PackageTexts`, `PackagePictures` |
+| 106.5 | A contact sheet drawn from the package's own files, and a read-me | `ContactSheet`, `PackageSheets` |
+| 106.6 | The package is made, checked whole before it has its name; the tool's `package` and `verify` | `PackagePlan`, `PackageFolder`, `TitlePackage`, `PackageVerbs` |
+| 106.7 | MAKE, CHECK and APPROVE on the desk | `TitlePackageService`, `LowerThirdExportService.Beside`, `TitlePackagePanel` |
+| 106.8 | A package's titles taken into another show | `PackageTitlesFile`, `TitlePictures`, `TitlesTaking` |
+| 106.9 | These papers, and `docs/PACKAGE.md` for whoever writes a reader | — |
+| 106.10, 106.11 | What the independent readers of the round found, from here on: a stranger's list costs what its length does and has a limit; the folder is looked at again when every byte was read | `ExportRecord`, `ExportMarker`, `PackageCheck` |
+| 106.12 | The approval reads every byte itself before it is written | `PackageApproval` |
+| 106.13, 106.14 | A hold that falls between two frames; a folder with a larger number than a release has | `PackagePlan`, `PackagePlace` |
+| 106.15 | A stranger's picture is opened before it is taken | `TitlePictures`, `ExportPictures` |
+| 106.16 to 106.18 | Who is held back: the column by any spelling, the mark among namesakes, the tool's sheet beside the show | `LowerThirdLibrary`, `LowerThirdDesigner`, `ShowReader` |
+| 106.19 | A deck's key that shows another namesake after an import is on the list | `LowerThirdDesigner` |
+| 106.20 | A picture's file name and words nobody sees stay on the desk | `PackageTitles` |
+| 106.21 | What a package would change is worked out away from the desk's thread | `TitlePackageService`, `LowerThirdsSection` |
+| 106.22 | The papers of these | — |
+| 106.23 | What the second readers found, from here on: a picture is a picture's own parts and no more | `ExportPictures`, `TitlePictures` |
+| 106.24 | A list of nothings is counted before one of them is made, and STOP is heard in the titles' file | `PackageTitlesFile` |
+| 106.25 | A title opens what the machine keeps and no more | `TitlePictures`, `MemoryBudget` |
+| 106.26 | The approval is as it stands at the end; a stop is heard up to the write, and its time is the write's | `PackageCheck`, `PackageApproval` |
+| 106.27, 106.28 | A show that goes live as the titles go in; an approval that is stopped; its words | `TitlePackageService`, `PackageWords` |
+| 106.29, 106.30 | The tool's sheet is the desk's own import; a name that got its letters back; what a column may be called | `LowerThirdLibrary`, `LowerThirdDesigner` |
+| 106.31 | A namesake who comes back under her own number | `LostPerson` |
+| 106.32 | A picture's element goes along as what it is; a date nobody shows stays | `PackageTitles` |
+| 106.33 | The papers of these | — |
+| 106.34 | What the third readers found, from here on: a number is no sign of who is held back | `LowerThirdDesigner`, `LowerThirdLibrary` |
+| 106.35 | The place of the photographs keeps its word under another file | `LowerThirdDesigner`, `LowerThirdsConfig` |
+| 106.36, 106.37 | What a column says is looked for word by word, and a time in a workbook is one; a column that is not read is always said | `LowerThirdLibrary`, `LowerThirdLibraryImport` |
+| 106.38 | A stopped approval keeps what it found; nobody is told after the last look | `PackageApproval`, `PackageCheck` |
+| 106.39 | A picture that is being drawn is not let go | `ImageCache`, `MemoryBudget` |
+| 106.40 | A title no computer draws in time is not taken in, and what a computer would refuse is said where the package is made | `PackageTitlesFile`, `PackageTitles`, `TitlePictures` |
+| 106.41 | The papers of these | — |
+| 106.42 | A set and a package are made on Windows: the top of a drive is not asked whether it is a link | `ExportDisk`, `PackagePlace` |
+| 106.43 | A test that took away a file it had open | `PackageCheckTests` |
+
+Round 105 got one more unit on the way, 105.21, which is in that round's papers.
+
+### 124.2 The package (106.1, 106.2, 106.6)
+
+- **A folder, `clean-r003`,** with the exported set as it is, a contact sheet, a read-me, the live title and one list, `patterns-package.json`. The whole form is in `docs/PACKAGE.md`, held to the code by a test.
+- **The list's own bytes are the package.** Every other file is in it by path, length and SHA-256, and the SHA-256 of the list as it lies on the disk is the package's identity. Nothing is written again to work it
+  out, so no reader needs our way of writing. Twelve digits of it are for two people to read to each other; a program compares all of it.
+- **It says how the pictures play and never who is on them:** the rate as a fraction, the frames, the hold, the sizes, and the set's own word for each person. No name, computer, path, time or version of Patterns is in it. The names are in
+  `media/people.csv` and `desk/titles.json`, which are part of the package.
+- **A stranger's list is read as one.** A field twice, a number a second reader would read otherwise, a value this version has not, and a path that is not of the letters every disk has are refused before a disk is asked for anything.
+  An unknown field is passed over and named. The words never repeat what the file says.
+- **It has its name when it is whole.** It is made beside its place under another name with a file that says so, each file hashed from the bytes that are written and held to what the set's own list says, the list last, then every byte is read back, then the rename.
+  Wherever it ends, there is a whole package of that name or none.
+- **Never replaced.** A release that is there is refused, compared without case. A change is the next release. Nothing is made inside a package, an export neither.
+- **The set must be the show's title.** The fingerprints the set keeps (105.7) are compared with the show as it is. Where the design, a person, a picture, the brand or a font is another by now, the package is refused with which: finished pictures and a live title that differ are never handed on together.
+- **The check** ends in one of seven words. `Valid` is only said after every byte was read; names and sizes alone say `Complete`. A disk that does not answer is `Unread` and no difference. A link is named and never followed.
+  The list and the set's own list must say the same rate, frames, hold, sizes and people, since a player goes by the one and a person by the other. That list has a limit by the number of files, in bytes and in JSON tokens, and what reading it costs goes by its length.
+- **The folder at the end is the one that is judged.** Every file is read once, and then the folder is looked at again: what came, went or has another length or time by now is named. A change that puts both back while the check runs is not seen (L192).
+  The approval is read again then as well, and what is said of it is how it stands at the end. STOP is heard there and up to the moment the approval is written.
+
+### 124.3 The approval (106.2, 106.7)
+
+A small file beside the list: the package's hash, a name, a time. **It is a note and not a signature,** and the page says so. APPROVE is on after a check of this folder, in this panel, that read every byte. The press reads every byte once more and refuses when any of it is another or another list lies there: between the check and
+the press a file may have changed, and the note would have stood beside it. The name is typed each time. An approval that is there is never written over. It ends by
+itself: a changed byte makes it an approval of something else, and the next release has none. There is no verb, deck key, proposal or command of the tool for it: an approval by a program is an approval by nobody.
+
+### 124.4 Who is held back (106.3, 106.5)
+
+"Hold back from the contact sheet" is on the person's page and in the speaker sheet's column `Hold back`. A word there that is neither yes nor no refuses the whole sheet, because a word taken for no would print a winner.
+The column is known by its letters alone, *hold_back* and *HOLD BACK?* too. Two that say it refuse the sheet, and so does any other one that has *hold back*, *held back*, *withhold*, *embargo* or *contact sheet* somewhere in its name (*Winner (hold back)*, *Not on the contact sheet*), whatever stands in it. That goes by whole words: *Handheld backup* and *Withholding tax* hold nobody back.
+A column that only begins with Hold or Held, or is *On hold*, refuses it for what it holds: with nothing in it, or with nothing but times (*Hold time*, *Held at*; *8 Sek.*, *1m30s*, and what a workbook stores a time as), it says nothing of anybody; *Hold music* with words in it has to be called something else. **A column that is not read is named after the import** and in the tool's notes, since no list of words is whole: *Secret* is not known, and is said, and so is a second column for one thing (*Title* beside *Role*).
+A sheet without the column takes the mark from nobody. Where a name is or was several people's, the number may be a namesake's by now, so everybody of the name has the mark until somebody says otherwise. Whoever leaves the list with the mark is named, with the column or without.
+Where the name had lost its letters, whoever may have it whole has the mark, and whoever is new under a held-back person's name has it too: a winner's second row looks like that.
+The tool's `package --people` holds back whom an import of that sheet into the show would: it is that import, of copies. Where the show holds back somebody the sheet has not under that name, the tool makes no package and asks for the column, also where their number is there: it is the next person's once a row is put in above. The desk names them. The contact sheet is drawn
+from the package's own pictures, leaves the held-back out, and counts them on every page without saying who. **What it does not do:** they are still in STATE, on the phone page and in the package, since the operator must be able to call them (the owner's to say, §124.8).
+
+### 124.5 The live title goes along (106.4), and comes out again (106.8)
+
+- **Every text of the model is on one of three lists:** carried, written anew, or left out. A test walks the model and fails for a text on none. Left out are notes, desk ids, what was on air and sound devices. A path in any words refuses the package. The pictures go along as their pixels alone, so a camera's name or a
+  place in a photograph does not, and they are numbered, for a file's name is often a person's. The name of an element with a picture is often its file's, or that of the file before: it goes along as *Photo* where a person's photograph finds its place by it, and as *Image*, *Image 2* or *Media* everywhere else. Words an element holds and does not show do not go along, and a typed date or time neither where nothing shows it.
+- **TAKE THE TITLES IN,** after a check that read every byte. The titles are a stranger's file: read, written again and compared value by value, so a value outside the model's own limits is refused and not mended; a picture only by a path the list has; nothing that moves with sound or shows the time of day.
+- **Every picture is opened first,** on the package's thread: one that does not open, or that makes one title open more than the machine keeps for the air, is refused before one is copied, with both numbers. A file of a hundred kilobytes can open to a gigabyte, and the desk would have found out as it drew.
+  What a machine keeps of one title goes by its memory, 33 megapixels under 8 GB, 67 under 32 GB and 134 from there on, and is 32 pictures at most.
+- **A picture that is being drawn stays.** The kept pictures have a budget, and the least recently drawn went first past it. With EDIT SAFE open the air's title and the preview's are drawn in turns: two whose pictures were more than the budget together put each other out, and each was opened again on every frame, under the lock every
+  output reads through (the air's frames took 330 to 650 ms with photographs of 24 and 48 megapixels). Whatever was drawn in the last second and a half stays now, up to twice the budget and a 4K picture, and twice the count; that is a title of the air and one of the preview, each as large as is taken in. Once a second what is drawn no more goes, down to the budget again.
+- **A title is what is drawn in time.** At most 100 elements, and 8 of particles or fractals, which are worked out anew for each frame: 9,900 particles were read in a second and drawn in 106 s a frame. Without a graphics card, on this bench with other work on it, a 1080p picture took 5 to 20 ms for a bar, 70 ms for one that glows, 6 to 160 ms for particles and 1.2 s for a fractal, so these numbers bound a stranger's file and promise no rate.
+- **MAKE says what another computer would refuse:** *one title opens 57 megapixels, 48 of them in the photograph of id-42: a computer with 8 GB of memory or less keeps at most 33 of a title for the air.* Whoever is handed the package has nothing but the package; the refusal there asks them to ask whoever made it. It stops nothing, for the finished pictures play anywhere.
+- **A picture is its pixels and what it takes to draw them.** Texts, profiles and anything else in the file or behind its end refuse it: packed texts of four megabytes open to four gigabytes each time the file does. Ours have none, since they are written from the pixels.
+- **The file is counted before it is made.** Two brackets in a list become a whole element, a thousand times as much; at most 10,000 things are in all the lists of a design together.
+- **The pictures get the name of their content.** Two packages both have a `0001.png`, and one person's face must not come to stand under another's name.
+- **What changes is said before the press, from what to what,** by the rules of an appended sheet (105.6, 105.11), its refusals with them. The press compares: when the show moved on in between, nothing is done and the list is new. It is all or nothing, the copied pictures with it.
+  It is worked out on the package's thread from a copy of the show, and the page draws the lines in view: a thousand people held the desk's thread for over a second and a half before (106.21).
+- **Nothing goes on air.** The ★, EDIT SAFE and the show's own brand kit stay. What is on the air keeps its words. Where this show's colours, its logo or its company draw the title otherwise, or a font of the pictures is not on this machine, the page says so first.
+- **There is no undo.** The page says so, and names the design and how many people were new or changed.
+
+### 124.6 The desk (106.7)
+
+A part "Package" stands below the export's result. Its work goes on the export's one thread, one thing at a time, and by its rule for a live show: none begins, and one under way holds between two files and every megabyte, until DISARM. The journal has one row for each thing done
+(`PackageMake`, `PackageCheck`, `PackageApprove`, `PackageTake`), the log one line and the status line the same words: the package's name, counts, twelve digits. They name no person, no approver and no path; a package named after somebody of the show is "a package named after a person".
+
+### 124.7 The proof
+
+- **Suites:** Core 2,785, Rendering 1,155, Devices 63, Audio 14, Assistant 39, Audience 3 and App 1,225 by twelfths: 5,284, green on the finished tree; the module's 54 tests. Core, Rendering and the package's tests of the App are green on .NET 10.0.16 as well.
+- **A making ended at every step:** the tests stop, fail and kill it at every single thing it asks of the disk, and find a whole package or none.
+- **Nothing of the desk leaks:** a show with a marker word in every private place is packaged and every byte of the folder is searched for it.
+- **The same picture on a second show:** a package's title taken into an empty show, its first show's files deleted, exported again there: every picture the same, bit for bit. On one machine, with one brand kit.
+- **Measured here** (Linux, four cores with other work on them, Debug, files in the system's cache): a set of 147 files, 7.8 MB, copied, drawn and read back in 0.15 s; 405 files by the tool in 1.0 s from its start to its exit. A stick and a show laptop's disk are not measured.
+- **Faults put in on purpose, each caught by a test and taken out:** they are in each unit's commit.
+
+### 124.8 What the round did not do
+
+- **Not reached, on purpose:** STATE, the wire, the deck, the Eye, the Run strip and the Super Check. It is file work off the air, and its result is a folder. `docs/REMOTE.md` and `docs/COMPANION.md` are unchanged for that reason. Patterns plays no package, so a bad one matters where one is played. The assistant knows as little of it as of the export (L168).
+- **Not done:** OGraf, out and in (L189). PlayMap takes a package's pictures in as a picture sequence, and does not yet check a package, stage it or go back to an older one: that is the plan's E15. Several titles in one package; a zip; fonts, which most may not be handed on; a button that tidies old releases.
+- **A late change is slow by design.** While the show is live neither an export nor a package is made. The late name is then the live title of Patterns.
+- **Where the code differs from the brief it was built from:** a set's list is version 2 since Round 105 and a set of version 1 is refused; a still's list holds its hold now, so a still exported by Round 105 with a hold of its own may have to be exported again first; the brand kit has five colours, not six; the ids of a design's elements travel, since a layout knows them by those;
+  OPEN SHEET opens the package's `sheet` folder and never a stranger's file; a refused approval has a journal row as well.
+- **The owner's, with the default taken:** a package without an approval may go into PlayMap's show, with an amber word; whoever is held back stays in STATE and on the phone page; one title design for each package.
+- **Not told apart (L190):** somebody held back who leaves the list and comes back by a sheet without the column is not held back any more. They are named when they leave.
+- **Not mended, and older than the round (L193):** a title of the desk's own with more pictures than twice the machine's budget and a 4K picture, or more than 64, opens them again on every frame, and the page does not say so. A package with one cannot be taken in on such a machine, and MAKE and the taking say so.
+- **Held to the safe side:** a sheet whose names lost all their letters can hold back everybody the marks fit (L194), and *-* or *n/a* in a column that begins with Hold refuses the sheet (L195).
+- **A moment stays (L192)** between the last byte the approval read and the note it writes, and a file put back with its old length and time is not seen without another check. A check after the press finds both.
+- **The press itself** compares and edits on the desk's thread, which is the only one that writes the show: 0.2 to 0.3 s for a thousand people here, once, and never while the show is live.
+- **Nothing of it had run on Windows when this was written.** CI runs there what of the suites can run there, once the round is pushed; the show laptop is L188.
+
+### 124.9 The rig's reading
+
+This round has no verb an output can show. *On the show laptop, a package made while the outputs run, read beside the journal's row "made" and its twelve digits; then the same twelve digits from a CHECK of the copy on the stick, on a second machine
+(`docs/QUALIFICATION.md` §34).* Unwalked.

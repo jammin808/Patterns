@@ -41,9 +41,10 @@ public sealed record ExportStatus(ExportPhase Phase, ExportPlan? Plan = null, lo
 /// there is work and never on the desk's. What it draws is a copy taken at <see cref="Start"/>. Pictures
 /// are read from the disk as they are drawn, and one that is another file than at the start ends the export. While the
 /// stack is armed and the outputs are live none starts, and one under way holds between two pictures. Closing the desk
-/// stops it, within a bound. Its plans for the page are made on the same thread, the latest asked for and no other.
+/// stops it, within a bound. Its plans for the page are made on the same thread, the latest asked for and no other. The
+/// desk's other work with whole folders of files, a package, goes the same way (<see cref="Errand"/>): one at a time with the exports.
 /// </summary>
-public sealed class LowerThirdExportService : IDisposable
+public sealed partial class LowerThirdExportService : IDisposable
 {
     /// <summary>How long the desk's exit waits for the picture under way. A large one can take longer: the thread ends with the process then, and the next export of that name removes what is left.</summary>
     public static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(2);
@@ -61,14 +62,11 @@ public sealed class LowerThirdExportService : IDisposable
     private readonly ExportPictureSizes _sizes = new();                  // the worker's alone
     private readonly object _gate = new();
     private Thread? _worker;
-    private Look? _look;
-    private Look? _looking;
+    private readonly Look?[] _looks = new Look?[Subjects];       // asked for and not begun, one of each subject
+    private readonly Look?[] _looking = new Look?[Subjects];     // begun, and still wanted
     private Job? _job;
     private bool _closed;
     private int _posted;
-
-    /// <summary>One plan for the page.</summary>
-    private sealed record Look(ExportRequest Request, CancellationTokenSource Stop);
 
     /// <summary>One export: written by the worker and read by the desk, both under the gate.</summary>
     private sealed class Job(ExportRequest request)
@@ -101,6 +99,9 @@ public sealed class LowerThirdExportService : IDisposable
     /// <summary>A plan has been asked for and is not made.</summary>
     public bool Looking { get; private set; }
 
+    /// <summary>An export or an errand is under way.</summary>
+    public bool Busy => Status.Running || Beside is not null;
+
     /// <summary>The show is live: no export starts, one under way holds, and no plan is made.</summary>
     public bool Live { get; private set; }
 
@@ -126,7 +127,7 @@ public sealed class LowerThirdExportService : IDisposable
         if (live)
         {
             _clear.Reset();
-            Forget();
+            ForgetAll();
         }
         else
         {
@@ -135,20 +136,21 @@ public sealed class LowerThirdExportService : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Why no export starts now, or null.</summary>
-    public string? Refusal()
+    /// <summary>Why no export starts now, or null. <paramref name="live"/> says what the work would do to a live show.</summary>
+    public string? Refusal(string live = LiveWords)
     {
         if (!_desk) return "only the desk exports";
         if (_closed) return "the desk is closing";
         if (Status.Running) return "an export is under way: wait for it, or cancel it";
-        return _isLive() ? LivePolicy.Refusal(LiveWords, armed: true, outputsLive: true) : null;
+        if (Beside is { } other) return $"{other.Under}: wait for it, or stop it";
+        return _isLive() ? LivePolicy.Refusal(live, armed: true, outputsLive: true) : null;
     }
 
     /// <summary>Starts an export of the show as it is at this moment. Null when it started, else why not; the plan's own refusals are the ended export's.</summary>
     public string? Start(ExportRequest request)
     {
         if (Refusal() is { } refusal) return refusal;
-        Forget();
+        ForgetAll();
         lock (_gate)
         {
             _job = new Job(request.Copy());
@@ -168,29 +170,29 @@ public sealed class LowerThirdExportService : IDisposable
         Show();
     }
 
-    /// <summary>Asks for the plan of a request, in place of any asked for before it. Nothing is written. It is not made while the show is live or an export is under way.</summary>
+    /// <summary>Asks for the plan of a request, in place of any asked for before it. Nothing is written. It is not made while the show is live or anything is under way.</summary>
     public void Ask(ExportRequest request)
     {
         Forget();
-        if (!_desk || _closed || Live || Status.Running) return;
-        lock (_gate)
+        if (!MayLook) return;
+        var asked = request.Copy();
+        Looking = true;
+        Ask(OfASet, stop =>
         {
-            _look = new Look(request.Copy(), new CancellationTokenSource());
-            Looking = true;
-            Wake();
-        }
+            var plan = PlanOf(asked, stop);
+            return () =>
+            {
+                Looked = plan;
+                Looking = false;
+            };
+        });
         Changed?.Invoke();
     }
 
     /// <summary>The plan asked for is wanted no more, and the last one made is of something else.</summary>
     public void Forget()
     {
-        lock (_gate)
-        {
-            _look = null;
-            _looking?.Stop.Cancel();
-            _looking = null;
-        }
+        Forget(OfASet);
         Looking = false;
         Looked = null;
     }
@@ -210,53 +212,43 @@ public sealed class LowerThirdExportService : IDisposable
         while (true)
         {
             Job? job;
-            Look? look;
+            Errand? errand;
+            Look? look = null;
             lock (_gate)
             {
                 job = _job is { Taken: false } ? _job : null;
-                look = job is null ? _look : null;
-                _look = look is null ? _look : null;
-                if (job is null && look is null)
+                errand = job is null && _errand is { Taken: false } ? _errand : null;
+                if (job is not null) job.Taken = true;
+                else if (errand is not null) errand.Taken = true;
+                else if (Array.FindIndex(_looks, l => l is not null) is >= 0 and var subject)
+                {
+                    look = _looking[subject] = _looks[subject];
+                    _looks[subject] = null;
+                }
+                else
                 {
                     _worker = null;
                     return;
                 }
-                if (job is not null) job.Taken = true;
-                else _looking = look;
             }
             if (job is not null) Export(job);
-            else Plan(look!);
+            else if (errand is not null) Run(errand);
+            else Make(look!);
         }
     }
 
-    private void Plan(Look look)
+    private ExportPlan? PlanOf(ExportRequest request, CancellationToken stop)
     {
-        ExportPlan? plan = null;
-        var stop = look.Stop.Token;
         try
         {
-            plan = LowerThirdExport.Plan(look.Request, _sizes, stop.ThrowIfCancellationRequested, look: true);
-            if (plan.There?.Against is { } against) plan = plan.Refused(ExportMatter.Place, against);
+            var plan = LowerThirdExport.Plan(request, _sizes, stop.ThrowIfCancellationRequested, look: true);
+            return plan.There?.Against is { } against ? plan.Refused(ExportMatter.Place, against) : plan;
         }
-        catch (OperationCanceledException)
-        {
-            return;                                                      // another was asked for, or none is wanted
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warn($"An export of lower thirds could not be planned: {ex.GetType().Name}.");       // its message may hold a path
+            return null;
         }
-        UiThread.Post(() =>
-        {
-            lock (_gate)
-            {
-                if (!ReferenceEquals(_looking, look)) return;
-                _looking = null;
-            }
-            Looked = plan;
-            Looking = false;
-            Changed?.Invoke();
-        });
     }
 
     private void Export(Job job)
@@ -300,20 +292,28 @@ public sealed class LowerThirdExportService : IDisposable
     /// <summary>Holds for as long as the show is live; a stop ends the wait.</summary>
     private void Hold(Job job, CancellationToken stop)
     {
+        Hold("Lower thirds as files", waiting =>
+        {
+            if (waiting) job.Drawing.Stop();
+            lock (_gate) job.Waiting = waiting;
+            Say();
+        }, stop);
+    }
+
+    /// <summary>The one wait for the show: <paramref name="told"/> hears its beginning and its end, and nothing where the show is not live.</summary>
+    private void Hold(string what, Action<bool> told, CancellationToken stop)
+    {
         stop.ThrowIfCancellationRequested();
         if (_clear.IsSet) return;
-        lock (_gate) job.Waiting = true;
-        job.Drawing.Stop();
-        Say();
-        Log.Info("Lower thirds as files: waiting, the show is live.");
+        told(true);
+        Log.Info($"{what}: waiting, the show is live.");
         try
         {
             while (!_clear.IsSet) _clear.Wait(stop);
         }
         finally
         {
-            lock (_gate) job.Waiting = false;
-            Say();
+            told(false);
         }
     }
 
@@ -369,17 +369,18 @@ public sealed class LowerThirdExportService : IDisposable
     {
         if (_closed) return;
         _closed = true;
-        Forget();
+        ForgetAll();
         Thread? worker;
         lock (_gate)
         {
             _job?.Stop.Cancel();
+            _errand?.Stop.Cancel();
             worker = _worker;
         }
         Changed = null;
         if (worker is not null && !worker.Join(CloseWait))
         {
-            Log.Warn("The desk closed while a picture of an export was being drawn: the next export of that name removes what is left of it.");
+            Log.Warn("The desk closed while a picture of an export or a package was being made: the next of that name removes what is left of it.");
             return;                                                    // the thread still looks at the signal
         }
         _clear.Dispose();

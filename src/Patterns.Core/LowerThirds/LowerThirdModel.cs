@@ -486,6 +486,8 @@ public sealed class LowerThirdEntry : Observable
     private string _photo = "";
     private string _note = "";
     private string? _sheetId;
+    private int? _hereAtLoss;
+    private bool _holdBack;
 
     /// <summary>The desk's own id, which a cue holds.</summary>
     public string Id { get => _id; set => Set(ref _id, string.IsNullOrWhiteSpace(value) ? _id : value); }
@@ -529,6 +531,20 @@ public sealed class LowerThirdEntry : Observable
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SheetId { get => _sheetId; set => Set(ref _sheetId, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
+
+    /// <summary>
+    /// They are on no contact sheet of a delivery package, which is shown around before the show: it says how many are held back, never
+    /// who. The desk, STATE and the phone's page have them as anybody, because the operator must be able to call them. No is written to no show.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldBack { get => _holdBack; set => Set(ref _holdBack, value); }
+
+    /// <summary>
+    /// The first of the show's losses they were in the list for (<see cref="LostPerson.Loss"/>): whoever left then is not them. Null for
+    /// whoever came after the last of them, and then a saved show says nothing of it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HereAtLoss { get => _hereAtLoss; set => Set(ref _hereAtLoss, value); }
 
     /// <summary>"Chief Executive · Acme Ltd" — the role and the company, whichever are there.</summary>
     [JsonIgnore]
@@ -768,11 +784,12 @@ public sealed class LowerThirdsConfig : Observable
     /// not kept, for the letters that were there may be anybody's: its word is nobody's for good.
     /// </summary>
     /// <param name="id">The desk's id they had.</param>
-    /// <param name="hadNamesake">Somebody else had their name, role and company.</param>
-    public string Lose(LowerThirdEntry person, string id, bool hadNamesake)
+    /// <param name="namesakes">Whoever else had their name.</param>
+    /// <param name="loss">Which loss it is (<see cref="NextLoss"/>); everybody who left together has one.</param>
+    public string Lose(LowerThirdEntry person, string id, IEnumerable<LowerThirdEntry> namesakes, int loss)
     {
         if (NameFit.HoldsMarks(person.Name)) return LostPerson.Nobody(person.Name);
-        var lost = LostPerson.Of(person, id, hadNamesake);
+        var lost = LostPerson.Of(person, id, namesakes, loss);
         Lost ??= new ShowCollection<LostPerson>();
         for (var i = Lost.Count - 1; i >= 0; i--)
         {
@@ -782,6 +799,9 @@ public sealed class LowerThirdsConfig : Observable
         Lost.Add(lost);
         return lost.Word;
     }
+
+    /// <summary>The number of the next loss: past every one the show knows of.</summary>
+    public int NextLoss() => 1 + Math.Max((Lost ?? Enumerable.Empty<LostPerson>()).Select(l => l.Loss).DefaultIfEmpty().Max(), Entries.Select(e => e.HereAtLoss ?? 0).DefaultIfEmpty().Max());
 
     /// <summary>
     /// The word that <see cref="FindEntry"/> takes for this person and for nobody else, as a cue sheet, a recorded line and a
@@ -875,13 +895,13 @@ public sealed class LowerThirdsConfig : Observable
         {
             if (e.Kind != LowerThirdElementKind.Image) continue;
             first ??= e;
-            foreach (var word in PhotoWords)
-            {
-                if (e.Name.Contains(word, StringComparison.OrdinalIgnoreCase)) return e;
-            }
+            if (SaysPhoto(e.Name)) return e;
         }
         return first;
     }
+
+    /// <summary>The name of an element says that a person's picture goes into it.</summary>
+    internal static bool SaysPhoto(string name) => Array.Exists(PhotoWords, word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Puts an entry into a design: the name, the role and the company its text elements read

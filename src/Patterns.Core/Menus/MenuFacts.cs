@@ -29,10 +29,13 @@ public sealed record MenuPerson(string Id, string Name, string Summary, string T
     /// <summary>What a line calls them by, on the wire and on a deck: the name, or the word that is theirs alone when several people have it.</summary>
     public string Word { get; init; } = Name;
 
+    /// <summary>They are on no contact sheet of a delivery package.</summary>
+    public bool HoldBack { get; init; }
+
     /// <param name="standing">How the read the entry's words came from stands to the show: one the show has moved past is said as the last read's.</param>
     /// <param name="word">The library's word for them (<see cref="LowerThirds.LowerThirdsConfig.WordFor"/>); null for the name.</param>
     public static MenuPerson Of(LowerThirds.LowerThirdEntry entry, LowerThirds.NameStanding standing, string? word = null)
-        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble) { Word = word ?? entry.Name };
+        => new(entry.Id, entry.Name, entry.Summary, entry.NameTrouble.Length > 0 && standing == LowerThirds.NameStanding.Reading ? LowerThirds.NameBand.AtLastRead + entry.NameTrouble : entry.NameTrouble) { Word = word ?? entry.Name, HoldBack = entry.HoldBack };
 }
 
 /// <summary>A picture of the media library a layer can take.</summary>

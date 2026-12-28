@@ -23,9 +23,9 @@ public class ImageCacheResidencyTests : IDisposable
         RenderFence.ResetForTests();
     }
 
-    private static string Picture(string dir, string name, byte shade)
+    private static string Picture(string dir, string name, byte shade, int width = 32, int height = 32)
     {
-        using var bmp = new SKBitmap(32, 32);
+        using var bmp = new SKBitmap(width, height);
         bmp.Erase(new SKColor(shade, 0, 0));
         using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
         var path = Path.Combine(dir, name);
@@ -78,6 +78,77 @@ public class ImageCacheResidencyTests : IDisposable
         }
         finally
         {
+            ImageCache.Clock = null;
+            TempRun.Remove(dir);
+        }
+    }
+
+    /// <summary>
+    /// The air's title and the preview's are drawn in turns while EDIT SAFE is open. Where the two are more than the budget neither puts the other out, for each would be opened
+    /// again on every frame, under the lock every output reads through; once one of them is drawn no more the cache is back at its budget, whatever the show names.
+    /// </summary>
+    [Fact]
+    public void TwoPicturesThatAreUpTogetherAreEachOpenedOnce()
+    {
+        var dir = TempRun.Folder("residency-").Path;
+        long now = 1_000_000;
+        var budget = ImageCache.BudgetBytes;
+        ImageCache.Clock = () => now;
+        try
+        {
+            var (air, preview, idle) = (Picture(dir, "air.png", 10), Picture(dir, "preview.png", 20), Picture(dir, "idle.png", 30));
+            const long one = 32 * 32 * 4;
+            ImageCache.BudgetBytes = one + 100;
+            Assert.NotNull(ImageCache.Get(idle));
+            now += ImageCache.DrawnWithinMs + 1;
+            var opened = new HashSet<long>();
+            for (var frame = 0; frame < 100; frame++, now += 40)
+            {
+                foreach (var path in new[] { air, preview })
+                {
+                    Assert.NotNull(ImageCache.Get(path));
+                    opened.UnionWith(ImageCache.HeldIds());
+                }
+                if (frame % 25 == 24) ImageCache.SweepIdle(60_000, keep: null, nowTicks: now);
+            }
+            Assert.Equal(2, opened.Count);                                     // the idle one made room at once
+            Assert.Equal(2 * one, ImageCache.Bytes);
+            Assert.Equal(0, ImageCache.TrimTo(0));                             // short memory is not mended by a picture that is back on the next frame
+
+            for (var frame = 0; frame < 50; frame++, now += 40) Assert.NotNull(ImageCache.Get(air));
+            Assert.Equal(1, ImageCache.SweepIdle(60_000, keep: _ => true, nowTicks: now));
+            Assert.Equal([air], ImageCache.PathsNotIn(null));
+        }
+        finally
+        {
+            ImageCache.BudgetBytes = budget;
+            ImageCache.Clock = null;
+            TempRun.Remove(dir);
+        }
+    }
+
+    /// <summary>However many are drawn at once, twice the budget and a 4K picture is the most that is kept, and twice the count.</summary>
+    [Fact]
+    public void WhatIsUpTogetherHasACeiling()
+    {
+        var dir = TempRun.Folder("residency-").Path;
+        var budget = ImageCache.BudgetBytes;
+        ImageCache.Clock = () => 1_000_000;
+        try
+        {
+            for (var i = 0; i < 70; i++) Assert.NotNull(ImageCache.Get(Picture(dir, $"small{i}.png", (byte)i)));
+            Assert.Equal(64, ImageCache.Count);
+            ImageCache.ClearForTests();
+
+            const long one = 4096L * 2200 * 4;
+            ImageCache.BudgetBytes = one;
+            for (var i = 0; i < 4; i++) Assert.NotNull(ImageCache.Get(Picture(dir, $"large{i}.png", (byte)(i * 20), 4096, 2200)));
+            Assert.Equal(2 * one, ImageCache.Bytes);
+            Assert.Contains(ImageCache.PathsNotIn(null), path => path.EndsWith("large3.png", StringComparison.Ordinal));
+        }
+        finally
+        {
+            ImageCache.BudgetBytes = budget;
             ImageCache.Clock = null;
             TempRun.Remove(dir);
         }

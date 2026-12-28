@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.LowerThirds.Package;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Patterns.Rendering.LowerThirds.Export;
@@ -141,8 +142,8 @@ public sealed class LowerThirdToolTests : IDisposable
 
     public static TheoryData<string[], string> Mistyped => new()
     {
-        { Array.Empty<string>(), "the first word is list, export or compare" },
-        { new[] { Typed }, "the first word is list, export or compare" },
+        { Array.Empty<string>(), "the first word is list, export, compare, package or verify" },
+        { new[] { Typed }, "the first word is list, export, compare, package or verify" },
         { new[] { "export", Typed }, "argument 2 is not an option of export" },
         { new[] { "list", "--show", "SHOW", "--out", Typed }, "argument 4 is not an option of list" },
         { new[] { "export", "--show", "SHOW", "--" + Typed, "x" }, "argument 4 is not an option of export" },
@@ -163,6 +164,12 @@ public sealed class LowerThirdToolTests : IDisposable
         { new[] { "compare", "OUT", "OUT", "--box", Typed }, "--box takes a place and a size in pixels" },
         { new[] { "list", "--show", "TEXT" }, "--show: 'people.csv' cannot be read as a show" },
         { new[] { "export", "--show", "SHOW", "--design", "Clean", "--out", "OUT", "--people", "GONE" }, "--people: 'gone.json' is not there" },
+        { new[] { "package", Typed }, "argument 2 is not an option of package" },
+        { new[] { "package", "--show", "SHOW", "--design", "Clean", "--out", "OUT" }, "--set is needed" },
+        { new[] { "package", "--set", "OUT", "--show", "SHOW", "--design", "Clean", "--out", "OUT", "--release", Typed }, "--release takes a whole number" },
+        { new[] { "verify" }, "verify takes a folder" },
+        { new[] { "verify", "--quick" }, "verify takes a folder" },
+        { new[] { "verify", "OUT", Typed }, "argument 3 is not an option of verify" },
     };
 
     [Theory]
@@ -273,6 +280,119 @@ public sealed class LowerThirdToolTests : IDisposable
         File.Delete(Path.Combine(Set, "work.txt"));
         Assert.Equal(0, (await Run(args.Append("--dry-run").ToArray())).Code);
         Assert.Empty(Directory.GetFileSystemEntries(Set));
+    }
+
+    private Task<Ended> Packaged(string show, params string[] more) => Run(new[] { "package", "--set", Set, "--show", show, "--design", "Clean", "--out", Path.Combine(_dir, "packages") }.Concat(more).ToArray());
+
+    /// <summary>A sheet with no word of whom the show holds back does not put them on the contact sheet, whether the set was drawn from that sheet or from the show.</summary>
+    [Fact]
+    public async Task ASheetWithoutTheColumnHoldsBackWhomTheShowDoes()
+    {
+        var show = Show(s =>
+        {
+            s.LowerThirds.Entries.Clear();
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Ann Winner", Role = "Best Actor", SheetId = "1", HoldBack = true });
+            s.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Bob Guest", Role = "Guest", SheetId = "2" });
+        });
+        var sheet = Path.Combine(_dir, "people.csv");
+        File.WriteAllText(sheet, "Id,Name,Role\n1,Ann Winner,Best Actor\n2,Bob Guest,Guest\n");
+        foreach (var more in new[] { new[] { "--people", sheet }, [] })
+        {
+            Assert.Equal(0, (await Run(new[] { "export", "--show", show, "--design", "Clean", "--size", "192x108", "--as", "still", "--out", Out }.Concat(more).ToArray())).Code);
+            var dry = await Packaged(show, "--people", sheet, "--dry-run");
+            Assert.True(dry.Code == 0, dry.Words + dry.Warned);
+            Assert.Contains("note: no 'Hold back' column: 1 person stays held back, as in the show\n", dry.Words, StringComparison.Ordinal);
+            Assert.Contains("; 1 person held back from the contact sheet\n", dry.Words, StringComparison.Ordinal);
+        }
+        var made = await Packaged(show, "--people", sheet);
+        Assert.True(made.Code == 0, made.Words + made.Warned);
+        Assert.Contains(", 1 person held back from the contact sheet\n", (await Run("verify", Path.Combine(_dir, "packages", "Clean-r001"), "--quick")).Words, StringComparison.Ordinal);
+
+        // a sheet that lacks who is held back may have them under another name, and no package is made of it
+        File.WriteAllText(sheet, "Id,Name,Role\n2,Bob Guest,Guest\n3,Annabel Winner,Best Actor\n");
+        var no = await Packaged(show, "--people", sheet);
+        Assert.Equal(2, no.Code);
+        Assert.Contains("'people.csv' is not read: 1 person the show holds back is not in it under the name the show has", no.Words + no.Warned, StringComparison.Ordinal);
+
+        // the sheet has the last word where it has one
+        File.WriteAllText(sheet, "Id,Name,Role,Hold back\n1,Ann Winner,Best Actor,\n2,Bob Guest,Guest,\n");
+        Assert.Contains("; 0 people held back from the contact sheet\n", (await Packaged(show, "--people", sheet, "--dry-run")).Words, StringComparison.Ordinal);
+    }
+
+    /// <summary>From the show to a package another process finds whole, and what each ending is.</summary>
+    [Fact]
+    public async Task ASetBecomesAPackageThatVerifyCallsValid()
+    {
+        var show = Show(s => s.LowerThirds.Entries[1].HoldBack = true);
+        var made = await Run("export", "--show", show, "--design", "Clean", "--out", Out, "--size", "320x180", "--size", "180x320");
+        Assert.True(made.Code == 0, made.Words + made.Warned);
+        var first = Path.Combine(_dir, "packages", "Clean-r001");
+
+        var dry = await Packaged(show, "--dry-run");
+        Assert.Equal((0, $"OK nothing is written: this was a dry run of {first}"), (dry.Code, dry.Last));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "packages")));
+        var clock = Stopwatch.StartNew();
+        var package = await Packaged(show);
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{clock.Elapsed.TotalSeconds:0.0} s from start to exit"));
+        _out.WriteLine(package.Words);
+        Assert.True(package.Code == 0, package.Words + package.Warned);
+        Assert.Contains("4 outputs, 405 files, about ", package.Words, StringComparison.Ordinal);
+        Assert.Contains("; 1 person held back from the contact sheet\n", package.Words, StringComparison.Ordinal);
+        var hash = PackageManifest.HashOf(File.ReadAllBytes(Path.Combine(first, PackageManifest.Name)));
+        Assert.StartsWith("OK 'Clean-r001' is made: 405 files, ", package.Last, StringComparison.Ordinal);
+        Assert.EndsWith($", {hash}: {first}", package.Last, StringComparison.Ordinal);
+        Assert.Equal("", package.Warned);
+
+        var whole = await Run("verify", first);
+        Assert.Equal((0, $"OK valid: 405 files, every byte read and as listed, and nothing else there: {hash}"), (whole.Code, whole.Last));
+        Assert.Contains("Clean, release 1, 4 outputs, 1 person held back from the contact sheet\nnot approved\n", whole.Words, StringComparison.Ordinal);
+        Assert.Equal((0, $"OK complete: 405 files with the names and sizes listed. No picture was opened: {hash}"), await Last("verify", first, "--quick"));
+
+        // the next one stands beside it, and the one that is there is taken
+        var taken = await Packaged(show, "--release", "1");
+        Assert.Equal((3, "ERR no package is made: 1 thing to mend"), (taken.Code, taken.Last));
+        Assert.Contains("refused: release 1 is there already, in 'Clean-r001'", taken.Words, StringComparison.Ordinal);
+        Assert.Equal(0, (await Packaged(show)).Code);
+        Assert.Equal(["Clean-r001", "Clean-r002"], Directory.GetFileSystemEntries(Path.Combine(_dir, "packages")).Select(Path.GetFileName).Order());
+
+        // a set of the folder's own name would have taken the place of the pictures
+        var into = await Run("export", "--show", show, "--design", "Clean", "--name", "media", "--out", first);
+        Assert.Equal((3, "ERR 'Clean-r001' is a package, and nothing in a package is ever changed: choose a folder outside it"), (into.Code, into.Last));
+
+        // one byte of one picture: the names and sizes say nothing of it, and a check that reads says it by itself
+        var picture = Directory.GetFiles(Path.Combine(first, "media", "p0002"), "*.png", SearchOption.AllDirectories)[0];
+        var bytes = File.ReadAllBytes(picture);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(picture, bytes);
+        Assert.Equal(0, (await Run("verify", first, "--quick")).Code);
+        var changed = await Run("verify", first);
+        Assert.Equal((3, $"ERR differs: 1 thing is not as listed: {hash}"), (changed.Code, changed.Last));
+        Assert.Contains($"{Path.GetRelativePath(first, picture).Replace(Path.DirectorySeparatorChar, '/')}: other bytes than those listed, of the same length\n", changed.Words, StringComparison.Ordinal);
+        File.Move(Path.Combine(first, PackageManifest.Name), Path.Combine(_dir, "list.json"));
+        Assert.Equal((3, "ERR unfinished: it is still being written, or its list has not arrived"), await Last("verify", first));
+        Assert.Equal((1, "ERR not read: the disk did not give the folder: there is none here of that name"), await Last("verify", Path.Combine(_dir, "nowhere")));
+
+        async Task<(int, string)> Last(params string[] args)
+        {
+            var ended = await Run(args);
+            return (ended.Code, ended.Last);
+        }
+    }
+
+    [Fact]
+    public async Task ASetMadeOfASheetIsPackagedWithThatSheet()
+    {
+        var show = Show();
+        var sheet = Path.Combine(_dir, "speakers.csv");
+        File.WriteAllText(sheet, "Id,Name,Role\n1042,Kim Lee,Chair\n1043,Ivy Lee,Guest\n");
+        var made = await Run("export", "--show", show, "--design", "Clean", "--people", sheet, "--out", Out, "--size", "320x180", "--as", "still");
+        Assert.True(made.Code == 0, made.Words + made.Warned);
+        var without = await Packaged(show);
+        Assert.Equal(3, without.Code);
+        Assert.Contains("refused: nobody in the list is id-1042, id-1043 of the set: choose the list it was made of", without.Words, StringComparison.Ordinal);
+        var with = await Packaged(show, "--people", sheet);
+        Assert.True(with.Code == 0, with.Words + with.Warned);
+        Assert.Equal(0, (await Run("verify", Path.Combine(_dir, "packages", "Clean-r001"))).Code);
     }
 
     /// <summary>The desk makes its plans in its own process: one build has one word for what a picture is made of, whichever program asks.</summary>

@@ -115,7 +115,7 @@
     <WrapPanel>
       <Button Classes="chip" Content="+ Person" Margin="0,0,6,6" Command="{Binding NewEntryCommand}" ToolTip.Tip="A new entry: a name, a role, a company, a photo, a note for you" />
       <Button Classes="chip" Content="IMPORT LIST" Margin="0,0,6,6" Command="{Binding ImportPeopleCommand}"
-              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, Id, read by their header names. The Id is yours to give and may be left out: it stays with the person when the list is sorted or a name changes" />
+              ToolTip.Tip="A speaker list from a CSV or the first sheet of an Excel file replaces the library — Name (or First name and Last name), Role, Company, Photo, Note, Id, Hold back, read by their header names. The Id is yours to give and may be left out: it stays with the person when the list is sorted or a name changes. Hold back is yes or no" />
       <Button Classes="mini" Content="Append" Margin="0,0,6,6" Command="{Binding ImportPeopleAppendCommand}" ToolTip.Tip="Add a list to the library; somebody already there, by their Id or else by name, is updated, never doubled" />
       <Button Classes="mini" Content="Export CSV" Margin="0,0,6,6" Command="{Binding ExportPeopleCommand}" ToolTip.Tip="The library as a CSV — for Excel, a printout or another show" />
       <Button Classes="mini" Content="Template CSV" Margin="0,0,6,6" Command="{Binding SavePeopleTemplateCommand}" ToolTip.Tip="The columns with rows to copy" />
@@ -210,13 +210,116 @@
             </ItemsControl>
           </ScrollViewer>
         </StackPanel>
+        <Border Name="PackagePart" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,4,0,0" DataContext="{Binding Package}" x:DataType="vm:TitlePackagePanel">
+          <StackPanel Spacing="4">
+            <TextBlock Text="PACKAGE" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="One folder to hand on: the finished set, a contact sheet, the titles for another Patterns, and a list with the hash of every file. A release is never replaced." />
+            <TextBlock Name="PackageConfidential" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.Confidential}" />
+            <StackPanel Spacing="4" IsEnabled="{Binding IsAsking}">
+              <Grid ColumnDefinitions="110,*">
+                <TextBlock Classes="label" Text="Release" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageRelease" Text="{Binding ReleaseText, Mode=TwoWay}" Watermark="Empty = the next" ToolTip.Tip="A number. One that is there already is refused" />
+              </Grid>
+              <Grid ColumnDefinitions="110,*,8,Auto">
+                <TextBlock Classes="label" Text="Folder" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageFolder" Text="{Binding FolderText, Mode=TwoWay}" ToolTip.Tip="The package gets a folder of its own in here" />
+                <Button Grid.Column="3" Classes="mini" Content="Browse…" Command="{Binding BrowseCommand}" AutomationProperties.Name="Browse for the package's folder" />
+              </Grid>
+              <TextBlock Name="PackageCounts" Text="{Binding Counts}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding Counts, Converter={StaticResource NotEmpty}}" />
+              <ItemsControl Name="PackageFindings" ItemsSource="{Binding Findings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="chip go" Name="PackageMake" Content="MAKE" Command="{Binding MakeCommand}" HorizontalAlignment="Left" ToolTip.Tip="Copies the set, writes the sheet and the titles, and reads every byte back; it waits while the show is live" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding IsRunning}">
+              <TextBlock Name="PackageProgress" Text="{Binding ProgressWords}" FontSize="13" TextWrapping="Wrap" />
+              <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4" MinWidth="0" MinHeight="0" AutomationProperties.Name="{Binding ProgressWords}" />
+              <Button Classes="chip" Name="PackageStop" Content="STOP" Command="{Binding StopCommand}" HorizontalAlignment="Left" ToolTip.Tip="Stops after the file under way; nothing of a package that was being made is kept" />
+            </StackPanel>
+            <TextBlock Name="PackageResultWords" Text="{Binding ResultWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding ResultWords, Converter={StaticResource NotEmpty}}" />
+            <TextBlock Text="CHECK A PACKAGE" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0" />
+            <StackPanel Spacing="4" IsEnabled="{Binding IsAsking}">
+              <Grid ColumnDefinitions="110,*,8,Auto">
+                <TextBlock Classes="label" Text="Package" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Name="PackageLooked" Text="{Binding LookedText, Mode=TwoWay}" Watermark="Any package's folder, on a stick too" />
+                <Button Grid.Column="3" Classes="mini" Content="Browse…" Command="{Binding BrowseLookedCommand}" AutomationProperties.Name="Browse for a package to check" />
+              </Grid>
+              <WrapPanel>
+                <Button Classes="chip" Name="PackageCheck" Content="CHECK" Margin="0,0,6,4" Command="{Binding CheckCommand}" ToolTip.Tip="Reads every byte and holds it to the package's list. Nothing is written" />
+                <Button Classes="mini" Name="PackageQuick" Content="QUICK LOOK" Margin="0,0,6,4" Command="{Binding QuickCommand}" ToolTip.Tip="The names and sizes alone. It never says a package is valid" />
+              </WrapPanel>
+              <TextBlock Name="PackageCheckWords" Text="{Binding CheckWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding CheckWords, Converter={StaticResource NotEmpty}}" />
+              <ItemsControl Name="PackageCheckFindings" ItemsSource="{Binding CheckFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="4" IsVisible="{Binding HasDigits}">
+                <SelectableTextBlock Name="PackageDigits" Text="{Binding Digits}" FontSize="16" FontWeight="SemiBold" ToolTip.Tip="The first twelve digits of the package's hash: the same digits are the same package" AutomationProperties.Name="The package's twelve digits" />
+                <WrapPanel>
+                  <Button Classes="mini" Content="OPEN FOLDER" Margin="0,0,6,4" Command="{Binding OpenFolderCommand}" />
+                  <Button Classes="mini" Name="PackageSheet" Content="OPEN CONTACT SHEET" Margin="0,0,6,4" Command="{Binding OpenSheetCommand}" IsVisible="{Binding HasSheet}" />
+                </WrapPanel>
+              </StackPanel>
+              <TextBlock Name="PackageHeldBack" Text="{Binding HeldBack}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HeldBack, Converter={StaticResource NotEmpty}}" />
+              <TextBlock Name="PackageApproval" Text="{Binding ApprovalWords}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding ApprovalWords, Converter={StaticResource NotEmpty}}" />
+              <StackPanel Spacing="4" IsVisible="{Binding AsksName}">
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Classes="label" Text="Your name" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Name="PackageBy" Text="{Binding ByText, Mode=TwoWay}" MaxLength="80" />
+                </Grid>
+                <TextBlock Name="PackageNote" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.Note}" />
+                <Button Classes="chip" Name="PackageApprove" Content="APPROVE" Command="{Binding ApproveCommand}" HorizontalAlignment="Left" ToolTip.Tip="Reads every byte once more, then writes your name, the time and this package's hash beside it, once" />
+              </StackPanel>
+              <TextBlock Name="PackageApproveWhy" Text="{Binding ApproveWhy}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ApproveWhy, Converter={StaticResource NotEmpty}}" />
+              <StackPanel Name="PackageTitles" Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasTitles}">
+                <TextBlock Text="ITS TITLES, FOR THIS SHOW" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Name="PackageTakeWords" Text="{Binding TakeWords}" FontSize="13" TextWrapping="Wrap" />
+                <ScrollViewer MaxHeight="150" Focusable="True" IsVisible="{Binding HasTaking}" AutomationProperties.Name="Who is new or changes">
+                  <!-- the lines in view and no more, as above -->
+                  <ItemsControl Name="PackageTakeChanges" ItemsSource="{Binding TakeChanges}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <ItemsControl Name="PackageTakeNotes" ItemsSource="{Binding TakeNotes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="4" IsVisible="{Binding HasTaking}">
+                  <TextBlock Name="PackageTakeNote" Classes="hint" TextWrapping="Wrap" Text="{x:Static vm:TitlePackagePanel.TakeNote}" />
+                  <Button Classes="chip" Name="PackageTake" Content="TAKE THE TITLES IN" Command="{Binding TakeCommand}" HorizontalAlignment="Left" ToolTip.Tip="Copies the pictures beside the show, adds the design and brings the people up to the list above. All of it, or nothing" />
+                </StackPanel>
+                <TextBlock Name="PackageTakeResult" Text="{Binding TakeResult}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding TakeResult, Converter={StaticResource NotEmpty}}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </Border>
     <Border Name="ImportedNames" Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,6"
             IsVisible="{Binding ImportedNames.Count, Converter={StaticResource Positive}}">
       <StackPanel Spacing="2">
         <Grid ColumnDefinitions="*,8,Auto">
-          <TextBlock Name="ImportedNamesTitle" Text="△ Names in the cues after an import: read each one" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <TextBlock Name="ImportedNamesTitle" Text="△ Names in the cues and on the deck after an import: read each one" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
           <Button Grid.Column="2" Name="ImportedNamesRead" Classes="mini" Content="I HAVE READ THEM" Command="{Binding ReadImportedNamesCommand}"
                   ToolTip.Tip="Puts the list away; the cues are not touched. A cue left with nobody to show says so in its row and in the show check" />
         </Grid>
@@ -288,7 +391,7 @@
             </Grid>
             <Expander Name="EntryMore" Header="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreHeader}"
                       IsExpanded="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryMoreExpanded, Mode=TwoWay}" Margin="0,4,0,0"
-                      ToolTip.Tip="The company, the photo, your note and their id — folded away so the list keeps its room; the name and the role are what the screen shows">
+                      ToolTip.Tip="The company, the photo, your note, their id and whether they are held back from the contact sheet — folded away so the list keeps its room; the name and the role are what the screen shows">
               <StackPanel Classes="form">
                 <Grid ColumnDefinitions="110,*" Margin="0,4,0,0">
                   <TextBlock Classes="label" Text="Company" VerticalAlignment="Center" />
@@ -311,6 +414,8 @@
                 <TextBlock Name="EntryIdTrouble" Foreground="{StaticResource TallyHoldBrush}" FontSize="12" Margin="110,2,0,0" TextWrapping="Wrap"
                            Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, StringFormat='△ {0}'}"
                            IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EntryIdTrouble, Converter={StaticResource NotEmpty}}" />
+                <CheckBox Name="EntryHoldBack" Content="Hold back from the contact sheet" IsChecked="{Binding HoldBack, Mode=TwoWay}" Margin="110,4,0,0"
+                          ToolTip.Tip="For somebody nobody may see before the show, such as a winner: the contact sheet of a delivery package says how many are held back and never who. The desk, the phone's page and the exported files have them as anybody" />
               </StackPanel>
             </Expander>
           </StackPanel>

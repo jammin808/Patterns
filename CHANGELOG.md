@@ -10,9 +10,25 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 106 — 2026-12-27 — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+`round-106` · PLAN §124 · REVIEW round 106 · 5,284 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E8 and the owner's answers of 2026-12-22 and 2026-12-24, measurements on this bench, no rig report · Walk: `unwalked` (a package beside a running show, and its copy on a stick: QUALIFICATION §34)
+
+- **PACKAGE, below the export's result (106.1, 106.6, 106.7).** MAKE turns a finished set into one folder to hand on, `Clean-r001`: the pictures, a contact sheet, a read-me, the live title and a list of every file with its hash. It has its name only once every byte was read back. A release is never replaced; a change is the
+  next one. A set that is no longer the show's title is refused, with what changed.
+- **CHECK (106.2, 106.7, 106.11, 106.26, 106.38)** reads every byte of any package, on a stick or from another desk, and names what differs, is missing or is there too much, and what changed while it was read. Two people have the same package when its twelve digits are the same.
+- **APPROVE (106.2, 106.7, 106.12, 106.26 to 106.28, 106.38)** puts a person's name to a package that was just checked whole; the press reads every byte again. One changed byte, and it is not approved any more. It is a note and not a signature, and no wire, deck, assistant or tool can give one.
+- **Hold back from the contact sheet (106.3, 106.5, 106.16 to 106.18, 106.29, 106.30, 106.34, 106.36, 106.37):** a tick on the person's page, or the column `Hold back` in the speaker sheet. A sheet with a column that says it in other words (*Winner (hold back)*, *Withhold*, *Not on the contact sheet*) is refused, and any column that is not read is named after the import: a word of your own, like *Secret*, holds nobody back. A sheet without one leaves the marks. Among namesakes, on a second row of theirs and where a name got its letters back, everybody it may be is held back until one of them is meant. The tool goes by the same rule, and makes no package from a sheet that lacks somebody the show holds back. The contact sheet leaves them out and says how many, not who. **They are still in the package, in STATE and on the phone page:** show round the sheet, not the package.
+- **TAKE THE TITLES IN (106.4, 106.8, 106.15, 106.21, 106.23 to 106.25, 106.27, 106.32, 106.35, 106.40)** brings a checked package's design, people and pictures into another show. The page lists who is new and what changes, from what to what, before the press; every picture is opened before one is copied, and a title with more of them than this machine keeps for the air, or with more elements than are drawn in time, is refused with the numbers; MAKE says beforehand which computers would refuse it, and for which picture. Nothing goes on air, the ★ and this show's brand kit stay. There is no undo.
+- **Two titles with large photographs (106.39),** one on the air and one in the preview, no longer slow the air down: each of their pictures was opened again on every frame where the two were more than the picture budget.
+- **After an import** the list names a deck's key that shows another person of the same name now (106.19), and a cue that lost somebody does not take their namesake for them two sheets later (106.31).
+- **The tool** has `package` and `verify` (106.6). `docs/PACKAGE.md` is for whoever writes a program that takes a package in (106.9).
+- **Not done:** OGraf is put off, as there is no system here to play it. PlayMap does not check or stage a package yet.
+- **Not reached, said:** the show laptop, a stick, a second machine (PLAN §124.8).
+
 ## Round 105 — 2026-12-25 — a lower third for each shape of screen, and a set of files made again only where it changed
 
-`round-105` · PLAN §123 · REVIEW round 105 · 4,988 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
+`round-105` · PLAN §123 · REVIEW round 105 · 4,993 tests · module 3.27.0 · evidence: the ecosystem plan's E14 and the owner's yes of 2026-12-22, measurements on this bench, no rig report · Walk: `unwalked` (a title on a wide and a portrait output, and an export after one role changed: QUALIFICATION §33)
 
 - **One title, a layout for each shape of screen (105.1, 105.2, 105.4).** A design may hold a layout for square canvases and one for tall ones, beside its main one. Every output, wall, feed and exported size draws the
   one of its own shape at the same instant, with the same words, colours and motion. WIDE, SQUARE and TALL over the designer's stage choose what the boxes edit. A design without one is drawn as it was.
@@ -27,6 +43,8 @@ is the Bitfocus Companion module, where its version moved.
 - **A key with a person's name on it stays that person's (105.17, module 3.27.0).** The deck's keys of *People — this show* and the phone's buttons sent the place in the list. They send the person now, and the desk refuses one who is gone. **A key dragged from an older module still sends a place: drag it again.** The bank keys by
   number stay places, and an import says from which place on they show somebody else.
 - **The right sheet after a wrong one brings the cues back (105.18):** *"names in the cues and devices' lines: 40 back"*. Whoever is not surely in it is still to be picked, and counted. The cue check also names a pad whose person is nobody (105.19).
+  Nobody who stood beside them when they left is taken for them later (105.21).
+- **A deck's key of one of two people who share a name is said when it shows somebody else (105.21):** *"names on a deck's keys: 4 changed"*, with the first three, and all of them on the page's list until you have read it.
 - **An export draws only what changed (105.7 to 105.9).** One role changed in a list of eight, at two sizes: two folders are drawn and fourteen copied, the same to the byte. The panel and the tool list what will be made again
   and why, before anything is. A picture somebody retouched is found by what is in it, and stops the export; one retouched while the set is drawn has the new set put beside it. A set of round 104 cannot say, so the first export
   replaces all of it, and the list says that first.

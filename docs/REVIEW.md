@@ -5585,6 +5585,8 @@ showed in a comparison and in no reading of the code.
 - **A picture that one of two namesakes has and the other has not was no difference to an import (105.19, low),** though it was one everywhere else. One comparison now.
 - **"1 more name changed, no cue names it" named nobody (105.19, low).** The first number that is somebody else's is said with who has it.
 - **A pad that names nobody was told at the press alone (105.19, low).** The cue check says it.
+- **A deck's key of one of two namesakes came to show somebody of another name, and the line named the first number alone (105.21, medium; the last check of the round, as the next).** Five people, two pairs of namesakes among them, and a sheet that gave all five numbers to others: four keys showed four strangers, and the line said *"no cue names them"* of one. Each is said now, counted, and listed until it is read.
+- **A cue that was to be picked again came back to the other person of the name (105.21, medium, new with 105.18).** *Kim Lee, CEO* left; a later sheet made *Kim Lee, Chair*, who had stood beside her, the CEO. Whoever was in the list at the loss is not the one who left, and neither is anybody while the lost number is another's. A picture that differs is said.
 - **What was left of a wall was read without the gaps it is drawn with (105.13, low).** The reading takes them from the whole rig, as the window does.
 - **Four faults of the export's edges (105.12, low).** A set in which nothing changed was refused for want of room; the only copy of a set was called safe to remove when it could not go back into its place; a marker with bytes that are no text stopped the reader; and so did one that names no list of the people.
 - **The light of who is on the air stood at the first of two namesakes (105.6, medium).** It goes by the role and company too, and stands at neither when they are the same.
@@ -5611,6 +5613,96 @@ that stands in for a letter, the picture a field of particles is made of, and wh
 
 ### The ledger, and the suites
 
-- **Added:** L174 to L184. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
-- On the finished tree: Core 2,533, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,988, all green, 332 more than round 104's. The module 3.27.0, 54 tests, green.
+- **Added:** L174 to L184, and none by 105.21. **Closed:** L165 by 105.6 for whoever gives their people ids, L166 by 105.2 and 105.4. Open: one hundred and twenty-six; closed: fifty-eight.
+- On the finished tree: Core 2,538, Rendering 1,125, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,211 by twelfths: 4,993, all green, 337 more than round 104's. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — one title on a wide and a portrait output, the row `Layouts` beside them, and an export after one role changed (`docs/QUALIFICATION.md` §33).
+
+## Round 106 review — a set of titles becomes a package that is checked to the byte, and approved by a person
+
+### What was found, and fixed
+
+- **A list and a set could say two speeds (106.2, high for the round).** A player goes by the set's own list and a person by the package's. The check holds the two to each other and refuses a package in which they differ.
+- **A half-copied package can already have its list (106.2, medium; in the plan's reading).** What copies a folder chooses its own order. The check decides, and never the list's presence.
+- **A disk that did not answer would have taken an approval away (106.2, medium for the unit).** It is `Unread` and no difference.
+- **A word nobody understood in the column `Hold back` was no (106.3, high for the unit, in its first form).** It would have printed a winner. It refuses the sheet, by its row.
+- **A mark moved to another person with a sheet read in place (106.3, high for the unit, in its first form).** It is a person's and goes by the name when a row changes hands, and the page says so.
+- **A photograph's own words would have gone along (106.4, medium).** A camera's name, a place and a small preview are in the file and not in the picture. The pictures are written again from their pixels.
+- **A path stood in the plan of the brief as "the panel says so" (106.4, low).** The refusal names the element on the desk alone; the list and the journal never do.
+- **A still could not be asked for again (106.6, medium; in the export since Round 105).** Its marker did not say its hold, and its fingerprint is made from it. It does now, and such a still from Round 105 may have to be exported once more.
+- **`clean-r001` beside `Clean-r001` was another release (106.6, medium for the unit).** It is one folder on Windows. They are compared without case.
+- **Two packages both have a `0001.png` (106.8, high for the unit; from the brief's reading of the show file's import).** A picture is known there by its name and length, and one person's face could have come to stand under another's name. The pictures of a package are named after what is in them.
+- **A title taken in could have been mended in silence (106.8, medium for the unit).** The show file's reader takes a value past a limit to the limit. That is right for our own file and wrong for a stranger's. What is read is written again and compared, and a difference refuses.
+- **The show can move between the list and the press (106.8, medium for the unit).** The press works it out again and compares before it changes anything.
+- **Four tests of the desk's export stood on another test's desk (106.7, low; one of them Round 105's).** They ask the service with no desk round it, and whether a name draws is asked of the drawing side, which only a desk had woken. Run alone they were refused.
+  They wake it themselves now.
+
+### What the independent readers found, and what became of it
+
+They read the round's commits before they were pushed. Fourteen findings; all were real, and all are mended (106.10 to 106.21).
+
+- **A stranger's list could hold the package's thread for 35 seconds and more (106.10, high).** For each output the people were looked for from the start of the list, and STOP was not looked at. They are read once; the list has a limit by the number of files, in bytes and in words, counted before anything is kept.
+- **The tool's package printed a winner (106.18, high).** `package --people` with a sheet that has no column `Hold back` left out nobody, where the same sheet read into the show takes the mark from nobody.
+- **An approval was written over a changed file (106.12, medium).** The press looked at names and sizes, and the papers said it read the list. It reads every byte.
+- **A header like `hold_back` or `Hold back?` was no column (106.16, medium),** and everybody was printed.
+- **A mark passed from one namesake to another, and one who left beside the column was not said (106.17, medium).**
+- **A picture that is none, or that opens to a gigabyte, was found by the thread that draws (106.15, medium).**
+- **A CHECK of a large package held the desk's thread (106.21, medium and low):** the comparison, and then a line drawn for each person.
+- **What came or changed while a package was read was not seen (106.11, low).** The folder is looked at once more, and a package being made has the same look before its name.
+- **A hold shorter than a frame could not be packaged (106.13, low); a folder with a number past the largest release stopped every MAKE (106.14, low).**
+- **A key a deck holds of one of two namesakes was not on the page's list (106.19, low).** The status line counted it among the others.
+- **An element is called after its file, and that is often a person (106.20, low);** so were words an element held and did not show.
+
+### What two more readers found, and what became of it
+
+They attacked the mends. Nineteen findings; all were reproduced on the tree before them, and all are mended (106.23 to 106.32).
+
+- **A picture of five megabytes opened to gigabytes of text, on the thread that draws too (106.23, high).** Its size was read and its other parts were not looked at. **Two pictures inside the limit put each other out of the cache on every frame (106.25, high):** the limit was a number, and the cache goes by the machine.
+- **A megabyte of `{}` in the titles' file became gigabytes of elements (106.24, high),** and STOP did not reach it. **The heaviest title was looked for person by person, element by element (106.25, medium).**
+- **An approval that went or came while the files were read was still said, or was a difference (106.26, medium). STOP or a show that went live after the last look did not stop the writing (106.26, medium).**
+- **The page stayed at "Taking" when the show went live as the titles went in (106.27, medium). A stopped approval threw the check away (106.27, low). Its words said the files differ when they were not read (106.28, low), and its time was that of the press and not of the last byte (106.26, low).**
+- **The tool's rule and the desk's were two (106.29, high):** a winner whose name had lost its letters was held back on the desk and printed by the tool. It is one function now, and a table of sheets is run through both. **A second row of a held-back person was free (106.29, high); a torn name's mark went by its number to somebody else (106.29, medium).**
+- **`Contact sheet: hold back`, `Winner (hold back)`, `Not on the contact sheet`, `Withhold`, `Embargo` were passed over in silence (106.30, high),** and the changelog said that such a sheet is refused. They refuse, and any column that is not read is named. **`Hold time` with nothing in it refused a sheet (106.30, low).** *Hold music* with nothing in it is read now too, where the test of 106.16 had it refused.
+- **Two sheets later a namesake was taken for the person a cue had lost (106.31, medium):** she had left the list as well, and came back under her own number with his role.
+- **An element placed twice, emptied or renamed kept a person's name (106.32, medium), and a typed date nobody shows went along (106.32, low).**
+- **The README counted 4,653 tests (106.33, low).** A test holds its number to the changelog's now.
+
+### What the third readers found, and what became of it
+
+They attacked the second mends. Fourteen findings; the high and the medium ones were seen red on the tree before them, and all but two low ones are mended (106.34 to 106.40).
+
+- **A winner went by the number (106.34, high).** The show holds back number 3; a row is put in above, the 3 is somebody else's, and the winner's name comes corrected: the tool took the number for the person and printed the winner. A held-back person whose name is not there is missing, whoever has the number. The note counts both where more are held back than the show holds (low).
+- **Everybody's photograph went into the backplate (106.35, medium),** once the element called *headshot* was given a file of another name: 106.32 took the file's name from it and the word with it.
+- ***Handheld backup* and *Withholding tax* refused the sheet (106.36, medium),** and so did a short time typed into a workbook (106.36, medium), *8 Sek.* and *1m30s* (low).
+- **"Column not read" was not said where a row had no name (106.37, medium),** which every running order has; nor a second column for one thing (low).
+- **A stopped approval forgot the file it had found to be another (106.38, low). A check told how far it was after its last look (106.38, low),** and could be held there for a whole show before it said "valid".
+- **The air's title and the preview's put each other out of the cache (106.39, medium).** 106.25 held one title to the budget and left room for a 4K picture beside it; the papers said that was enough. The cache lets nothing go that is being drawn now, up to a ceiling.
+- **Good packages were refused on a small laptop (106.39 and 106.40, medium):** a photograph of 24 megapixels over a 4K plate, which it draws. The room beside is no longer taken from the title. What is still refused is said at MAKE, where the pictures can be made smaller, and in `docs/PACKAGE.md`; the words of the refusal were for the maker and are read by the receiver.
+- **9,900 particles were taken in (106.40, medium):** the limit on what is read said nothing of what is drawn.
+- **Not mended, both to the safe side:** a sheet of torn names holds back everybody the marks fit (L194, low); *-* or *n/a* under *Hold* refuses the sheet, by the column's name (L195, low).
+
+### What Windows found
+
+**No export and no package could be made on Windows (106.42, high).** 106.6 looks above a folder for a package that must not be changed, and asks at every step whether the folder is a link. At the top of a drive Windows answers that with *Could not find a part of the path 'C:\'*, and Linux does not. The round's first run on the Windows runner was red in 182 tests, with three readers and every suite green before it. The top of a drive is not asked now, and the call is a banned one everywhere but in the one place that knows. One test was red after that by its own fault: it took away a file it had open, which Windows does not allow (106.43). The desk's own tests of a package run on Linux alone; a package made from the desk on Windows is the rig's (`docs/QUALIFICATION.md` §34).
+
+### The round's lesson
+
+What is approved is bytes, and help changes bytes. The round was tempted to help several times: to read a value past its limit as the limit, to take a word it did not know for no, to write a list again so as to compare it, to fill in a name from
+last time, to copy a picture that is nearly the one listed. Each would have put something else than what was looked at under the same approval, and said nothing. It refuses instead, and says which.
+
+The second lesson is the readers'. A rule was written in one place and a second door did not know it: the show's import kept the marks and the tool's did not, the check read every byte and the approval did not, the export opened every picture and the taking did not. The papers said what the code
+was meant to do. Each door has a test of its own now.
+The third is the second readers': a second copy of a rule is wrong somewhere, however carefully it is written. The tool runs the desk's import now, and the two cannot differ.
+The fourth is the third readers': a mend at the door leaves the room as it was. The limit on a title was right for one title and the cache is used by two; the mend belonged in the cache, and the limit became simpler for it.
+
+### The review's items, answered
+
+- **The ecosystem plan's E8, its first half:** one folder for each release that is never edited; `verify` names the file that differs; an approval is of the exact content; finished pictures and the live title together; no name in a file's name, no private path, no font. A winner is left out of the contact sheet.
+- **What the plan has wrong:** a hash of the files was to be in the list and the approval in it too; then approving changes what was approved. The approval is a file of its own. And "a package names the exact file that differs" holds for the files, not for a list somebody wrote anew round changed pictures: only the hash told by another way shows that.
+- **OGraf:** put off by the owner's answer of 2026-12-24 (L189).
+- **Does it need the machine?** A package beside a running show, a stick, Explorer and a second machine are the rig's (`docs/QUALIFICATION.md` §34).
+
+### The ledger, and the suites
+
+- **Added:** L185 to L195. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-seven; closed: fifty-eight.
+- On the finished tree: Core 2,785, Rendering 1,155, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,284, 291 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
+- Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).

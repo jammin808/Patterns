@@ -214,7 +214,7 @@ public class DeskMenuTests
         foreach (var (menu, id, item) in new[] { (DeskMenus.LowerThird(d, d.Designs[1]), "lt.export", "D2"), (DeskMenus.Person(d, d.People[1]), "person.export", "P2") })
         {
             var entry = menu.Find(id)!;
-            Assert.Equal(("Export as files", MenuScope.Go, "Opens the page's export. Nothing changes on air or in the show."), (entry.Text, entry.Scope, entry.Detail));
+            Assert.Equal(("Export as files", MenuScope.Go, "Opens the page's export, as a set of files and as a package. Nothing changes on air or in the show."), (entry.Text, entry.Scope, entry.Detail));
             Assert.Equal(new MenuRoute("Lower thirds", "export:" + item), entry.Route);
             Assert.True(entry.IsEnabled);
             Assert.False(entry.HasWire);
@@ -591,6 +591,11 @@ public class DeskMenuTests
         Assert.Equal(new ShowAction(ShowActionKind.LowerThirdPreview, "", "Jane Doe"), ControlProtocol.Parse(person.Find("person.preview")!.Wire).Action);
         Assert.Equal(new ShowAction(ShowActionKind.LowerThirdPreview, "D2", "P1"), person.Find("person.preview.with:D2")!.Action);
         Assert.Contains("'Neon'", person.Find("person.preview")!.Text);
+
+        // held back or not is an edit of the show, ticked when it is on; nothing on the wire says it
+        var hold = person.Find(DeskMenus.HoldBackEdit)!;
+        Assert.Equal((MenuScope.Stack, DeskMenus.HoldBackEdit, false, false, null), (hold.Scope, hold.Edit, hold.IsOn, hold.HasWire, hold.Action));
+        Assert.True(DeskMenus.Person(d, d.People[0] with { HoldBack = true }).Find(DeskMenus.HoldBackEdit)!.IsOn);
     }
 
     [Fact]

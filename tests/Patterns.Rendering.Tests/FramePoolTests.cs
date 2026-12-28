@@ -449,6 +449,8 @@ public class FramePoolTests : IDisposable
             }
             const long one = 64 * 64 * 4;
             ImageCache.BudgetBytes = 3 * one + 100;                                                      // room for three
+            long now = 1_000_000;
+            ImageCache.Clock = () => now += ImageCache.DrawnWithinMs + 1;                                // one after the other, and none of them up together
             foreach (var p in paths) Assert.NotNull(ImageCache.Get(p));
             Assert.Equal(3, ImageCache.Count);
             Assert.True(ImageCache.Bytes <= ImageCache.BudgetBytes);
@@ -469,6 +471,7 @@ public class FramePoolTests : IDisposable
         finally
         {
             ImageCache.BudgetBytes = wasBudget > 0 ? wasBudget : -1;
+            ImageCache.Clock = null;
             ImageCache.ClearForTests();
             TempRun.Remove(dir);
         }

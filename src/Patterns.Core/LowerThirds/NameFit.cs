@@ -91,6 +91,22 @@ public static class NameFit
     /// </summary>
     public static bool Fits(LowerThirdEntry was, LowerThirdEntry now) => Fits(new Parts(was), new Parts(now), [now], new Steps());
 
+    /// <summary>
+    /// Everybody in a list who may be somebody whose name lost letters, whatever their role and company say: whom a mark goes to that one of them has to have.
+    /// All the names of one list share one bound, and past it everybody may be.
+    /// </summary>
+    internal sealed class Doubts(IEnumerable<LowerThirdEntry> people)
+    {
+        private readonly Steps _steps = new();
+        private List<Parts>? _people;
+
+        public IEnumerable<LowerThirdEntry> Of(LowerThirdEntry was)
+        {
+            var torn = new Parts(was);
+            return (_people ??= people.Select(p => new Parts(p)).ToList()).FindAll(p => Could(torn, p, _steps)).Select(p => p.Entry);
+        }
+    }
+
     /// <summary>The fit of a name that stands on <paramref name="rows"/> of the sheet: no row may say otherwise, and any may be the one that agrees.</summary>
     private static bool Fits(Parts was, Parts now, IReadOnlyCollection<LowerThirdEntry> rows, Steps steps)
         => new Reading(was, now, steps).Matches() && !rows.Any(row => SaysOtherwise(was.Entry, row, steps))

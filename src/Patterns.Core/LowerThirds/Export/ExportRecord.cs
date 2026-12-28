@@ -31,8 +31,8 @@ public sealed class ExportRecord
     /// <summary>The hash of the set's list of its people; "" where the marker has none.</summary>
     public string Sheet { get; }
 
-    /// <summary>What a marker's words say; null when any of it is not as an export writes it.</summary>
-    internal static ExportRecord? Of(JsonElement root, int version)
+    /// <summary>What a marker's words say; null when any of it is not as an export writes it. The marker may be anybody's: each word of it is looked at so many times, however many outputs or people it says it has.</summary>
+    internal static ExportRecord? Of(JsonElement root, int version, CancellationToken stop = default)
     {
         if (!root.TryGetProperty("files", out var rows) || rows.ValueKind != JsonValueKind.Object) return null;
         var files = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -47,22 +47,44 @@ public sealed class ExportRecord
         if (version < FirstWithParts) return new ExportRecord(files, new Dictionary<string, ExportMade>(StringComparer.Ordinal), "");
         if (Hash(root, "sheet") is not { } sheet || !files.ContainsKey(ExportMarker.People)) return null;
         if (!root.TryGetProperty("made", out var made) || made.ValueKind != JsonValueKind.Object || !root.TryGetProperty("outputs", out var outputs) || outputs.ValueKind != JsonValueKind.Object) return null;
+        var parts = new Made(made);
         var found = new Dictionary<string, ExportMade>(StringComparer.Ordinal);
         foreach (var row in outputs.EnumerateObject())
         {
-            if (!pictures.TryGetValue(row.Name, out var of) || OutputOf(made, row, of) is not { } output || !found.TryAdd(row.Name, output)) return null;
+            stop.ThrowIfCancellationRequested();
+            if (!pictures.TryGetValue(row.Name, out var of) || OutputOf(parts, row, of) is not { } output || !found.TryAdd(row.Name, output)) return null;
         }
         return found.Count == pictures.Count ? new ExportRecord(files, found, sheet) : null;
     }
 
-    private static ExportMade? OutputOf(JsonElement made, JsonProperty row, List<KeyValuePair<string, long>> pictures)
+    /// <summary>What the outputs share, taken out of the marker once: a name is looked for in JSON from one end to the other.</summary>
+    private sealed class Made
+    {
+        public Made(JsonElement made)
+        {
+            Brand = Hash(made, "brand");
+            Frames = Hash(made, "frames");
+            Maker = Hash(made, "maker");
+            foreach (var shape in Enum.GetValues<LowerThirdShape>().Select(LowerThirdShapes.Word)) Designs[shape] = Hash(made, "designs", shape);
+            if (!made.TryGetProperty("people", out var people) || people.ValueKind != JsonValueKind.Object) return;
+            foreach (var person in people.EnumerateObject()) People[person.Name] = (Hash(person.Value, "words"), Hash(person.Value, "pictures"));
+        }
+
+        public string? Brand { get; }
+        public string? Frames { get; }
+        public string? Maker { get; }
+        public Dictionary<string, string?> Designs { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, (string? Words, string? Pictures)> People { get; } = new(StringComparer.Ordinal);
+    }
+
+    private static ExportMade? OutputOf(Made made, JsonProperty row, List<KeyValuePair<string, long>> pictures)
     {
         if (Hash(row.Value, "files") is not { } files) return null;
         if (!row.Value.TryGetProperty("fingerprint", out _)) return new ExportMade(pictures, files, null, "");
         if (Hash(row.Value, "fingerprint") is not { } fingerprint || row.Name.Split('/') is not [var person, var size] || !ExportSize.TryParse(size, out var pixels)) return null;
         var shape = LowerThirdShapes.Word(LowerThirdShapes.Of(pixels.Width, pixels.Height));
-        if (Hash(made, "designs", shape) is not { } design || Hash(made, "people", person, "words") is not { } words || Hash(made, "people", person, "pictures") is not { } shown
-            || Hash(made, "brand") is not { } brand || Hash(row.Value, "fonts") is not { } fonts || Hash(made, "frames") is not { } frames || Hash(made, "maker") is not { } maker) return null;
+        if (made.Designs.GetValueOrDefault(shape) is not { } design || !made.People.TryGetValue(person, out var of) || of is not ({ } words, { } shown)
+            || made.Brand is not { } brand || Hash(row.Value, "fonts") is not { } fonts || made.Frames is not { } frames || made.Maker is not { } maker) return null;
         var parts = new ExportParts(design, words, shown, brand, fonts, frames, maker);
         return parts.Fingerprint(pixels) == fingerprint ? new ExportMade(pictures, files, parts, fingerprint) : null;
     }

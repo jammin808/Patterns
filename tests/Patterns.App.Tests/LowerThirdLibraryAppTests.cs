@@ -404,6 +404,64 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>The box on the person's own form and the line of their menu are one mark: it reaches the published show and the file, and a show without one says nothing of it.</summary>
+    [AvaloniaFact]
+    public void WhoIsHeldBackIsMarkedOnThePageAndInTheMenu()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var jane = vm.NewEntry("Jane Doe");
+            vm.EntryMoreExpanded = true;
+            var host = new Window { DataContext = vm, Width = 900, Height = 900, Content = new LowerThirdsSection() };
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            host.UpdateLayout();
+            var box = host.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "EntryHoldBack");
+            bool Published()
+            {
+                Dispatcher.UIThread.RunJobs();
+                return b.Services.Bus.Current.State.LowerThirds.Entries[0].HoldBack;
+            }
+            string Saved()
+            {
+                b.Services.SaveNow();
+                return File.ReadAllText(b.Services.Store.SettingsPath);
+            }
+            Assert.False(box.IsChecked);
+            Assert.DoesNotContain("HoldBack", Saved(), StringComparison.Ordinal);
+            Assert.DoesNotContain("held back", vm.EntryMoreHeader, StringComparison.Ordinal);
+
+            box.IsChecked = true;
+            Assert.True(Published());
+            Assert.EndsWith(" · held back", vm.EntryMoreHeader, StringComparison.Ordinal);
+            Assert.True(JsonUtil.Deserialize<ShowState>(Saved())!.LowerThirds.Entries[0].HoldBack);
+
+            // whoever is held back is still called by everything that calls people
+            using var state = System.Text.Json.JsonDocument.Parse(new CommandRouter(b.Services).StateJson());
+            Assert.Contains("Jane Doe", state.RootElement.ToString(), StringComparison.Ordinal);
+
+            string Choose(bool on)
+            {
+                var menu = vm.MenuFor("person", jane)!;
+                var line = menu.Find(Patterns.Core.Menus.DeskMenus.HoldBackEdit)!;
+                Assert.Equal(on, line.IsOn);
+                line.ChooseCommand.Execute(null);
+                return menu.LastWords;
+            }
+            Assert.Equal("'Jane Doe' is on the contact sheet with everybody.", Choose(on: true));
+            Assert.False(box.IsChecked);
+            Assert.False(Published());
+            Assert.DoesNotContain("HoldBack", Saved(), StringComparison.Ordinal);
+            Assert.Equal("'Jane Doe' is held back from the contact sheet.", Choose(on: false));
+            Assert.True(Published());
+            host.Close();
+        }
+        finally { b.Dispose(); }
+    }
+
     /// <summary>An id typed on the page reaches the published show and the file, and so does one taken away; a wrong one is kept, said under its box and refused by the export.</summary>
     [AvaloniaFact]
     public void AnIdTypedOnThePageIsPublishedSavedAndSaidWhenItCannotStand()
@@ -583,7 +641,7 @@ public class LowerThirdLibraryAppTests
             Assert.InRange(Block().Bounds.Height, 100, 220);                              // the people are not pushed off the page
             var scroll = Block().GetVisualDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Focus());                                                // and the keyboard reaches what is below
-            Assert.Equal("△ Names in the cues after an import: read each one", Avalonia.Automation.AutomationProperties.GetName(scroll));
+            Assert.Equal("△ Names in the cues and on the deck after an import: read each one", Avalonia.Automation.AutomationProperties.GetName(scroll));
 
             Block().GetVisualDescendants().OfType<Button>().Single(x => x.Name == "ImportedNamesRead").Command!.Execute(null);
             Assert.False(Block().IsVisible);

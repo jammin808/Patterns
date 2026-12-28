@@ -752,6 +752,9 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
         }
     }
 
+    /// <summary>The edit that holds a person back from the contact sheet, or no longer.</summary>
+    public const string HoldBackEdit = "person.holdback";
+
     public static DeskMenu Person(DeskFacts d, MenuPerson p)
     {
         var defaultDesign = d.Designs.FirstOrDefault(x => x.IsDefault) ?? (d.Designs.Count > 0 ? d.Designs[0] : null);
@@ -787,6 +790,15 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                     Because = defaultDesign is null ? "No lower-third designs yet — make one on the Lower thirds page." : "",
                 },
             }) { Note = LiveNote },
+            new MenuGroup("THE PERSON", MenuTone.Stack, new[]
+            {
+                new MenuEntry(HoldBackEdit, "Hold back from the contact sheet", MenuScope.Stack, MenuTone.Stack)
+                {
+                    Detail = p.HoldBack ? "Held back: a package's contact sheet counts them and shows nobody. Press to show them there" : "A package's contact sheet then counts them and does not show them; every other list has them as anybody",
+                    Edit = HoldBackEdit,
+                    IsOn = p.HoldBack,
+                },
+            }) { Note = "Edits the show file." },
             new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the library", "Lower thirds", p.Id), Export("person.export", p.Id, d) }),
             new MenuGroup("ASK", MenuTone.Ask, new[]
             {
@@ -1793,7 +1805,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
     private static MenuEntry Export(string id, string item, DeskFacts d)
         => Go(id, "Export as files", "Lower thirds", ExportRoute + item) with
         {
-            Detail = "Opens the page's export. Nothing changes on air or in the show.",
+            Detail = "Opens the page's export, as a set of files and as a package. Nothing changes on air or in the show.",
             Because = d.IsNode ? "Files are the desk's to export." : "",
         };
 

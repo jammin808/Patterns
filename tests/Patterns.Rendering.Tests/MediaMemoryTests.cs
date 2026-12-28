@@ -131,8 +131,12 @@ public class MediaMemoryTests
             }
             const long one = 64 * 64 * 4;
             ImageCache.BudgetBytes = 10 * one;
+            long now = 1_000_000;
+            ImageCache.Clock = () => now;
             foreach (var p in paths) Assert.NotNull(ImageCache.Get(p));
             Assert.Equal(3, ImageCache.Count);
+            Assert.Equal(0, ImageCache.TrimTo(one + 10));                                                // all three were drawn just now, and would be back on the next frame
+            now += ImageCache.DrawnWithinMs + 1;
             Assert.Equal(2, ImageCache.TrimTo(one + 10));                                                // two let go, least recently drawn first
             Assert.Equal(1, ImageCache.Count);
             Assert.Equal(one, ImageCache.Bytes);
@@ -144,6 +148,7 @@ public class MediaMemoryTests
         }
         finally
         {
+            ImageCache.Clock = null;
             ImageCache.BudgetBytes = wasBudget;
             ImageCache.ClearForTests();
             TempRun.Remove(dir);

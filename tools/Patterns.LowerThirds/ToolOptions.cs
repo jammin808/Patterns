@@ -15,7 +15,7 @@ internal sealed record ToolOptions
         "Patterns.LowerThirds export --show <file> --design <name, id or number> --out <folder> " +
         "[--people <csv or xlsx>] [--person <name, number or id>]... [--size <W>x<H>]... " +
         "[--rate 24|25|30|50|60|24000/1001|30000/1001|60000/1001] [--as sequence|still] [--at <frame>|hold] " +
-        "[--hold <seconds>] [--media <folder>] [--name <set name>] [--dry-run] | " + Compare.Usage;
+        "[--hold <seconds>] [--media <folder>] [--name <set name>] [--dry-run] | " + Compare.Usage + " | " + PackageVerbs.Usage;
 
     private static readonly string[] OfList = { "--show" };
 
@@ -24,10 +24,21 @@ internal sealed record ToolOptions
         "--show", "--design", "--out", "--people", "--person", "--size", "--rate", "--as", "--at", "--hold", "--media", "--name", "--dry-run",
     };
 
+    private static readonly string[] OfPackage = { "--set", "--show", "--design", "--out", "--people", "--media", "--release", "--dry-run" };
+
     private static readonly string[] Many = { "--person", "--size" };
 
     /// <summary>Only what the show holds is asked for; nothing is drawn.</summary>
     public bool List { get; init; }
+
+    /// <summary>A set that is made goes into a delivery package.</summary>
+    public bool Package { get; init; }
+
+    /// <summary>That set's folder.</summary>
+    public string Set { get; init; } = "";
+
+    /// <summary>The package's release; null is the next.</summary>
+    public int? Release { get; init; }
 
     public string Show { get; init; } = "";
     public string Design { get; init; } = "";
@@ -58,13 +69,13 @@ internal sealed record ToolOptions
     public static ToolOptions? Parse(IReadOnlyList<string> args, out string refusal)
     {
         refusal = "";
-        if (args.Count == 0 || args[0] is not ("list" or "export"))
+        if (args.Count == 0 || args[0] is not ("list" or "export" or "package"))
         {
-            refusal = $"the first word is list, export or compare — {Usage}";
+            refusal = $"the first word is list, export, compare, package or verify — {Usage}";
             return null;
         }
-        var o = new ToolOptions { List = args[0] == "list" };
-        var known = o.List ? OfList : OfExport;
+        var o = new ToolOptions { List = args[0] == "list", Package = args[0] == "package" };
+        var known = o.List ? OfList : o.Package ? OfPackage : OfExport;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 1; i < args.Count; i++)
         {
@@ -99,7 +110,7 @@ internal sealed record ToolOptions
 
     private static string Missing(ToolOptions o, HashSet<string> seen)
     {
-        var needed = o.List ? new[] { "--show" } : new[] { "--show", "--design", "--out" };
+        var needed = o.List ? new[] { "--show" } : o.Package ? new[] { "--set", "--show", "--design", "--out" } : new[] { "--show", "--design", "--out" };
         if (needed.FirstOrDefault(n => !seen.Contains(n)) is { } gone) return $"{gone} is needed — {Usage}";
         return seen.Contains("--at") && !o.Still ? "--at goes with --as still: a sequence is every frame" : "";
     }
@@ -112,6 +123,10 @@ internal sealed record ToolOptions
         {
             case "--show":
                 return o with { Show = Path.GetFullPath(value) };
+            case "--set":
+                return o with { Set = Path.GetFullPath(value) };
+            case "--release":
+                return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var release) ? o with { Release = release } : Refuse(name, "a whole number", out refusal);
             case "--design":
                 return o with { Design = value };
             case "--out":
