@@ -333,7 +333,7 @@ public sealed class LowerThirdDesigner
         public IReadOnlyList<string> Settled { get; init; } = [];
 
         /// <summary>How many who were held back from the contact sheet are in the list no more.</summary>
-        internal int HeldGone { get; init; }
+        internal int HeldMissing { get; init; }
     }
 
     /// <summary>
@@ -416,16 +416,16 @@ public sealed class LowerThirdDesigner
         if (renumbered > 0) words += $" — {renumbered} {(renumbered == 1 ? "id" : "ids")} changed";
         words += NumberThatMoved(before, picks) + perhaps + mends.ReadAsOne() + (replaced ? PlacesThatMoved(before) : "") + NamesThatMoved(before) + Namesakes(entries, report.Entries);
         if (report.Notes.Count > 0) words += " — " + report.Notes[0];
-        return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names) { Settled = mends.Settled, HeldGone = held.Gone };
+        return new PeopleImport(words, Ok: true, Replaced: replaced, mends.Names) { Settled = mends.Settled, HeldMissing = held.Missing };
     }
 
-    /// <summary>What a sheet without the column does to a list that is thrown away afterwards: how many who were held back are not in it, and whoever each row is.</summary>
+    /// <summary>What a sheet without the column does to a list that is thrown away afterwards: how many who were held back are not in it by name, and whoever each row is.</summary>
     internal (int Gone, IReadOnlyList<LowerThirdEntry> Became) Held(IReadOnlyList<LowerThirdEntry> rows)
     {
         var report = new LowerThirdLibraryImport { Rows = rows.Count, HasIds = rows.Any(p => p.SheetId is not null) };
         report.Entries.AddRange(rows);
         var became = new List<LowerThirdEntry>(rows.Count);
-        return (Import(report, "", append: false, null, null, became).HeldGone, became);
+        return (Import(report, "", append: false, null, null, became).HeldMissing, became);
     }
 
     /// <summary>
@@ -433,8 +433,9 @@ public sealed class LowerThirdDesigner
     /// does not say takes the mark from nobody: where whoever has it may be somebody else now (<see cref="LowerThirdLibrary.IsStill"/>), everybody of the name it was given to
     /// has it too, for one of them may be who was meant; of a name that had lost letters, everybody who may have it whole. Where they surely have it, whoever is new
     /// under their name has it as well: a second row of theirs looks like that. Whoever is in the list no more cannot keep it, and is said by name, with the column or without.
+    /// <c>Missing</c> is how many the list has nobody of the name for: whoever has the number of one of them, and the mark with it, is no sign of where they are.
     /// </summary>
-    private (string Words, int Gone) HeldBack(List<LowerThirdEntry> before, LowerThirdLibraryImport report)
+    private (string Words, int Missing) HeldBack(List<LowerThirdEntry> before, LowerThirdLibraryImport report)
     {
         var held = before.FindAll(e => e.HoldBack);
         if (held.Count == 0 || report.Entries.Count == 0) return ("", 0);
@@ -451,6 +452,7 @@ public sealed class LowerThirdDesigner
         var were = before.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var maybe = new NameFit.Doubts(_lowers.Entries);
         var (gone, others, unsure, joined) = (new List<string>(), new List<string>(), new List<string>(), new List<string>());
+        var missing = 0;
         foreach (var was in held)
         {
             var kept = now.GetValueOrDefault(was.Id);
@@ -467,6 +469,7 @@ public sealed class LowerThirdDesigner
             var called = named[was.Name.Trim()].Concat(NameFit.HoldsMarks(was.Name) ? maybe.Of(was) : []).ToList();
             foreach (var e in called) e.HoldBack = true;
             unsure.AddRange(called.Select(e => NameChecks.Quoted(e.Name)));
+            if (called.Count == 0) missing++;
             if (kept is null)
             {
                 if (called.Count == 0) gone.Add(NameChecks.Quoted(was.InFull));
@@ -475,7 +478,7 @@ public sealed class LowerThirdDesigner
         }
         var still = _lowers.Entries.Count(e => e.HoldBack);
         return ((still == 0 ? "" : " — " + LowerThirdLibrary.StayHeld(still) + (unsure.Count == 0 ? "" : $", everybody called {FirstOf(unsure.Distinct(StringComparer.OrdinalIgnoreCase).ToList())} among them")
-            + (joined.Count == 0 ? "" : $", and now {FirstOf(joined)}, who came under the name") + (others.Count == 0 ? "" : $", and {FirstOf(others)}")) + Gone(gone), gone.Count);
+            + (joined.Count == 0 ? "" : $", and now {FirstOf(joined)}, who came under the name") + (others.Count == 0 ? "" : $", and {FirstOf(others)}")) + Gone(gone), missing);
     }
 
     /// <summary>

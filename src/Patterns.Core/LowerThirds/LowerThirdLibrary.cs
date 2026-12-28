@@ -257,7 +257,8 @@ public static class LowerThirdLibrary
 
     /// <summary>
     /// The rows of a sheet without the column, given the marks an import of it in place of <paramref name="library"/> leaves: it is that import, of copies. The rows
-    /// stay as many as they are and where they are. A sheet that lacks somebody who is held back there is refused, for nobody says whether a row is them under another name.
+    /// stay as many as they are and where they are. A sheet that has nobody of the name of somebody who is held back there is refused, for nobody says whether a row is them under
+    /// another name: not the number they had either, which is the next person's once a row is put in above.
     /// </summary>
     public static (IReadOnlyList<string> Notes, string Refusal) HoldAsIn(IReadOnlyCollection<LowerThirdEntry> library, IReadOnlyList<LowerThirdEntry> rows)
     {
@@ -271,7 +272,9 @@ public static class LowerThirdLibrary
                 + $"Give it a '{HoldHeader}' column that says who is held back");
         }
         for (var i = 0; i < rows.Count; i++) rows[i].HoldBack = became[i].HoldBack;
-        return ([StayHeld(rows.Count(e => e.HoldBack)) + ", as in the show"], "");
+        var (shown, held) = (library.Count(e => e.HoldBack), rows.Count(e => e.HoldBack));
+        return ([held == shown ? StayHeld(held) + ", as in the show"
+            : $"no '{HoldHeader}' column: {ExportWords.Of(held, "person is", "people are")} held back, where the show holds back {ExportWords.Count(shown)}: each of them may be who is meant"], "");
     }
 
     private static void Update(LowerThirdEntry existing, LowerThirdEntry row)
