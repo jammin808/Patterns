@@ -237,7 +237,7 @@ public sealed class TitlePackageTests : IDisposable
 
             ImageCache.BudgetBytes = both - 4;
             var no = TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media"));
-            Assert.Equal("one title of it opens 5 megapixels, and this machine keeps at most 4 of a title for the air: make its pictures smaller", no.Trouble);
+            Assert.Equal("one title of it opens 5 megapixels, and this machine keeps at most 4 of a title for the air: ask whoever made it for smaller pictures", no.Trouble);
             Assert.False(Directory.Exists(Path.Combine(_dir, "media")));
             ImageCache.BudgetBytes = both;
             Assert.Equal("", TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media")).Trouble);

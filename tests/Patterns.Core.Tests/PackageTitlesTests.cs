@@ -309,6 +309,40 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal("Photo", place.Name);
     }
 
+    /// <summary>
+    /// What a smaller computer would refuse is said where the package is made, by the picture that costs the most: whoever gets it has nothing but the package. The photograph of one
+    /// person takes the place of the design's own, and is what one title opens; the logo is beside it.
+    /// </summary>
+    [Theory]
+    [InlineData(6000, 4000, 3840, 2160, "")]
+    [InlineData(8000, 6000, 3840, 2160, "one title opens 57 megapixels, 48 of them in the photograph of id-42: a computer with 8 GB of memory or less keeps at most 33 of a title for the air, and does not take the titles in. Make the pictures smaller")]
+    [InlineData(4000, 3000, 8000, 8000, "one title opens 76 megapixels, 64 of them in 'Plate': a computer with 32 GB of memory or less keeps at most 67 of a title for the air, and does not take the titles in. Make the pictures smaller")]
+    [InlineData(10000, 8000, 8000, 8000, "one title opens 144 megapixels, 80 of them in the photograph of id-42: no computer keeps more than 134 of a title for the air, and none takes the titles in. Make the pictures smaller")]
+    public void WhatASmallerComputerWouldRefuseIsSaidWhereItIsMade(int width, int height, int plateWidth, int plateHeight, string words)
+    {
+        var (own, plate, large, small) = (Picture("own"), Picture("plate"), Picture("large"), Picture("small"));
+        var asked = Ask(Design(Image("Photo", own), Image("Plate", plate)), null, new LowerThirdEntry { Name = "Kim Lee", SheetId = "41", Photo = small }, new LowerThirdEntry { Name = "Alex Morgan", SheetId = "42", Photo = large }, new LowerThirdEntry { Name = "Sam Patel", SheetId = "43" });
+        ExportSize? Sizes(string path) => path == plate ? new ExportSize(plateWidth, plateHeight) : path == large ? new ExportSize(width, height) : new ExportSize(100, 100);
+        Assert.Equal(words.Length == 0 ? [] : [words], PackageTitles.Of(Plan(asked), asked, Sizes).Notes.Select(n => n.Words));
+    }
+
+    /// <summary>More than is drawn on the air of any computer is said there too: more pictures than are kept, more elements, and more of those that are worked out anew for every frame.</summary>
+    [Fact]
+    public void ATitleNobodyCouldTakeInIsSaidWhereItIsMade()
+    {
+        IEnumerable<string> Notes(IEnumerable<LowerThirdElement> elements)
+        {
+            var asked = Ask(Design([.. elements]), null, new LowerThirdEntry { Name = "Alex Morgan" });
+            return PackageTitles.Of(Plan(asked), asked, _ => new ExportSize(100, 100)).Notes.Select(n => n.Words);
+        }
+        static IEnumerable<LowerThirdElement> Many(int many, Func<int, LowerThirdElement> one) => Enumerable.Range(0, many).Select(one);
+        Assert.Equal(["one title opens 33 pictures, and at most 32 are kept for the air: no computer takes the titles in"], Notes(Many(33, i => Image($"Light {i}", Picture($"light{i}")))));
+        Assert.Equal(["the title has 101 elements, and at most 100 are drawn on the air: no computer takes the titles in"], Notes(Many(101, _ => new LowerThirdElement { Kind = LowerThirdElementKind.Bar })));
+        Assert.Equal(["9 elements of the title are worked out anew for every frame, as particles are, and at most 8 are drawn on the air: no computer takes the titles in"],
+            Notes(Many(9, i => new LowerThirdElement { Kind = i % 2 == 0 ? LowerThirdElementKind.Particles : LowerThirdElementKind.Fractal })));
+        Assert.Empty(Notes(Many(100, i => new LowerThirdElement { Kind = i < 8 ? LowerThirdElementKind.Particles : LowerThirdElementKind.Bar })));
+    }
+
     /// <summary>A date and a time that were typed go along where something shows them, and stay here where nothing does.</summary>
     [Theory]
     [InlineData(null, true, "", "")]

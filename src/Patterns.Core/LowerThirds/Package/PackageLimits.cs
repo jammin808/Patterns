@@ -29,6 +29,12 @@ public static class PackageLimits
     /// <summary>The largest picture of the titles, in bytes.</summary>
     public const int TitlePicture = 256 * 1024 * 1024;
 
+    /// <summary>The most elements of a title. Each is drawn on every frame, for as long as the title is up.</summary>
+    public const int Elements = 100;
+
+    /// <summary>The most of them that are worked out anew for each frame.</summary>
+    public const int Moving = 8;
+
     /// <summary>How deep a manifest's objects and lists go.</summary>
     public const int Depth = 8;
 

@@ -43,7 +43,9 @@ public sealed class PackageTitles
         Pictures(plan, asked);
         PictureNames();
         _design.PersonName = _design.PersonRole = _design.Company = "";
-        PicturePixels = _pictures.Sum(path => sizeOf(path)?.Pixels ?? 0);
+        var pixels = _pictures.ToDictionary(path => path, path => sizeOf(path)?.Pixels ?? 0, StringComparer.Ordinal);
+        PicturePixels = pixels.Values.Sum();
+        Taken(asked.Design, pixels);
     }
 
     /// <summary>What stops the package.</summary>
@@ -162,6 +164,25 @@ public sealed class PackageTitles
             _people.Add(new Someone(person, asked.People[person.Number - 1].HoldBack, shown && own[i] ? Used(person.Design.Elements[place].Path) : ""));
         }
         if (!shown && own.Contains(true)) Note("the title shows nobody's photograph: the photographs stay here");
+    }
+
+    /// <summary>
+    /// What another computer would refuse, or none would take: whoever is handed the package has nothing but the package, and here the title can still be changed.
+    /// <paramref name="design"/> is the operator's, with the names they gave.
+    /// </summary>
+    private void Taken(LowerThirdDesign design, Dictionary<string, long> pixels)
+    {
+        if (PackageTitlesFile.PastTheAir(_design) is { } past) Note($"{past}: no computer takes the titles in");
+        var (count, together, largest) = TitlePictures.Heaviest(_design, _people.Select(p => p.Picture), path => pixels[path]);
+        if (count > MemoryBudget.PictureCapacity) Note($"one title opens {ExportWords.Count(count)} pictures, and at most {ExportWords.Count(MemoryBudget.PictureCapacity)} are kept for the air: no computer takes the titles in");
+        long Kept(double gigabytes) => MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(gigabytes * 1024));
+        var (small, standard, most) = (Kept(4), Kept(16), Kept(64));
+        if (together <= small) return;
+        var shows = _design.Elements.ToList().FindIndex(e => e.Path == largest);
+        var who = shows >= 0 ? Called(design.Elements[shows]) : $"the photograph of {_people.First(p => p.Picture == largest).Person.Folder}";
+        var keeps = together > most ? $"no computer keeps more than {ExportWords.Count(most / 1_000_000)} of a title for the air, and none takes the titles in"
+            : $"a computer with {(together > standard ? 32 : 8)} GB of memory or less keeps at most {ExportWords.Count((together > standard ? standard : small) / 1_000_000)} of a title for the air, and does not take the titles in";
+        Note($"one title opens {TitlePictures.Megapixels(together)} megapixels, {TitlePictures.Megapixels(pixels[largest])} of them in {who}: {keeps}. Make the pictures smaller");
     }
 
     /// <summary>

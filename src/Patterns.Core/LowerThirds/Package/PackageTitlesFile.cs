@@ -73,6 +73,14 @@ public sealed record PackageTitlesFile
 
     private static readonly string TooLong = string.Create(CultureInfo.InvariantCulture, $"the titles are longer than {PackageLimits.Titles / (1024 * 1024)} MB");
 
+    /// <summary>Why a design is more than is drawn in time on every frame of a show, or null. A picture that is worked out anew for each of them takes a machine without a graphics card most of a second at 1080p.</summary>
+    internal static string? PastTheAir(LowerThirdDesign design)
+    {
+        if (design.Elements.Count > PackageLimits.Elements) return $"the title has {ExportWords.Count(design.Elements.Count)} elements, and at most {ExportWords.Count(PackageLimits.Elements)} are drawn on the air";
+        var moving = design.Elements.Count(e => e.Kind is LowerThirdElementKind.Particles or LowerThirdElementKind.Fractal);
+        return moving > PackageLimits.Moving ? $"{ExportWords.Count(moving)} elements of the title are worked out anew for every frame, as particles are, and at most {ExportWords.Count(PackageLimits.Moving)} are drawn on the air" : null;
+    }
+
     private sealed class RefusedException(string why) : JsonException(why);
 
     /// <summary>One file being read.</summary>
@@ -187,6 +195,7 @@ public sealed record PackageTitlesFile
 
         private void OfDesign(LowerThirdDesign design)
         {
+            if (PastTheAir(design) is { } past) throw new RefusedException(past);
             Path(design, "design");
             for (var i = 0; i < design.Elements.Count; i++)
             {
