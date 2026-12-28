@@ -23,7 +23,7 @@ public enum ApprovalStanding
 /// <summary>What became of an approval: the check with it in it, or null and why not. The words may say what a disk said, and are for the desk alone.</summary>
 /// <param name="Check">The check with the approval in it, or null.</param>
 /// <param name="Why">Why not, or "".</param>
-/// <param name="Stopped">Somebody stopped it, and nothing was found that the check before it did not say.</param>
+/// <param name="Stopped">Somebody stopped it, and up to there nothing was found that the check before it did not say.</param>
 public sealed record PackageApproved(PackageChecked? Check, string Why, bool Stopped = false)
 {
     /// <summary>One that was stopped.</summary>
@@ -70,7 +70,8 @@ public sealed record PackageApproval(string Package, string By, DateTime At)
         // what the names and the sizes show is said before anything is read
         if (No(PackageCheck.Quick(folder, disk), PackageState.Complete, seen.Hash) is { } no) return new(null, no);
         var now = PackageCheck.Whole(folder, progress, disk, stop);
-        if (now.State == PackageState.Stopped || stop.IsCancellationRequested) return PackageApproved.WasStopped;
+        // what was found before the stop is no less so for it
+        if (now.Found == 0 && (now.State == PackageState.Stopped || stop.IsCancellationRequested)) return PackageApproved.WasStopped;
         if (No(now, PackageState.Valid, seen.Hash) is { } spoiled) return new(null, spoiled);
         var ticks = utcNow().Ticks;
         var approval = new PackageApproval(now.Hash, by!.Trim(), new DateTime(ticks - ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc));

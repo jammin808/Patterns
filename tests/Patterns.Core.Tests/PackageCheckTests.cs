@@ -773,6 +773,33 @@ public sealed class PackageCheckTests : IDisposable
         Assert.Equal(Now.AddSeconds(60).AddMilliseconds(-987), given.Check!.Approval!.At);
     }
 
+    /// <summary>An approval that is stopped after it found a file that is another says so: "stopped" alone would leave the package as valid as the check before it said.</summary>
+    [Fact]
+    public void AStoppedApprovalKeepsWhatItFound()
+    {
+        var made = Made();
+        var seen = PackageCheck.Whole(Pack);
+        var picture = At(made.Files.First(f => f.Path.EndsWith(".png", StringComparison.Ordinal)).Path);
+        var bytes = File.ReadAllBytes(picture);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(picture, bytes);
+        using var stop = new CancellationTokenSource();
+        var no = PackageApproval.Give(Pack, seen, "A. Producer", () => Now, new Turns(3, stop.Cancel), stop: stop.Token);
+        Assert.Equal((null, "not approved: its files are not as listed any more. Check it again", false), (no.Check, no.Why, no.Stopped));
+        Assert.Null(Approval);
+    }
+
+    /// <summary>Whoever is told how far it is may hold it there for as long as a show is on: nobody is told after the disk was asked for the last time, or what is said would be of a folder as it was before that.</summary>
+    [Fact]
+    public void NobodyIsToldAfterTheLastLook()
+    {
+        Made();
+        var disk = new Disk();
+        var asked = 0;
+        Assert.Equal(PackageState.Valid, PackageCheck.Whole(Pack, _ => asked = disk.Asked, disk).State);
+        Assert.InRange(asked, 1, disk.Asked - 1);
+    }
+
     /// <summary>Of an approval whose package was not read to its end nobody says that the files were found to be others.</summary>
     [Fact]
     public void AnApprovalOfFilesThatWereNotReadSaysNothingOfThem()

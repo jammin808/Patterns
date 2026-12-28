@@ -188,7 +188,8 @@ public sealed class PackageCheck
         result = Approval(result);
         _count = count;
         _found.RemoveRange(found, _found.Count - found);
-        Going(all);
+        // whoever is told how far it is may hold it there while a show is on, and what was seen would be old when it is said: after the last look it is only asked whether it goes on
+        _stop.ThrowIfCancellationRequested();
         return Ended(result, _count == 0 ? PackageState.Valid : PackageState.Differs);
     }
 
