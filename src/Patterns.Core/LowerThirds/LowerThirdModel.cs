@@ -895,13 +895,13 @@ public sealed class LowerThirdsConfig : Observable
         {
             if (e.Kind != LowerThirdElementKind.Image) continue;
             first ??= e;
-            foreach (var word in PhotoWords)
-            {
-                if (e.Name.Contains(word, StringComparison.OrdinalIgnoreCase)) return e;
-            }
+            if (SaysPhoto(e.Name)) return e;
         }
         return first;
     }
+
+    /// <summary>The name of an element says that a person's picture goes into it.</summary>
+    internal static bool SaysPhoto(string name) => Array.Exists(PhotoWords, word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Puts an entry into a design: the name, the role and the company its text elements read

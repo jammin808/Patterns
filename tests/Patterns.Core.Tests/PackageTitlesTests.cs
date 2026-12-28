@@ -290,6 +290,25 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal("Badge", e.Name);
     }
 
+    /// <summary>The place of the photographs is found by a word in its name. Where that word was its file's, another file leaves it the place, and leaves the name of the first behind.</summary>
+    [Theory]
+    [InlineData("headshot", "silhouette")]
+    [InlineData("portrait placeholder", "blank")]
+    public void ThePlaceOfThePhotographsStaysThatWhateverFileIsPutThere(string first, string then)
+    {
+        var (back, place) = (Image("Image", ""), Image("Image", ""));
+        LowerThirdDesigner.PlaceFile(back, Picture("backplate"));
+        LowerThirdDesigner.PlaceFile(place, Picture(first));
+        var design = Design(back, place);
+        LowerThirdDesigner.PlaceFile(place, Picture(then));
+        Assert.Equal("Photo", place.Name);
+        Assert.Same(place, LowerThirdsConfig.Fill(design, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") }));
+        Assert.Equal("backplate", Path.GetFileNameWithoutExtension(back.Path));
+        // and the next file is one more in the same place
+        LowerThirdDesigner.PlaceFile(place, Picture("another"));
+        Assert.Equal("Photo", place.Name);
+    }
+
     /// <summary>A date and a time that were typed go along where something shows them, and stay here where nothing does.</summary>
     [Theory]
     [InlineData(null, true, "", "")]
