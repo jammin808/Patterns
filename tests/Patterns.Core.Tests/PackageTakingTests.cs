@@ -316,7 +316,9 @@ public sealed class PackageTakingTests : IDisposable
         Assert.Equal("one title of it opens 60 megapixels, and this machine keeps at most 58 of a title for the air: make its pictures smaller", TitlePictures.Copy(package.Folder, Opened(package), Media, SizeOf, most: 58_800_000).Trouble);
         Assert.False(Directory.Exists(Media));
         Assert.Equal((128, 256, 512), (Kept(4_096), Kept(16_384), Kept(65_536)));
-        static long Kept(double machine) => (MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(machine)) * 4 + 3840 * 2160 * 4) / (1024 * 1024);
+        static long Kept(double machine) => MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(machine)) * 4 / (1024 * 1024);
+        // a photograph of 24 megapixels over a 4K plate, on the smallest machine there is
+        Assert.InRange(6000 * 4000 + 3840 * 2160, 1, MemoryBudget.TitlePixels(MemoryBudget.PictureCacheBytes(4_096)));
 
         design = Design();
         for (var i = 0; i < MemoryBudget.PictureCapacity; i++) design.Elements.Add(new LowerThirdElement { Name = $"Light {i}", Kind = LowerThirdElementKind.Image, Path = Picture($"light{i}.png", $"light {i} 10x10") });

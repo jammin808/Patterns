@@ -233,13 +233,13 @@ public sealed class TitlePackageTests : IDisposable
             var manifest = Packaged(new PackageRequest { Set = set.Folder, Design = design, Brand = asked.Brand, People = asked.People, Folder = Path.Combine(_dir, "packages") });
             var package = Path.Combine(_dir, "packages", "Opening-r001");
             var titles = PackageTitlesFile.Open(package, manifest).Titles!;
-            const long both = 2L * side * side * 4 + 200 * 200 * 4, spare = 3840 * 2160 * 4;
+            const long both = 2L * side * side * 4 + 200 * 200 * 4;
 
-            ImageCache.BudgetBytes = both + spare - 4;
+            ImageCache.BudgetBytes = both - 4;
             var no = TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media"));
             Assert.Equal("one title of it opens 5 megapixels, and this machine keeps at most 4 of a title for the air: make its pictures smaller", no.Trouble);
             Assert.False(Directory.Exists(Path.Combine(_dir, "media")));
-            ImageCache.BudgetBytes = both + spare;
+            ImageCache.BudgetBytes = both;
             Assert.Equal("", TitlePackage.Pictures(package, titles, Path.Combine(_dir, "media")).Trouble);
 
             var there = TitlePictures.Places(titles, Path.Combine(_dir, "media")).Values.Distinct().ToList();

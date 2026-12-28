@@ -60,6 +60,8 @@ public class RetirementTests : IDisposable
 
             var other = RenderFence.Register();
             RenderFence.Advance(other);                                                                  // another sink's frame runs now
+            var later = Environment.TickCount64 + ImageCache.DrawnWithinMs + 1000;
+            ImageCache.Clock = () => later;                                                              // and the first is up no more
             Assert.NotNull(ImageCache.Get(p1));                                                          // its picture evicts the first
             Assert.Equal(1, ImageCache.Count);
             Assert.Equal(1, RetiredFrames.CountOf(RetiredFrames.Kind.Picture));                          // which waits behind the fence
@@ -86,6 +88,7 @@ public class RetirementTests : IDisposable
         }
         finally
         {
+            ImageCache.Clock = null;
             ImageCache.BudgetBytes = wasBudget;
             ImageCache.ClearForTests();
             TempRun.Remove(dir);
