@@ -25,7 +25,7 @@ public class ArchitectureFenceTests
         ["Converters/Converters.cs"] = 2,                     // a XAML converter reads the state; round 89: the address boxes keep a private address in this machine's book
     };
 
-    /// <summary>The code-behind handlers there are, by file: divider drags, the windows' key latches, the Media list's row drag, two copy buttons, two Loaded hooks.</summary>
+    /// <summary>The code-behind handlers there are, by file: divider drags, the windows' key latches, the Media list's row drag, two copy buttons, two Loaded hooks, a button that opens a right-click menu.</summary>
     private static readonly Dictionary<string, int> CodeBehindHandlers = new(StringComparer.Ordinal)
     {
         ["Views/MainWindow.axaml.cs"] = 8,
@@ -33,7 +33,7 @@ public class ArchitectureFenceTests
         ["Views/RunWindow.axaml.cs"] = 1,
         ["Views/Controls/RunView.axaml.cs"] = 1,
         ["Views/Sections/AdminSection.axaml.cs"] = 2,
-        ["Views/Sections/LowerThirdsSection.axaml.cs"] = 1,
+        ["Views/Sections/LowerThirdsSection.axaml.cs"] = 2,   // Loaded; the release button shows the title's own menu at an entry: a flyout opens on a control, which no view model has
         ["Views/Sections/MediaSection.axaml.cs"] = 3,
     };
 
