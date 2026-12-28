@@ -5682,7 +5682,7 @@ They attacked the second mends. Fourteen findings; the high and the medium ones 
 
 ### What Windows found
 
-**No export and no package could be made on Windows (106.42, high).** 106.6 looks above a folder for a package that must not be changed, and asks at every step whether the folder is a link. At the top of a drive Windows answers that with *Could not find a part of the path 'C:\'*, and Linux does not. The round's first run on the Windows runner was red in 182 tests, with three readers and every suite green before it. The top of a drive is not asked now, and the call is a banned one everywhere but in the one place that knows.
+**No export and no package could be made on Windows (106.42, high).** 106.6 looks above a folder for a package that must not be changed, and asks at every step whether the folder is a link. At the top of a drive Windows answers that with *Could not find a part of the path 'C:\'*, and Linux does not. The round's first run on the Windows runner was red in 182 tests, with three readers and every suite green before it. The top of a drive is not asked now, and the call is a banned one everywhere but in the one place that knows. One test was red after that by its own fault: it took away a file it had open, which Windows does not allow (106.43). The desk's own tests of a package run on Linux alone; a package made from the desk on Windows is the rig's (`docs/QUALIFICATION.md` §34).
 
 ### The round's lesson
 

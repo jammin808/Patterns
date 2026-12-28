@@ -822,8 +822,13 @@ public sealed class PackageCheckTests : IDisposable
     {
         protected override void Fill(FileStream file, ReadOnlySpan<byte> bytes)
         {
-            if (!half) File.Delete(file.Name);
-            else base.Fill(file, bytes[..(bytes.Length / 2)]);
+            if (half) base.Fill(file, bytes[..(bytes.Length / 2)]);
+            else
+            {
+                // Windows takes no file away that somebody has open
+                file.Dispose();
+                File.Delete(file.Name);
+            }
             throw why;
         }
     }
