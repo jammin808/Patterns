@@ -575,7 +575,9 @@ public sealed class SettingsStore
     public string SaveLowerThird(string name, LowerThirds.LowerThirdDesign design)
     {
         var path = Path.Combine(LowerThirdsDirectory, Sanitize(name) + ".json");
-        WriteAtomic(path, JsonUtil.Serialize(design));
+        var file = design.Clone(newId: false);
+        file.Origin = null;                                       // a design in a file is of no release, as any copy is
+        WriteAtomic(path, JsonUtil.Serialize(file));
         return path;
     }
 

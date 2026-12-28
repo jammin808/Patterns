@@ -155,6 +155,7 @@ public class LowerThirdControlTests
             Assert.Empty(store.ListLowerThirds());
             var stamp = LowerThirdPresets.Create("Stamp");
             stamp.Name = "Doors: 19/00";
+            stamp.Origin = new TitleOrigin { Package = "Doors", Release = 2, Hash = "sha256:ab" };
             var path = store.SaveLowerThird(stamp.Name, stamp);
             Assert.True(File.Exists(path));
             Assert.Equal(store.LowerThirdsDirectory, Path.GetDirectoryName(path));
@@ -165,6 +166,8 @@ public class LowerThirdControlTests
             var back = store.LoadLowerThird(listed.Path);
             Assert.NotNull(back);
             Assert.Equal(stamp.Id, back!.Id);
+            Assert.Null(back.Origin);                             // a design in a file is of no release, as any copy is
+            Assert.NotNull(stamp.Origin);
             Assert.Equal(stamp.Elements.Count, back.Elements.Count);
             Assert.Equal(Anchor9.TopRight, back.Anchor);
             Assert.Null(store.LoadLowerThird(Path.Combine(dir, "missing.json")));
