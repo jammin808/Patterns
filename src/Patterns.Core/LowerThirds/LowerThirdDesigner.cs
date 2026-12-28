@@ -91,9 +91,9 @@ public sealed class LowerThirdDesigner
     /// Two designs, neither on a screen, take each other's id, name and place in the list: what names one of them, by any of the three,
     /// brings the other from then on, and the same once more puts it all back. Whoever is in one of them is shown by the other then: a cue that
     /// names nobody brings who it brought. <paramref name="air"/> is the list the audience's
-    /// pictures are drawn from, this one or the copy EDIT SAFE holds, which gets the two as they are here.
+    /// pictures are drawn from, this one or the copy EDIT SAFE holds: its designs stay, for whatever brings a title there takes it from here.
     /// </summary>
-    public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air, DateTime nowUtc)
+    public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air)
     {
         var designs = _lowers.Designs;
         var (first, last) = (designs.IndexOf(one), designs.IndexOf(other));
@@ -109,17 +109,10 @@ public sealed class LowerThirdDesigner
         {
             (face.Path, place.Path) = (place.Path, face.Path);
         }
-        if (air != _lowers)
+        foreach (var lowers in new[] { _lowers, air })
         {
-            air.Put(one.Clone(newId: false));
-            air.Put(other.Clone(newId: false));
-        }
-        foreach (var lowers in new[] { _lowers, air }.Distinct())
-        {
-            // a run that ended with its hold is told by the design it is of: with another under its id it would be on the screen again
-            if (lowers.ActiveId != one.Id && lowers.ActiveId != other.Id) continue;
-            lowers.Hide(nowUtc);
-            lowers.ActiveId = lowers.ActiveId == one.Id ? other.Id : one.Id;
+            // when a run is over is told by the design under its id: by another one, or by this one edited since, it may be up still or on its way out
+            if (lowers.ActiveId == one.Id || lowers.ActiveId == other.Id) lowers.ShownAtUtc = null;
         }
     }
 

@@ -97,6 +97,7 @@ public class LowerThirdReleaseTests
                 vm.RefreshTallies();
             }
             Brings(1);
+            vm.State.LowerThirds.ShownAtUtc = null;                              // what a press lets go of: a run that is over
             var before = JsonUtil.Serialize(vm.State);
             Assert.Equal("'Clean' is release 2 of 'Clean' now, and 'Clean 2' is release 1 of 'Clean': the same press puts it back."
                 + (editSafe ? " EDIT SAFE is open: it counts from the next time a cue brings the title in." : ""), Press(b, one, two));
@@ -114,11 +115,12 @@ public class LowerThirdReleaseTests
         }
     }
 
-    /// <summary>The title of the pair that was up last left with its hold; the other one would stay until it is hidden.</summary>
+    /// <summary>The title of the pair that was up last left with its hold; the other one would stay until it is hidden, and so would the first as it was edited since.</summary>
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ThePublishedAirIsThePictureItWas(bool editSafe)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ThePublishedAirIsThePictureItWas(bool editSafe, bool edited)
     {
         var (b, one, two) = Boot();
         try
@@ -153,11 +155,13 @@ public class LowerThirdReleaseTests
             Do(b, "LT Clean");
             Assert.NotEqual(bare, Frame());
             Do(b, "LT OFF");
-            Do(b, "LT Clean FOR 1");
+            (one.Timed, one.HoldMs) = (true, 600);
+            Do(b, "LT Clean");
             var until = DateTime.UtcNow.AddSeconds(20);
             while (LowerThirdClock.IsLive(services.AirState.LowerThirds, ShowClock.UtcNow) && DateTime.UtcNow < until) Thread.Sleep(50);
             Assert.True(services.Bus.Current.State.LowerThirds.IsShowing);          // nothing told it to leave
             Assert.Equal(bare, Frame());
+            if (edited) (one.Timed, one.OutMs) = (false, 60_000);
 
             Press(b, one, two);
             Assert.Equal(2, vm.State.LowerThirds.Designs[0].Origin!.Release);

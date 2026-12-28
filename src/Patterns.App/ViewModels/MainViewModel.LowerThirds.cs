@@ -373,7 +373,7 @@ public sealed partial class MainViewModel
         if (_services.Stingers.OwnsScreens) return "A clip is on, and what it covers comes back when it ends: press again then.";
         // the page's list sees a move as a removal and an insert, and the page stays on the title of that name
         var selected = SelectedLowerThird?.Id;
-        _services.BulkEdit(() => Designer.Exchange(design, other, _services.AirState.LowerThirds, ShowClock.UtcNow));
+        _services.BulkEdit(() => Designer.Exchange(design, other, _services.AirState.LowerThirds));
         SelectedLowerThird = designs.FirstOrDefault(d => d.Id == selected);
         RefreshLowerThirdTallies();
         return $"'{other.Name}' is {now.Words()} now, and '{design.Name}' is {was.Words()}: the same press puts it back.{(_services.Sandbox.Active ? " EDIT SAFE is open: it counts from the next time a cue brings the title in." : "")}";

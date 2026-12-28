@@ -54,14 +54,14 @@ public class LowerThirdDesignerTests
         string[][] Names() => lowers.Designs.Select(d => new[] { d.Id, d.Name }).ToArray();
         var (names, before) = (Names(), JsonUtil.Serialize(state));
 
-        designer.Exchange(a, b, lowers, DateTime.UnixEpoch);
+        designer.Exchange(a, b, lowers);
         Assert.Equal(names, Names());
         var widths = Enumerable.Range(900, 5).ToArray();
         (widths[one], widths[other]) = (widths[other], widths[one]);
         Assert.Equal(widths, lowers.Designs.Select(d => (int)d.Width));
         Assert.Same(b, lowers.DefaultDesign);
 
-        designer.Exchange(b, a, lowers, DateTime.UnixEpoch);
+        designer.Exchange(b, a, lowers);
         Assert.Equal(before, JsonUtil.Serialize(state));
     }
 
@@ -91,9 +91,9 @@ public class LowerThirdDesignerTests
         void Pressed(params (string, string, string, string)[] after)
         {
             var before = JsonUtil.Serialize(state);
-            designer.Exchange(a, b, lowers, DateTime.UnixEpoch);
+            designer.Exchange(a, b, lowers);
             Assert.Equal(after, new[] { Shown(a), Shown(b) });
-            designer.Exchange(b, a, lowers, DateTime.UnixEpoch);
+            designer.Exchange(b, a, lowers);
             Assert.Equal(before, JsonUtil.Serialize(state));
         }
         Pressed(("", "", "", "/one.png"), ("", "", "", "/two.png"));
@@ -103,7 +103,7 @@ public class LowerThirdDesignerTests
         Pressed(("Alex Stone", "", "", "/show/alex.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
     }
 
-    /// <summary>A title that left with its hold stays gone, in the show and in the copy the audience's pictures are drawn from, whatever comes under its id; and the copy has both titles then.</summary>
+    /// <summary>A title that left with its hold stays gone, in the show and in the copy the audience's pictures are drawn from, whatever comes under its id; and the copy keeps the titles it has.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -117,20 +117,22 @@ public class LowerThirdDesignerTests
         var air = sandboxed ? JsonUtil.Clone(state).LowerThirds : state.LowerThirds;
         var b = designer.New("Clean");
         b.Timed = false;                                                 // it would stay until it is hidden
+        b.OutMs = 600_000;
         var (idA, idB, now) = (a.Id, b.Id, shown.AddMinutes(1));
+        var drawn = air.Designs.Select(d => JsonUtil.Serialize(d)).ToList();
 
-        designer.Exchange(a, b, air, now);
+        designer.Exchange(a, b, air);
         foreach (var lowers in new[] { state.LowerThirds, air })
         {
-            Assert.Equal((LowerThirdPhase.Gone, false, idB), (LowerThirdDesigner.Phase(lowers, now).Phase, lowers.IsShowing, lowers.ActiveId));
-            Assert.Equal((false, true), (lowers.Find(idA)!.Timed, lowers.Find(idB)!.Timed));
-            Assert.Equal((3, neon.Name), (lowers.Designs.Count, lowers.Designs[1].Name));
+            Assert.False(LowerThirdClock.IsLive(lowers, now));
+            Assert.False(lowers.IsShowing);
         }
-        Assert.Equal(sandboxed, air.Find(idA) != b);
+        Assert.Equal((b, a), (state.LowerThirds.Find(idA), state.LowerThirds.Find(idB)));
+        if (sandboxed) Assert.Equal(drawn, air.Designs.Select(d => JsonUtil.Serialize(d)));
 
         // the run of another title is no business of theirs
         air.Show(air.Find(neon.Id)!, now);
-        designer.Exchange(b, a, air, now);
+        designer.Exchange(b, a, air);
         Assert.Equal((neon.Id, true), (air.ActiveId, air.IsShowing));
     }
 
