@@ -245,7 +245,7 @@ public class LowerThirdReleaseTests
         }
     }
 
-    /// <summary>A clip puts back the title that was up before it, by its id, and not one that had left by itself: the other release under that id would come up unasked.</summary>
+    /// <summary>A crash under a clip comes back to the title that was up before it, by its id, and not to one that had left by itself: the other release under that id would come up unasked.</summary>
     [AvaloniaFact]
     public void WhileAClipIsOnTheTwoStayWhereTheyAre()
     {

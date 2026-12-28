@@ -369,7 +369,7 @@ public sealed partial class MainViewModel
         {
             if (d.IsOnAir || d.IsInPreview) return $"'{d.Name}' is {(d.IsOnAir ? "on air" : "in the preview")}: take it off first.";
         }
-        // what a clip covers is put back by the title's id, and the other release would come up with it
+        // a crash under a clip comes back to the look that was covered, with its title by its id: the other release would come up
         if (_services.Stingers.OwnsScreens) return "A clip is on, and what it covers comes back when it ends: press again then.";
         // the page's list sees a move as a removal and an insert, and the page stays on the title of that name
         var selected = SelectedLowerThird?.Id;
