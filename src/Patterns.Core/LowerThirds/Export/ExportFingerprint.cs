@@ -129,7 +129,7 @@ internal static class ExportFingerprint
 
     /// <summary>
     /// All of a design that is edited on its page, for whether it still is what it was. What a cue writes into it is no edit: the words, and the
-    /// file of the element a photograph goes into. Any other picture counts by its file's name: the folder it is in may be another machine's.
+    /// file of the element a photograph goes into, which is asked about where the photographs are known. Any other picture counts by its file's name: the folder it is in may be another machine's.
     /// </summary>
     public static string Edited(LowerThirdDesign design)
     {

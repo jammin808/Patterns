@@ -83,7 +83,10 @@ public sealed record TitlesTaking
 
         // last, for a list that is refused has changed nothing
         var ofThis = lowers.Designs.Where(d => d.Origin?.Hash == titles.From.Hash).ToList();
-        var here = ofThis.Find(d => d.Origin!.Taken == ExportFingerprint.Edited(d));
+        static string PictureOf(LowerThirdDesign d) => Path.GetFileName(LowerThirdsConfig.PhotoElement(d)?.Path ?? "");
+        // the picture the package has of its own in the place of the photographs, a crest where nobody has a face
+        var own = LowerThirdsConfig.PhotoElement(titles.Design) is { Path.Length: > 0 } crest ? Path.GetFileName(places[crest.Path]) : "";
+        var here = ofThis.Find(d => d.Origin!.Taken == ExportFingerprint.Edited(d) && (own.Length == 0 || PictureOf(d) == own || lowers.IsAPhotograph(PictureOf(d))));
         var design = here;
         if (design is null)
         {

@@ -199,6 +199,29 @@ public sealed class PackageTakingTests : IDisposable
         Assert.Equal("Walk-on", Taken(package, show).Design);
     }
 
+    /// <summary>A picture that the package has of its own in the place of the photographs, a crest where nobody has a face, is the title's until somebody of the list is in it.</summary>
+    [Fact]
+    public void APictureOfTheTitlesOwnThatWasReplacedMakesItAnotherTitle()
+    {
+        var design = Design();
+        (design.Elements[0].Name, design.Elements[0].Path) = ("Sponsor logo", Picture("logo.png", "logo"));
+        var package = Package("p", design, null, new LowerThirdEntry { Name = "Kim Lee" });
+        var show = Show(new LowerThirdEntry { Name = "Ivy Lee", Photo = "/show/ivy.png" });
+        Taken(package, show);
+        var here = show.LowerThirds.Designs[0];
+        var own = here.Elements[0].Path;
+        here.Elements[0].Path = Path.Combine("moved", Path.GetFileName(own));
+        Assert.True(Taken(package, show).Nothing);
+        LowerThirdsConfig.Fill(here, show.LowerThirds.Entries[0]);
+        Assert.True(Taken(package, show).Nothing);
+
+        here.Elements[0].Path = "/show/wrong-sponsor.png";
+        var taken = Taken(package, show);
+        Assert.Equal(("Opening 2", false, 2), (taken.Design, taken.Here, show.LowerThirds.Designs.Count));
+        Assert.Equal(["'Opening' is of this package too and was changed here since: it stays as it is, and the package's comes beside it"], taken.Notes);
+        Assert.Equal(own, show.LowerThirds.Designs[1].Elements[0].Path);
+    }
+
     /// <summary>Where a title came from is the show's own: a package made of a taken title says nothing of it, and one that says something is refused.</summary>
     [Fact]
     public void WhereATitleCameFromGoesIntoNoPackage()
