@@ -5706,3 +5706,31 @@ The fourth is the third readers': a mend at the door leaves the room as it was. 
 - **Added:** L185 to L195. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-seven; closed: fifty-eight.
 - On the finished tree: Core 2,785, Rendering 1,155, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,284, 291 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).
+
+## Round 107 review — a title taken in knows its release, and another release goes in its place
+
+### What was found, and fixed
+
+- **The same package taken in twice was two titles (107.1, medium; in the taking since Round 106).** The second had another name, and no cue knew it. It is found by the package's hash now, and stands as it is.
+- **"Is it still the title it was" could not be asked of all of a design (107.1, high for the unit, in its first form).** A cue writes the words of whoever it shows into the design, and their photograph into the headshot. Every title that had been on once would have read as changed. Both are left out of the question, by the rule that finds the
+  photograph's place on the air.
+- **A look brought the old release under EDIT SAFE (107.2, high for the unit; the brief has it otherwise).** A cue draws the edited title in, and a look draws the one in the copy of the show that is on the air. The exchange gives that copy both titles.
+- **The other release came up on the air at the press (107.2, high for the unit, in its first form).** A title that goes with its hold leaves its run in the show, under its id. A title that stays until it is hidden, put under that id, would be up again. The run is ended first.
+- **It would have come up at the end of a clip as well (107.2, medium for the unit).** A clip keeps the id of the title that was up and shows it when it ends. The press is refused while a clip has the screens.
+- **The page lost its title (107.2, low for the unit).** The list of designs sees a move as one taken out and one put in, and selects a neighbour. The page stays on the name that was pressed.
+
+### The round's lesson
+
+A title was taken for the thing that has the id. It is four things: what it is called, what it draws, the run that is on the air, and what somebody else has kept to put back. An exchange has to say of each which of the two it goes with. Two of the four were wrong in the first
+form, and both would have put a title before an audience that nobody had called.
+
+### The review's items, answered
+
+- **The ecosystem plan's E15, its Patterns half:** a title knows its release; one press puts another in its place, and cues, looks, the ★ and the keys follow; the same press puts it back. No verb on the wire, by the design (L196).
+- **Does it need the machine?** A press between two cues with the outputs on is the rig's (`docs/QUALIFICATION.md` §35).
+
+### The ledger, and the suites
+
+- **Added:** L196 to L199. **Amended:** L191 (taking in has no undo; the titles have a way back now, the people have not). **Closed:** none. Open: one hundred and forty-one; closed: fifty-eight.
+- 5,313 tests in the seven suites. Run while the round was built, on Linux with .NET 10.0.15: the Core suite whole (2796), the Rendering suite whole (1165), and of the App suite the classes the round touches (99). The whole App suite, the four small ones and the module are run at the close.
+- Walk: unwalked — another release put in a title's place between two GOs of one cue, read on the output it names (`docs/QUALIFICATION.md` §35).

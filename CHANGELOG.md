@@ -10,6 +10,17 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 107 — 2026-12-28 — a title taken in knows its release, and another release goes in its place
+
+`round-107` · PLAN §125 · REVIEW round 107 · 5,313 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E15 (its Patterns half) and the owner's yes to it, tests on this bench, no rig report · Walk: `unwalked` (another release between two GOs of one cue: QUALIFICATION §35)
+
+- **Put another release in its place (107.2).** In the right-click menu of a title that came with a package, and on the Lower thirds page under the list of designs. The two titles exchange their name and their place, so every cue, look and key, the ★ and `LT Clean` bring the other release from
+  then on. Nothing is edited one by one, and the same press puts it back. It is refused while either of the two is on the air, on its way out or in the preview, and while a clip is on the screens. With EDIT SAFE open it counts from the next time a cue brings the title in.
+- **The same package taken in again is the same title (107.1).** The list before the press says that it is here already, and under which name. When it was changed here, it stays as it is and the package's comes beside it. A press that would change nothing is refused.
+- **Titles taken in before this round know no release.** Take their package in again: it comes as one more title, and that one knows.
+- **The live title is the package's picture (107.3):** each preset without added light, taken into another show and drawn by the engine over black, white and blue, is the finished picture of the package over that colour, to within 3 levels of 255.
+- **Not done, by choice:** no wire verb, deck key or proposal for the exchange. People's words go back by taking in the older package.
+
 ## Round 106 — 2026-12-27 — a set of titles becomes a package that is checked to the byte, and approved by a person
 
 `round-106` · PLAN §124 · REVIEW round 106 · 5,284 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E8 and the owner's answers of 2026-12-22 and 2026-12-24, measurements on this bench, no rig report · Walk: `unwalked` (a package beside a running show, and its copy on a stick: QUALIFICATION §34)
