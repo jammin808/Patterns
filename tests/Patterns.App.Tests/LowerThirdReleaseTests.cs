@@ -36,6 +36,8 @@ public class LowerThirdReleaseTests
         var one = Title("Clean", 1);
         Title("Neon", 0);
         var two = Title("Clean", 2);
+        LowerThirdsConfig.Fill(one, new LowerThirdEntry { Name = "Kim Lee" });
+        LowerThirdsConfig.Fill(two, new LowerThirdEntry { Name = "Alex Stone" });       // tried in it before the press
         b.Vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee" });
         Dispatcher.UIThread.RunJobs();
         return (b, one, two);
@@ -89,7 +91,7 @@ public class LowerThirdReleaseTests
                 {
                     ways[i]();
                     var air = services.Bus.Current.State.LowerThirds;
-                    Assert.True(air.IsShowing && air.Active!.Origin?.Release == release, $"way {i}: {air.IsShowing}, {air.Active?.Origin}");
+                    Assert.True(air.IsShowing && (air.Active!.Origin?.Release, air.Active.PersonName) == (release, "Kim Lee"), $"way {i}: {air.IsShowing}, {air.Active?.Origin}, {air.Active?.PersonName}");
                     Do(b, "LT OFF");
                 }
                 vm.RefreshTallies();
@@ -212,6 +214,26 @@ public class LowerThirdReleaseTests
             Do(b, "LT PVW Clean 2");
             Refused("'Clean 2' is in the preview: take it off first.", () => vm.ClearLowerThirdPreview());
             Assert.StartsWith("'Clean' is release 2", vm.PutInPlaceOf(one, two.Id), StringComparison.Ordinal);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>An entry of a menu from before a press names the title that is in its own place by now.</summary>
+    [AvaloniaFact]
+    public void ATitleIsNotPutInItsOwnPlace()
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            var stale = b.Vm.MenuFor("lowerthird", one)!.Find($"{DeskMenus.ReleaseEdit}:{two.Id}")!;
+            stale.ChooseCommand.Execute(null);
+            b.Vm.NewLowerThird("Neon");
+            var file = JsonUtil.Serialize(b.Vm.State);
+            Assert.Equal("The title or its other release is not in the show any more.", b.Vm.PutInPlaceOf(one, one.Id));
+            Assert.Equal(file, JsonUtil.Serialize(b.Vm.State));
         }
         finally
         {

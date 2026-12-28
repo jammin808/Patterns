@@ -89,7 +89,8 @@ public sealed class LowerThirdDesigner
 
     /// <summary>
     /// Two designs, neither on a screen, take each other's id, name and place in the list: what names one of them, by any of the three,
-    /// brings the other from then on, and the same once more puts it all back. <paramref name="air"/> is the list the audience's
+    /// brings the other from then on, and the same once more puts it all back. Whoever is in one of them is shown by the other then: a cue that
+    /// names nobody brings who it brought. <paramref name="air"/> is the list the audience's
     /// pictures are drawn from, this one or the copy EDIT SAFE holds, which gets the two as they are here.
     /// </summary>
     public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air, DateTime nowUtc)
@@ -101,6 +102,13 @@ public sealed class LowerThirdDesigner
         designs.Move(first + 1, last);
         (one.Id, other.Id) = (other.Id, one.Id);
         (one.Name, other.Name) = (other.Name, one.Name);
+        (one.PersonName, other.PersonName) = (other.PersonName, one.PersonName);
+        (one.PersonRole, other.PersonRole) = (other.PersonRole, one.PersonRole);
+        (one.Company, other.Company) = (other.Company, one.Company);
+        if (LowerThirdsConfig.PhotoElement(one) is { } face && LowerThirdsConfig.PhotoElement(other) is { } place && (_lowers.IsAPhotograph(face.Path) || _lowers.IsAPhotograph(place.Path)))
+        {
+            (face.Path, place.Path) = (place.Path, face.Path);
+        }
         if (air != _lowers)
         {
             air.Put(one.Clone(newId: false));

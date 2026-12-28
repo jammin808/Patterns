@@ -936,6 +936,9 @@ public sealed class LowerThirdsConfig : Observable
     /// <summary>The name of an element says that a person's picture goes into it.</summary>
     internal static bool SaysPhoto(string name) => Array.Exists(PhotoWords, word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The file is somebody's of the library, by its name: the folder it is in may be another machine's.</summary>
+    internal bool IsAPhotograph(string path) => Path.GetFileName(path) is { Length: > 0 } name && Entries.Any(e => Path.GetFileName(e.Photo) == name);
+
     /// <summary>
     /// Puts an entry into a design: the name, the role and the company its text elements read
     /// (an empty company lets the brand kit's through), and the photo into the picture element

@@ -362,7 +362,7 @@ public sealed partial class MainViewModel
     public string PutInPlaceOf(LowerThirdDesign design, string otherId)
     {
         var designs = State.LowerThirds.Designs;
-        if (!designs.Contains(design) || designs.FirstOrDefault(d => d.Id == otherId) is not { } other
+        if (otherId == design.Id || !designs.Contains(design) || designs.FirstOrDefault(d => d.Id == otherId) is not { } other
             || design.Origin is not { } was || other.Origin is not { } now || !now.IsOfOnePackageWith(was)) return "The title or its other release is not in the show any more.";
         RefreshLowerThirdTallies();
         foreach (var d in new[] { design, other })

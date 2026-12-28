@@ -65,6 +65,44 @@ public class LowerThirdDesignerTests
         Assert.Equal(before, JsonUtil.Serialize(state));
     }
 
+    /// <summary>Who a title shows is not of its release: the one that takes its place shows them, their face as well. A picture that is nobody's stays with its design.</summary>
+    [Theory]
+    [InlineData("Photo")]
+    [InlineData("Sponsor logo")]
+    public void WhoeverATitleShowsIsShownByTheOneThatTakesItsPlace(string picture)
+    {
+        var (state, designer) = Fresh();
+        var kim = new LowerThirdEntry { Name = "Kim Lee", Role = "Chair", Company = "Acme", Photo = "/show/kim.png" };
+        var alex = new LowerThirdEntry { Name = "Alex Stone", Photo = "/show/alex.png" };
+        var lowers = state.LowerThirds;
+        lowers.Entries.Add(kim);
+        lowers.Entries.Add(alex);
+        LowerThirdDesign Title(string own)
+        {
+            var d = designer.New("Headshot");
+            (d.PersonName, d.PersonRole, d.Company) = ("", "", "");
+            var e = LowerThirdsConfig.PhotoElement(d)!;
+            (e.Name, e.Path) = (picture, own);
+            return d;
+        }
+        var (a, b) = (Title("/one.png"), Title("/two.png"));
+        (string, string, string, string) Shown(LowerThirdDesign d) => (d.PersonName, d.PersonRole, d.Company, LowerThirdsConfig.PhotoElement(d)!.Path);
+
+        void Pressed(params (string, string, string, string)[] after)
+        {
+            var before = JsonUtil.Serialize(state);
+            designer.Exchange(a, b, lowers, DateTime.UnixEpoch);
+            Assert.Equal(after, new[] { Shown(a), Shown(b) });
+            designer.Exchange(b, a, lowers, DateTime.UnixEpoch);
+            Assert.Equal(before, JsonUtil.Serialize(state));
+        }
+        Pressed(("", "", "", "/one.png"), ("", "", "", "/two.png"));
+        LowerThirdsConfig.Fill(a, kim);
+        Pressed(("", "", "", "/two.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
+        LowerThirdsConfig.Fill(b, alex);                                     // tried in the release that is to come
+        Pressed(("Alex Stone", "", "", "/show/alex.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
+    }
+
     /// <summary>A title that left with its hold stays gone, in the show and in the copy the audience's pictures are drawn from, whatever comes under its id; and the copy has both titles then.</summary>
     [Theory]
     [InlineData(true)]
