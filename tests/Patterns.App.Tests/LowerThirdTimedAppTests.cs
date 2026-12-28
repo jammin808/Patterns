@@ -95,4 +95,59 @@ public class LowerThirdTimedAppTests
             b.Dispose();
         }
     }
+
+    /// <summary>The preview becomes the air when EDIT SAFE is closed, and a title that was only looked at there is not seen on its way out.</summary>
+    [AvaloniaFact]
+    public void ATitleInThePreviewIsNotSeenLeavingWhenEditSafeCloses()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm, _) = b;
+            var neon = vm.NewLowerThird("Neon");
+            (neon.InMs, neon.OutMs, neon.Timed) = (0, 60_000, false);
+            vm.IsSandboxActive = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.StartsWith("OK", Send(new CommandRouter(services), "LT PVW Neon"));
+            Assert.True(services.LowerThirdInPreview());
+
+            services.Sandbox.Discard();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(LowerThirdClock.IsLive(services.Bus.Current.State.LowerThirds, ShowClock.UtcNow));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The run goes across whole: its hold as well as when it began, or a title that had left is up again.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATitleThatLeftWithItsRunsHoldStaysGoneWhenEditSafeCloses(bool taken)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm, _) = b;
+            var neon = vm.NewLowerThird("Neon");
+            (neon.InMs, neon.OutMs, neon.Timed) = (0, 0, false);
+            vm.IsSandboxActive = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.StartsWith("OK", Send(new CommandRouter(services), "LT Neon FOR 1"));
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (LowerThirdClock.IsLive(services.AirState.LowerThirds, ShowClock.UtcNow) && DateTime.UtcNow < until) Thread.Sleep(50);
+            Assert.False(LowerThirdClock.IsLive(services.Bus.Current.State.LowerThirds, ShowClock.UtcNow));
+
+            if (taken) services.Sandbox.SendAll();
+            else services.Sandbox.Discard();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(LowerThirdClock.IsLive(services.Bus.Current.State.LowerThirds, ShowClock.UtcNow));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
 }
