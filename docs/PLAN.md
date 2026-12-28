@@ -18903,6 +18903,13 @@ new one went through all of them by hand; if release 2 was wrong, they went back
 | 107.2 | Another release in its place, in the title's menu and on the page | `LowerThirdDesigner.Exchange`, `DeskMenus`, `MenuDesign`, `MainViewModel.PutInPlaceOf`, `LowerThirdsSection` |
 | 107.3 | The title taken in, drawn by the engine over three colours, held to the package's picture | `LowerThirdExportTests` |
 | 107.4 | These papers | — |
+| 107.5 | Whoever a title shows stays with its place when another release comes in | `LowerThirdDesigner.Exchange`, `LowerThirdsConfig.IsAPhotograph`, `MainViewModel.PutInPlaceOf` |
+| 107.6 | A press lets go of a run that is over, and touches no design on the air | `LowerThirdDesigner.Exchange` |
+| 107.7 | A crest that was replaced here makes it another title than the package's | `TitlesTaking` |
+| 107.8 | When EDIT SAFE closes, the air's run goes across whole, and a title that was only previewed does not | `SandboxService.CarryAirLowerThird` |
+| 107.9 | A design saved as a file says no release | `SettingsStore.SaveLowerThird` |
+| 107.10 | The button that opens the title's menu named among the code-behind handlers | `ArchitectureFenceTests` |
+| 107.11 | The papers after the readers | — |
 
 ### 125.2 What a title knows of its release (107.1)
 
@@ -18910,27 +18917,31 @@ new one went through all of them by hand; if release 2 was wrong, they went back
 - **They draw nothing.** They move no export's fingerprint, so a set made before the title was taken in elsewhere stays the set of that title. They go into no package: what is made of a taken title is a package of its own name and release. A titles' file that holds them is refused as any field that is not known.
 - **The same package again is the same title.** It is found by the package's hash, whatever it is called here now, and the list before the press says *Its title is here already, as 'Opening', and stays as it is*. People go by the list as before. Where nothing at all would change, the press is refused with that as its reason.
 - **Unless it was changed here.** Then the list names it, it stays as it is, and the package's comes beside it. What counts as changed is all that is edited on the page. The words of a person and the photograph do not, since every cue writes them, nor the title's name, nor the folder its pictures are in.
-- **A copy of a title (⧉) and one loaded from a design file are titles of their own** and are of no release.
+- **A picture that the package has of its own in the photograph's place does count (107.7):** a crest, or a sponsor's logo, where not everybody has a face. A package calls whatever is there *Photo*, so the element's name does not tell them apart. It is as it was while the package's file is in it, or the photograph of somebody in this show's list.
+- **A copy of a title (⧉) and one loaded from a design file are titles of their own** and are of no release. The file that is saved says none either (107.9).
 
 ### 125.3 Another release in its place (107.2)
 
 - **The two titles exchange their id, their name and their place in the list.** Everything that names a title does so by one of the three: a cue's step, a look, the ★, `LT <name>` and `LT <n>`, a deck's key, a recorded line. So all of it brings the other release, nothing is rewritten, and no reader can be forgotten.
   Moving every reference was weighed: it has to find them one by one, and forgets the one somebody adds next year.
-- **The same press is the way back.** Pressed twice, the show file has the bytes it had, but for a run of the two that had left by itself: it is written as over.
+- **The same press is the way back.** Pressed twice, the show file has the bytes it had, but for the times at which one of the two was last up: a press lets go of them.
+- **Whoever is in the title stays with its place (107.5).** A cue that names nobody, a look, `LT Clean` and `LT 1` show whoever the design holds. A release fresh from its package holds nobody, and one that was tried in the preview holds somebody else. So the person's name, role and company change places back, and the picture with them
+  where one of the two is a photograph of somebody in the list. A crest stays with its release.
 - **Where:** *Put another release in its place ▸* in the right-click menu of a title, and a button under the list of designs that opens that menu at that entry, so the two cannot differ. It offers the show's other titles of the same package name, each with its name and its release. A title that was drawn here has no such entry and is in nobody's.
 - **Nothing on a screen moves.** While either of the two is on the air, arriving, leaving or in the preview the entry is off and says *take it off first*. A menu that was opened before is asked again at the press.
 - **With EDIT SAFE open** it counts from the next time a cue brings the title in, as every edit of a title does, and the words say so.
-- **A look recalled then draws from the copy of the show that is on the air,** which a cue does not. The exchange puts both titles into that copy too. Nothing is seen of it, for neither is on a screen.
-- **A title that left by itself stays gone.** Its run is still in the show, under its id. The other title under that id may be one that stays until it is hidden, and it would have come up on the air at the press. The run is ended first, and goes with the title it is of.
+  A look does the same: the desk puts the edited title into the copy of the show that is on the air before the look is drawn from it. So the press changes no design there (107.6).
+- **A title that left by itself stays gone.** Its run is still in the show, under its id, and when it is over is worked out from the design. The other title under that id may be one that stays until it is hidden, and it would have come up on the air at the press. So the show lets go of that run, in the copy on the air as well:
+  told to leave, as in the first form, a title whose hold had been made longer meanwhile was seen leaving.
 - **While a clip is on the screens it is refused,** and says so at the press. A clip puts back what it covers by the title's id: the release that was put under it would have come up when the clip ended, unasked.
 - **Only the titles change.** What people are called and what they do goes back by taking the older package in again: its list says from what to what before the press.
 
 ### 125.4 The proof
 
-- **Suites:** 5,313 tests in the seven suites. Run while the round was built, on Linux with .NET 10.0.15: the Core suite whole (2796), the Rendering suite whole (1165), and of the App suite the classes the round touches (99). The whole App suite, the four small ones and the module are run at the close.
-- **By every name:** a cue's step by id, by name and by number, a recalled look, `LT Clean`, `LT 1` and the ★ (`PERSON Kim Lee`) are fired on a desk before and after, EDIT SAFE closed and open, and the published air is read for the release each brought.
+- **Suites:** 5,321 in the seven suites: Core 2,799, Rendering 1,165, App 1,238, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 54 as well. The Core and Rendering suites, and the App's classes of lower thirds and packages, once more on .NET 10.0.16. Nothing was run on Windows.
+- **By every name:** a cue's step by id, by name and by number, a recalled look, `LT Clean`, `LT 1` and the ★ (`PERSON Kim Lee`) are fired on a desk before and after, EDIT SAFE closed and open, and the published air is read for the release each brought and for the person in it, with somebody else tried in the other release before.
 - **The same bytes after two presses,** in the core for five pairs of places in a list of five, and on the desk.
-- **The air is the same picture, byte for byte,** before the press, after it, after the second one, and when EDIT SAFE is closed or opened after that, with a title of the pair that had left by itself.
+- **The air is the same picture, byte for byte,** before the press, after it, after the second one, and when EDIT SAFE is closed or opened after that, with a title of the pair that had left by itself, and with its hold taken away in the edited copy since.
 - **One title, two ways (107.3):** each of the ten presets, without added light, is exported and packaged on this machine, taken into an empty show and drawn there by the engine for the person of the package over black, white and #0078FF. It is the package's picture of the hold laid over that colour, within 3 levels of 255. On one machine: letters differ between Windows and Linux (L167).
 - **Faults put in on purpose, each caught by a test and taken out:** they are in each unit's commit.
 
@@ -18938,10 +18949,12 @@ new one went through all of them by hand; if release 2 was wrong, they went back
 
 - **No verb on the wire, no show action, no key on a deck, and no proposal of the assistant (L196), by choice.** Which release a title is, is a matter of building the show, like the ★. STATE, the Eye, the Run strip, the Super Check, `docs/REMOTE.md` and `docs/COMPANION.md` are as they were for that reason; they show the title by its name, and that stays.
   The journal has no row for it either; the status line says what was done.
-- **Where the code differs from the brief it was built from:** a cue brings the edited title in under EDIT SAFE, and a look does not (125.3); the menu's facts and the wire's `MENU` needed no line of their own; the page has the menu itself and no list of its own.
+- **Where the code differs from the brief it was built from:** a cue and a look both bring the edited title in under EDIT SAFE (125.3); the menu's facts and the wire's `MENU` needed no line of their own; the page has the menu itself and no list of its own.
 - **"Changed here" is on the safe side (L197).** When a later Patterns knows one more thing of a design, titles taken in before that read as changed, and the package taken in again comes beside them.
 - **Two releases with one number,** made on two machines, are both offered, under the same words but for their names. The hash tells them apart and the menu does not show it.
-- **Found on the way, older than the round:** a title that is taken off while a clip plays is back when the clip ends (L198); a longer hold given to a title that left by itself brings it back on the air (L199).
+- **Found on the way, older than the round:** a title that is taken off while a clip plays is back when the clip ends (L198); a longer hold given to a title that left by itself brings it back on the air (L199). Two more were mended in 107.8, each a line: a title shown `FOR 8` that had left was up again when EDIT SAFE closed, for its own hold went across and not the run's; and in a show that had had no title on the air yet, one that was only in the preview was seen
+  leaving on the air when the preview was discarded.
+- **A release with no place for a picture** has none to hand over: whoever was tried in the other one leaves their photograph there, beside the name that stays (L200).
 - **PlayMap's half** of E15, packages taken in and swapped there, is that app's own work.
 
 ### 125.6 The rig's reading

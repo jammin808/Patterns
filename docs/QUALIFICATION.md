@@ -1016,7 +1016,7 @@ What the suites cannot say: that nothing moves on a real output while it is pres
 
 **Do.** GO the cue, and while the title is up open its right-click menu. GO the second cue. When the title is gone, *Put another release in its place ▸* release 2. GO the first cue again, then the deck's key and the look. Take it off, press the same entry again, and GO. Then once more with EDIT SAFE open.
 
-**Pass.** The entry is off while the title is up and says so. Nothing on the output moves at a press: write the worst frame from `patterns.metrics.csv` for that minute. After it the cue, the key and the look all bring release 2, and after the second press release 1. The status line names both releases. The journal's rows of the GOs, read beside the output, name *Clean* each time.
+**Pass.** The entry is off while the title is up and says so. Nothing on the output moves at a press: write the worst frame from `patterns.metrics.csv` for that minute. After it the cue, the key and the look all bring release 2 with the person who was in the title, and after the second press release 1. The status line names both releases. The journal's rows of the GOs, read beside the output, name *Clean* each time.
 
 | Date | Commit | Refused while up | Anything moved at the press / worst frame | Cue, key, look after it | After the second press | With EDIT SAFE open | Result |
 |---|---|---|---|---|---|---|---|
