@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -272,6 +273,31 @@ public sealed class LowerThirdElement : Observable, ILowerThirdPlace
     }
 }
 
+/// <summary>Which release of which package a design is, and what it was when it was taken in. It says nothing of how the title draws.</summary>
+public sealed record TitleOrigin
+{
+    private readonly string _package = "";
+    private readonly string _hash = "";
+    private readonly string _taken = "";
+
+    /// <summary>What the package is called: titles with one name are releases of one title.</summary>
+    public string Package { get => _package; init => _package = value ?? ""; }
+
+    public int Release { get; init; }
+
+    /// <summary>The hash of the package, which is what it is known by.</summary>
+    public string Hash { get => _hash; init => _hash = value ?? ""; }
+
+    /// <summary>The design's own hash as it was taken in (<see cref="Export.ExportFingerprint.Edited"/>): another one now is a design that was changed here.</summary>
+    public string Taken { get => _taken; init => _taken = value ?? ""; }
+
+    /// <summary>Two releases of one title, by what their packages are called.</summary>
+    public bool IsOfOnePackageWith(TitleOrigin other) => string.Equals(Package, other.Package, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"release 2 of 'Opening'".</summary>
+    public string Words() => string.Create(CultureInfo.InvariantCulture, $"release {Release} of '{Package}'");
+}
+
 /// <summary>
 /// A lower third: a box of elements, anchored on the canvas, with a way in, a hold and a way
 /// out, and the fields its text elements read (a name, a role, a company, a date, a time).
@@ -280,6 +306,7 @@ public sealed class LowerThirdElement : Observable, ILowerThirdPlace
 /// </summary>
 public sealed class LowerThirdDesign : Observable, ILowerThirdBox
 {
+    private TitleOrigin? _origin;
     private string _id = Guid.NewGuid().ToString("N");
     private string _name = "Untitled";
     private string _preset = "";
@@ -381,6 +408,10 @@ public sealed class LowerThirdDesign : Observable, ILowerThirdBox
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ShowCollection<LowerThirdLayout>? Layouts { get => _layouts; set => Set(ref _layouts, value); }
 
+    /// <summary>The package's release it was taken in from; null for a design that was drawn here, and then not in the show at all.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TitleOrigin? Origin { get => _origin; set => Set(ref _origin, value); }
+
     /// <summary>In, hold and out together, ms (the hold counts only when it ends by itself).</summary>
     [JsonIgnore]
     public int TotalMs => InMs + EffectiveHoldMs + OutMs;
@@ -449,11 +480,13 @@ public sealed class LowerThirdDesign : Observable, ILowerThirdBox
     [JsonIgnore]
     public bool IsDefault { get => _isDefault; set => Set(ref _isDefault, value); }
 
+    /// <summary>A copy with an id of its own is a title of its own, and of no release.</summary>
     public LowerThirdDesign Clone(bool newId = true)
     {
         var copy = JsonUtil.Clone(this);
         if (newId)
         {
+            copy.Origin = null;
             copy.Id = Guid.NewGuid().ToString("N");
             foreach (var e in copy.Elements)
             {
@@ -902,6 +935,9 @@ public sealed class LowerThirdsConfig : Observable
 
     /// <summary>The name of an element says that a person's picture goes into it.</summary>
     internal static bool SaysPhoto(string name) => Array.Exists(PhotoWords, word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The file is somebody's of the library, by its name: the folder it is in may be another machine's.</summary>
+    internal bool IsAPhotograph(string path) => Path.GetFileName(path) is { Length: > 0 } name && Entries.Any(e => Path.GetFileName(e.Photo) == name);
 
     /// <summary>
     /// Puts an entry into a design: the name, the role and the company its text elements read

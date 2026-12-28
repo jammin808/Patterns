@@ -3,11 +3,13 @@ using System.Diagnostics;
 using System.Text;
 using Patterns.Core.LowerThirds;
 using Patterns.Core.LowerThirds.Export;
+using Patterns.Core.LowerThirds.Package;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Patterns.Rendering;
 using Patterns.Rendering.LowerThirds;
 using Patterns.Rendering.LowerThirds.Export;
+using Patterns.Rendering.LowerThirds.Package;
 using Patterns.Rendering.Media;
 using Patterns.Tests;
 using SkiaSharp;
@@ -292,6 +294,56 @@ public sealed class LowerThirdExportTests : IDisposable
             using var air = RenderTestHarness.Render(state, Small.Width, Small.Height, time: plan.SecondsOf(n), frame: n);
             var (different, worst) = Compared(air.Bytes, Decoded(files[plan.PictureOf(plan.People[0], Small, n)], SKAlphaType.Premul), channels: 3);
             Assert.True(different == 0, $"{design.Name} frame {n}: {different} values differ, by up to {worst}");
+        }
+    }
+
+    /// <summary>
+    /// The live title and the pictures of one package are one title: taken into another show and drawn there by the engine, as an output runs
+    /// it, over any ground, it is the package's picture of the hold laid over that ground, to the same three levels. A package holds
+    /// for the machine it was made on, so it is made here.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void TakenIntoAnotherShowItIsThePackagesHoldPictureOverEveryGround(string preset)
+    {
+        var (design, kim) = (Ready(preset, glow: false), Person("Kim Lee", Photo("kim.png", 0xFF3060C0)));
+        design.HoldMs = 200;
+        var plan = LowerThirdExport.Plan(Ask(design, kim) with { Folder = Path.Combine(_dir, "sets") });
+        Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
+        var set = LowerThirdExport.Run(plan, null, null, CancellationToken.None);
+        Assert.True(set.Outcome == ExportOutcome.Done, set.Words);
+        var packed = TitlePackage.Plan(new PackageRequest { Set = set.Folder, Design = design, Brand = new BrandKit(), People = [kim], Folder = Path.Combine(_dir, "packages") });
+        Assert.True(packed.Ready, string.Join("; ", packed.Refusals.Select(r => r.Words)));
+        var package = TitlePackage.Run(packed, null, null, CancellationToken.None).Folder;
+        var check = PackageCheck.Whole(package);
+        Assert.Equal(PackageState.Valid, check.State);
+        var media = check.Manifest!.Media;
+        var hold = media.Hold!.First!.Value;
+        var straight = Decoded(File.ReadAllBytes(Path.Combine(package, media.PictureOf(Assert.Single(media.Outputs), hold))), SKAlphaType.Unpremul);
+        Assert.True(straight.AsSpan().IndexOfAnyExcept((byte)0) >= 0, $"{preset}: the hold is empty, or this proves nothing");
+
+        var (titles, why) = PackageTitlesFile.Open(package, check.Manifest, check.Hash);
+        Assert.True(titles is not null, why);
+        var folder = Path.Combine(_dir, "media");
+        Assert.Equal("", TitlePackage.Pictures(package, titles!, folder).Trouble);
+        var places = TitlePictures.Places(titles!, folder);
+        foreach (var ground in new[] { "#000000", "#FFFFFF", "#0078FF" })
+        {
+            var show = RenderTestHarness.State(s =>
+            {
+                s.Pattern.Kind = PatternKind.FlatField;
+                s.Pattern.FlatField.Color = ground;
+                s.Pattern.FlatField.ShowLabel = false;
+                s.Overlays.Badge.Enabled = false;
+            });
+            var into = new TitlesShow(show.LowerThirds, show.Brand, [], []);
+            Assert.Equal("", TitlesTaking.Run(titles!, places, into, TitlesTaking.Of(titles!, places, into)).Refusal);
+            var taken = Assert.Single(show.LowerThirds.Designs);
+            LowerThirdsConfig.Fill(taken, Assert.Single(show.LowerThirds.Entries));
+            show.LowerThirds.Show(taken, ShowClock.UtcAt(0));
+            using var air = RenderTestHarness.Render(show, Small.Width, Small.Height, time: plan.SecondsOf(hold), frame: hold);
+            var (_, worst) = Compared(air.Bytes, LaidOver(straight, SKColor.Parse(ground)), channels: 3);
+            Assert.True(worst <= 3, $"{preset} over {ground}: {worst} levels off");
         }
     }
 

@@ -85,10 +85,10 @@ public sealed class ExportFilesHash : IDisposable
 /// </summary>
 internal static class ExportFingerprint
 {
-    /// <summary>Of a design: which one it is, and the words, which are a person's.</summary>
+    /// <summary>Of a design: which one it is and where it came from, and the words, which are a person's.</summary>
     private static readonly string[] NotOfDesign =
     {
-        nameof(LowerThirdDesign.Id), nameof(LowerThirdDesign.Name), nameof(LowerThirdDesign.Preset), nameof(LowerThirdDesign.Layouts),
+        nameof(LowerThirdDesign.Id), nameof(LowerThirdDesign.Name), nameof(LowerThirdDesign.Preset), nameof(LowerThirdDesign.Origin),
         nameof(LowerThirdDesign.PersonName), nameof(LowerThirdDesign.PersonRole), nameof(LowerThirdDesign.Company),
     };
 
@@ -109,7 +109,7 @@ internal static class ExportFingerprint
     public static string Design(LowerThirdDesign design, ExportSize size)
     {
         var layout = LowerThirdLayouts.On(design, size.Width, size.Height);
-        var drawn = Json(design, NotOfDesign);
+        var drawn = Json(design, [.. NotOfDesign, nameof(LowerThirdDesign.Layouts)]);
         if (layout is not null)
         {
             Without(drawn, OfBox);
@@ -125,6 +125,21 @@ internal static class ExportFingerprint
             element["Place"] = Json(place, nameof(LowerThirdPlace.ElementId));
         }
         return Hash(drawn);
+    }
+
+    /// <summary>
+    /// All of a design that is edited on its page, for whether it still is what it was. What a cue writes into it is no edit: the words, and the
+    /// file of the element a photograph goes into, which is asked about where the photographs are known. Any other picture counts by its file's name: the folder it is in may be another machine's.
+    /// </summary>
+    public static string Edited(LowerThirdDesign design)
+    {
+        var whole = Json(design, NotOfDesign);
+        var photo = LowerThirdsConfig.PhotoElement(design);
+        foreach (var (e, json) in design.Elements.Zip(whole[nameof(LowerThirdDesign.Elements)]!.AsArray()))
+        {
+            json![nameof(LowerThirdElement.Path)] = e == photo ? "" : Path.GetFileName(e.Path);
+        }
+        return Hash(whole);
     }
 
     public static string Person(LowerThirdEntry entry) => Hash(Json(entry, NotOfPerson));

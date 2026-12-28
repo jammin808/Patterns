@@ -383,12 +383,13 @@ public sealed class SandboxService
         var mine = state.LowerThirds;
         if (air.ActiveId.Length == 0 || mine.Find(air.ActiveId) is null)
         {
-            if (mine.IsShowing) mine.Hide(ShowClock.UtcNow);
+            mine.ShownAtUtc = null;                               // told to leave, it would be seen leaving
             return;
         }
         mine.ActiveId = air.ActiveId;
         mine.ShownAtUtc = air.ShownAtUtc;
         mine.HiddenAtUtc = air.HiddenAtUtc;
+        mine.RunHoldMs = air.RunHoldMs;
     }
 
     /// <summary>"MODIFIED — last Walk-in": a send changed the picture; the caller's strip stops naming a look it is not.</summary>

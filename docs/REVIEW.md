@@ -5706,3 +5706,43 @@ The fourth is the third readers': a mend at the door leaves the room as it was. 
 - **Added:** L185 to L195. **Closed:** none; L162, L168 and L172 say what a package adds to them. Open: one hundred and thirty-seven; closed: fifty-eight.
 - On the finished tree: Core 2,785, Rendering 1,155, Devices 63, Audio 14, Assistant 39, Audience 3, App 1,225 by twelfths: 5,284, 291 more than round 105's. One was red in its first run of 106.9's tree and green when its part ran again: `LinkClockAppTests.AFollowerMeasuresTheDesksClockOnTheLinkAndItsRoomClockFollowsIt`, which nothing of this round touches. It waits until the measured offset is within half a second and then asks for the words to a tenth of one, so one slow beat on a busy machine is enough: 3 of 3 green alone, 2 of 5 red with the processors kept busy. Not mended here. The module 3.27.0, 54 tests, green.
 - Walk: unwalked — a package made beside a running show, and its copy on a stick read on a second machine (`docs/QUALIFICATION.md` §34).
+
+## Round 107 review — a title taken in knows its release, and another release goes in its place
+
+### What was found, and fixed
+
+- **The same package taken in twice was two titles (107.1, medium; in the taking since Round 106).** The second had another name, and no cue knew it. It is found by the package's hash now, and stands as it is.
+- **"Is it still the title it was" could not be asked of all of a design (107.1, high for the unit, in its first form).** A cue writes the words of whoever it shows into the design, and their photograph into the headshot. Every title that had been on once would have read as changed. Both are left out of the question, by the rule that finds the
+  photograph's place on the air.
+- **The other release came up on the air at the press (107.2, high for the unit, in its first form).** A title that goes with its hold leaves its run in the show, under its id. A title that stays until it is hidden, put under that id, would be up again. The run is ended first.
+- **It would have come up at the end of a clip as well (107.2, medium for the unit).** A clip keeps the id of the title that was up and shows it when it ends. The press is refused while a clip has the screens.
+- **The page lost its title (107.2, low for the unit).** The list of designs sees a move as one taken out and one put in, and selects a neighbour. The page stays on the name that was pressed.
+
+### What two readers found, who wrote none of it
+
+- **Another person's name went on the air, or none (107.5, high).** The first form exchanged id, name and place and left each design its person. A cue that names nobody, a look and `LT Clean` show whoever the design holds: nobody after a press with a release fresh from its package, and Alex Stone where Alex had been tried in it first. Kim Lee had been
+  there before, and neither the menu nor the words said so. The person stays with the place now, and the face too.
+- **A title that had left was seen leaving at the press (107.6, medium).** With EDIT SAFE open and the title's hold made longer or taken off since, the first form put the edited design into the copy on the air and then told the run to leave: the name was back for the length of its way out. The run is let go of, and no design on the air is touched.
+- **The papers had looks wrong (107.6, low).** They said that a look draws the air's copy under EDIT SAFE. The desk puts the edited title there first (`SyncLookLowerThird`). The write that this was the reason for was half of the fault above, and is gone.
+- **A wrong sponsor's logo was "as the package has it" (107.7, medium).** A title's only picture stands in the photograph's place and was left out of the question, so taking the package in again to get the right one back was refused. A file that is neither the package's nor somebody's photograph is a change.
+- **A title shown `FOR` some seconds was up again after a TAKE (107.8, low, older than the round).** The run's own hold did not go across. Beside it, found while this was mended: discarding a preview could show the previewed title leaving on the air (medium, older than the round).
+- **A title could be put in its own place (107.5, low),** by an entry that is older than the last press; it moved down the list. It is refused.
+- **A design saved as a file held its release (107.9, low),** where the papers say it is in the show's own file alone.
+- **A fence was red from 107.2 on (107.10; found by the whole App suite, not by a reader).** The page's button that opens the title's menu is a second handler in that page's code-behind, and the fence there counts them. It is what the fence allows, input and no work, and is named there with its reason now. The units before had run the classes they touched and
+  not the suite.
+
+### The round's lesson
+
+A title was taken for the thing that has the id. It is five things: what it is called, what it draws, whom it shows, the run that is on the air, and what somebody else has kept to put back. An exchange has to say of each which of the two it goes with. Two were wrong in the first
+form, and a third, whom it shows, in the one the readers had. Each would have put something before an audience that nobody had called. The tests asked which release came up and never who was in it.
+
+### The review's items, answered
+
+- **The ecosystem plan's E15, its Patterns half:** a title knows its release; one press puts another in its place, and cues, looks, the ★ and the keys follow; the same press puts it back. No verb on the wire, by the design (L196).
+- **Does it need the machine?** A press between two cues with the outputs on is the rig's (`docs/QUALIFICATION.md` §35).
+
+### The ledger, and the suites
+
+- **Added:** L196 to L200. **Amended:** L191 (taking in has no undo; the titles have a way back now, the people have not). **Closed:** none. Open: one hundred and forty-two; closed: fifty-eight.
+- 5,321 tests in the seven suites: Core 2,799, Rendering 1,165, App 1,238, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 54 as well. The Core and Rendering suites, and the App's classes of lower thirds and packages, once more on .NET 10.0.16. Nothing was run on Windows.
+- Walk: unwalked — another release put in a title's place between two GOs of one cue, read on the output it names (`docs/QUALIFICATION.md` §35).

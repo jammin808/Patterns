@@ -18,7 +18,13 @@ public sealed record MenuKind(string Word, string Label);
 /// <summary>A lower-third design as a menu sees it; <paramref name="Shapes"/> are the canvases it has a layout of its own for, beside the main one, null for none.</summary>
 public sealed record MenuDesign(string Id, string Name, bool IsDefault, bool OnAir, bool InPreview, IReadOnlyList<LowerThirdShape>? Shapes = null)
 {
-    public static MenuDesign Of(LowerThirdDesign d) => new(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview, LowerThirdLayouts.ShapesOf(d));
+    /// <summary>The package's release it was taken in from; null for one that was drawn here.</summary>
+    public TitleOrigin? Origin { get; init; }
+
+    /// <summary>What keeps another release out of its place, "" with nothing: whatever is on a screen stays as it is.</summary>
+    public string Shown => OnAir ? "It is on air: take it off first." : InPreview ? "It is in the preview: take it off first." : "";
+
+    public static MenuDesign Of(LowerThirdDesign d) => new(d.Id, d.Name, d.IsDefault, d.IsOnAir, d.IsInPreview, LowerThirdLayouts.ShapesOf(d)) { Origin = d.Origin };
 
     public bool Has(LowerThirdShape shape) => Shapes?.Contains(shape) ?? false;
 }

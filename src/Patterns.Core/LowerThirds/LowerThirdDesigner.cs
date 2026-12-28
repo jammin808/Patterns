@@ -87,6 +87,35 @@ public sealed class LowerThirdDesigner
         return designs.Count == 0 ? null : designs[Math.Clamp(index, 0, designs.Count - 1)];
     }
 
+    /// <summary>
+    /// Two designs, neither on a screen, take each other's id, name and place in the list: what names one of them, by any of the three,
+    /// brings the other from then on, and the same once more puts it all back. Whoever is in one of them is shown by the other then: a cue that
+    /// names nobody brings who it brought. <paramref name="air"/> is the list the audience's
+    /// pictures are drawn from, this one or the copy EDIT SAFE holds: its designs stay, for whatever brings a title there takes it from here.
+    /// </summary>
+    public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air)
+    {
+        var designs = _lowers.Designs;
+        var (first, last) = (designs.IndexOf(one), designs.IndexOf(other));
+        if (first > last) (first, last) = (last, first);
+        designs.Move(last, first);
+        designs.Move(first + 1, last);
+        (one.Id, other.Id) = (other.Id, one.Id);
+        (one.Name, other.Name) = (other.Name, one.Name);
+        (one.PersonName, other.PersonName) = (other.PersonName, one.PersonName);
+        (one.PersonRole, other.PersonRole) = (other.PersonRole, one.PersonRole);
+        (one.Company, other.Company) = (other.Company, one.Company);
+        if (LowerThirdsConfig.PhotoElement(one) is { } face && LowerThirdsConfig.PhotoElement(other) is { } place && (_lowers.IsAPhotograph(face.Path) || _lowers.IsAPhotograph(place.Path)))
+        {
+            (face.Path, place.Path) = (place.Path, face.Path);
+        }
+        foreach (var lowers in new[] { _lowers, air })
+        {
+            // when a run is over is told by the design under its id: by another one, or by this one edited since, it may be up still or on its way out
+            if (lowers.ActiveId == one.Id || lowers.ActiveId == other.Id) lowers.ShownAtUtc = null;
+        }
+    }
+
     // ---- layouts -------------------------------------------------------------------------------
 
     /// <summary>

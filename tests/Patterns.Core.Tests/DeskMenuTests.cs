@@ -626,6 +626,37 @@ public class DeskMenuTests
         Assert.Equal(("", LowerThirdShape.Wide), LayoutEdits.Parse("lt.layout.add:wide"));
     }
 
+    /// <summary>The show's other titles of one package name, each with its release; a title that was drawn here has no such entry and is in nobody's.</summary>
+    [Fact]
+    public void AnotherReleaseIsOfferedAmongTitlesOfOnePackageAlone()
+    {
+        static MenuDesign Of(string id, string name, string? package, int release = 0, bool air = false, bool preview = false)
+            => new(id, name, false, air, preview) { Origin = package is null ? null : new TitleOrigin { Package = package, Release = release, Hash = "sha256:" + id } };
+        var drawn = Of("d", "Clean", null);
+        var (one, two, other, onAir, inPreview) = (Of("1", "Opening", "Opening", 1), Of("2", "Opening 2", "OPENING", 2), Of("3", "Interview", "Interview", 2), Of("4", "Opening 3", "Opening", 3, air: true), Of("5", "Opening 4", "Opening", 2, preview: true));
+        static MenuEntry? Entry(MenuDesign of, params MenuDesign[] designs) => DeskMenus.LowerThird(new DeskFacts { Designs = designs }, of).Find(DeskMenus.ReleaseEdit);
+
+        Assert.Null(Entry(drawn, drawn, one, two));
+        var entry = Entry(one, one, drawn, other, two, onAir, inPreview)!;
+        Assert.Equal((MenuScope.Stack, "", null, true), (entry.Scope, entry.Wire, entry.Action, entry.IsEnabled));
+        Assert.Contains("It is release 1 of 'Opening'.", entry.Detail, StringComparison.Ordinal);
+        Assert.Equal(
+            new[]
+            {
+                ("lt.release:2", "'Opening 2', release 2 of 'OPENING'", ""),
+                ("lt.release:4", "'Opening 3', release 3 of 'Opening'", "It is on air: take it off first."),
+                ("lt.release:5", "'Opening 4', release 2 of 'Opening'", "It is in the preview: take it off first."),
+            }, entry.Children.Select(c => (c.Edit, c.Text, c.Because)));
+        Assert.All(entry.Children, c => Assert.Equal((c.Edit, MenuScope.Stack, "", null), (c.Id, c.Scope, c.Wire, c.Action)));
+
+        Assert.Equal("It is on air: take it off first.", Entry(onAir, onAir, one)!.Because);
+        Assert.Equal("It is in the preview: take it off first.", Entry(inPreview, inPreview, one)!.Because);
+        Assert.Equal("It is release 2 of 'Interview', and the show has no other.", Entry(other, one, two, other, drawn)!.Because);
+
+        var design = new LowerThirdDesign { Origin = one.Origin };
+        Assert.Same(one.Origin, MenuDesign.Of(design).Origin);
+    }
+
     [Fact]
     public void TheLayerAndOverlayMenusEditThePreviewByKey()
     {

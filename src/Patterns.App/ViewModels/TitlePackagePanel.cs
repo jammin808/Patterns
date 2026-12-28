@@ -246,7 +246,7 @@ public sealed class TitlePackagePanel : Observable
     public string TakeWords => !HasTitles ? "" : _packages.Status.TitlesWhy is { Length: > 0 } why ? $"Its titles cannot be taken into this show: {why}"
         : Taking is not { } t ? _packages.Status.Taken is null ? "" : "What taking it in again would do was not worked out. Check it again for that."
         : t.Refusal.Length > 0 ? t.Refusal
-        : $"Its title joins this show as {NameChecks.Quoted(t.Design)}. {ExportWords.Of(t.New, "person is", "people are")} new, {ExportWords.Count(t.Changed)} changed:";
+        : $"Its title {(t.Here ? $"is here already, as {NameChecks.Quoted(t.Design)}, and stays as it is" : $"joins this show as {NameChecks.Quoted(t.Design)}")}. {ExportWords.Of(t.New, "person is", "people are")} new, {ExportWords.Count(t.Changed)} changed:";
 
     public IReadOnlyList<string> TakeChanges => HasTitles && Taking is { Refusal.Length: 0 } t ? t.Changes.Count == 0 ? ["nobody in the list changes"] : t.Changes : [];
 

@@ -37,6 +37,129 @@ public class LowerThirdDesignerTests
         Assert.NotSame(loaded, adopted);
     }
 
+    /// <summary>Whatever names one of the two, by its id, its name or its number, brings the other, and once more puts back every byte, wherever the two are in the list.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(0, 4)]
+    [InlineData(3, 1)]
+    [InlineData(4, 3)]
+    public void TwoReleasesExchangeWhatTheyAreCalledByAndOnceMorePutsItBack(int one, int other)
+    {
+        var (state, designer) = Fresh();
+        for (var i = 0; i < 5; i++) designer.New("Clean").Width = 900 + i;
+        var lowers = state.LowerThirds;
+        var (a, b) = (lowers.Designs[one], lowers.Designs[other]);
+        lowers.DefaultDesignId = a.Id;
+        string[][] Names() => lowers.Designs.Select(d => new[] { d.Id, d.Name }).ToArray();
+        var (names, before) = (Names(), JsonUtil.Serialize(state));
+
+        designer.Exchange(a, b, lowers);
+        Assert.Equal(names, Names());
+        var widths = Enumerable.Range(900, 5).ToArray();
+        (widths[one], widths[other]) = (widths[other], widths[one]);
+        Assert.Equal(widths, lowers.Designs.Select(d => (int)d.Width));
+        Assert.Same(b, lowers.DefaultDesign);
+
+        designer.Exchange(b, a, lowers);
+        Assert.Equal(before, JsonUtil.Serialize(state));
+    }
+
+    /// <summary>Who a title shows is not of its release: the one that takes its place shows them, their face as well. A picture that is nobody's stays with its design.</summary>
+    [Theory]
+    [InlineData("Photo")]
+    [InlineData("Sponsor logo")]
+    public void WhoeverATitleShowsIsShownByTheOneThatTakesItsPlace(string picture)
+    {
+        var (state, designer) = Fresh();
+        var kim = new LowerThirdEntry { Name = "Kim Lee", Role = "Chair", Company = "Acme", Photo = "/show/kim.png" };
+        var alex = new LowerThirdEntry { Name = "Alex Stone", Photo = "/show/alex.png" };
+        var lowers = state.LowerThirds;
+        lowers.Entries.Add(kim);
+        lowers.Entries.Add(alex);
+        LowerThirdDesign Title(string own)
+        {
+            var d = designer.New("Headshot");
+            (d.PersonName, d.PersonRole, d.Company) = ("", "", "");
+            var e = LowerThirdsConfig.PhotoElement(d)!;
+            (e.Name, e.Path) = (picture, own);
+            return d;
+        }
+        var (a, b) = (Title("/one.png"), Title("/two.png"));
+        (string, string, string, string) Shown(LowerThirdDesign d) => (d.PersonName, d.PersonRole, d.Company, LowerThirdsConfig.PhotoElement(d)!.Path);
+
+        void Pressed(params (string, string, string, string)[] after)
+        {
+            var before = JsonUtil.Serialize(state);
+            designer.Exchange(a, b, lowers);
+            Assert.Equal(after, new[] { Shown(a), Shown(b) });
+            designer.Exchange(b, a, lowers);
+            Assert.Equal(before, JsonUtil.Serialize(state));
+        }
+        Pressed(("", "", "", "/one.png"), ("", "", "", "/two.png"));
+        LowerThirdsConfig.Fill(a, kim);
+        Pressed(("", "", "", "/two.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
+        LowerThirdsConfig.Fill(b, alex);                                     // tried in the release that is to come
+        Pressed(("Alex Stone", "", "", "/show/alex.png"), ("Kim Lee", "Chair", "Acme", "/show/kim.png"));
+    }
+
+    /// <summary>A title that left with its hold stays gone, in the show and in the copy the audience's pictures are drawn from, whatever comes under its id; and the copy keeps the titles it has.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATitleThatLeftByItselfIsNotBroughtBackByTheOneThatTakesItsPlace(bool sandboxed)
+    {
+        var (state, designer) = Fresh();
+        var (a, neon) = (designer.New("Clean"), designer.New("Neon"));
+        (a.Timed, a.HoldMs) = (true, 1000);
+        var shown = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc);
+        state.LowerThirds.Show(a, shown);
+        var air = sandboxed ? JsonUtil.Clone(state).LowerThirds : state.LowerThirds;
+        var b = designer.New("Clean");
+        b.Timed = false;                                                 // it would stay until it is hidden
+        b.OutMs = 600_000;
+        var (idA, idB, now) = (a.Id, b.Id, shown.AddMinutes(1));
+        var drawn = air.Designs.Select(d => JsonUtil.Serialize(d)).ToList();
+
+        designer.Exchange(a, b, air);
+        foreach (var lowers in new[] { state.LowerThirds, air })
+        {
+            Assert.False(LowerThirdClock.IsLive(lowers, now));
+            Assert.False(lowers.IsShowing);
+        }
+        Assert.Equal((b, a), (state.LowerThirds.Find(idA), state.LowerThirds.Find(idB)));
+        if (sandboxed) Assert.Equal(drawn, air.Designs.Select(d => JsonUtil.Serialize(d)));
+
+        // the run of another title is no business of theirs
+        air.Show(air.Find(neon.Id)!, now);
+        designer.Exchange(b, a, air);
+        Assert.Equal((neon.Id, true), (air.ActiveId, air.IsShowing));
+    }
+
+    /// <summary>A design that was drawn here has no release, and a show of such keeps its bytes. A copy is a title of its own, whatever it was copied from.</summary>
+    [Fact]
+    public void AReleaseIsSavedWithItsDesignAndIsOfNoCopyOfIt()
+    {
+        var show = new ShowState();
+        var design = new LowerThirdDesigner(show.LowerThirds).New("Clean");
+        var old = JsonUtil.Serialize(show);
+        Assert.DoesNotContain("Origin", old, StringComparison.Ordinal);
+        Assert.Null(JsonUtil.Deserialize<ShowState>(old)!.LowerThirds.Find(design.Id)!.Origin);
+        Assert.Equal(old, JsonUtil.Serialize(JsonUtil.Deserialize<ShowState>(old)));
+
+        var origin = new TitleOrigin { Package = "Opening", Release = 3, Hash = "sha256:ab", Taken = "cd" };
+        design.Origin = origin;
+        var back = JsonUtil.Deserialize<ShowState>(JsonUtil.Serialize(show))!.LowerThirds;
+        design = back.Find(design.Id)!;
+        Assert.Equal(origin, design.Origin);
+        Assert.Equal(origin, design.Clone(newId: false).Origin);
+        var designer = new LowerThirdDesigner(back);
+        Assert.Null(designer.Duplicate(design).Origin);
+        Assert.Null(designer.Adopt(design, "Title").Origin);
+        // a file somebody wrote by hand
+        Assert.Equal(new TitleOrigin { Release = 2 }, JsonUtil.Deserialize<LowerThirdDesign>("""{"Origin":{"Package":null,"Release":2,"Hash":null,"Taken":null}}""")!.Origin);
+    }
+
     [Fact]
     public void RemovingADesignHidesItMovesTheDefaultAndNamesTheNeighbour()
     {
