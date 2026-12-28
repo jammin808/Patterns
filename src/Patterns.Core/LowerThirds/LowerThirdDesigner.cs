@@ -87,6 +87,34 @@ public sealed class LowerThirdDesigner
         return designs.Count == 0 ? null : designs[Math.Clamp(index, 0, designs.Count - 1)];
     }
 
+    /// <summary>
+    /// Two designs, neither on a screen, take each other's id, name and place in the list: what names one of them, by any of the three,
+    /// brings the other from then on, and the same once more puts it all back. <paramref name="air"/> is the list the audience's
+    /// pictures are drawn from, this one or the copy EDIT SAFE holds, which gets the two as they are here.
+    /// </summary>
+    public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air, DateTime nowUtc)
+    {
+        var designs = _lowers.Designs;
+        var (first, last) = (designs.IndexOf(one), designs.IndexOf(other));
+        if (first > last) (first, last) = (last, first);
+        designs.Move(last, first);
+        designs.Move(first + 1, last);
+        (one.Id, other.Id) = (other.Id, one.Id);
+        (one.Name, other.Name) = (other.Name, one.Name);
+        if (air != _lowers)
+        {
+            air.Put(one.Clone(newId: false));
+            air.Put(other.Clone(newId: false));
+        }
+        foreach (var lowers in new[] { _lowers, air }.Distinct())
+        {
+            // a run that ended with its hold is told by the design it is of: with another under its id it would be on the screen again
+            if (lowers.ActiveId != one.Id && lowers.ActiveId != other.Id) continue;
+            lowers.Hide(nowUtc);
+            lowers.ActiveId = lowers.ActiveId == one.Id ? other.Id : one.Id;
+        }
+    }
+
     // ---- layouts -------------------------------------------------------------------------------
 
     /// <summary>

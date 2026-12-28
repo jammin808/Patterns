@@ -721,7 +721,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
                     Edit = "lt.default",
                     Because = design.IsDefault ? "It is the default." : "",
                 },
-            }.Concat(LayoutsOf(design)).ToList()) { Note = "Edits the show file." },
+            }.Concat(ReleasesOf(d, design)).Concat(LayoutsOf(design)).ToList()) { Note = "Edits the show file." },
             new MenuGroup("GO TO", MenuTone.Go, new[] { Go("go.lowerthirds", "Lower thirds page — the designer", "Lower thirds", design.Id), Export("lt.export", design.Id, d) }),
             new MenuGroup("ASK", MenuTone.Ask, new[]
             {
@@ -731,6 +731,27 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
         var subtitle = Join(design.OnAir ? "ON AIR" : "", design.InPreview ? "in the preview" : "", design.IsDefault ? "★ the default" : "",
             design.Shapes is { Count: > 0 } shapes ? $"layouts: {string.Join(", ", shapes.Select(LowerThirdShapes.Word).Prepend("wide"))}" : "");
         return WithMidi(d, new DeskMenu("lowerthird", design.Id, design.Name, subtitle, design.OnAir ? MenuTone.Live : design.InPreview ? MenuTone.Preview : MenuTone.Plain, groups));
+    }
+
+    /// <summary>The entry that puts another release of a title's package in its place; before the other title's id, the edit that does.</summary>
+    public const string ReleaseEdit = "lt.release";
+
+    /// <summary>The show's other titles of the package this one is of. One that was drawn here is of none, and has no such entry.</summary>
+    private static IEnumerable<MenuEntry> ReleasesOf(DeskFacts d, MenuDesign design)
+    {
+        if (design.Origin is not { } mine) yield break;
+        var others = d.Designs.Where(x => x.Id != design.Id && x.Origin?.IsOfOnePackageWith(mine) == true).Select(x => new MenuEntry($"{ReleaseEdit}:{x.Id}", $"'{x.Name}', {x.Origin!.Words()}", MenuScope.Stack, MenuTone.Stack)
+        {
+            Detail = "The two exchange their names and their places",
+            Edit = $"{ReleaseEdit}:{x.Id}",
+            Because = x.Shown,
+        }).ToList();
+        yield return new MenuEntry(ReleaseEdit, "Put another release in its place", MenuScope.Stack, MenuTone.Stack)
+        {
+            Detail = $"It is {mine.Words()}. Cues, looks and keys bring the other one from then on",
+            Children = others,
+            Because = design.Shown.Length > 0 ? design.Shown : others.Count == 0 ? $"It is {mine.Words()}, and the show has no other." : "",
+        };
     }
 
     /// <summary>A design's layouts for tall and for square screens: add, copy and remove, all always there, and one that cannot be done is off with its reason.</summary>

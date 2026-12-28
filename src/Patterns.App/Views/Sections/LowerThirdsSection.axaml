@@ -91,6 +91,9 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
+    <Button Classes="mini" Name="OtherRelease" Content="{Binding SelectedLowerThird.Origin.Release, StringFormat='RELEASE {0}: ANOTHER IN ITS PLACE ▸', FallbackValue=''}" HorizontalAlignment="Left" Margin="0,4,0,0"
+            IsVisible="{Binding SelectedLowerThird.Origin, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" c:Menus.Kind="lowerthird" c:Menus.Subject="{Binding SelectedLowerThird}" Click="OnOtherRelease"
+            ToolTip.Tip="The selected title came in with a delivery package. Its other releases in this show, as its right-click menu has them: the one you choose takes this one's name and place, so every cue, look and key brings it, and the same press puts this one back" />
     <Border Background="{StaticResource PanelBg2Brush}" CornerRadius="8" Padding="10,8" Margin="0,6,0,0">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,8,Auto,6,Auto">

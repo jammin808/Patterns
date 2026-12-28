@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
@@ -289,6 +290,12 @@ public sealed record TitleOrigin
 
     /// <summary>The design's own hash as it was taken in (<see cref="Export.ExportFingerprint.Edited"/>): another one now is a design that was changed here.</summary>
     public string Taken { get => _taken; init => _taken = value ?? ""; }
+
+    /// <summary>Two releases of one title, by what their packages are called.</summary>
+    public bool IsOfOnePackageWith(TitleOrigin other) => string.Equals(Package, other.Package, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"release 2 of 'Opening'".</summary>
+    public string Words() => string.Create(CultureInfo.InvariantCulture, $"release {Release} of '{Package}'");
 }
 
 /// <summary>

@@ -37,6 +37,65 @@ public class LowerThirdDesignerTests
         Assert.NotSame(loaded, adopted);
     }
 
+    /// <summary>Whatever names one of the two, by its id, its name or its number, brings the other, and once more puts back every byte, wherever the two are in the list.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(0, 4)]
+    [InlineData(3, 1)]
+    [InlineData(4, 3)]
+    public void TwoReleasesExchangeWhatTheyAreCalledByAndOnceMorePutsItBack(int one, int other)
+    {
+        var (state, designer) = Fresh();
+        for (var i = 0; i < 5; i++) designer.New("Clean").Width = 900 + i;
+        var lowers = state.LowerThirds;
+        var (a, b) = (lowers.Designs[one], lowers.Designs[other]);
+        lowers.DefaultDesignId = a.Id;
+        string[][] Names() => lowers.Designs.Select(d => new[] { d.Id, d.Name }).ToArray();
+        var (names, before) = (Names(), JsonUtil.Serialize(state));
+
+        designer.Exchange(a, b, lowers, DateTime.UnixEpoch);
+        Assert.Equal(names, Names());
+        var widths = Enumerable.Range(900, 5).ToArray();
+        (widths[one], widths[other]) = (widths[other], widths[one]);
+        Assert.Equal(widths, lowers.Designs.Select(d => (int)d.Width));
+        Assert.Same(b, lowers.DefaultDesign);
+
+        designer.Exchange(b, a, lowers, DateTime.UnixEpoch);
+        Assert.Equal(before, JsonUtil.Serialize(state));
+    }
+
+    /// <summary>A title that left with its hold stays gone, in the show and in the copy the audience's pictures are drawn from, whatever comes under its id; and the copy has both titles then.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATitleThatLeftByItselfIsNotBroughtBackByTheOneThatTakesItsPlace(bool sandboxed)
+    {
+        var (state, designer) = Fresh();
+        var (a, neon) = (designer.New("Clean"), designer.New("Neon"));
+        (a.Timed, a.HoldMs) = (true, 1000);
+        var shown = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc);
+        state.LowerThirds.Show(a, shown);
+        var air = sandboxed ? JsonUtil.Clone(state).LowerThirds : state.LowerThirds;
+        var b = designer.New("Clean");
+        b.Timed = false;                                                 // it would stay until it is hidden
+        var (idA, idB, now) = (a.Id, b.Id, shown.AddMinutes(1));
+
+        designer.Exchange(a, b, air, now);
+        foreach (var lowers in new[] { state.LowerThirds, air })
+        {
+            Assert.Equal((LowerThirdPhase.Gone, false, idB), (LowerThirdDesigner.Phase(lowers, now).Phase, lowers.IsShowing, lowers.ActiveId));
+            Assert.Equal((false, true), (lowers.Find(idA)!.Timed, lowers.Find(idB)!.Timed));
+            Assert.Equal((3, neon.Name), (lowers.Designs.Count, lowers.Designs[1].Name));
+        }
+        Assert.Equal(sandboxed, air.Find(idA) != b);
+
+        // the run of another title is no business of theirs
+        air.Show(air.Find(neon.Id)!, now);
+        designer.Exchange(b, a, air, now);
+        Assert.Equal((neon.Id, true), (air.ActiveId, air.IsShowing));
+    }
+
     /// <summary>A design that was drawn here has no release, and a show of such keeps its bytes. A copy is a title of its own, whatever it was copied from.</summary>
     [Fact]
     public void AReleaseIsSavedWithItsDesignAndIsOfNoCopyOfIt()
