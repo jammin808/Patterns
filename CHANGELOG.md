@@ -12,11 +12,11 @@ is the Bitfocus Companion module, where its version moved.
 
 ## Round 108 — 2026-12-29 — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
 
-`round-108` · PLAN §126 · REVIEW round 108 · 5,359 tests · module 3.28.0 · evidence: the maintainer's list of 2026-12-28 (three points Round 107 left open), tests on this bench, no rig report · Walk: `unwalked` (a title taken off under a clip, a swap from a deck: QUALIFICATION §36)
+`round-108` · PLAN §126 · REVIEW round 108 · 5,380 tests · module 3.28.0 · evidence: the maintainer's list of 2026-12-28 (three points Round 107 left open), tests on this bench, no rig report · Walk: `unwalked` (a title taken off under a clip, a swap from a deck: QUALIFICATION §36)
 
-- **A title taken off while a clip plays stays off (108.1).** The clip's end brought it back. One that was put up or changed during the clip stays as well.
-- **Whoever has no photograph is not shown beside the last person's (108.2).** The title shows the design's own picture, or none: on the air, in the preview, in the files that are exported and in a package. In an older show, a design whose own picture is also somebody's photograph in the list may need it chosen once more.
-- **Another release in a title's place from Companion and the wire (108.3):** `LT SWAP <title> WITH <release>`, an action in the module with both to choose from, and a proposal of the assistant. It is the press of the desk: refused while either title is on the air or in the preview or a clip is on, in the same words. STATE, the module's variables and the Eye say which release a title is.
+- **A title taken off while a clip plays stays off (108.1).** The clip's end brought it back. One that was put up or changed during the clip stays as well. With EDIT SAFE open the next TAKE brought it back too, clip or no clip, and does not any more (108.5).
+- **Whoever has no photograph is not shown beside the last person's (108.2).** The title shows the design's own picture, or none: on the air, in the preview, in the files that are exported and in a package; also when the name is typed on the page or comes with a proposal (108.6). The check of a cue asks for the picture that cue brings (108.7). In an older show, a design whose own picture is also somebody's photograph in the list may need it chosen once more.
+- **Another release in a title's place from Companion and the wire (108.3):** `LT SWAP <title> WITH <release>`, an action in the module with both to choose from, and a proposal of the assistant. It is the press of the desk: refused while either title is on the air or in the preview or a clip is on, in the same words. STATE, the module's variables and the Eye say which release a title is. A title may have *with* in its name (108.8).
 - **A show or a package saved by this build is not opened by an older one** (schema 12).
 - **Not done:** after a crash in the middle of a clip the title that was up when it was fired is back.
 

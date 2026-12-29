@@ -5758,18 +5758,30 @@ form, and a third, whom it shows, in the one the readers had. Each would have pu
 - **"The same press puts it back" was not true of every door (108.3, low, in the first design).** `LT SWAP Clean WITH 2` said twice is refused the second time. The words are *exchange the two again to put it back* everywhere.
 - **Two titles of one release (108.3, low, in the first design).** A number would have taken whichever came first in the list. It is refused, with both names.
 
+Two readers read 108.1 to 108.4 and found these; each was seen failing first:
+
+- **A TAKE brought the title back (108.5, high; older than the round).** The copy EDIT SAFE keeps of the air was taken for a preview as soon as the air had changed. It follows the air now.
+- **The face stayed when the name was typed or proposed (108.6, high; older than the round).** 108.2 had mended the doors that go through the list, and not these two.
+- **The check of a cue asked for the wrong file (108.7, medium).** It read the face of whoever was in the title, warned of a file the cue does not bring, was silent about the one it does, and said *the design's picture stays* where a blank is drawn.
+- **`LT SWAP` parted the line at the first *with* (108.8, medium).** A title called *In talk with Jane* could be exchanged from the menu and not by the line the menu shows.
+- **Two of one release and one name (108.8, low).** The press on the second took the first. The press carries the title itself, and a line that names both is refused.
+- **The swap's words in the list for the other show apps were too long (108.9, low):** a reader keeps 200 letters of a row, and the last words were the refusal.
+- **Did not hold:** a window's address sent in a title's place does not reach the journal with its pass. `ShowLog` says every row in public as it is written and as it is read; tried with `LT SWAP http://…/w/<pass> WITH 2` and the file read.
+
 ### The round's lesson
 
 Two of the three were one mistake: something was put over something else, and nobody kept what was there, or everything was put back where only one thing had been covered. What covers says what it covers, and takes back that and nothing else.
 
+And each fault had a second door. The first mend closed the one that was reported; a TAKE and a typed name led to the same picture.
+
 ### The review's items, answered
 
 - **The maintainer's three points of 2026-12-28:** done, L198 by 108.1, L200 by 108.2, L196 by 108.3.
-- **No second reader has read this round** when these papers are written.
+- **Two readers' lists of fourteen points:** two high and two medium ones done (108.5 to 108.8), five low ones done as a word or a line (108.8, 108.9, and L202 and PLAN §126.4), one did not hold, and four are L205 to L208. 108.5 to 108.10 have had no second reader when these papers are written.
 - **Does it need the machine?** The two readings of `docs/QUALIFICATION.md` §36.
 
 ### The ledger, and the suites
 
-- **Closed:** L196, L198, L200. **Added:** L201 to L204. Open: one hundred and forty-three; closed: sixty-one.
-- 5,359 tests in the seven suites: Core 2,810, Rendering 1,165, App 1,265, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core suite and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
+- **Closed:** L196, L198, L200. **Added:** L201 to L209. Open: one hundred and forty-eight; closed: sixty-one.
+- 5,380 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,281, Devices 63, Assistant 40, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
 - Walk: unwalked — `LT OFF` in the middle of a clip, and a swap from a deck between two GOs, read on the output (`docs/QUALIFICATION.md` §36).

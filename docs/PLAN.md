@@ -18975,36 +18975,47 @@ The first two are older than Round 107. The evidence is what the tests saw on th
 | 108.2 | Whoever has no photograph is shown with the design's own picture, or none | `LowerThirdElement.Covered`, `LowerThirdsConfig.Fill`, `LowerThirdDesigner.Exchange`, `ExportPlan`, `ExportFingerprint`, `PackageTexts`, `PackageTitles`, `SettingsStore` (schema 12) |
 | 108.3 | Another release in a title's place from the wire, a deck and a proposal, by the desk's own press | `ShowActionKind.LowerThirdSwap`, `ShowActions.LowerThirds`, `CommandRouter`, `EyeService`, `Assistant`, the module 3.28.0 |
 | 108.4 | These papers | — |
+| 108.5 | A preview that only mirrors the air follows it, so a TAKE does not bring a title back either | `SandboxService.EditProgram` |
+| 108.6 | A name that does not come from the list brings the picture of whoever it is | `LowerThirdsConfig.FaceByWords`, `MainViewModel.LowerThirds`, `AssistantApply`, `LowerThirdDesigner.Exchange` |
+| 108.7 | The check of a cue reads the picture that cue brings | `CueValidator` |
+| 108.8 | A title whose name holds *with*, and two of one release and one name, are exchanged as pressed | `ControlProtocol`, `TitleOrigin.SwapWord`, `DeskMenus`, `ShowActions.LowerThirds` |
+| 108.9 | The swap's words for the other show apps are inside the 200 letters a reader keeps | `ShowContext` |
+| 108.10 | What two readers found, in these papers | — |
 
 ### 126.2 The end of a clip (108.1)
 
 - **The way back put the whole look of the fire back,** and a look names the title that was up. So `LT OFF` in the middle of a clip was undone, and a title that was put up or changed meanwhile was thrown out for the one before it.
 - **A clip covers no title:** it plays under it. So the way back leaves the title as it stands, whoever took it off or put it up, with EDIT SAFE open or closed, at the clip's own end, at `STOP` and `STOP ALL`, and when `STOP` puts the last picture back over a clip that nothing owns. One that is up keeps the instant it came on at: nobody sees it arrive twice.
 - **Everything else that brings a look brings its title as before:** a recalled look, a take, and the look a crash comes back to.
+- **A TAKE brought it back as well (108.5).** EDIT SAFE copies the title that is on into the preview as it opens. Once the air had changed its title, by `LT OFF` or by another person, that copy was read as a title somebody had put in the preview, and the next TAKE put it on, a sting's own take at the clip's end too. While the preview has no title but the air's,
+  it follows the air now, so it shows what a take will leave. A title that was put in the preview stays there and goes with the take, whatever the air does meanwhile.
 
 ### 126.3 Whose picture is in the title (108.2)
 
 - **The photograph was written over the design's own picture,** which was then gone. The element keeps its own file beside the photograph now (`Covered`), and the field is there only while somebody's photograph is.
 - **Whoever has no photograph gets the design's own picture, or an empty place where it has none:** on the air, in the preview, by a cue that names nobody, after two releases have changed places, in the set of stills and in a package. A package is made as if nobody had been put into the title.
 - **A file chosen by hand over a photograph is the design's own from then on.**
+- **A name that does not come from the list (108.6)** kept the last person's face too: one typed on the page, and one a proposal of the assistant brings. Now whoever the words name has the photograph the list has of them, and a stranger the design's own picture. A file chosen by hand for a stranger stays. Two titles that change places read whose photograph each has before the
+  names move, because the page answers a new name at once.
+- **The check of a cue (108.7)** asked for the file that is in the title at that moment, the face of whoever was there last. It asks for the picture the cue brings, and a photograph that is missing is said to draw a blank, which is what it does.
 - **Older shows (schema 12).** They say what was shown and not what it covered. On opening, once, the photograph of somebody in the show's list, in the element photographs go into, is taken for one that covers nothing; any other file is the design's own.
 
 ### 126.4 The swap's doors (108.3)
 
 - **One action.** *Put another release in its place ▸* in the title's menu and on the page, `LT SWAP <title> WITH <release>` on the wire, the module's action and a proposal of the assistant are all `LowerThirdSwap`, so each has the same refusals in the same words, and a row in the journal that names who pressed and what was done.
-- **The title** is said by its name, its place in the list or its id, as in `LT <name>`. **The release** is its number, as the package has it; where two titles in the show are one release, the number says neither, the desk names both, and the other title's name is the word. A line that lacks either half is unknown. A design that is called *Swap* is reached by its number.
+- **The title** is said by its name, its place in the list or its id, as in `LT <name>`. **The release** is its number, as the package has it; where two titles in the show are one release, the number says neither, the desk names both, and the other title's name is the word; the menu's own press always takes the very title it names, and two of one release and one name are told apart nowhere else (108.8). The last *WITH* of the line parts it, so a title may be called *In talk with Jane*; a release whose name holds the word is offered by its id. A line that lacks either half is unknown. A design that is called *Swap* is reached by its number.
 - **A press that would change nothing is refused:** the release that is in place already, a title that was drawn here, a release the show does not have.
 - **On a screen nothing moves, as on the desk before.** While either of the two is on the air, on its way out or in the preview: *'Clean' is on air: take it off first.* While a clip has the screens: *press again then*. With EDIT SAFE open the swap is done and counts from the next time a cue brings the title in, and the words say so. No door has a way round this.
 - **The way back is said as it is now:** *exchange the two again to put it back*. "The same press" is right in the menu, where the entry names the other title, and wrong for `WITH 2` pressed twice, which is refused the second time.
 - **What may be pressed is seen where it is pressed.** STATE's row of a title ends with `package`, `release` and `swaps`: the words `LT SWAP` would take for it now, none while it would be refused. The Eye says the release of the title that is up. The assistant's brief says of each title which release it is and what it can change places with.
 - **The module (3.28.0)** has the action with a choice of the title and of the release, built from STATE and again when the titles change; `lt_1_release` to `lt_8_release`; and two feedbacks, *a title is at a given release* and *another release can go in a title's place now*. The Navigator and a pad take the menu's own entries, which have a line now.
-- **Risk is high,** as for every line that decides what the audience sees next: in the list for the other show apps, and in the approval queue. A proposal of the assistant with a swap in it goes there as high, too. Refused at APPLY, it says *Not applied* with the desk's reason and can be pressed again.
+- **Risk is high,** as for every line that decides what the audience sees next: in the list for the other show apps, and in the approval queue. A proposal of the assistant with a swap in it goes there as high, too. Refused at an APPLY that is pressed on this desk, it says *Not applied* with the desk's reason and can be pressed again; one that was approved at the approval desk has to be asked for again.
 - **OSC has no address for it,** as it has none for the other lines that build a show (`LT NEW`, `LOOK SAVE`).
 
 ### 126.5 The proof
 
-- **Suites:** 5,359 in the seven suites: Core 2,810, Rendering 1,165, App 1,265, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core suite and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
-- **Each fault was seen first:** *Clean* back after `LT OFF` in a clip, and *Neon* gone at the clip's end; the face of the person before, in the core and on the air of a desk (its preview and its cue come later in that test and were not seen failing alone); every new line, field and word of the swap missing.
+- **Suites:** 5,380 in the seven suites: Core 2,814, Rendering 1,165, App 1,281, Devices 63, Assistant 40, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
+- **Each fault was seen first:** *Clean* back after `LT OFF` in a clip, and *Neon* gone at the clip's end; the face of the person before, in the core and on the air of a desk (its preview and its cue come later in that test and were not seen failing alone); every new line, field and word of the swap missing. Of 108.5 to 108.9: Jane still in the preview after `LT OFF`, and back on the air after the take of a sting (the desk's own TAKE comes later in its test and was not seen failing alone); Jane's face beside a typed and a proposed name; the check's three wrong answers of four; `LT SWAP In talk with Jane WITH 2` refused; the first of two same names taken for either; 1 of 37 rows too long.
 - **One press, every door:** the menu and the wire with EDIT SAFE closed and open, and a proposal with it closed. The replies are held word for word, STATE is read before the press, after it and while a title is up, a refused press leaves the show file byte for byte, and the journal's row names the door.
 - **Read in the code and not tested:** that a proposal with a swap in it goes to a linked approval desk as high.
 
@@ -19014,6 +19025,7 @@ The first two are older than Round 107. The evidence is what the tests saw on th
 - **An older show's own picture (L202).** Where a design's own picture is also the photograph of somebody in the list, it goes with the next person who has none, and is chosen again once. A design that was saved as a file of its own before this round is not asked the question.
 - **An older Patterns refuses a show and a package of this build,** by the schema, as at every step of it.
 - **An empty place for a picture (L203).** The export still refuses a set in which somebody has no photograph and the design has no picture, where the air shows the title without one; and an element for a picture that has no file draws a faint panel, about 13 per cent white, as before this round.
+- **Four small ones two readers found (L205 to L208):** clearing the picture's box over a photograph clears the design's own picture; a package taken in again compares the photograph and not the own picture; the module's list of releases is one for all packages; a name with a space at its end is not found by the wire. And a title with *with* in its name is not reached by that name in `LT <name>` (L209).
 - **Found on the way, older than the round (L204):** *Delete this look* in a look's right-click menu does nothing. The same line on the wire and from a deck does.
 
 ### 126.7 The rig's reading
