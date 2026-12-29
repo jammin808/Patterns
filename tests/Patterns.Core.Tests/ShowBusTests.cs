@@ -394,7 +394,8 @@ public class ShowBusTests
             ("VIDEO RESTART|PLAY|PAUSE|STOP ON <key>", "high"),
             ("LT SWAP <title> WITH <release>", "high"),
         }, appended);
-        Assert.All(commands, c => Assert.True(c.Words.Length is > 0 and <= ShowContext.MaxWordsChars && c.Verb.Length <= ShowContextBuilder.OwnVerbMostChars, c.Verb));
+        // a reader keeps 200 characters of a row's words (context.words.read.chars)
+        Assert.All(commands, c => Assert.True(c.Words.Length is > 0 and <= 200 && c.Verb.Length <= ShowContextBuilder.OwnVerbMostChars, c.Verb));
         Assert.All(commands, c => Assert.Contains(c.Risk, new[] { "low", "review", "high" }));                    // every row says its risk, none left to a default
         Assert.True(ShowContextBuilder.OwnVerbMostChars <= ShowContext.MaxVerbChars);
         Assert.Equal(commands.Count, commands.Select(c => c.Verb).Distinct(StringComparer.Ordinal).Count());
