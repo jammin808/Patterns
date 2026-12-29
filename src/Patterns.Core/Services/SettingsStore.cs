@@ -224,12 +224,13 @@ public sealed class SettingsStore
 
         // v12: a design keeps its own picture beside the photograph that covers it. An older file has only what was
         // shown: a photograph of somebody in the list, in the place of the photographs, is taken for one that covers a
-        // picture nobody knows any more. Gated: such a photograph that is chosen for the design's own since is its own.
+        // picture nobody knows any more. Gated: such a photograph that is chosen for the design's own since is its own. An
+        // upgrade that broke off below is asked again, and what a design knows by then stays.
         if (state.SchemaVersion < 12)
         {
             foreach (var design in state.LowerThirds.Designs)
             {
-                if (LowerThirdsConfig.PhotoElement(design) is { } photo && state.LowerThirds.IsAPhotograph(photo.Path)) photo.Covered = new CoveredPicture(photo.Path, "");
+                if (LowerThirdsConfig.PhotoElement(design) is { Covered: null } photo && state.LowerThirds.IsAPhotograph(photo.Path)) photo.Covered = new CoveredPicture(photo.Path, "");
             }
         }
 

@@ -160,6 +160,12 @@ public class LowerThirdOwnPictureTests
         Assert.Equal(new[] { "", "", "/show/crest.png", "" }, state.LowerThirds.Designs.Select(d => d.Elements[1].Path));
         Assert.All(state.LowerThirds.Designs, d => Assert.Equal(Jane.Photo, d.Elements[0].Path));
 
+        // an upgrade that broke off leaves its number, and is asked again: what is known by then stays
+        LowerThirdsConfig.Fill(state.LowerThirds.Designs[2], Jane);
+        state.SchemaVersion = 11;
+        SettingsStore.Migrate(state);
+        Assert.Equal("/show/crest.png", state.LowerThirds.Designs[2].Elements[1].OwnPicture());
+
         LowerThirdDesigner.PlaceFile(state.LowerThirds.Designs[0].Elements[1], Jane.Photo);
         state = Saved(state);
         SettingsStore.Migrate(state);
