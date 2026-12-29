@@ -196,9 +196,10 @@ public sealed partial class ShowActions
                 // automation asserts an end state and is not refused when it holds — its row says Done with Effect Nothing.
                 if (!origin.IsAutomation && !_s.Sandbox.WouldChange(plan.Taken, plan.Kept))
                 {
-                    return ActionResult.Refused($"Nothing to take {plan.Where} — the air is already the preview. Change the preview, or SEND a picture to a tile first."
-                        + (_s.Sandbox.TitleOnTake() is { Design: { } up, NotTaken: { } left }
-                            ? $" Lower third '{up.Name}' keeps its words on air{Who(up.PersonName)}: {OnlyOnThePage(up, left)} is only on the page. Show it in the preview (PVW) to take it, or UPDATE puts the page's words on the air."
+                    var why = _s.Sandbox.TitleOnTake();
+                    return ActionResult.Refused($"Nothing to take {plan.Where} — the air is already the preview. Change the preview, or SEND a picture to a tile first." + HadLeftWords(why)
+                        + (why is { Design: { } up, NotTaken: { } left }
+                            ? $" Lower third '{up.Name}' keeps its words on air{Who(up.PersonName)}: {OnlyOnThePage(up, left)} is only on the page. Show it in the preview (PVW) to take it{(_s.AirState.LowerThirds.IsShowing ? ", or UPDATE puts the page's words on the air" : "")}."
                             : ""));
                 }
                 // The one-shot (round 67.6): a CUT is a cut and leaves it for the TAKE it was given to; a video
@@ -215,6 +216,7 @@ public sealed partial class ShowActions
                         return ActionResult.Refused($"The sting '{next.StingName}' is not in the library any more — the one-shot is cleared; the next TAKE is the show's own.");
                     }
                     var ticket = TakeTicket.From(plan, StingTakeScope(scope, plan), sting.DisplayName, ShowClock.UtcNow);
+                    _pressedOn = (ticket, _s.Sandbox.PromiseTitle());
                     if (!_s.Stingers.Fire(sting, afterOverride: StingerAfter.Take, ticket: ticket)) return ActionResult.Failed($"{_s.Stingers.Status} The one-shot stays for the next TAKE.");
                     _s.NextTake.Consume();
                     return ActionResult.Requested($"TAKE under the sting '{sting.DisplayName}' — the preview lands {plan.Where} when the clip ends; the show's transition is unchanged." + UnseenNote());
@@ -222,14 +224,14 @@ public sealed partial class ShowActions
                 if (next is not null) _s.NextTake.Consume();
                 ArmNextTransition(next);
                 var already = _s.Sandbox.AlreadyOnAir(plan.Taken);                              // round 78: read before the send settles it
-                var title = _s.Sandbox.TitleOnTake();
-                _s.Sandbox.SendAll(cut, plan.Kept);
+                var (title, picturesStay) = (_s.Sandbox.TitleOnTake(), !_s.Sandbox.PicturesWouldChange(plan.Taken, plan.Kept));
+                _s.Sandbox.SendAll(cut, plan.Kept, picturesStay);
                 var rearmed = _s.Sandbox.Active ? " EDIT SAFE re-armed." : "";
                 var kept = plan.Kept.Count == 0 ? "" : $" ({plan.Kept.Count} kept their picture)";
                 var arrived = next is null ? "" : $" Arrived by {next.Words} (one shot).";
                 return ActionResult.Done((cut
                     ? $"CUT — sandbox is now the program {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}."
-                    : $"TAKE — sandbox faded up {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}.") + TitleWords(title) + arrived + rearmed + UnseenNote());
+                    : $"TAKE — sandbox faded up {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}.") + TitleWords(title, picturesStay) + arrived + rearmed + UnseenNote());
             }
             case ShowActionKind.ScreenTake:
             case ShowActionKind.ScreenCut:
@@ -487,6 +489,7 @@ public sealed partial class ShowActions
     }
 
     private TakeTicket? _landing;   // round 72: the ticket a sting's landing runs, while it runs
+    private (TakeTicket Ticket, SandboxService.TitlePromise? Title) _pressedOn;   // the last press of the wall under a sting, and the preview's title it was made on
 
     /// <summary>
     /// Round 72: a sting's landing. The take runs through the same verb the key runs — the journal, the desk's
@@ -523,27 +526,33 @@ public sealed partial class ShowActions
             return ActionResult.Done($"TAKE — {(pending == 0 ? "the preview" : oneLanded ? "the picture on its PVW" : "the pictures on their PVWs")} fades up {ticket.Where}, as {(oneLanded ? "its own picture" : "their own pictures")}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}; the programme and every other screen stay.{UnseenNote()}");
         }
         var already = _s.Sandbox.AlreadyOnAir(landing.Landed);                                        // round 78
-        var title = _s.Sandbox.TitleOnTake();
-        _s.Sandbox.SendAll(cut: false, landing.Kept);
+        var promised = ReferenceEquals(_pressedOn.Ticket, ticket) ? _pressedOn.Title : null;
+        var (title, picturesStay) = (_s.Sandbox.TitleOnTake(promised), !_s.Sandbox.PicturesWouldChange(landing.Landed, landing.Kept));
+        _s.Sandbox.SendAll(cut: false, landing.Kept, picturesStay, promised);
         var rearmed = _s.Sandbox.Active ? " EDIT SAFE re-armed." : "";
         var kept = landing.Kept.Count == 0 ? "" : $" ({landing.Kept.Count} kept their picture)";
-        return ActionResult.Done($"TAKE — sandbox faded up {ticket.Where}{kept}{AlreadyWords(already, landing.Landed.Count)}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}.{TitleWords(title)}{rearmed}{UnseenNote()}");
+        return ActionResult.Done($"TAKE — sandbox faded up {ticket.Where}{kept}{AlreadyWords(already, landing.Landed.Count)}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}.{TitleWords(title, picturesStay)}{rearmed}{UnseenNote()}");
     }
 
     /// <summary>What a wall take that has landed did to the title, as it was read before the take; "" when it left it alone and nothing on the page stayed behind.</summary>
-    private string TitleWords(SandboxService.TitlePlan title)
+    private string TitleWords(SandboxService.TitlePlan title, bool picturesStay)
     {
-        if (title.Design is not { } design) return "";
-        var did = title.Effect switch
+        var hadLeft = HadLeftWords(title);
+        if (title.Design is not { } design) return hadLeft;
+        var did = hadLeft + title.Effect switch
         {
-            SandboxService.TitleEffect.GoesOn => WithFit($" Lower third '{design.Name}' on{Who(design.PersonName)}.", design),
+            SandboxService.TitleEffect.GoesOn => picturesStay && !title.Changes ? "" : WithFit($" Lower third '{design.Name}' on{Who(design.PersonName)}.", design),
             SandboxService.TitleEffect.Redrawn => $" Lower third '{design.Name}' has the preview's look.",
             SandboxService.TitleEffect.Leaves => $" Lower third '{design.Name}' is off: the show has no such design any more.",
             _ => "",
         };
         return title.NotTaken is not { } left ? did
-            : $"{did} Lower third '{design.Name}' keeps its words on air{Who(design.PersonName)}: {OnlyOnThePage(design, left)} was not in the preview as a title and was not taken; the page has the air's words again.";
+            : $"{did} Lower third '{design.Name}' keeps its words on air{Who(design.PersonName)}: {OnlyOnThePage(design, left)} was not in the preview as a title and was not taken; the page has the air's words and times again.";
     }
+
+    /// <summary>The preview's title has left it by itself, so a take has none to put on: said, for the operator who showed it there is about to look for it on the screens.</summary>
+    private static string HadLeftWords(SandboxService.TitlePlan title)
+        => title.HadLeft is { } design ? $" Lower third '{design.Name}' had left the preview by itself, so there was none to take: show it there again (PVW), then TAKE." : "";
 
     /// <summary>A take to a part of the rig is of pictures: a title the preview holds for every screen stays there, and the reply says what puts it on.</summary>
     private string TitleStaysInPreview()

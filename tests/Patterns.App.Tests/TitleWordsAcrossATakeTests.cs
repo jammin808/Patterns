@@ -426,4 +426,106 @@ public class TitleWordsAcrossATakeTests
             b.Dispose();
         }
     }
+
+    /// <summary>The title that is up is held by the design's own times after a take as before it, so a hold given to it then counts for it.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHoldGivenAfterwardsRetimesTheTitleThatIsUp(bool taken)
+    {
+        var b = Boot();
+        try
+        {
+            JaneOnAir(b);
+            CameOnAgo(b, 2);
+            (Title(b).Timed, Title(b).HoldMs) = (true, 7000);
+            TakeOrClose(b, taken);
+            Assert.Null(LowerThirdClock.LeavesIn(b.Services.Bus.Current.State.LowerThirds, ShowClock.UtcNow));
+            Do(b, "LT Headshot HOLD 60");
+            Assert.InRange(LowerThirdClock.LeavesIn(b.Services.Bus.Current.State.LowerThirds, ShowClock.UtcNow) ?? -1, 30, 60);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>Times changed on the page wait as words do: they are not taken with a picture, the reply says so, and the page has the air's again.</summary>
+    [AvaloniaFact]
+    public void TimesThatWereNotTakenAreSaid()
+    {
+        var b = Boot();
+        try
+        {
+            JaneOnAir(b);
+            var page = Title(b);
+            (page.Timed, page.HoldMs, page.InMs, page.OutMs) = (true, 7000, 3000, 900);
+            Assert.False(Run(b, ShowActionKind.Take, ActionOrigin.Desk).Ok);             // alone they are nothing to take, and stay on the page
+            Assert.Equal((true, 7000, 3000, 900), (page.Timed, page.HoldMs, page.InMs, page.OutMs));
+            b.Vm.State.Pattern.Kind = PatternKind.ColorBars;
+            var take = Run(b, ShowActionKind.Take, ActionOrigin.Desk);
+            Assert.True(take.Ok, take.Message);
+            Assert.Contains("'Headshot' keeps its words on air — Jane: what the page has was not in the preview as a title and was not taken; the page has the air's words and times again.", take.Message, StringComparison.Ordinal);
+            page = Title(b);
+            Assert.Equal((false, 0, 0), (page.Timed, page.InMs, page.OutMs));
+            Assert.False(b.Services.LowerThirdAirEdited());
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A file put into the photograph's place by hand and not taken is no picture of the design: the next person without a photograph has none.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APhotographThatWasNotTakenIsNobodysAfterwards(bool taken)
+    {
+        var b = Boot();
+        try
+        {
+            JaneOnAir(b);
+            Prepare(b, Preview.AnotherPhotograph);
+            TakeOrClose(b, taken);
+            Assert.Equal("jane.png", OnAir(b).Photo);
+            Assert.Equal("", LowerThirdsConfig.PhotoElement(Title(b))!.OwnPicture());
+            Do(b, "LT Headshot WITH Sam");
+            Assert.Equal(("Sam", ""), (OnAir(b).Person, OnAir(b).Photo));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A message to the stage is sent to the air alone, and the show that a take or the closing of EDIT SAFE makes the air has it as well.</summary>
+    [AvaloniaTheory]
+    [InlineData(Press.Take, true)]
+    [InlineData(Press.Take, false)]
+    [InlineData(Press.CloseEditSafe, false)]
+    public void TheSpeakersMessageStaysThrough(Press press, bool titleAlone)
+    {
+        var b = Boot();
+        try
+        {
+            JaneOnAir(b);
+            Do(b, "STAGE MESSAGE Wrap up");
+            Do(b, "STAGE FLASH");
+            var until = b.Services.AirState.Stage.FlashUntilUtc;
+            Assert.NotNull(until);
+            if (titleAlone) Do(b, "LT PREVIEW Headshot WITH Ann");
+            else b.Vm.State.Pattern.Kind = PatternKind.ColorBars;
+            if (press == Press.Take) Assert.True(Run(b, ShowActionKind.Take, ActionOrigin.Desk).Ok);
+            else b.Vm.IsSandboxActive = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Wrap up", Assert.Single(b.Services.AirState.Stage.Messages).Text);
+            Assert.Equal("Wrap up", Assert.Single(b.Services.Bus.Current.State.Stage.Messages).Text);
+            Assert.Equal(until, b.Services.AirState.Stage.FlashUntilUtc);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
 }
