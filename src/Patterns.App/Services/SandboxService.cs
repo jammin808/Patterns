@@ -438,8 +438,12 @@ public sealed class SandboxService
     /// </summary>
     public bool EditProgram(Action<ShowState> edit)
     {
-        if (!Active || _program is null) return false;
-        edit(_program);
+        if (!Active || _program is not { } program) return false;
+        // The title the preview has from the air, and not of its own, goes on following it: a TAKE leaves the audience the one it has.
+        var (air, preview) = (program.LowerThirds, _services.State.LowerThirds);
+        var follows = preview.IsShowing && preview.IsSameRunAs(air);
+        edit(program);
+        if (follows && !(air.IsShowing && preview.IsSameRunAs(air))) _services.BulkEdit(() => CarryAirLowerThird(program, _services.State));
         _services.RepublishNow(); // sandbox branch republishes both sides + side effects
         return true;
     }
