@@ -474,6 +474,15 @@ hue, and an Encoders section: `audio_level_knob` and `music_level_knob` for a St
 `music_level_step`; absolute, clamped, nothing while disconnected) and a press is STOP ALL. Tick
 **Navigator** in the connection's preset groups. A 3.13.0 deck ignores the rows.
 
+## Round 108 — another release in a title's place, from a key (module 3.28.0)
+
+- **Action *Lower third SWAP*** (`lower_third_swap`): `LT SWAP <title> WITH <release>`. The titles that came in a package and the releases there are of them are offered from STATE, and built again when they change; a name can be typed in either. It is the desk's own press: cues, looks and keys that name the title bring that release from then on, and nothing on a screen moves.
+- **Refused by the desk** while either title is on air or in the preview, while a clip is on, and where nothing would change; the reason is in `$(patterns:last_error)`, as for every key.
+- **`$(patterns:lt_1_release)` to `lt_8_release`:** which release a title is, empty for one that was drawn on the desk.
+- **Feedbacks:** `lower_third_release_is` lights a key while the title is at that release, and `lower_third_swap_ready` while another one can go in its place, so not while it is up.
+- **On an older desk** the choices are empty, and a line that is typed is taken for a title of that name and refused.
+- `lines.txt` has the four lines of the action.
+
 ## Round 105 — a person's key stays theirs (module 3.27.0)
 
 - **A key of *People — this show* sends the person** (3.27.0): `PERSON` and the `word` at the end of their row in STATE's `people`, which is the name while one person has it and else the desk's own id. It sent the place, so a row put in above in the

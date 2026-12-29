@@ -262,8 +262,8 @@ public sealed partial class MainViewModel : IDeskMenuHost
                         SetDefaultLowerThird(design);
                         words = StatusMessage;
                         break;
-                    case LowerThirdDesign design when entry.Edit.StartsWith(DeskMenus.ReleaseEdit + ":", StringComparison.Ordinal):
-                        words = PutInPlaceOf(design, entry.Edit[(DeskMenus.ReleaseEdit.Length + 1)..]);
+                    case LowerThirdDesign when entry.Action is { Kind: ShowActionKind.LowerThirdSwap } swap:
+                        words = Report(_services.Actions.Execute(swap, ActionOrigin.Desk)).Message;
                         break;
                     case LowerThirdDesign design when LayoutEdits.Is(entry.Edit):
                         words = EditLayout(design, entry.Edit);

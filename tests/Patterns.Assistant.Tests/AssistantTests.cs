@@ -328,6 +328,7 @@ public class AssistantTests
         var preset = defs.GetProperty("lower_third").GetProperty("properties").GetProperty("preset").GetProperty("anyOf");
         Assert.Equal(LowerThirdPresets.Names, preset[0].GetProperty("enum").EnumerateArray().Select(e => e.GetString()!).ToList());
         Assert.Equal("null", preset[1].GetProperty("type").GetString());   // a member that may not apply is the value or null, never absent
+        Assert.Equal("null", defs.GetProperty("lower_third").GetProperty("properties").GetProperty("release").GetProperty("anyOf")[1].GetProperty("type").GetString());
         var hotkey = defs.GetProperty("look").GetProperty("properties").GetProperty("hotkey").GetProperty("anyOf");
         Assert.Equal(("integer", "null"), (hotkey[0].GetProperty("type").GetString(), hotkey[1].GetProperty("type").GetString()));
         Assert.Equal("#/$defs/overlays", defs.GetProperty("proposal").GetProperty("properties").GetProperty("overlays").GetProperty("anyOf")[0].GetProperty("$ref").GetString());
@@ -743,5 +744,57 @@ public class AssistantTests
         Assert.Equal("not a clip", AssistantApply.ResolveTarget(s, TargetKind.Clip, "not a clip"));
         Assert.Equal("", AssistantApply.ResolveTarget(s, TargetKind.Clip, ""));
         Assert.Equal(CueSheet.ClipKey(s, "B roll"), AssistantApply.ResolveTarget(s, TargetKind.Clip, "B roll"));
+    }
+
+    /// <summary>Of two people with one name a proposal's role and company say whose face it is.</summary>
+    [Fact]
+    public void AProposedRoleBringsTheFaceOfTheOneItNames()
+    {
+        var state = new ShowState();
+        var design = new LowerThirdDesign { Name = "Title" };
+        design.Elements.Add(new LowerThirdElement { Name = "Photo", Kind = LowerThirdElementKind.Image, Path = "/show/crest.png" });
+        state.LowerThirds.Designs.Add(design);
+        foreach (var (role, company, photo) in new[] { ("CEO", "Acme", "/show/ceo.jpg"), ("CFO", "Beta", "/show/cfo.jpg"), ("Host", "Beta", "") })
+        {
+            state.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee", Role = role, Company = company, Photo = photo });
+        }
+        string PictureOf(string person, string role, string company)
+        {
+            AssistantApply.AddLowerThird(state, new LowerThirdPart("Title", "", person, role, company), new ApplyReport());
+            return design.Elements[0].Path;
+        }
+
+        LowerThirdsConfig.Fill(design, state.LowerThirds.Entries[0]);
+        Assert.Equal("/show/cfo.jpg", PictureOf("Kim Lee", "CFO", "Beta"));
+        Assert.Equal("/show/crest.png", PictureOf("", "Host", ""));
+        design.Elements[0].Path = "/show/kim-new.jpg";
+        Assert.Equal("/show/kim-new.jpg", PictureOf("Kim Lee", "Host", "Beta"));         // the same person: a file chosen by hand stays
+    }
+
+    /// <summary>A person a proposal puts in a title has the photograph the list has of them, or the design's own picture: never the face of whoever was there.</summary>
+    [Fact]
+    public void AProposedPersonIsNotBesideTheLastOnesFace()
+    {
+        var state = new ShowState();
+        var design = new LowerThirdDesign { Name = "Title" };
+        design.Elements.Add(new LowerThirdElement { Name = "Photo", Kind = LowerThirdElementKind.Image, Path = "/show/crest.png" });
+        state.LowerThirds.Designs.Add(design);
+        foreach (var (name, photo) in new[] { ("Jane Doe", "/show/jane.jpg"), ("Kim Lee", "/show/kim.png"), ("Sam Patel", "") })
+        {
+            state.LowerThirds.Entries.Add(new LowerThirdEntry { Name = name, Photo = photo });
+        }
+        string PictureOf(string person, string role = "")
+        {
+            AssistantApply.AddLowerThird(state, new LowerThirdPart("Title", "", person, role, ""), new ApplyReport());
+            return design.Elements[0].Path;
+        }
+
+        LowerThirdsConfig.Fill(design, state.LowerThirds.Entries[0]);
+        Assert.Equal("/show/jane.jpg", PictureOf("", "Chair"));                          // nobody named: Jane is still who is shown
+        Assert.Equal("/show/crest.png", PictureOf("Sam Patel"));
+        Assert.Equal("/show/kim.png", PictureOf("Kim Lee"));
+        Assert.Equal("/show/crest.png", PictureOf("Bob Stone"));
+        design.Elements[0].Path = "/show/bob.png";
+        Assert.Equal("/show/bob.png", PictureOf("Bob Stone", "Host"));                   // a file chosen by hand for him stays
     }
 }

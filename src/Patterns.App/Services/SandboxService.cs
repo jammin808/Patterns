@@ -438,10 +438,33 @@ public sealed class SandboxService
     /// </summary>
     public bool EditProgram(Action<ShowState> edit)
     {
-        if (!Active || _program is null) return false;
-        edit(_program);
-        _services.RepublishNow(); // sandbox branch republishes both sides + side effects
+        if (!Active || _program is not { } program) return false;
+        // The title the preview has from the air, and not of its own, goes on following it: a TAKE brings back none that the audience no longer has.
+        var (air, preview) = (program.LowerThirds, _services.State.LowerThirds);
+        var follows = preview.IsShowing && preview.IsSameRunAs(air);
+        edit(program);
+        // both sides and the side effects, in one publish: a look's own fade, wipe or cut belongs to the version it was asked for
+        _services.RepublishNow(() =>
+        {
+            if (follows && !(air.IsShowing && preview.IsSameRunAs(air))) FollowAirLowerThird(program, _services.State);
+        });
         return true;
+    }
+
+    /// <summary>
+    /// The air's title moved, and the preview had it from there: it moves too. The title of a look that is in the preview is the look's, so it stays
+    /// with a run of its own when the air puts up another design; one that is taken off the air goes from the preview as well.
+    /// </summary>
+    private void FollowAirLowerThird(ShowState program, ShowState state)
+    {
+        var (air, preview) = (program.LowerThirds, state.LowerThirds);
+        if (air.IsShowing && air.ActiveId != preview.ActiveId && preview.Active is { } shown
+            && LookService.Find(state, _services.PreviewLookId) is { } look && LookService.LowerThirdIdOf(look.Json) is { } title && preview.Find(title) == shown)
+        {
+            preview.Show(shown, ShowClock.UtcNow);
+            return;
+        }
+        CarryAirLowerThird(program, state);
     }
 
     private void RestoreContent()

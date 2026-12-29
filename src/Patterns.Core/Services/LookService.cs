@@ -255,7 +255,8 @@ public static class LookService
     /// <summary>Applies a captured look in place (bindings keep their object references).</summary>
     /// <param name="rearmCountdown">A recall (F-key, cue, schedule): a duration countdown the look carries starts
     /// now rather than from the stale moment it was saved. State transfers (sandbox restore, recovery) leave it.</param>
-    public static bool Apply(string lookJson, ShowState state, bool rearmCountdown = false)
+    /// <param name="lowerThird">False leaves the title as it is, whatever the look says of it: what comes back is a picture that was covered, and nothing covers a title.</param>
+    public static bool Apply(string lookJson, ShowState state, bool rearmCountdown = false, bool lowerThird = true)
     {
         LookData? data;
         try
@@ -320,14 +321,14 @@ public static class LookService
 
         // The lower third is part of the picture: a recall shows the look's design afresh (or takes
         // the one on air off when the look had none); a state transfer only makes sure it is on.
-        if (data.LowerThirdId is { } lowerThird)
+        if (lowerThird && data.LowerThirdId is { } title)
         {
             var lowers = state.LowerThirds;
-            if (lowerThird.Length == 0)
+            if (title.Length == 0)
             {
                 lowers.Hide(ShowClock.UtcNow);
             }
-            else if (lowers.Find(lowerThird) is { } design)
+            else if (lowers.Find(title) is { } design)
             {
                 if (rearmCountdown || lowers.ActiveId != design.Id || !lowers.IsShowing) lowers.Show(design, ShowClock.UtcNow);
             }

@@ -140,6 +140,7 @@ same rule as everything on the wire — a line the desk journals and answers:
 | `CUE DELETE <number\|name>` | The cue removed |
 | `PRESET SAVE <name>` | The editing target's picture as a preset in the Library |
 | `LT NEW <name> [FROM <preset>]` | A lower-third design from a preset (Neon, Clean …), named |
+| `LT SWAP <title> WITH <release>` | Another release of a title's package in its place; it is an entry of the title's own menu |
 
 Text — a name — comes from a Companion text option or a variable; the operator types it once on
 the deck, or on the desk. Every page's menu carries its build verbs as entries, so a deck can

@@ -13,6 +13,7 @@ export function variableDefinitions() {
 	for (let f = 1; f <= BANK_SIZES.look_f; f++) v[`look_f${f}`] = `Look on F${f} (name, or empty)`
 	for (let n = 1; n <= 8; n++) {
 		v[`lt_${n}`] = `Lower third design ${n} (name, or empty)`
+		v[`lt_${n}_release`] = `Lower third design ${n} — the release of its package that is in its place (or empty)`
 		v[`person_${n}`] = `Person ${n} in the library (name, or empty)`
 		v[`stinger_${n}`] = `VOG / stinger ${n} (name, or empty)`
 		v[`screen_${n}`] = `Screen ${n} (its label, or empty)`

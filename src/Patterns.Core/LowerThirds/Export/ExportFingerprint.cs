@@ -93,7 +93,7 @@ internal static class ExportFingerprint
     };
 
     /// <summary>Of an element: which one it is, and its file, which counts by what is in it.</summary>
-    private static readonly string[] NotOfElement = { nameof(LowerThirdElement.Id), nameof(LowerThirdElement.Name), nameof(LowerThirdElement.Path) };
+    private static readonly string[] NotOfElement = { nameof(LowerThirdElement.Id), nameof(LowerThirdElement.Name), nameof(LowerThirdElement.Path), nameof(LowerThirdElement.Covered) };
 
     /// <summary>Of a person: who they are to the desk and to their sheet, what is never drawn, and their file.</summary>
     private static readonly string[] NotOfPerson = { nameof(LowerThirdEntry.Id), nameof(LowerThirdEntry.SheetId), nameof(LowerThirdEntry.HereAtLoss), nameof(LowerThirdEntry.HoldBack), nameof(LowerThirdEntry.Note), nameof(LowerThirdEntry.Photo) };
@@ -137,7 +137,8 @@ internal static class ExportFingerprint
         var photo = LowerThirdsConfig.PhotoElement(design);
         foreach (var (e, json) in design.Elements.Zip(whole[nameof(LowerThirdDesign.Elements)]!.AsArray()))
         {
-            json![nameof(LowerThirdElement.Path)] = e == photo ? "" : Path.GetFileName(e.Path);
+            Without(json!.AsObject(), [nameof(LowerThirdElement.Covered)]);
+            json[nameof(LowerThirdElement.Path)] = e == photo ? "" : Path.GetFileName(e.Path);
         }
         return Hash(whole);
     }

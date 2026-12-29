@@ -1022,6 +1022,22 @@ What the suites cannot say: that nothing moves on a real output while it is pres
 |---|---|---|---|---|---|---|---|
 | | | | | | | | unwalked |
 
+## 36. A title taken off under a clip, and a swap from a deck (round 108)
+
+What the suites cannot say: what the output shows at the last frame of a clip, and how the press goes on a real deck.
+
+**Set up.** As for §35, with a clip on a key, a person without a photograph in the list, and the module 3.28.0: a key with *Lower third SWAP* for *Clean* and release 2, one for release 1, and the two feedbacks on them.
+
+**Do.** Put *Clean* on and fire the clip; in the middle of it `LT OFF` from the deck. Read the output at the clip's end. Fire the clip again with nothing on, put *Clean* on during it, and read the end. GO somebody with a photograph, then the person without one. While *Clean* is up press the swap's key, then take it off and press it again, and GO. Press it once
+while the clip plays. Then the key for release 1.
+
+**Pass.** No title at the first clip's end, and *Clean* still up at the second's, without arriving again. The person without a photograph is beside the design's own picture or none, never the face before. The swap is refused while the title is up and while the clip plays, with the desk's words in `$(patterns:last_error)`; after it release 2 comes at the GO. The journal has one row for each press,
+with the deck's name, beside what the output showed.
+
+| Date | Commit | First clip's end | Second clip's end | Without a photograph | Refused: up / clip | GO after the swap | Journal's rows | Result |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

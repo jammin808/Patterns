@@ -220,6 +220,27 @@ public sealed class PackageTitlesTests : IDisposable
         Assert.Equal(files.All.Select(f => (f.Path, Convert.ToHexString(f.Bytes))), again.All.Select(f => (f.Path, Convert.ToHexString(f.Bytes))));
     }
 
+    /// <summary>Whoever was put into the title on this desk is in the package as one of its people or not at all.</summary>
+    [Fact]
+    public void WhoeverIsInTheTitleHereIsNotItsPictureInThePackage()
+    {
+        var design = Design(Image("Photo", Picture("own")));
+        LowerThirdsConfig.Fill(design, new LowerThirdEntry { Name = Canary, Photo = Picture(Canary) });
+        var files = Written(Ask(design, null, new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") }, new LowerThirdEntry { Name = "Sam Patel" }));
+        Assert.Equal(["desk/pictures/0001.png pixels of own", "desk/pictures/0002.png pixels of alex"], files.Pictures);
+        var element = JsonNode.Parse(files.Titles)!["design"]!["Elements"]![0]!.AsObject();
+        Assert.Equal("desk/pictures/0001.png", (string)element["Path"]!);
+        Assert.DoesNotContain("Covered", element.Select(p => p.Key));
+        Assert.DoesNotContain(Canary, files.Titles, StringComparison.Ordinal);
+
+        // everybody has a photograph: the picture that stays here is the design's own, and one it has not is not spoken of
+        var all = new LowerThirdEntry { Name = "Alex Morgan", Photo = Picture("alex") };
+        Assert.Equal(["'Photo': everybody has a photograph, so the design's own picture stays here"], Titles(Ask(design, null, all)).Notes.Select(n => n.Words));
+        var none = Design(Image("Photo", ""));
+        LowerThirdsConfig.Fill(none, all);
+        Assert.Empty(Titles(Ask(none, null, all)).Notes);
+    }
+
     // ---- what stays behind ----------------------------------------------------------------------------
 
     [Fact]

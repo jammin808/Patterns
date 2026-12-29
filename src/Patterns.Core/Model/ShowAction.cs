@@ -590,6 +590,12 @@ public enum ShowActionKind
     /// person's: no wire verb, deck, cue, peer or assistant reaches it.
     /// </summary>
     StagewatchAcceptId,
+
+    /// <summary>
+    /// Another release of a title's package put in its place (Target = the title by id, name or place, Value = the release's number, or the
+    /// other title's name or id): the two exchange their names and their places. Neither is on air or in the preview, and nothing on a screen moves.
+    /// </summary>
+    LowerThirdSwap,
 }
 
 /// <summary>One thing to do to the show: a kind plus the target it acts on and an optional value.</summary>

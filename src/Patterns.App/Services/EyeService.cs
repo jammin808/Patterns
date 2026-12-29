@@ -839,16 +839,17 @@ public sealed class EyeService
         _ => "source",
     };
 
-    /// <summary>Round 73: "'Keynote' — Jane Doe · leaves in 3 s", "'Keynote' · until hidden", or "" with nothing on screen.</summary>
+    /// <summary>"'Keynote' — Jane Doe · leaves in 3 s", "'Keynote' · release 2 of 'Opening' · until hidden", or "" with nothing on screen.</summary>
     internal static string LowerThirdWords(ShowState air, DateTime nowUtc)
     {
         var cfg = air.LowerThirds;
         if (cfg.Active is not { } design || !Patterns.Core.LowerThirds.LowerThirdClock.IsLive(cfg, nowUtc)) return "";
         var who = design.PersonName.Length > 0 ? $" — {design.PersonName}" : "";
+        var release = design.Origin is { } from ? $" · {from.Words()}" : "";
         var leaves = Patterns.Core.LowerThirds.LowerThirdClock.LeavesIn(cfg, nowUtc);
         var when = leaves is { } s ? $"leaves in {Math.Ceiling(s).ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s"
             : cfg.HiddenAtUtc is not null ? "leaving"
             : Patterns.Core.LowerThirds.LowerThirdClock.HoldMsOf(design, cfg.RunHoldMs) > 0 ? "leaving" : "until hidden";
-        return $"'{design.Name}'{who} · {when}";
+        return $"'{design.Name}'{who}{release} · {when}";
     }
 }

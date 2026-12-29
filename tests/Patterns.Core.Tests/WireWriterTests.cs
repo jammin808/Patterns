@@ -101,5 +101,6 @@ public class WireWriterTests
         Assert.Equal("PRESET SAVE Bars", WireWriter.Line(new ShowAction(ShowActionKind.PresetSave, "", "Bars")));
         Assert.Equal("LT NEW Keynote FROM Neon", WireWriter.Line(new ShowAction(ShowActionKind.LowerThirdNew, "Neon", "Keynote")));
         Assert.Equal("LT NEW Keynote", WireWriter.Line(new ShowAction(ShowActionKind.LowerThirdNew, "", "Keynote")));
+        Assert.Equal("LT SWAP Opening WITH 2", WireWriter.Line(new ShowAction(ShowActionKind.LowerThirdSwap, "Opening", "2")));
     }
 }

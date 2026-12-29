@@ -56,7 +56,7 @@ public class LowerThirdLibraryAppTests
             Assert.True(vm.ShowEntry(sam, headshot).Ok);
             Assert.True(vm.State.LowerThirds.IsShowing);
             Assert.Equal(("Sam Patel", "Head of Product", ""), (headshot.PersonName, headshot.PersonRole, headshot.Company));
-            Assert.Equal(jane.Photo, photo.Path); // Sam has no photo: Jane's picture stays
+            Assert.Equal("", photo.Path); // Sam has no photo, and the design no picture of its own: Jane's goes
             Assert.Equal("Sam Patel", services.Bus.Current.State.LowerThirds.Active!.PersonName);
 
             // The remote: PERSON n into the design on air, LT … WITH …, a stranger refused, STATE carrying the library and the name on screen.
@@ -90,6 +90,161 @@ public class LowerThirdLibraryAppTests
             Assert.Equal("Jane Doe", tag.PersonName); // the design on air took her
             Assert.Equal(tag.Id, vm.State.LowerThirds.ActiveId);
             panel.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>On the air, in the preview and by a cue that names nobody after another release came in: whoever has no photograph has the design's own picture.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NobodyIsShownBesideThePersonBeforesFace(bool editSafe)
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (vm, services) = (b.Vm, b.Services);
+            vm.IsSandboxActive = false;
+            LowerThirdDesign Title(string preset, int release, string? own)
+            {
+                var d = vm.NewLowerThird(preset);
+                d.Origin = new TitleOrigin { Package = "Title", Release = release, Hash = "sha256:" + release };
+                (d.InMs, d.OutMs) = (0, 0);
+                if (own is not null) LowerThirdsConfig.PhotoElement(d)!.Path = own;
+                return d;
+            }
+            var bare = Title("Clean", 1, null);
+            var pictured = Title("Headshot", 2, Path.Combine(b.Dir, "crest.png"));
+            var jane = vm.NewEntry("Jane Doe");
+            jane.Photo = Path.Combine(b.Dir, "jane.jpg");
+            var sam = vm.NewEntry("Sam Patel");
+            vm.IsSandboxActive = editSafe;
+            Dispatcher.UIThread.RunJobs();
+
+            void Do(ShowAction action)
+            {
+                Assert.True(services.Actions.Execute(action, ActionOrigin.Desk).Ok);
+                Dispatcher.UIThread.RunJobs();
+            }
+            (string, string) Shown(LowerThirdsConfig lowers) => (lowers.Active!.PersonName, Path.GetFileName(LowerThirdsConfig.PhotoElement(lowers.Active)!.Path));
+
+            Do(new ShowAction(ShowActionKind.LowerThirdShow, pictured.Id, jane.Id));
+            Assert.Equal(("Jane Doe", "jane.jpg"), Shown(services.Bus.Current.State.LowerThirds));
+            Do(new ShowAction(ShowActionKind.LowerThirdShow, pictured.Id, sam.Id));
+            Assert.Equal(("Sam Patel", "crest.png"), Shown(services.Bus.Current.State.LowerThirds));
+            if (editSafe)
+            {
+                Do(new ShowAction(ShowActionKind.LowerThirdPreview, pictured.Id, jane.Id));
+                Assert.Equal(("Jane Doe", "jane.jpg"), Shown(vm.State.LowerThirds));
+                Do(new ShowAction(ShowActionKind.LowerThirdPreview, pictured.Id, sam.Id));
+                Assert.Equal(("Sam Patel", "crest.png"), Shown(vm.State.LowerThirds));
+                vm.ClearLowerThirdPreview();
+            }
+            Do(new ShowAction(ShowActionKind.LowerThirdHide));
+
+            vm.SelectedLowerThird = bare;
+            vm.UseEntry(sam);
+            vm.SelectedLowerThird = pictured;
+            vm.UseEntry(jane);                                                          // tried in the release that is to come
+            Assert.StartsWith("'Clean' is release 2", services.Actions.Execute(ShowActionKind.LowerThirdSwap, ActionOrigin.Desk, bare.Id, pictured.Id).Message, StringComparison.Ordinal);
+            var cue = new RunCueConfig { Number = "1", Name = "Title", Actions = { new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = "Clean" } } };
+            CueStacks.Caller(vm.State).Cues.Add(cue);
+            Do(new ShowAction(ShowActionKind.CueFire, cue.Id));
+            Assert.Equal(("Sam Patel", "crest.png"), Shown(services.Bus.Current.State.LowerThirds));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A name that is typed on the page brings the picture of whoever it is and never leaves the last person's: a stranger has the design's own, and a file chosen by hand for one stays.</summary>
+    [AvaloniaFact]
+    public void ANameThatIsTypedBringsNobodyElsesFace()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var title = vm.NewLowerThird("Headshot");
+            var picture = LowerThirdsConfig.PhotoElement(title)!;
+            picture.Path = Path.Combine(b.Dir, "crest.png");
+            foreach (var name in new[] { "Jane Doe", "Kim Lee" }) vm.NewEntry(name).Photo = Path.Combine(b.Dir, name[..3] + ".jpg");
+            vm.NewEntry("Sam Patel");
+            var page = new Window { DataContext = vm, Width = 900, Height = 3200, Content = new ScrollViewer { Content = new LowerThirdsSection() } };
+            page.Show();
+            Dispatcher.UIThread.RunJobs();
+            var box = page.GetVisualDescendants().OfType<TextBox>().Single(t => ReferenceEquals(t.DataContext, title) && t.Text == title.PersonName);
+
+            string OnAirAs(string name)
+            {
+                box.Text = name;
+                Dispatcher.UIThread.RunJobs();
+                vm.ShowLowerThird(title);
+                Dispatcher.UIThread.RunJobs();
+                var air = b.Services.Bus.Current.State.LowerThirds.Active!;
+                Assert.Equal(name, air.PersonName);
+                return Path.GetFileName(LowerThirdsConfig.PhotoElement(air)!.Path);
+            }
+
+            vm.UseEntry(vm.State.LowerThirds.Entries[0]);
+            Assert.Equal("Jan.jpg", Path.GetFileName(picture.Path));
+            Assert.Equal("crest.png", OnAirAs("Bob Stone"));
+            Assert.Equal("Kim.jpg", OnAirAs("Kim Lee"));
+            Assert.Equal("crest.png", OnAirAs("Sam Patel"));
+            picture.Path = Path.Combine(b.Dir, "bob.png");
+            Assert.Equal("bob.png", OnAirAs("Bob Stone"));
+            page.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>Of two people with one name the role and the company say whose face it is, and they are typed after the name; words that leave the person who they were leave a file chosen by hand.</summary>
+    [AvaloniaFact]
+    public void OfTwoPeopleWithOneNameTheRoleThatIsTypedBringsTheFace()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var title = vm.NewLowerThird("Headshot");
+            var picture = LowerThirdsConfig.PhotoElement(title)!;
+            picture.Path = "/show/crest.png";
+            foreach (var (role, company, photo) in new[] { ("CEO", "Acme", "/show/ceo.jpg"), ("CFO", "Beta", "/show/cfo.jpg"), ("Host", "", "") })
+            {
+                vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee", Role = role, Company = company, Photo = photo });
+            }
+            vm.SelectedLowerThird = title;
+            string Typed(string name, string role, string company)
+            {
+                title.PersonName = name;
+                title.PersonRole = role;
+                title.Company = company;
+                return picture.Path;
+            }
+
+            vm.UseEntry(vm.State.LowerThirds.Entries[0]);
+            Assert.Equal("/show/ceo.jpg", picture.Path);
+            Assert.Equal("/show/cfo.jpg", Typed("Kim Lee", "CFO", "Beta"));
+            Assert.Equal("/show/crest.png", Typed("Kim Lee", "Host", ""));                  // the third has no photograph
+            Assert.Equal("/show/crest.png", Typed("Bob Stone", "Guest", "Beta"));
+            Assert.Equal("/show/cfo.jpg", Typed("Kim Lee", "CFO", "Beta"));
+            Assert.Equal("/show/crest.png", Typed("Kim Lee", "Driver", "Beta"));            // nobody of the list
+
+            var bea = vm.NewEntry("Bea Fox");
+            bea.Photo = "/show/bea.jpg";
+            vm.SelectedLowerThird = title;
+            vm.UseEntry(bea);
+            picture.Path = "/show/bea-new.jpg";
+            Assert.Equal("/show/bea-new.jpg", Typed("bea fox ", "Chair", "Acme"));
         }
         finally
         {

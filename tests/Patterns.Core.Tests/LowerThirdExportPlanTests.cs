@@ -666,7 +666,7 @@ public sealed class LowerThirdExportPlanTests : IDisposable
     {
         var alexs = File("a.png");
         var photo = Of(LowerThirdElementKind.Image, "Photo");
-        photo.Path = alexs;                                   // USE wrote Alex into the show's own design
+        photo.Path = alexs;                                   // chosen by hand for the design's own picture
         var plan = ExportPlan.Of(Ask(Design(photo, NameElement()), Person("Alex Morgan", alexs), Person("Sam Patel")), Probes());
         var refusal = One(plan.Refusals, ExportMatter.Photo);
         Assert.Equal(2, refusal.Person);
@@ -681,6 +681,32 @@ public sealed class LowerThirdExportPlanTests : IDisposable
 
         // a namesake in the same sheet is another person
         One(ExportPlan.Of(Ask(Design(photo, NameElement()), Person("Alex Morgan", alexs), Person("Alex Morgan")), Probes()).Refusals, ExportMatter.Photo);
+    }
+
+    /// <summary>Somebody was put into the title before the export: whoever has no photograph is drawn with the design's own picture, and with none there is nothing to draw.</summary>
+    [Fact]
+    public void WhoeverWasInTheTitleBeforeTheExportIsInNobodyElsesPictures()
+    {
+        var alex = Person("Alex Morgan", File("a.png"));
+        var photo = Of(LowerThirdElementKind.Image, "Photo");
+        photo.Path = File("own.png");
+        var design = Design(photo, NameElement());
+        ExportPlan Planned() => ExportPlan.Of(Ask(design, alex, Person("Sam Patel")) with { Library = [alex] }, Probes() with { Faces = _ => ["face"], Content = p => p, Maker = "test" });
+        string[] Prints(ExportPlan plan) => plan.Outputs.Select(o => o.Fingerprint).ToArray();
+        var before = Prints(Planned());
+        Assert.All(before, Assert.NotEmpty);
+
+        LowerThirdsConfig.Fill(design, alex);
+        var plan = Planned();
+        Assert.True(plan.Ready, string.Join("; ", plan.Refusals.Select(r => r.Words)));
+        Assert.Equal([alex.Photo, Path.Combine(_dir, "own.png")], plan.People.Select(p => LowerThirdsConfig.PhotoElement(p.Design)!.Path));
+        Assert.Equal(before, Prints(plan));                                         // and nobody's pictures are made again for it
+        One(plan.Notes, ExportMatter.Placeholder);
+
+        LowerThirdsConfig.Fill(design, Person("Sam Patel"));
+        photo.Path = "";
+        LowerThirdsConfig.Fill(design, alex);
+        Assert.Contains("Sam Patel (p0002), 'Photo' has no picture chosen", One(Planned().Refusals, ExportMatter.Picture).Words, StringComparison.Ordinal);
     }
 
     [Fact]

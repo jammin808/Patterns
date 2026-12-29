@@ -343,7 +343,7 @@ public class ShowBusTests
         {
             ["<n>"] = "2", ["<name>"] = "Walk-in", ["<cue>"] = "12", ["<key name>"] = "Ctrl+Shift+F5", ["<x>"] = "50", ["<y>"] = "40", ["<page>"] = "slides",
             ["<thing>"] = "screen-2", ["<words>"] = "Five minutes", ["<seconds>"] = "10", ["<m:ss>"] = "1:23", ["<proposal>"] = "a3f9c2d1",
-            ["<key>"] = "vid:/clips/b-roll.mp4",
+            ["<key>"] = "vid:/clips/b-roll.mp4", ["<title>"] = "Opening", ["<release>"] = "3",
         };
         foreach (var (slot, value) in slots) form = form.Replace(slot, value, StringComparison.Ordinal);
         Assert.DoesNotContain('<', form);
@@ -392,8 +392,10 @@ public class ShowBusTests
             ("VIDEO END <seconds> ON <key>", "high"),
             ("VIDEO SEEK <m:ss> ON <key>", "high"),
             ("VIDEO RESTART|PLAY|PAUSE|STOP ON <key>", "high"),
+            ("LT SWAP <title> WITH <release>", "high"),
         }, appended);
-        Assert.All(commands, c => Assert.True(c.Words.Length is > 0 and <= ShowContext.MaxWordsChars && c.Verb.Length <= ShowContextBuilder.OwnVerbMostChars, c.Verb));
+        // a reader keeps 200 characters of a row's words (context.words.read.chars)
+        Assert.All(commands, c => Assert.True(c.Words.Length is > 0 and <= 200 && c.Verb.Length <= ShowContextBuilder.OwnVerbMostChars, c.Verb));
         Assert.All(commands, c => Assert.Contains(c.Risk, new[] { "low", "review", "high" }));                    // every row says its risk, none left to a default
         Assert.True(ShowContextBuilder.OwnVerbMostChars <= ShowContext.MaxVerbChars);
         Assert.Equal(commands.Count, commands.Select(c => c.Verb).Distinct(StringComparer.Ordinal).Count());
@@ -423,6 +425,7 @@ public class ShowBusTests
             ["VIDEO END <seconds> ON <key>"] = new[] { ShowActionKind.VideoToEnd },
             ["VIDEO SEEK <m:ss> ON <key>"] = new[] { ShowActionKind.VideoSeek },
             ["VIDEO RESTART|PLAY|PAUSE|STOP ON <key>"] = new[] { ShowActionKind.VideoRestart, ShowActionKind.VideoPlay, ShowActionKind.VideoPause, ShowActionKind.VideoStop },
+            ["LT SWAP <title> WITH <release>"] = new[] { ShowActionKind.LowerThirdSwap },
         };
         Assert.Equal(appended.Skip(1).Select(a => a.Verb), kinds.Keys);
         foreach (var (form, allowed) in kinds)
@@ -456,7 +459,7 @@ public class ShowBusTests
         var json = ShowContextBuilder.FromEye(Graph(), "ab12cd34", "FOH", Now, Array.Empty<ShowLogEntry>(), Array.Empty<ShowContextPeer>()).ToJson();
         Assert.Contains("{\"verb\":\"BLACKOUT OFF\",\"risk\":\"high\",\"words\":\"the pictures back\"},{\"verb\":\"APPLY \\u003Cproposal\\u003E\",\"risk\":\"review\",", json, StringComparison.Ordinal);
         Assert.Contains("{\"verb\":\"WEB RELOAD [\\u003Cpage\\u003E]\",\"risk\":\"high\",\"words\":\"reload the page on air\"},{\"verb\":\"VIDEO END \\u003Cseconds\\u003E ON \\u003Ckey\\u003E\",\"risk\":\"high\",", json, StringComparison.Ordinal);
-        Assert.Contains("{\"verb\":\"VIDEO RESTART|PLAY|PAUSE|STOP ON \\u003Ckey\\u003E\",\"risk\":\"high\",\"words\":\"" + commands[^1].Words + "\"}],\"peers\":", json, StringComparison.Ordinal);
+        Assert.Contains("{\"verb\":\"LT SWAP \\u003Ctitle\\u003E WITH \\u003Crelease\\u003E\",\"risk\":\"high\",\"words\":\"" + commands[^1].Words + "\"}],\"peers\":", json, StringComparison.Ordinal);
         Assert.Equal(new ShowAction(ShowActionKind.VideoSeek, "vid:/clips/b-roll.mp4", "1:23"), ControlProtocol.Parse("VIDEO SEEK 1:23 ON vid:/clips/b-roll.mp4").Action);
         Assert.Equal(commands.Select(c => (c.Verb, c.Risk, c.Words)), ShowContext.Parse(json)!.Commands.Select(c => (c.Verb, c.Risk, c.Words)));
     }

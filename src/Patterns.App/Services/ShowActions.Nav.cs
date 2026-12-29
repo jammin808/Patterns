@@ -159,6 +159,7 @@ public sealed partial class ShowActions
             ShowActionKind.ApplyLook or ShowActionKind.ApplyLookToPreview => a with { Target = Look(a.Target) },
             ShowActionKind.ScreenLook or ShowActionKind.ScreenStageLook => a with { Value = Look(a.Value) },
             ShowActionKind.LowerThirdShow or ShowActionKind.LowerThirdPreview => a with { Target = Design(a.Target), Value = Person(a.Value) },
+            ShowActionKind.LowerThirdSwap => a with { Target = Design(a.Target), Value = State.LowerThirds.SwapWordAfter(a.Target, a.Value) },
             ShowActionKind.SpotifyPlay => a with { Target = a.Target.Length == 0 ? "" : SpotifyLibrary.Find(State, a.Target)?.DisplayName ?? a.Target },
             ShowActionKind.AudioPlay => a with { Target = State.AudioPlayer.Items.FirstOrDefault(t => t.Id == a.Target)?.DisplayName ?? a.Target },
             ShowActionKind.StingerFire => a with { Target = StingerLibrary.Find(State, a.Target)?.DisplayName ?? a.Target },

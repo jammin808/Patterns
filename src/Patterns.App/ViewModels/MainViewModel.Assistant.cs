@@ -20,7 +20,7 @@ public sealed partial class MainViewModel
             RaiseModeChanged();
         }
         if (p.Looks.Count > 0) Show.RaiseLookNames();
-        if (p.LowerThirds.Count > 0)
+        if (p.LowerThirds.Any(l => !l.IsSwap))
         {
             SelectedLowerThird = State.LowerThirds.Designs.LastOrDefault();
             RefreshLowerThirdTallies();

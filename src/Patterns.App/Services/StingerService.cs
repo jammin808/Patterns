@@ -713,7 +713,7 @@ public sealed class StingerService : IDisposable
         if (StingerLibrary.ClipOnAir(air) is not { } orphan) return;
         if (BestKnownShow() is { } show)
         {
-            _services.EditAir(target => LookService.Apply(show, target));
+            _services.EditAir(target => LookService.Apply(show, target, lowerThird: false));
             _status = $"'{orphan.DisplayName}' was on the screens with nothing owning it — previous content back.";
             Journal(ActionStatus.Done, _status);
             Log.Warn(_status);
@@ -1169,7 +1169,7 @@ public sealed class StingerService : IDisposable
         var blackoutNow = _services.State.Blackout; // an operator blackout during the clip stands (live flag)
         _services.EditAir(air =>
         {
-            LookService.Apply(saved, air);
+            LookService.Apply(saved, air, lowerThird: false);   // whoever took it off or put another up during the clip meant it
             air.Blackout = blackoutNow;
             foreach (var (target, wasCustom) in savedCustom ?? new())
             {

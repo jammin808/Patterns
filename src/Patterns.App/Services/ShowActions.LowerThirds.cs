@@ -152,9 +152,44 @@ public sealed partial class ShowActions
                     ? $"Lower third '{design.Name}' holds {LowerThirdHolds.Words(hold)}, then leaves by itself."
                     : $"Lower third '{design.Name}' stays until hidden.");
             }
+            case ShowActionKind.LowerThirdSwap:
+                return SwapRelease(a.Target, a.Value);
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Another release of a title's package in its place, for whoever pressed: the title's menu and page, the wire, a deck, a pad, the assistant.
+    /// What is on a screen stays as it is, so neither of the two may be on one.
+    /// </summary>
+    private ActionResult SwapRelease(string title, string release)
+    {
+        var gone = ActionResult.Refused("The title or its other release is not in the show any more.");
+        if (State.LowerThirds.Find(title) is not { } design) return gone;
+        if (design.Origin is not { } was) return ActionResult.Refused($"'{design.Name}' was drawn here: it is no release of a package.");
+        var byNumber = TitleOrigin.IsRelease(release, out var number);
+        if (byNumber && number == was.Release) return ActionResult.Refused($"'{design.Name}' is {was.Words()} already.");
+        var found = State.LowerThirds.OtherReleasesOf(design)
+            .Where(o => byNumber ? o.Design.Origin!.Release == number : o.Design.Id == release || string.Equals(o.Design.Name, release, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (found.Count == 0) return gone;
+        var other = found[0].Design;
+        var now = other.Origin!;
+        if (found.Count > 1)
+        {
+            return ActionResult.Refused(byNumber ? $"{string.Join(" and ", found.Select(o => $"'{o.Design.Name}'"))} are {now.Words()}: say which by its name."
+                : $"{found.Count} titles are called '{release}', {string.Join(" and ", found.Select(o => $"release {o.Design.Origin!.Release}"))} of '{now.Package}': say which by its {(found.TrueForAll(o => TitleOrigin.IsRelease(o.Word, out _)) ? "number" : "id, or give one a name of its own first")}.");
+        }
+        foreach (var d in new[] { design, other })
+        {
+            if (_s.LowerThirdShown(d) is { Length: > 0 } where) return ActionResult.Refused($"'{d.Name}' is {where}: take it off first.");
+        }
+        // a crash under a clip comes back to the look that was covered, with its title by its id: the other release would come up
+        if (_s.Stingers.OwnsScreens) return ActionResult.Refused("A clip is on, and what it covers comes back when it ends: press again then.");
+        if (_s.Navigator is { } navigator) navigator.ExchangeLowerThirds(design, other);
+        else _s.BulkEdit(() => new LowerThirdDesigner(State.LowerThirds).Exchange(design, other, _s.AirState.LowerThirds));
+        return ActionResult.Done($"'{other.Name}' is {now.Words()} now, and '{design.Name}' is {was.Words()}: exchange the two again to put it back."
+            + (_s.Sandbox.Active ? " EDIT SAFE is open: it counts from the next time a cue brings the title in." : ""));
     }
 
     /// <summary>What a verb that put a design on air says, with the outputs it runs past the side of; the same words as ever when it is inside every one.</summary>

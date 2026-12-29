@@ -500,4 +500,49 @@ public class AssistantAppTests
             b.Dispose();
         }
     }
+
+    /// <summary>A swap the assistant proposed is the desk's own press once a person applies it: its words, its refusal and its row, and one that was refused can be pressed again.</summary>
+    [AvaloniaFact]
+    public void AProposedSwapOfATitleIsTheDesksOwnPress()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var (services, vm, _) = b;
+            vm.IsSandboxActive = false;
+            foreach (var release in new[] { 1, 2 })
+            {
+                var title = vm.NewLowerThird("Clean");
+                (title.InMs, title.OutMs, title.Timed) = (0, 0, false);
+                title.Origin = new Patterns.Core.LowerThirds.TitleOrigin { Package = "Clean", Release = release };
+            }
+            vm.NewLowerThird("Neon");
+            vm.SelectedLowerThird = vm.State.LowerThirds.Designs[1];
+            Assert.Contains("Clean (Clean), release 1 of 'Clean' (swaps with 2), Clean 2 (Clean), release 2 of 'Clean' (swaps with 1), Neon (Neon)",
+                ShowBrief.Summarise(vm.State, services.GatherFacts()), StringComparison.Ordinal);
+            var reply = AssistantParser.Parse(@"{""in_scope"": true, ""reply"": ""Release 2."", ""questions"": [], ""proposals"": [
+              {""kind"": ""lower_third"", ""title"": ""Release 2"", ""summary"": """", ""lower_thirds"": [{""name"": ""Clean"", ""preset"": null, ""person_name"": null, ""release"": ""2""}]}]}")!;
+            var chip = new AssistantChip(vm.Assistant, reply.Proposals.Single());
+            Assert.Equal("lower third: Clean with release 2 in its place", chip.Detail);
+
+            Assert.True(services.Actions.Execute(ShowActionKind.LowerThirdShow, ActionOrigin.Desk, "Clean").Ok);
+            var file = JsonUtil.Serialize(vm.State);
+            chip.ApplyCommand.Execute(null);
+            Assert.Equal("Not applied: 'Clean' is on air: take it off first.", vm.Assistant.Status);
+            Assert.Equal((file, true), (JsonUtil.Serialize(vm.State), chip.CanApply));
+
+            Assert.True(services.Actions.Execute(ShowActionKind.LowerThirdHide, ActionOrigin.Desk).Ok);
+            chip.ApplyCommand.Execute(null);
+            const string words = "'Clean' is release 2 of 'Clean' now, and 'Clean 2' is release 1 of 'Clean': exchange the two again to put it back.";
+            Assert.Equal(("Applied: " + words, false), (vm.Assistant.Status, chip.CanApply));
+            Assert.Equal(new[] { ("Clean", 2), ("Clean 2", 1), ("Neon", 0) }, vm.State.LowerThirds.Designs.Select(d => (d.Name, d.Origin?.Release ?? 0)));
+            Assert.Equal(("Clean 2", false), (vm.SelectedLowerThird!.Name, vm.IsSandboxActive));      // the page stays where it was
+            var row = services.Journal.Tail(1).Single();
+            Assert.Equal(("desk assistant", "LowerThirdSwap", "Clean", "Done", words), (row.Origin, row.Kind, row.Target, row.Outcome, row.Message));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
 }

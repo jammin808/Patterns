@@ -160,6 +160,8 @@ public sealed record ExportPlan
             _people = request.People.Select(p => p.Clone()).ToList();
             _library = request.Library.Select(p => p.Clone()).ToList();
             _idTroubles = IdTroubles(_people);
+            // whoever was put into it on the desk is in nobody's pictures
+            LowerThirdsConfig.PutFace(_design, "");
             // one look at the disk for each path, here: the drawing takes them as they are
             _brand.LogoPath = OnDisk(_brand.LogoPath);
             foreach (var e in _design.Elements)

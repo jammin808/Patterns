@@ -6,6 +6,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Patterns.App.Services;
 using Patterns.App.ViewModels;
+using Patterns.Core.LowerThirds;
+using Patterns.Core.Menus;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 using Xunit;
@@ -479,6 +481,24 @@ public class NavAppTests
             services.Actions.Execute(new ShowAction(ShowActionKind.Take), ActionOrigin.Desk);                // a TAKE has no line on the wire
             services.Actions.Execute(new ShowAction(ShowActionKind.ApplyLook, "Nope"), ActionOrigin.Desk);   // refused: nothing happened
             Assert.Equal("OK PONG", deck.Say("PING"));                                                      // nothing else was fed
+
+            // another release in a title's place, from its menu: the number of the release that came, so the button pressed again changes nothing
+            LowerThirdDesign Title(int release)
+            {
+                var d = vm.NewLowerThird("Clean");
+                d.Origin = new TitleOrigin { Package = "Clean", Release = release, Hash = "sha256:" + release };
+                return d;
+            }
+            var (one, two) = (Title(1), Title(2));
+            void Press(LowerThirdDesign on, LowerThirdDesign other) => vm.MenuFor("lowerthird", on)!.Find($"{DeskMenus.ReleaseEdit}:{other.Id}")!.ChooseCommand.Execute(null);
+            Press(one, two);
+            Assert.Equal("ACTION LT SWAP Clean WITH 2", deck.Next());
+            Assert.Equal("ERR 'Clean' is release 2 of 'Clean' already.", deck.Say("LT SWAP Clean WITH 2"));
+            Title(2);                                                                                       // 'Clean 3': the number says neither of the two now
+            Press(two, one);
+            Assert.Equal("ACTION LT SWAP Clean WITH 1", deck.Next());
+            Press(one, two);
+            Assert.Equal("ACTION LT SWAP Clean WITH Clean 2", deck.Next());
             Assert.Equal("OK recording off", deck.Say("RECORD OFF"));
             PumpUntil(() => !services.Control.Decks[0].Recording);
             services.Actions.Execute(new ShowAction(ShowActionKind.CueHoldOn), ActionOrigin.Keyboard);

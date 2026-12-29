@@ -142,6 +142,7 @@ public static class WireWriter
             ShowActionKind.LowerThirdTake => "LT TAKE",
             ShowActionKind.LowerThirdUpdate => "LT UPDATE",
             ShowActionKind.LowerThirdNew => t.Length == 0 ? Join("LT NEW", v) : Join("LT NEW", v, "FROM", t),
+            ShowActionKind.LowerThirdSwap => Join("LT SWAP", t, "WITH", v),
             ShowActionKind.WebKey => t.Length == 0 ? Join("WEB KEY", v) : Join("WEB KEY", v, "ON", t),
             ShowActionKind.WebClick => t.Length == 0 ? Join("WEB CLICK", v) : Join("WEB CLICK", v, "ON", t),
             ShowActionKind.WebType => Join("WEB TYPE", v),

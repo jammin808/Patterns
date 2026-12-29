@@ -646,8 +646,19 @@ public class DeskMenuTests
                 ("lt.release:2", "'Opening 2', release 2 of 'OPENING'", ""),
                 ("lt.release:4", "'Opening 3', release 3 of 'Opening'", "It is on air: take it off first."),
                 ("lt.release:5", "'Opening 4', release 2 of 'Opening'", "It is in the preview: take it off first."),
-            }, entry.Children.Select(c => (c.Edit, c.Text, c.Because)));
-        Assert.All(entry.Children, c => Assert.Equal((c.Edit, MenuScope.Stack, "", null), (c.Id, c.Scope, c.Wire, c.Action)));
+            }, entry.Children.Select(c => (c.Id, c.Text, c.Because)));
+        // a deck and a pad have the desk's own press: the release by its number, and by its title where two of the show are that release; the menu's own takes the very title
+        Assert.All(entry.Children, c => Assert.Equal((MenuScope.Stack, ""), (c.Scope, c.Edit)));
+        Assert.Equal(
+            new (string, ShowAction?)[]
+            {
+                ("LT SWAP Opening WITH Opening 2", new ShowAction(ShowActionKind.LowerThirdSwap, "1", "2")),
+                ("LT SWAP Opening WITH 3", new ShowAction(ShowActionKind.LowerThirdSwap, "1", "4")),
+                ("LT SWAP Opening WITH Opening 4", new ShowAction(ShowActionKind.LowerThirdSwap, "1", "5")),
+            }, entry.Children.Select(c => (c.Wire, c.Action)));
+        // of two that are one release the number says neither
+        var twin = Of("6", "Opening 6", "Opening", 1);
+        Assert.Equal("LT SWAP Opening WITH Opening 6", Entry(one, one, twin)!.Children.Single().Wire);
 
         Assert.Equal("It is on air: take it off first.", Entry(onAir, onAir, one)!.Because);
         Assert.Equal("It is in the preview: take it off first.", Entry(inPreview, inPreview, one)!.Because);

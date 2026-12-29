@@ -71,6 +71,22 @@ public class LowerThirdControlTests
         Assert.Contains(OscMap.Reference, r => r.Address.StartsWith("/patterns/lowerthird/<n|name>/for"));
     }
 
+    /// <summary>Another release in a title's place: the title and the release are both said, and a line without one of them is no verb, never the show of a title called that.</summary>
+    [Fact]
+    public void ASwapNamesATitleAndARelease()
+    {
+        Assert.Equal(new ShowAction(ShowActionKind.LowerThirdSwap, "Opening", "2"), ControlProtocol.Parse("lowerthird swap Opening with 2").Action);
+        // a title's name may hold the word that parts the two
+        Assert.Equal(new ShowAction(ShowActionKind.LowerThirdSwap, "In talk with Jane", "2"), ControlProtocol.Parse("LT SWAP In talk with Jane WITH 2").Action);
+        foreach (var line in new[] { "LT SWAP", "LT SWAP Opening", "LT SWAP Opening WITH", "LT SWAP WITH 2", "LT SWAP WITH" })
+        {
+            Assert.Equal(RemoteCommandKind.Unknown, ControlProtocol.Parse(line).Kind);
+        }
+        Assert.Equal((TargetKind.LowerThird, ValueKind.Text), ActionSpec.For(ShowActionKind.LowerThirdSwap));
+        Assert.Contains("building the show", ActionSpec.DeskOnly(ShowActionKind.LowerThirdSwap), StringComparison.Ordinal);
+        Assert.True(Enum.GetValues<ShowActionKind>().All(k => k <= ShowActionKind.LowerThirdSwap));       // appended: a show file's kinds keep their numbers
+    }
+
     [Fact]
     public void TheCueActionHasItsSpecSummaryAndChecks()
     {

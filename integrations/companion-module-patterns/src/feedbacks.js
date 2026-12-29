@@ -1,7 +1,7 @@
 // The feedbacks: a key's colour from the desk's STATE. Every default style comes from the palette,
 // so a look on air is the same green on every key that says so, and a thing in its preview state
 // the same amber. ctx: { state() }
-import { norm, bankName } from './state.js'
+import { norm, bankName, swapChoices } from './state.js'
 import { style, empty as emptyStyle } from './palette.js'
 
 const screenN = { type: 'number', id: 'n', label: 'Screen number', default: 1, min: 1, max: 32 }
@@ -9,6 +9,8 @@ const named = (id, label, def = '') => ({ type: 'textinput', id, label, default:
 
 export function buildFeedbacks(ctx) {
 	const s = () => ctx.state()
+	const title = (name) => s().lowerThirds?.find((x) => norm(x.name) === norm(name))
+	const swap = swapChoices(s())
 	const bool = (name, defaultStyle, options, callback) => ({ type: 'boolean', name, defaultStyle, options, callback })
 	return {
 		blackout: bool('Blackout is on', style('transport', 'blackout'), [], () => s().blackout === true),
@@ -124,6 +126,11 @@ export function buildFeedbacks(ctx) {
 			return on !== '' && (!fb.options.name || on === fb.options.name)
 		}),
 		lower_third_edited: bool('The lower third on air was edited after it went there (UPDATE pushes the edit)', style('lowerThird', 'edited'), [], () => !!s().lowerThirdEdited),
+		lower_third_release_is: bool("A title is at a given release of its package (the one a SWAP put in its place)", style('lowerThird', 'on'), [swap.title, swap.release], (fb) => {
+			const at = title(fb.options.title)?.release
+			return at != null && String(at) === String(fb.options.release).trim()
+		}),
+		lower_third_swap_ready: bool('Another release can go in a title\'s place now (none can while it is on air or in the preview, or a clip is on)', style('lowerThird', 'preview'), [swap.title], (fb) => (title(fb.options.title)?.swaps?.length ?? 0) > 0),
 		// Round 73: a timed lower third is on screen and will leave by itself.
 		lower_third_timed: bool('A lower third is on screen and leaves by itself (timed)', style('lowerThird', 'timed'), [], () => !!s().lowerThirdTimed),
 		// Round 73: MIDI learn waits for a control — any line, or the one this key names.

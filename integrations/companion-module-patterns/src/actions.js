@@ -3,6 +3,7 @@
 // the lines are the ones docs/REMOTE.md lists, which a test on the desk's side parses one by one.
 //
 // ctx: { send(line), ask(line), log(level, text), state(), standbyId(), upcoming(), nav(), recording(), nextAction(signal) }
+import { swapChoices } from './state.js'
 
 const onOff = (id = 'mode', def = 'TOGGLE') => ({
 	type: 'dropdown', id, label: 'Mode', default: def,
@@ -365,6 +366,15 @@ export function buildActions(ctx) {
 		},
 		lower_third_take: { name: 'Lower third TAKE — the one in the preview to air (the preview clears)', options: [], callback: () => send('LT TAKE') },
 		lower_third_update: { name: 'Lower third UPDATE — the design on air replaced by the design as it is now, in place', options: [], callback: () => send('LT UPDATE') },
+		// Another release of a title's package in its place: cues, looks and keys that name the title bring that one from then on. Refused while either is on a screen.
+		lower_third_swap: {
+			name: "Lower third SWAP — another release of a title's package in its place",
+			options: Object.values(swapChoices(ctx.state())),
+			callback: (a) => {
+				const [t, r] = [clean(a.options.title), clean(a.options.release)]
+				if (t && r) send(`LT SWAP ${t} WITH ${r}`)
+			},
+		},
 		lower_third_preview_off: { name: 'Lower third preview clear', options: [], callback: () => send('LT PREVIEW OFF') },
 		// The web page on air (or one named by its nickname or a word of its address): a page action the
 		// page's service maps to its key or its player — next / present on a deck, play / mute on YouTube —

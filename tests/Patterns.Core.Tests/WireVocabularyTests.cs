@@ -85,6 +85,8 @@ public class WireVocabularyTests
         ("PRESET SAVE Bars", new(ShowActionKind.PresetSave, "", "Bars")),
         ("LT NEW Keynote", new(ShowActionKind.LowerThirdNew, "", "Keynote")),
         ("LT NEW Keynote FROM Neon", new(ShowActionKind.LowerThirdNew, "Neon", "Keynote")),
+        ("LT SWAP Opening WITH 2", new(ShowActionKind.LowerThirdSwap, "Opening", "2")),
+        ("LT SWAP 1 WITH Opening 4", new(ShowActionKind.LowerThirdSwap, "1", "Opening 4")),
         ("EYE NEXT", new(ShowActionKind.EyeNext)),
         ("EYE PREV", new(ShowActionKind.EyePrev)),
         ("EYE LENS control", new(ShowActionKind.EyeLens, "", "control")),

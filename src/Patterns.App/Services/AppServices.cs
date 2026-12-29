@@ -5,6 +5,7 @@ using Patterns.Devices;
 using Patterns.Rendering;
 using Avalonia.Threading;
 using Patterns.App.Views;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Media;
 using Patterns.Rendering.Media;
 using Patterns.Core.Model;
@@ -954,12 +955,14 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
 
     /// <summary>Runs the full change pipeline now (sandbox enter/exit republish without a model edit).</summary>
     /// <summary>A publish asked for outright — a rig change, the sandbox opening or closing, a capture format picked: everything is published and every side effect runs, as before there was a mask.</summary>
-    public void RepublishNow()
+    /// <param name="edit">Model writes that go out with it, in the one publish.</param>
+    public void RepublishNow(Action? edit = null)
     {
         _forceAllEffects = true;
         try
         {
-            OnStateChanged();
+            if (edit is null) OnStateChanged();
+            else BulkEdit(edit);
         }
         finally
         {
@@ -1089,6 +1092,14 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         if (!Sandbox.Active) return false;
         var mine = State.LowerThirds;
         return mine.IsShowing && !mine.IsSameRunAs(AirState.LowerThirds);
+    }
+
+    /// <summary>"on air" or "in the preview" while any of a design is there, arriving and leaving too; "" for neither.</summary>
+    public string LowerThirdShown(LowerThirdDesign design)
+    {
+        var now = ShowClock.UtcNow;
+        bool On(LowerThirdsConfig lowers) => lowers.Active?.Id == design.Id && LowerThirdClock.IsLive(lowers, now);
+        return On(AirState.LowerThirds) ? "on air" : LowerThirdInPreview() && On(State.LowerThirds) ? "in the preview" : "";
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ import { emptyState, showSignature, upcoming, variableValues } from './state.js'
 import { KNOWN_PROTOCOL, Navigator, payload } from './nav.js'
 
 /** The module's own version, said on HELLO so the desk's Remote page can show which module a deck runs. */
-export const MODULE_VERSION = '3.27.0'
+export const MODULE_VERSION = '3.28.0'
 
 /** Round 87: how long a token-holding connection waits for the desk's NONCE before it asks the desk for one. */
 export const NONCE_WAIT_MS = 1500
@@ -91,7 +91,7 @@ class PatternsInstance extends InstanceBase {
 	async init(config) {
 		this.config = config
 		this.updateStatus(InstanceStatus.Connecting)
-		const ctx = {
+		this.ctx = {
 			send: (line) => this.send(line),
 			ask: (line) => this.ask(line),
 			log: (level, text) => this.log(level, text),
@@ -102,12 +102,17 @@ class PatternsInstance extends InstanceBase {
 			recording: () => this.recording,
 			nextAction: (signal) => this.nextAction(signal),
 		}
-		this.setActionDefinitions(buildActions(ctx))
-		this.setFeedbackDefinitions(buildFeedbacks(ctx))
+		this.defineKeys()
 		this.setVariableDefinitions(variableDefinitions())
 		this.setVariableValues({ ...variableValues(this.state), ...this.nav.variables() })
 		this.refreshPresets()
 		this.initSocket()
+	}
+
+	/** The actions and the feedbacks: some offer the show's own titles as choices. */
+	defineKeys() {
+		this.setActionDefinitions(buildActions(this.ctx))
+		this.setFeedbackDefinitions(buildFeedbacks(this.ctx))
 	}
 
 	async destroy() {
@@ -143,11 +148,12 @@ class PatternsInstance extends InstanceBase {
 		this.setPresetDefinitions(sections, kept)
 	}
 
-	/** Presets built from the show itself, rebuilt when the lists change. */
-	refreshShowPresets() {
+	/** The choices and the presets built from the show itself, rebuilt when the lists change. */
+	refreshShowLists() {
 		const signature = showSignature(this.state)
 		if (signature === this.showSignature) return
 		this.showSignature = signature
+		this.defineKeys()
 		this.refreshPresets()
 	}
 
@@ -372,7 +378,7 @@ class PatternsInstance extends InstanceBase {
 		this.standbyId = this.state.cuestack?.standby?.id ?? ''
 		this.setVariableValues({ ...variableValues(this.state), ...this.nav.variables() })
 		this.checkAllFeedbacks()
-		this.refreshShowPresets()
+		this.refreshShowLists()
 		// Round 74: the desk moved — with FOLLOW on, the Navigator turns with it.
 		const nav = this.state.nav
 		if (nav && typeof nav === 'object') this.nav.deskMoved(nav.page ?? '', nav.run === true).catch(() => {})

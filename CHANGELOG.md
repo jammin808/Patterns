@@ -10,6 +10,16 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 108 — 2026-12-29 — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
+
+`round-108` · PLAN §126 · REVIEW round 108 · 5,390 tests · module 3.28.0 · evidence: the maintainer's list of 2026-12-28 (three points Round 107 left open), tests on this bench, no rig report · Walk: `unwalked` (a title taken off under a clip, a swap from a deck: QUALIFICATION §36)
+
+- **A title taken off while a clip plays stays off (108.1).** The clip's end brought it back. One that was put up or changed during the clip stays as well. With EDIT SAFE open the next TAKE brought it back too, clip or no clip, and does not any more (108.5). A look that was loaded into the preview keeps the title it brings, also when the air puts up another meanwhile (108.11).
+- **Whoever has no photograph is not shown beside the last person's (108.2).** The title shows the design's own picture, or none: on the air, in the preview, in the files that are exported and in a package; also when the name is typed on the page or comes with a proposal (108.6), and of two people with one name by the role and the company (108.12). The check of a cue asks for the picture that cue brings (108.7). In an older show, a design whose own picture is also somebody's photograph in the list may need it chosen once more; and a face that is in a title in it, of somebody who is not in the list any more, is taken for the design's own picture and stays with whoever has none, until another is chosen.
+- **Another release in a title's place from Companion and the wire (108.3):** `LT SWAP <title> WITH <release>`, an action in the module with both to choose from, and a proposal of the assistant. It is the press of the desk: refused while either title is on the air or in the preview or a clip is on, in the same words. STATE, the module's variables and the Eye say which release a title is. A title may have *with* in its name (108.8).
+- **Do not go back to an older build with a show this one has saved** (schema 12). An older Patterns does not refuse it: started on it, it runs it and saves nothing; opened by *Load show* or put back from a backup, it runs it without a word and saves it without what it does not know (L214). It makes no stills of such a show, and refuses the titles of a package.
+- **Not done:** with EDIT SAFE open, a title whose name was changed in the preview changes on the screens at the next TAKE, also when only a picture was meant (L210, older than the round). After a crash in the middle of a clip the title that was up when it was fired is back.
+
 ## Round 107 — 2026-12-28 — a title taken in knows its release, and another release goes in its place
 
 `round-107` · PLAN §125 · REVIEW round 107 · 5,321 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E15 (its Patterns half) and the owner's yes to it, tests on this bench, no rig report · Walk: `unwalked` (another release between two GOs of one cue: QUALIFICATION §35)
