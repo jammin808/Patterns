@@ -116,7 +116,8 @@ public sealed class SandboxService
     /// read through the edited state's mirror map (a take carries the rig too: a screen made a repeater shows its
     /// source's picture the moment the take lands), and the picture the take puts there — a taken target's landing
     /// picture, a kept target's pin of the air's (<see cref="MergeScope"/>) — is compared with the air's; then the
-    /// rig-wide layers a take carries (the overlays, the countdown). The look tally and the pins themselves are not
+    /// rig-wide layers a take carries (the overlays, the countdown) and the title, with its words and its photograph
+    /// (<see cref="TitleOnTake"/>). The look tally and the pins themselves are not
     /// what the audience sees, and do not count: the field pressed TAKE eleven times over an air that already was
     /// the preview and read "fades up" each time.
     /// </summary>
@@ -134,7 +135,8 @@ public sealed class SandboxService
             if (!Same(after, LookService.Shown(program, t))) return true;
         }
         return JsonUtil.SerializeCompact(state.Overlays) != JsonUtil.SerializeCompact(program.Overlays)
-            || JsonUtil.SerializeCompact(state.Countdown) != JsonUtil.SerializeCompact(program.Countdown);
+            || JsonUtil.SerializeCompact(state.Countdown) != JsonUtil.SerializeCompact(program.Countdown)
+            || TitleOnTake().Changes;
     }
 
     /// <summary>The picture a scoped take pins on a kept target: the air's own picture for it, else the air's programme — <see cref="MergeScope"/>'s rule.</summary>

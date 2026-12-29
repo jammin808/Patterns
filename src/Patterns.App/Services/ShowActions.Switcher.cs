@@ -196,7 +196,10 @@ public sealed partial class ShowActions
                 // automation asserts an end state and is not refused when it holds — its row says Done with Effect Nothing.
                 if (!origin.IsAutomation && !_s.Sandbox.WouldChange(plan.Taken, plan.Kept))
                 {
-                    return ActionResult.Refused($"Nothing to take {plan.Where} — the air is already the preview. Change the preview, or SEND a picture to a tile first.");
+                    return ActionResult.Refused($"Nothing to take {plan.Where} — the air is already the preview. Change the preview, or SEND a picture to a tile first."
+                        + (_s.Sandbox.TitleOnTake() is { Design: { } up, NotTaken: { } left }
+                            ? $" Lower third '{up.Name}' keeps its words on air{Who(up.PersonName)}: {OnlyOnThePage(up, left)} is only on the page. Show it in the preview (PVW) to take it, or UPDATE puts the page's words on the air."
+                            : ""));
                 }
                 // The one-shot (round 67.6): a CUT is a cut and leaves it for the TAKE it was given to; a video
                 // sting covers the screens first and the take lands when the clip ends — requested now, done then.
@@ -286,9 +289,9 @@ public sealed partial class ShowActions
                 var effect = _s.Sandbox.EffectOf(target);
                 if (!origin.IsAutomation && effect == SandboxService.TakeEffect.Nothing)
                 {
-                    return ActionResult.Refused(_s.EditingTargetId == target
+                    return ActionResult.Refused((_s.EditingTargetId == target
                         ? $"{where} already shows its own picture — nothing to take. Edit it here, or SEND the programme's preview to its tile."
-                        : $"{where} already shows its own picture — nothing to take. SEND the programme's preview to its tile, or select the tile and edit it; PROGRAM puts it back on the programme.");
+                        : $"{where} already shows its own picture — nothing to take. SEND the programme's preview to its tile, or select the tile and edit it; PROGRAM puts it back on the programme.") + TitleStaysInPreview());
                 }
                 var pendingOne = _s.Sandbox.IsStaged(target);                                     // read before the send settles it
                 var nextOne = cutOne || origin == ActionOrigin.Stinger ? null : _s.NextTake.Pending;
@@ -326,7 +329,7 @@ public sealed partial class ShowActions
                         ? $"CUT — {whatOne} is on {where} alone, as its own picture; every other screen stays."
                         : $"TAKE — {whatOne} fades up on {where} alone, as its own picture; every other screen stays.",
                 };
-                return ActionResult.Done(landedOne + arrivedOne + UnseenNote() + adjustedOne);   // the picture's own note last, as round 77 pinned it
+                return ActionResult.Done(landedOne + TitleStaysInPreview() + arrivedOne + UnseenNote() + adjustedOne);   // the picture's own note last, as round 77 pinned it
             }
             default:
                 return null;
@@ -350,9 +353,9 @@ public sealed partial class ShowActions
         var moving = effects.Values.Count(e => e != SandboxService.TakeEffect.Nothing);
         if (!origin.IsAutomation && moving == 0)
         {
-            return ActionResult.Refused(plan.Taken.Count == 1
+            return ActionResult.Refused((plan.Taken.Count == 1
                 ? $"Nothing to take {plan.Where} — it already shows its own picture. SEND the programme's preview to its tile, edit it there, or PROGRAM puts it back on the programme."
-                : $"Nothing to take {plan.Where} — they already show their own pictures. SEND the programme's preview to their tiles, edit them there, or PROGRAM puts them back on the programme.");
+                : $"Nothing to take {plan.Where} — they already show their own pictures. SEND the programme's preview to their tiles, edit them there, or PROGRAM puts them back on the programme.") + TitleStaysInPreview());
         }
         var next = cut || origin == ActionOrigin.Stinger ? null : _s.NextTake.Pending;
         if (next is { IsSting: true })
@@ -372,7 +375,7 @@ public sealed partial class ShowActions
         var pending = plan.Taken.Count(t => _s.Sandbox.IsStaged(t));                        // read before the send settles it
         _s.Sandbox.SendToTargets(plan.Taken, toAir: true, cut: cut, ownPicture: true);
         var arrived = next is null ? "" : $" Arrived by {next.Words} (one shot).";
-        return ActionResult.Done(ScopedWords(cut, plan, effects, pending) + arrived + UnseenNote());
+        return ActionResult.Done(ScopedWords(cut, plan, effects, pending) + TitleStaysInPreview() + arrived + UnseenNote());
     }
 
     /// <summary>
@@ -528,10 +531,28 @@ public sealed partial class ShowActions
     }
 
     /// <summary>What a wall take that has landed did to the title, as it was read before the take; "" when it left it alone and nothing on the page stayed behind.</summary>
-    private static string TitleWords(SandboxService.TitlePlan title)
-        => title is { Design: { } design, NotTaken: { } left }
-            ? $" Lower third '{design.Name}' keeps its words on air{Who(design.PersonName)}: {(left.Length > 0 && left != design.PersonName ? $"'{left}'" : "what the page has")} was not in the preview as a title and was not taken; the page has the air's words again."
+    private string TitleWords(SandboxService.TitlePlan title)
+    {
+        if (title.Design is not { } design) return "";
+        var did = title.Effect switch
+        {
+            SandboxService.TitleEffect.GoesOn => WithFit($" Lower third '{design.Name}' on{Who(design.PersonName)}.", design),
+            SandboxService.TitleEffect.Redrawn => $" Lower third '{design.Name}' has the preview's look.",
+            SandboxService.TitleEffect.Leaves => $" Lower third '{design.Name}' is off: the show has no such design any more.",
+            _ => "",
+        };
+        return title.NotTaken is not { } left ? did
+            : $"{did} Lower third '{design.Name}' keeps its words on air{Who(design.PersonName)}: {OnlyOnThePage(design, left)} was not in the preview as a title and was not taken; the page has the air's words again.";
+    }
+
+    /// <summary>A take to a part of the rig is of pictures: a title the preview holds for every screen stays there, and the reply says what puts it on.</summary>
+    private string TitleStaysInPreview()
+        => _s.Sandbox.TitleOnTake() is { Effect: SandboxService.TitleEffect.GoesOn, Changes: true, Design: { } design }
+            ? $" Lower third '{design.Name}' stays in the preview: a title is on every screen, and the wall's TAKE or LT TAKE puts it on."
             : "";
+
+    /// <summary>What the page has in place of the air's words: the person, or "what the page has" where it is another line or a photograph.</summary>
+    private static string OnlyOnThePage(LowerThirdDesign onAir, string left) => left.Length > 0 && left != onAir.PersonName ? $"'{left}'" : "what the page has";
 
     /// <summary>" — Jane", or "" for a title that names nobody.</summary>
     private static string Who(string person) => person.Length > 0 ? $" — {person}" : "";
