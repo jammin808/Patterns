@@ -333,8 +333,9 @@ public static class HelpTopics
                 "EDITED means the design changed after it went on: UPDATE ON AIR pushes the change in place.",
                 "■ Hide takes it off the way it was designed to leave.",
                 "Timed (round 73): a new design leaves by itself after five seconds — the chip counts it down; LT n FOR 8 holds this run eight seconds, LT n STAY keeps it until hidden, LT n HOLD 8 sets the design's own hold.",
+                "Of a title that came in a package, another release goes in its place with a right-click (Put another release in its place), or LT SWAP <title> WITH <release>: neither may be on air or in the preview.",
             },
-            "LOWERTHIRD <n|name> · LOWERTHIRD OFF · LOWERTHIRD PREVIEW <n|name> · LOWERTHIRD TAKE · LOWERTHIRD UPDATE · PERSON <n|name> · LOWERTHIRD <n> FOR <s> · LOWERTHIRD <n> STAY · LOWERTHIRD <n> HOLD <s|STAY>",
+            "LOWERTHIRD <n|name> · LOWERTHIRD OFF · LOWERTHIRD PREVIEW <n|name> · LOWERTHIRD TAKE · LOWERTHIRD UPDATE · PERSON <n|name> · LOWERTHIRD <n> FOR <s> · LOWERTHIRD <n> STAY · LOWERTHIRD <n> HOLD <s|STAY> · LOWERTHIRD SWAP <n|name> WITH <release>",
             new[] { "Panel", "Lower thirds" },
             new[] { "lower third", "lower thirds", "name strap", "caption", "preview", "sign-off", "take", "update", "default", "hide", "air", "edited", "lit", "chip", "person on air", "tally" }),
 

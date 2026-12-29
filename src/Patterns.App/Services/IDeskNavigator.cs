@@ -33,4 +33,7 @@ public interface IDeskNavigator
 
     /// <summary>A new lower third from a preset, named, selected on its page.</summary>
     LowerThirdDesign NewLowerThird(string preset, string name);
+
+    /// <summary>Two lower thirds take each other's names and places (<see cref="LowerThirdDesigner.Exchange"/>), and the page stays on the title it was on.</summary>
+    void ExchangeLowerThirds(LowerThirdDesign one, LowerThirdDesign other);
 }

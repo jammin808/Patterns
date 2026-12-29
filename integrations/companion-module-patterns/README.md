@@ -1,6 +1,6 @@
 # Patterns — Bitfocus Companion module
 
-Stream Deck / Companion control for the Patterns show display suite, version **3.27.0** — a
+Stream Deck / Companion control for the Patterns show display suite, version **3.28.0** — a
 Companion 5 module (module base 2.x): the desk found on the network by itself, one colour
 language across every key, keys that label themselves from the show, and — new in 3.0 — the
 speaker's stage timer in its own colour with a progress ring, messages to the stage, every other
@@ -34,7 +34,7 @@ and a fake wire; every preset goes through Companion's own preset sanitiser), `n
 | Looks, Look bank | Sixteen bank keys by place, F1–F12, the look on air in three states (up, changed since, not up), PREVIOUS LOOK, one key per look of the show |
 | Screens | Per screen: toggle, lock, back to the program (amber when it has gone its own way), the picture it is showing, fade down / up; canvases A–D |
 | Presenter, Web page | NEXT / BACK, the deck's pages, the VT clock (red for the last ten seconds), the web page's actions; the armed web VT — ARM VT, MARK VT, DISARM VT (lit while a page's video is held at its mark to play when the page goes to air) |
-| Lower thirds, People | Designs and people by number and by name, the sign-off flow (preview, TAKE, UPDATE) |
+| Lower thirds, People | Designs and people by number and by name, the sign-off flow (preview, TAKE, UPDATE), another release in a title's place |
 | Stingers, VOG | Kind-checked keys, the held stinger put back |
 | Audio, Break music, Playlist parts | The playlist's transport and a bank of tracks, break music, the show's parts; ROUTING — the matrix of which soundtrack goes where, on or off (the `audio_route` and `audio_vog` actions put a source on a destination at a level and set what a VOG does there) |
 | Clock, Countdown, Message, Overlays | Every overlay from a key that reads what is on; COUNTDOWN FOLLOW the plan |
@@ -67,7 +67,7 @@ rig is on the keys too: `$(patterns:screen_n_signal)` is what Windows reports a 
 against its contract (MATCH / MISMATCH / PARTIAL / UNVERIFIED — MATCH alone is a pass), `$(patterns:machine_rig)`
 is the known-good rig's verdict and `$(patterns:commissioning)` the flow's headline; the `screen_signal_is`,
 `signal_mismatch_any`, `rig_known_good`, `rig_drift` and `commissioned` feedbacks colour them. The connection says `HELLO
-<label> module=3.27.0` on connect, so the desk's Remote page can list every deck and its module — and, when the
+<label> module=3.28.0` on connect, so the desk's Remote page can list every deck and its module — and, when the
 connection's **Pairing token** field is filled, it proves the token against the desk's `NONCE` with `AUTH-PROOF`: a
 desk with a token set (Remote page, TRUST) runs a verb only from a connection that proved it, and answers `ERR not
 paired` otherwise; from round 91 it shows its state only to a paired connection too — it says `NONCE` first and no
@@ -99,6 +99,10 @@ the version equal in the manifest, the package and the `HELLO` the desk reads.
 
 ## Versions
 
+- **3.28.0** — another release of a title's package in its place (`LT SWAP`): the action *Lower third SWAP* offers the titles that came in a package and the releases there are of them, from STATE, and takes a typed name in either,
+  or a variable as an expression; `lt_1_release` to `lt_8_release` say which release is in place; *A title is at a given release* lights a key for it and *Another release can go in a title's place now* for one that may be pressed. The desk refuses a
+  swap while either title is on air or in the preview, or a clip is on, and its words are in `last_error`. The choices are built again when the titles change. An older desk says nothing
+  of releases: the choices are empty.
 - **3.27.0** — a key of *People — this show* is that person's: it sends `PERSON` and the `word` STATE's `people` rows now end with (the name while one person has it, else the desk's own id), where it sent the place, which is
   somebody else's once the list is sorted or added to above. Of two people of one name each key prints the role under the name. A key dragged from an older module still sends the place: drag it again. The bank keys by number stay
   places. No new action, variable or verb.

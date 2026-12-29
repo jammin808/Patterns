@@ -149,7 +149,7 @@ public class LowerThirdLibraryAppTests
             vm.UseEntry(sam);
             vm.SelectedLowerThird = pictured;
             vm.UseEntry(jane);                                                          // tried in the release that is to come
-            Assert.StartsWith("'Clean' is release 2", vm.PutInPlaceOf(bare, pictured.Id), StringComparison.Ordinal);
+            Assert.StartsWith("'Clean' is release 2", services.Actions.Execute(ShowActionKind.LowerThirdSwap, ActionOrigin.Desk, bare.Id, pictured.Id).Message, StringComparison.Ordinal);
             var cue = new RunCueConfig { Number = "1", Name = "Title", Actions = { new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = "Clean" } } };
             CueStacks.Caller(vm.State).Cues.Add(cue);
             Do(new ShowAction(ShowActionKind.CueFire, cue.Id));

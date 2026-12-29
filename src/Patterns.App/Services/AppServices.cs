@@ -5,6 +5,7 @@ using Patterns.Devices;
 using Patterns.Rendering;
 using Avalonia.Threading;
 using Patterns.App.Views;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Media;
 using Patterns.Rendering.Media;
 using Patterns.Core.Model;
@@ -1089,6 +1090,14 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
         if (!Sandbox.Active) return false;
         var mine = State.LowerThirds;
         return mine.IsShowing && !mine.IsSameRunAs(AirState.LowerThirds);
+    }
+
+    /// <summary>"on air" or "in the preview" while any of a design is there, arriving and leaving too; "" for neither.</summary>
+    public string LowerThirdShown(LowerThirdDesign design)
+    {
+        var now = ShowClock.UtcNow;
+        bool On(LowerThirdsConfig lowers) => lowers.Active?.Id == design.Id && LowerThirdClock.IsLive(lowers, now);
+        return On(AirState.LowerThirds) ? "on air" : LowerThirdInPreview() && On(State.LowerThirds) ? "in the preview" : "";
     }
 
     /// <summary>

@@ -314,6 +314,7 @@ public static class ShowContextBuilder
         new ShowContextCommand { Verb = "VIDEO END <seconds> ON <key>", Risk = "high", Words = "jump a clip the programme holds, named by its key from STATE videos[], to that long before its end" },
         new ShowContextCommand { Verb = "VIDEO SEEK <m:ss> ON <key>", Risk = "high", Words = "move a clip the programme holds, named by its key from STATE videos[], to a point" },
         new ShowContextCommand { Verb = "VIDEO RESTART|PLAY|PAUSE|STOP ON <key>", Risk = "high", Words = "a clip the programme holds, named by its key from STATE videos[]: from the top, played on, held, or back to its top and held" },
+        new ShowContextCommand { Verb = "LT SWAP <title> WITH <release>", Risk = "high", Words = "another release of its package in the place of a title, as STATE lowerThirds[].swaps lists them: cues, looks and keys that name the title bring that one from then on; refused while either is on air or in the preview" },
     };
 
     /// <summary>The Eye's kinds that are another app's things, drawn here from its own context.</summary>

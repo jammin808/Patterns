@@ -144,6 +144,7 @@ public static class ActionSpec
         ShowActionKind.CueAdd or ShowActionKind.CueDelete => (TargetKind.None, ValueKind.Text),
         ShowActionKind.PresetSave => (TargetKind.None, ValueKind.Text),
         ShowActionKind.LowerThirdNew => (TargetKind.Preset, ValueKind.Text),
+        ShowActionKind.LowerThirdSwap => (TargetKind.LowerThird, ValueKind.Text),
         ShowActionKind.CanvasOn or ShowActionKind.CanvasOff => (TargetKind.Canvas, ValueKind.None),
         ShowActionKind.CountdownStart => (TargetKind.None, ValueKind.Minutes),
         ShowActionKind.TimerAdd => (TargetKind.None, ValueKind.Text),
@@ -326,6 +327,7 @@ public static class ActionSpec
         ShowActionKind.CueDelete => "Cue — delete",
         ShowActionKind.PresetSave => "Preset — save the editing target's picture to the Library",
         ShowActionKind.LowerThirdNew => "Lower third — a new design from a preset",
+        ShowActionKind.LowerThirdSwap => "Lower third — another release of a title in its place",
         ShowActionKind.NextTransition => "Next take — the transition or video sting for the next TAKE alone (one shot)",
         ShowActionKind.RigDayOn => "Rig day games — on",
         ShowActionKind.RigDayOff => "Rig day games — off",
@@ -548,7 +550,7 @@ public static class ActionSpec
             => "the operator's own mapping of a control surface — a running order never binds or unbinds a control",
         ShowActionKind.NavPage or ShowActionKind.NavBack or ShowActionKind.NavHome or ShowActionKind.NavSettings
             => "the operator's own page — a running order never turns the desk's pages or opens its columns",
-        ShowActionKind.LookSave or ShowActionKind.LookUpdate or ShowActionKind.LookDelete or ShowActionKind.CueAdd or ShowActionKind.CueDelete or ShowActionKind.PresetSave or ShowActionKind.LowerThirdNew
+        ShowActionKind.LookSave or ShowActionKind.LookUpdate or ShowActionKind.LookDelete or ShowActionKind.CueAdd or ShowActionKind.CueDelete or ShowActionKind.PresetSave or ShowActionKind.LowerThirdNew or ShowActionKind.LowerThirdSwap
             => "building the show — a running order that rewrote its own looks, cues, presets or designs as it ran would be a loop waiting to happen",
         ShowActionKind.NextTransition => "the operator's next press — a cue names the transition it arrives by on the recall itself",
         ShowActionKind.ScreenTestRoute => "a commissioning tool — the diagnostic profile stands in for a contract while a path is proven; a running order never puts a screen on the test route",

@@ -319,6 +319,16 @@ public sealed record TitleOrigin
 
     /// <summary>"release 2 of 'Opening'".</summary>
     public string Words() => string.Create(CultureInfo.InvariantCulture, $"release {Release} of '{Package}'");
+
+    /// <summary>
+    /// What a swap calls a title by: its release, while it alone of <paramref name="releases"/>, which the package's titles in the show are, is that
+    /// one; else its name, or its id where the name would read as a release.
+    /// </summary>
+    public static string SwapWord(string id, string name, int release, IEnumerable<int> releases)
+        => releases.Count(r => r == release) == 1 ? release.ToString(CultureInfo.InvariantCulture) : IsRelease(name, out _) ? id : name;
+
+    /// <summary>A swap's word that is a release's number, and no title's name.</summary>
+    public static bool IsRelease(string word, out int release) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out release);
 }
 
 /// <summary>
@@ -786,6 +796,15 @@ public sealed class LowerThirdsConfig : Observable
     /// <summary>Shown and not told to leave (it may still be leaving by itself after its hold).</summary>
     [JsonIgnore]
     public bool IsShowing => Active is not null && ShownAtUtc is not null && HiddenAtUtc is null;
+
+    /// <summary>The show's other titles of this one's package, each with the word a swap takes for it; none for one that was drawn here.</summary>
+    public IReadOnlyList<(LowerThirdDesign Design, string Word)> OtherReleasesOf(LowerThirdDesign design)
+    {
+        if (design.Origin is not { } mine) return Array.Empty<(LowerThirdDesign, string)>();
+        var titles = Designs.Where(d => d.Origin?.IsOfOnePackageWith(mine) == true).ToList();
+        var releases = titles.ConvertAll(d => d.Origin!.Release);
+        return titles.Where(d => d != design).Select(d => (d, TitleOrigin.SwapWord(d.Id, d.Name, d.Origin!.Release, releases))).ToList();
+    }
 
     /// <summary>A design by id, then by name (case-insensitive), then by 1-based number.</summary>
     public LowerThirdDesign? Find(string idOrName)

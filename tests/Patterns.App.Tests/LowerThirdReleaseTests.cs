@@ -52,6 +52,27 @@ public class LowerThirdReleaseTests
         return menu.LastWords;
     }
 
+    private const string Swapped = "'Clean' is release 2 of 'Clean' now, and 'Clean 2' is release 1 of 'Clean': exchange the two again to put it back.";
+    private const string WhileEditing = " EDIT SAFE is open: it counts from the next time a cue brings the title in.";
+
+    /// <summary>The show action behind every door, asked for the other title by its id.</summary>
+    private static string Swap(TestApp.Booted b, LowerThirdDesign on, LowerThirdDesign other)
+        => b.Services.Actions.Execute(ShowActionKind.LowerThirdSwap, ActionOrigin.Desk, on.Id, other.Id).Message;
+
+    private static string Say(TestApp.Booted b, string line)
+    {
+        var said = TestApp.Pump(new CommandRouter(b.Services).ExecuteAsync(ControlProtocol.Parse(line), new ActionOrigin(OriginKind.Tcp, "deck")));
+        Dispatcher.UIThread.RunJobs();
+        return said;
+    }
+
+    /// <summary>What STATE says of the titles: name, release, and the words a swap takes now.</summary>
+    private static string[] Rows(TestApp.Booted b)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse(new CommandRouter(b.Services).StateJson());
+        return json.RootElement.GetProperty("lowerThirds").EnumerateArray().Select(r => r.GetRawText()).ToArray();
+    }
+
     private static void Do(TestApp.Booted b, string line)
     {
         Assert.StartsWith("OK", TestApp.Pump(new CommandRouter(b.Services).ExecuteAsync(ControlProtocol.Parse(line))), StringComparison.Ordinal);
@@ -99,8 +120,7 @@ public class LowerThirdReleaseTests
             Brings(1);
             vm.State.LowerThirds.ShownAtUtc = null;                              // what a press lets go of: a run that is over
             var before = JsonUtil.Serialize(vm.State);
-            Assert.Equal("'Clean' is release 2 of 'Clean' now, and 'Clean 2' is release 1 of 'Clean': the same press puts it back."
-                + (editSafe ? " EDIT SAFE is open: it counts from the next time a cue brings the title in." : ""), Press(b, one, two));
+            Assert.Equal(Swapped + (editSafe ? WhileEditing : ""), Press(b, one, two));
             Assert.NotEqual(before, JsonUtil.Serialize(vm.State));
             Assert.Equal(new[] { "Clean", "Neon", "Clean 2" }, vm.State.LowerThirds.Designs.Select(d => d.Name));
 
@@ -191,7 +211,7 @@ public class LowerThirdReleaseTests
                 var file = JsonUtil.Serialize(vm.State);
                 foreach (var (on, other) in new[] { (one, two), (two, one) })
                 {
-                    Assert.Equal(words, vm.PutInPlaceOf(on, other.Id));
+                    Assert.Equal(words, Swap(b, on, other));
                     var entry = vm.MenuFor("lowerthird", on)!.Find(DeskMenus.ReleaseEdit)!;
                     Assert.Contains("take it off first", entry.IsEnabled ? entry.Children.Single().Because : entry.Because, StringComparison.Ordinal);
                 }
@@ -217,7 +237,84 @@ public class LowerThirdReleaseTests
             Refused("'Clean' is on air: take it off first.", () => Do(b, "LT OFF"));
             Do(b, "LT PVW Clean 2");
             Refused("'Clean 2' is in the preview: take it off first.", () => vm.ClearLowerThirdPreview());
-            Assert.StartsWith("'Clean' is release 2", vm.PutInPlaceOf(one, two.Id), StringComparison.Ordinal);
+            Assert.StartsWith("'Clean' is release 2", Swap(b, one, two), StringComparison.Ordinal);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A deck, a phone or another app has the desk's own press: its words, its refusals and its row in the journal, and STATE says what may be pressed.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheWireHasTheDesksOwnPress(bool editSafe)
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            var (vm, services) = (b.Vm, b.Services);
+            vm.IsSandboxActive = editSafe;
+            vm.SelectedLowerThird = vm.State.LowerThirds.Designs[1];
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[]
+            {
+                "{\"n\":1,\"name\":\"Clean\",\"package\":\"Clean\",\"release\":1,\"swaps\":[\"2\"]}", "{\"n\":2,\"name\":\"Neon\"}",
+                "{\"n\":3,\"name\":\"Clean 2\",\"package\":\"Clean\",\"release\":2,\"swaps\":[\"1\"]}",
+            }, Rows(b));
+
+            Assert.Equal("OK " + Swapped + (editSafe ? WhileEditing : ""), Say(b, "LT SWAP Clean WITH 2"));
+            Assert.Equal((two, "Clean", one, "Clean 2"), (vm.State.LowerThirds.Designs[0], two.Name, vm.State.LowerThirds.Designs[2], one.Name));
+            Assert.Equal("Neon", vm.SelectedLowerThird!.Name);
+            var row = services.Journal.Tail(1).Single();
+            Assert.Equal(("tcp deck", "LowerThirdSwap", "Clean", "Done", Swapped + (editSafe ? WhileEditing : "")), (row.Origin, row.Kind, row.Target, row.Outcome, row.Message));
+            Assert.Contains("\"release\":2,\"swaps\":[\"1\"]}", Rows(b)[0], StringComparison.Ordinal);
+
+            var file = JsonUtil.Serialize(vm.State);
+            Assert.Equal("ERR 'Clean' is release 2 of 'Clean' already.", Say(b, "LT SWAP Clean WITH 2"));
+            Assert.Equal("Refused", services.Journal.Tail(1).Single().Outcome);
+            Assert.Equal("ERR 'Neon' was drawn here: it is no release of a package.", Say(b, "LT SWAP Neon WITH 1"));
+            foreach (var line in new[] { "LT SWAP Clean WITH 7", "LT SWAP Clean WITH Neon", "LT SWAP Clean WITH Clean", "LT SWAP Nobody WITH 1", "LT SWAP 9 WITH 1" })
+            {
+                Assert.Equal("ERR The title or its other release is not in the show any more.", Say(b, line));
+            }
+            Assert.Equal(file, JsonUtil.Serialize(vm.State));
+            Do(b, "LT Clean");
+            Assert.All(new[] { "LT SWAP Clean WITH 1", "LT SWAP Clean 2 WITH 2" }, line => Assert.Equal("ERR 'Clean' is on air: take it off first.", Say(b, line)));
+            Assert.All(new[] { 0, 2 }, i => Assert.EndsWith("\"swaps\":[]}", Rows(b)[i], StringComparison.Ordinal));
+            services.Eye.Refresh();
+            Assert.Contains(services.Eye.Graph.Find(EyeGraph.DeskId)!.Words, w => w == "Lower third 'Clean' — Kim Lee · release 2 of 'Clean' · until hidden");
+            Do(b, "LT OFF");
+
+            // by its place in the list, and by the other title's name
+            Assert.StartsWith("OK 'Clean' is release 1", Say(b, "LT SWAP 1 WITH Clean 2"), StringComparison.Ordinal);
+            Assert.Same(one, vm.State.LowerThirds.Designs[0]);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>Two titles that are one release: the number says neither, and the name does.</summary>
+    [AvaloniaFact]
+    public void OfTwoThatAreOneReleaseTheNameSaysWhich()
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            var other = b.Vm.NewLowerThird("Clean");
+            other.Origin = two.Origin;
+            Dispatcher.UIThread.RunJobs();
+            Assert.EndsWith("\"swaps\":[\"Clean 2\",\"Clean 3\"]}", Rows(b)[0], StringComparison.Ordinal);
+            Assert.Equal("ERR 'Clean 2' and 'Clean 3' are release 2 of 'Clean': say which by its name.", Say(b, "LT SWAP Clean WITH 2"));
+            Assert.Same(one, b.Vm.State.LowerThirds.Designs[0]);
+            Assert.StartsWith("OK 'Clean' is release 2", Say(b, "LT SWAP Clean WITH Clean 3"), StringComparison.Ordinal);
+            Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
+
+            other.Name = "7";                                                          // a name that would read as a release
+            Assert.EndsWith($"\"swaps\":[\"{other.Id}\",\"1\"]}}", Rows(b)[2], StringComparison.Ordinal);
         }
         finally
         {
@@ -236,7 +333,7 @@ public class LowerThirdReleaseTests
             stale.ChooseCommand.Execute(null);
             b.Vm.NewLowerThird("Neon");
             var file = JsonUtil.Serialize(b.Vm.State);
-            Assert.Equal("The title or its other release is not in the show any more.", b.Vm.PutInPlaceOf(one, one.Id));
+            Assert.Equal("The title or its other release is not in the show any more.", Swap(b, one, one));
             Assert.Equal(file, JsonUtil.Serialize(b.Vm.State));
         }
         finally

@@ -45,6 +45,16 @@ export function upcoming(s) {
 	return [c.standby, ...(c.next ?? [])].filter(Boolean)
 }
 
+/** The two choices of a swap, from the show's own titles: the ones that came in a package, and the releases there are of them. Another name can be typed in either. */
+export function swapChoices(s) {
+	const titles = (s.lowerThirds ?? []).filter((x) => x.release != null)
+	const choice = (id, label, ids, word) => ({ type: 'dropdown', id, label, default: String(ids[0] ?? ''), allowCustom: true, choices: ids.map((x) => ({ id: String(x), label: word + x })) })
+	return {
+		title: choice('title', 'Title (its name stays, and so does its place)', titles.map((x) => x.name), ''),
+		release: choice('release', "Release (of two that are one release, the other title's name)", [...new Set(titles.map((x) => x.release))].sort((a, b) => a - b), 'Release '),
+	}
+}
+
 /** A node as a bank key reads it: "Caller\nFOH-CALL". */
 export function nodeLabel(node) {
 	if (!node) return ''
@@ -62,6 +72,7 @@ export function bankVariables(s) {
 	for (let f = 1; f <= BANK_SIZES.look_f; f++) vars[`look_f${f}`] = bankName(s, 'look_f', f)
 	for (let n = 1; n <= 8; n++) {
 		vars[`lt_${n}`] = bankName(s, 'lt', n)
+		vars[`lt_${n}_release`] = String(s.lowerThirds?.[n - 1]?.release ?? '')
 		vars[`person_${n}`] = bankName(s, 'person', n)
 		vars[`stinger_${n}`] = bankName(s, 'stinger', n)
 		vars[`screen_${n}`] = bankName(s, 'screen', n)
@@ -89,11 +100,11 @@ export function bankVariables(s) {
 	return vars
 }
 
-/** The show's lists as one string: when it changes, the per-show presets are built again. */
+/** The show's lists as one string: when it changes, the per-show presets and choices are built again. */
 export function showSignature(s) {
 	const names = (list) => (list ?? []).map((x) => x.name ?? x.label ?? '').join('|')
 	return [
-		names(s.looks), names(s.lowerThirds), (s.people ?? []).map((p) => `${p.name}:${p.role}:${p.word}`).join('|'), (s.stingers ?? []).map((x) => `${x.kind}:${x.name}`).join('|'),
+		names(s.looks), (s.lowerThirds ?? []).map((x) => `${x.name}:${x.release ?? ''}`).join('|'), (s.people ?? []).map((p) => `${p.name}:${p.role}:${p.word}`).join('|'), (s.stingers ?? []).map((x) => `${x.kind}:${x.name}`).join('|'),
 		names(s.music?.items), names(s.audio?.items), names(s.sections), names(s.screens), upcoming(s).map((c) => `${c.number} ${c.name}`).join('|'),
 		(s.patternKinds ?? []).join('|'), (s.nodes ?? []).map((n) => `${n.kind}:${n.name}`).join('|'),
 	].join('#')

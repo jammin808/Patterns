@@ -358,25 +358,12 @@ public sealed partial class MainViewModel
         StatusMessage = $"'{design.Name}' is the show's default lower third.";
     }
 
-    /// <summary>Another release of a title's package in its place (<see cref="LowerThirdDesigner.Exchange"/>), said in the desk's words. The menu it was chosen from may be older than what is on a screen now.</summary>
-    public string PutInPlaceOf(LowerThirdDesign design, string otherId)
+    public void ExchangeLowerThirds(LowerThirdDesign one, LowerThirdDesign other)
     {
-        var designs = State.LowerThirds.Designs;
-        if (otherId == design.Id || !designs.Contains(design) || designs.FirstOrDefault(d => d.Id == otherId) is not { } other
-            || design.Origin is not { } was || other.Origin is not { } now || !now.IsOfOnePackageWith(was)) return "The title or its other release is not in the show any more.";
-        RefreshLowerThirdTallies();
-        foreach (var d in new[] { design, other })
-        {
-            if (d.IsOnAir || d.IsInPreview) return $"'{d.Name}' is {(d.IsOnAir ? "on air" : "in the preview")}: take it off first.";
-        }
-        // a crash under a clip comes back to the look that was covered, with its title by its id: the other release would come up
-        if (_services.Stingers.OwnsScreens) return "A clip is on, and what it covers comes back when it ends: press again then.";
         // the page's list sees a move as a removal and an insert, and the page stays on the title of that name
         var selected = SelectedLowerThird?.Id;
-        _services.BulkEdit(() => Designer.Exchange(design, other, _services.AirState.LowerThirds));
-        SelectedLowerThird = designs.FirstOrDefault(d => d.Id == selected);
-        RefreshLowerThirdTallies();
-        return $"'{other.Name}' is {now.Words()} now, and '{design.Name}' is {was.Words()}: the same press puts it back.{(_services.Sandbox.Active ? " EDIT SAFE is open: it counts from the next time a cue brings the title in." : "")}";
+        _services.BulkEdit(() => Designer.Exchange(one, other, _services.AirState.LowerThirds));
+        SelectedLowerThird = State.LowerThirds.Designs.FirstOrDefault(d => d.Id == selected);
     }
 
     private void DuplicateLowerThird(LowerThirdDesign? design)

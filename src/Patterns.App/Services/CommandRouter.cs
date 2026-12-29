@@ -206,6 +206,7 @@ public sealed class CommandRouter : IRouter
             case ShowActionKind.CueDelete:
             case ShowActionKind.PresetSave:
             case ShowActionKind.LowerThirdNew:
+            case ShowActionKind.LowerThirdSwap:
             case ShowActionKind.EyeReplay:                                                       // round 84: the moment's words — a controller shows where the replay stands
             // The clip's transport answers with what the clip did — and what held or ran on with it: "'opener.mp4' paused at
             // 1:02 — the playlist holds with it; VIDEO PLAY runs both on" tells another app the pause was the playlist's too.
@@ -556,11 +557,22 @@ public sealed class CommandRouter : IRouter
         return Patterns.Core.LowerThirds.LowerThirdClock.HoldMsOf(design, air.RunHoldMs);
     }
 
-    /// <summary>A design's row: its number, its name, and the shapes it has a layout of its own for, left out when it has none.</summary>
+    /// <summary>
+    /// A design's row: its number, its name, the shapes it has a layout of its own for, left out when it has none, and for one that came in a
+    /// package, which release of which it is and the releases LT SWAP would put in its place now, none while it would be refused.
+    /// </summary>
     private sealed record LowerThirdRow(
         [property: JsonPropertyName("n")] int N,
         [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("layouts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Layouts);
+        [property: JsonPropertyName("layouts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Layouts,
+        [property: JsonPropertyName("package"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Package,
+        [property: JsonPropertyName("release"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Release,
+        [property: JsonPropertyName("swaps"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Swaps);
+
+    private string[]? SwapsOf(Patterns.Core.LowerThirds.LowerThirdDesign design)
+        => design.Origin is null ? null
+            : _services.Stingers.OwnsScreens || _services.LowerThirdShown(design).Length > 0 ? Array.Empty<string>()
+            : _services.State.LowerThirds.OtherReleasesOf(design).Where(o => _services.LowerThirdShown(o.Design).Length == 0).Select(o => o.Word).ToArray();
 
     /// <summary>The library's rows. A key that prints a name sends the row's word: the place is somebody else's when the list is sorted or added to above.</summary>
     private static object[] PeopleRows(ShowState s)
@@ -708,7 +720,7 @@ public sealed class CommandRouter : IRouter
                 items = s.Spotify.Items.Select((i, n) => new { n = n + 1, name = i.DisplayName }).ToArray(),
             },
             tone = s.Tone.Enabled,
-            lowerThirds = s.LowerThirds.Designs.Select((d, n) => new LowerThirdRow(n + 1, d.Name, Patterns.Core.LowerThirds.LowerThirdLayouts.ShapesOf(d)?.Select(Patterns.Core.LowerThirds.LowerThirdShapes.Word).ToArray())).ToArray(),
+            lowerThirds = s.LowerThirds.Designs.Select((d, n) => new LowerThirdRow(n + 1, d.Name, Patterns.Core.LowerThirds.LowerThirdLayouts.ShapesOf(d)?.Select(Patterns.Core.LowerThirds.LowerThirdShapes.Word).ToArray(), d.Origin?.Package, d.Origin?.Release, SwapsOf(d))).ToArray(),
             lowerThird = LowerThirdOnAir(),                                // the design on screen right now, or ""
             people = PeopleRows(s),                                        // the library in the page's order: n is a place, whoever stands there; word is the person's, whom PERSON finds by it wherever they stand
             lowerThirdPerson = LowerThirdPersonOnAir(),                    // the name on screen right now, or ""

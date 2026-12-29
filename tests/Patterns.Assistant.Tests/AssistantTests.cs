@@ -328,6 +328,7 @@ public class AssistantTests
         var preset = defs.GetProperty("lower_third").GetProperty("properties").GetProperty("preset").GetProperty("anyOf");
         Assert.Equal(LowerThirdPresets.Names, preset[0].GetProperty("enum").EnumerateArray().Select(e => e.GetString()!).ToList());
         Assert.Equal("null", preset[1].GetProperty("type").GetString());   // a member that may not apply is the value or null, never absent
+        Assert.Equal("null", defs.GetProperty("lower_third").GetProperty("properties").GetProperty("release").GetProperty("anyOf")[1].GetProperty("type").GetString());
         var hotkey = defs.GetProperty("look").GetProperty("properties").GetProperty("hotkey").GetProperty("anyOf");
         Assert.Equal(("integer", "null"), (hotkey[0].GetProperty("type").GetString(), hotkey[1].GetProperty("type").GetString()));
         Assert.Equal("#/$defs/overlays", defs.GetProperty("proposal").GetProperty("properties").GetProperty("overlays").GetProperty("anyOf")[0].GetProperty("$ref").GetString());

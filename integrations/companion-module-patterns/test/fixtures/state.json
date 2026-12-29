@@ -237,7 +237,17 @@
   "lowerThirds": [
     {
       "n": 1,
-      "name": "Name strap"
+      "name": "Name strap",
+      "package": "Opening",
+      "release": 1,
+      "swaps": []
+    },
+    {
+      "n": 2,
+      "name": "Name strap 2",
+      "package": "Opening",
+      "release": 2,
+      "swaps": []
     }
   ],
   "lowerThird": "Name strap",

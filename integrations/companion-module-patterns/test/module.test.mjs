@@ -496,7 +496,7 @@ test('a press is one line of the wire, spelt as docs/REMOTE.md has it', async ()
 		['lower_third', { n: 1 }, ['LT 1']], ['lower_third_name', { name: 'Name strap' }, ['LT Name strap']], ['lower_third_off', {}, ['LT OFF']],
 		['lower_third_person', { n: 2, design: '' }, ['PERSON 2']], ['lower_third_person', { n: 2, design: '1' }, ['LT 1 WITH 2']], ['lower_third_person_name', { name: 'Jane Doe', design: '' }, ['PERSON Jane Doe']],
 		['lower_third_preview', { n: 1, person: '' }, ['LT PREVIEW 1']], ['lower_third_preview', { n: 0, person: '2' }, ['LT PREVIEW WITH 2']], ['lower_third_preview', { n: 1, person: 'Jane Doe' }, ['LT PREVIEW 1 WITH Jane Doe']],
-		['lower_third_take', {}, ['LT TAKE']], ['lower_third_update', {}, ['LT UPDATE']], ['lower_third_preview_off', {}, ['LT PREVIEW OFF']],
+		['lower_third_take', {}, ['LT TAKE']], ['lower_third_update', {}, ['LT UPDATE']], ['lower_third_swap', { title: 'Name strap', release: '2' }, ['LT SWAP Name strap WITH 2']], ['lower_third_swap', { title: 'Name strap', release: ' ' }, []], ['lower_third_preview_off', {}, ['LT PREVIEW OFF']],
 		['web_action', { action: 'next', key: '', page: '' }, ['WEB KEY next']], ['web_action', { action: 'key', key: 'Ctrl+Shift+F5', page: 'slides' }, ['WEB KEY Ctrl+Shift+F5 ON slides']], ['web_action', { action: 'reload', key: '', page: '' }, ['WEB RELOAD']],
 		['web_click', { x: 50, y: 50, page: '' }, ['WEB CLICK 50 50']], ['web_type', { text: 'hello' }, ['WEB TYPE hello']], ['web_open', { address: 'https://x.y', page: '' }, ['WEB OPEN https://x.y']],
 		['deck_page', { mode: 'NEXT', n: 1 }, ['DECK NEXT']], ['deck_page', { mode: 'PAGE', n: 5 }, ['DECK PAGE 5']], ['video_end', { seconds: 10 }, ['VIDEO END 10']], ['video_restart', {}, ['VIDEO RESTART']], ['video_transport', { mode: 'PAUSE' }, ['VIDEO PAUSE']], ['video_transport', { mode: 'STOP' }, ['VIDEO STOP']], ['video_seek', { from: 'TOP', point: '1:23' }, ['VIDEO SEEK 1:23']], ['video_seek', { from: 'END', point: '5' }, ['VIDEO SEEK END 5']], ['video_seek', { from: 'TOP', point: 'soon' }, []],
@@ -1090,6 +1090,33 @@ test('where the lower third on screen sits is a variable: the desk\'s sentence, 
 	assert.equal(variableValues(older).lower_third_note, '')
 	assert.equal(variableValues(emptyState()).lower_third_note, '')
 	assert.ok('lower_third_note' in variableDefinitions(), 'it is defined')
+})
+
+test('another release of a title goes in its place from a key: the choices are the show\'s own, the key lights for the release that is in place, and dims while a swap would be refused', async () => {
+	const show = (lowerThirds, on = '') => ({ ...sampleState(), lowerThirds, lowerThird: on })
+	const one = { n: 1, name: 'Clean', package: 'Opening', release: 1, swaps: ['3'] }
+	const drawn = { n: 2, name: 'Neon' }
+	const three = { n: 3, name: 'Clean 2', package: 'Opening', release: 3, swaps: ['1'] }
+	const b = await boot({ state: show([one, drawn, three]) })
+	const choices = () => b.ctx.actions.lower_third_swap.options.map((o) => o.choices.map((c) => c.id))
+	assert.deepEqual(choices(), [['Clean', 'Clean 2'], ['1', '3']])
+	assert.ok(b.ctx.actions.lower_third_swap.options.every((o) => o.allowCustom), 'a name or a variable can be typed too')
+	assert.deepEqual(pressAction(b, 'lower_third_swap', { title: 'Clean', release: '3' }), ['LT SWAP Clean WITH 3'])
+	assert.deepEqual([1, 2, 3].map((n) => b.ctx.variables[`lt_${n}_release`]), ['1', '', '3'])
+	const is = (title, release) => askFeedback(b, 'lower_third_release_is', { title, release })
+	const can = (title) => askFeedback(b, 'lower_third_swap_ready', { title })
+	assert.deepEqual([is('Clean', '1'), is('Clean', '3'), is('Neon', '1'), can('Clean'), can('Neon')], [true, false, false, true, false])
+	// the two changed places: the same names, the other releases, and a title on air waits
+	b.socket.receive('STATE ' + JSON.stringify(show([{ ...one, release: 3, swaps: [] }, drawn, { ...three, release: 1, swaps: [] }], 'Clean')) + '\n')
+	assert.deepEqual([is('Clean', '1'), is('Clean', '3'), can('Clean')], [false, true, false])
+	assert.equal(b.ctx.variables.lt_1_release, '3')
+	// a release taken in while the deck is up is among the choices
+	b.socket.receive('STATE ' + JSON.stringify(show([one, drawn, three, { n: 4, name: 'Clean 3', package: 'Opening', release: 12, swaps: ['1', '3'] }])) + '\n')
+	assert.deepEqual(choices(), [['Clean', 'Clean 2', 'Clean 3'], ['1', '3', '12']])
+	// an older desk says nothing of releases
+	const old = await boot({ state: show([{ n: 1, name: 'Clean' }]) })
+	assert.deepEqual(old.ctx.actions.lower_third_swap.options.map((o) => o.choices), [[], []])
+	assert.equal(old.ctx.variables.lt_1_release, '')
 })
 
 test("round 99 — the God's Eye's show network on the deck: the line and the worst link as variables, the worst link light as a feedback, a NETWORK key and lens; an older desk reads empty", async () => {

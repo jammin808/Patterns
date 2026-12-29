@@ -733,18 +733,25 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
         return WithMidi(d, new DeskMenu("lowerthird", design.Id, design.Name, subtitle, design.OnAir ? MenuTone.Live : design.InPreview ? MenuTone.Preview : MenuTone.Plain, groups));
     }
 
-    /// <summary>The entry that puts another release of a title's package in its place; before the other title's id, the edit that does.</summary>
+    /// <summary>The entry that puts another release of a title's package in its place; before the other title's id, the one that names it.</summary>
     public const string ReleaseEdit = "lt.release";
 
     /// <summary>The show's other titles of the package this one is of. One that was drawn here is of none, and has no such entry.</summary>
     private static IEnumerable<MenuEntry> ReleasesOf(DeskFacts d, MenuDesign design)
     {
         if (design.Origin is not { } mine) yield break;
-        var others = d.Designs.Where(x => x.Id != design.Id && x.Origin?.IsOfOnePackageWith(mine) == true).Select(x => new MenuEntry($"{ReleaseEdit}:{x.Id}", $"'{x.Name}', {x.Origin!.Words()}", MenuScope.Stack, MenuTone.Stack)
+        var titles = d.Designs.Where(x => x.Origin?.IsOfOnePackageWith(mine) == true).ToList();
+        var releases = titles.ConvertAll(x => x.Origin!.Release);
+        var others = titles.Where(x => x.Id != design.Id).Select(x =>
         {
-            Detail = "The two exchange their names and their places",
-            Edit = $"{ReleaseEdit}:{x.Id}",
-            Because = x.Shown,
+            var word = TitleOrigin.SwapWord(x.Id, x.Name, x.Origin!.Release, releases);
+            return new MenuEntry($"{ReleaseEdit}:{x.Id}", $"'{x.Name}', {x.Origin.Words()}", MenuScope.Stack, MenuTone.Stack)
+            {
+                Detail = "The two exchange their names and their places",
+                Wire = $"LT SWAP {design.Name} WITH {word}",
+                Action = new ShowAction(ShowActionKind.LowerThirdSwap, design.Id, word),
+                Because = x.Shown,
+            };
         }).ToList();
         yield return new MenuEntry(ReleaseEdit, "Put another release in its place", MenuScope.Stack, MenuTone.Stack)
         {

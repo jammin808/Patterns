@@ -2,6 +2,7 @@ using Patterns.Assistant;
 using System.Collections.ObjectModel;
 using Avalonia.Platform.Storage;
 using Patterns.App.Services;
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
@@ -38,7 +39,7 @@ public sealed class AssistantChip : Observable
             if (p.Overlays is not null) parts.Add("overlays");
             if (p.Pattern is { } pat) parts.Add($"pattern {pat.Kind}");
             if (p.Looks.Count > 0) parts.Add((p.Looks.Count == 1 ? "look: " : "looks: ") + string.Join(", ", p.Looks.Select(l => l.Name)));
-            if (p.LowerThirds.Count > 0) parts.Add((p.LowerThirds.Count == 1 ? "lower third: " : "lower thirds: ") + string.Join(", ", p.LowerThirds.Select(l => l.Name)));
+            if (p.LowerThirds.Count > 0) parts.Add((p.LowerThirds.Count == 1 ? "lower third: " : "lower thirds: ") + string.Join(", ", p.LowerThirds.Select(l => l.IsSwap ? $"{l.Name} with {(TitleOrigin.IsRelease(l.Release, out _) ? "release " : "")}{l.Release} in its place" : l.Name)));
             if (p.Cues.Count > 0) parts.Add(p.Cues.Count == 1 ? $"cue: {p.Cues[0].Name}" : $"{p.Cues.Count} cues: {string.Join(", ", p.Cues.Select(c => c.Name))}");
             return string.Join(" · ", parts);
         }
@@ -407,16 +408,19 @@ public sealed class AssistantPage : Observable
         var link = _services.Kernel.Stagewatch;
         if (!link.ApprovalsLive) return null;
         var p = chip.Proposal;
-        var localId = link.Approvals.Add(p.KindLabel, p.Title, p.Summary.Length > 0 ? p.Summary : p.Title, "review",
-            () => (true, ApplyHere(chip, p)), chip.Said);
+        var localId = link.Approvals.Add(p.KindLabel, p.Title, p.Summary.Length > 0 ? p.Summary : p.Title, p.LowerThirds.Any(l => l.IsSwap) ? "high" : "review",
+            () => ApplyHere(chip, p), chip.Said);
         chip.MarkSent("sending to the approval desk…");
         Status = $"Sent to the approval desk: {p.KindLabel} \"{p.Title}\" — it lands here once approved there.";
         _desk.StatusMessage = Status;
         return localId;
     }
 
-    /// <summary>APPLY itself (UI thread): the proposal into the show; the words it lands with.</summary>
-    private string ApplyHere(AssistantChip chip, AssistantProposal p)
+    /// <summary>
+    /// APPLY itself (UI thread): the proposal into the show; the words it lands with. A swap of a title's release is the desk's own action, after
+    /// the rest is in the show; refused, with nothing else done, it is not applied, and can be pressed again.
+    /// </summary>
+    private (bool Ok, string Words) ApplyHere(AssistantChip chip, AssistantProposal p)
     {
         var draws = ProposalDraws(p);
         var opened = false;
@@ -435,6 +439,19 @@ public sealed class AssistantPage : Observable
             report = AssistantApply.Apply(_services.State, p);
             _services.WebPasses.SecureShow(_services.State);   // round 89: a proposal's page addresses land as the show holds them — a pass kept on this machine
         });
+        var refused = false;
+        foreach (var swap in p.LowerThirds.Where(l => l.IsSwap))
+        {
+            var done = _services.Actions.Execute(new ShowAction(ShowActionKind.LowerThirdSwap, swap.Name, swap.Release), new ActionOrigin(OriginKind.Desk, "assistant"));
+            (done.Ok ? report.Applied : report.Skipped).Add(done.Message);
+            refused |= !done.Ok;
+        }
+        if (refused && !report.DidAnything)
+        {
+            var why = string.Join(" ", report.Skipped);
+            _desk.StatusMessage = Status = "Not applied: " + why;
+            return (false, why);
+        }
         _desk.AfterAssistantApplied(p);
         var where = draws
             ? (opened ? " — in the preview (EDIT SAFE opened): TAKE or CUT puts it on air." : " — in the preview: TAKE or CUT puts it on air.")
@@ -442,6 +459,6 @@ public sealed class AssistantPage : Observable
         chip.MarkApplied(report.Summary + where);
         Status = "Applied: " + report.Summary + where;
         _desk.StatusMessage = "Applied: " + report.Summary + where;
-        return report.Summary + where;
+        return (true, report.Summary + where);
     }
 }
