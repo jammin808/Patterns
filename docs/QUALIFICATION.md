@@ -1038,6 +1038,20 @@ with the deck's name, beside what the output showed.
 |---|---|---|---|---|---|---|---|---|
 | | | | | | | | | unwalked |
 
+## 37. A picture taken under a title, and a title taken alone (round 109)
+
+What the suites cannot say: that nothing moves in the title on a real output while the picture under it changes, and that a caller finds the words.
+
+**Set up.** As for §36, with *Jane* and *Ann* in the list, both with a photograph, a title that stays until hidden, and EDIT SAFE open.
+
+**Do.** Put *Jane* on. Type *Ann* into the title on the page and choose another pattern: TAKE. Then `LT PREVIEW <title> WITH Ann` and `LT PREVIEW OFF` from the deck, another pattern, and CUT. Type *Ann* again and close EDIT SAFE. Open it, *PVW* the title with *Ann*, change nothing else, and TAKE. TAKE once more.
+
+**Pass.** *Jane* stands still on the output through the first three, with her photograph, and does not arrive again; the reply of the first two names *Ann* as not taken. *Ann* arrives at the fourth. The fifth is refused as nothing to take. One row in the journal for each take that was done, beside what the output showed.
+
+| Date | Commit | Typed, TAKE | Tried and taken off, CUT | EDIT SAFE closed | Title alone, TAKE | Again | Journal's rows | Result |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | unwalked |
+
 ## What a fail means
 
 A fail is a row with the reading that failed beside it and the log's lines from that minute

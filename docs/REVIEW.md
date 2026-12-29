@@ -5799,3 +5799,29 @@ The mends made faults of their own: 108.5 wrote the preview in a step beside the
 - **Closed:** L196, L198, L200. **Added:** L201 to L215. Open: one hundred and fifty-four; closed: sixty-one.
 - 5,390 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,290, Devices 63, Assistant 41, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
 - Walk: unwalked — `LT OFF` in the middle of a clip, and a swap from a deck between two GOs, read on the output (`docs/QUALIFICATION.md` §36).
+
+## Round 109 review — a title on the air keeps its words until it is taken, and a title alone can be taken
+
+### What was found, and fixed
+
+- **Another name went on with a take of a picture (109.1, L210, medium; older than Round 108).** The audience's copy of a design is apart from the edited one while EDIT SAFE is open, and a take or its closing made the edited one the audience's, words and all. The edited one takes the audience's words back in that moment, unless the preview has the title as one of its own.
+- **The photograph, the date, the time and the words of a text box went the same way (109.1).** The row named the name and the photograph.
+- **The moment a title leaves went too (109.1, low; found while the unit was built).** A hold changed on the page took the title off at the take, or kept it; a longer way in had it arrive a second time; and a title that had left by itself came back for a moment where the page's copy left more slowly.
+- **A title alone was refused as nothing to take (109.2, L211, medium; older than Round 108).** It is counted now, with its words and its look.
+- **A take of one screen said nothing of a title in the preview (109.2, low).** It says that the title stays there, and what puts it on.
+
+### The round's lesson
+
+A thing that has one place in the show and two readers needs a rule for which of the two may write it. The title had a rule for when it goes on and none for its words, so every door that moved the picture moved them as well.
+
+### The review's items, answered
+
+- **The owner's two points of 2026-12-29:** done, L210 by 109.1 and L211 by 109.2.
+- **Not reached, and why:** the measured effect (L217), the line a closed EDIT SAFE leaves (L218) and the words a look brings (L216) are in files outside the two this round was agreed for; L216 is a question for the owner as well, and so is what the closing of EDIT SAFE does with a changed look (L219).
+- **Does it need the machine?** The reading of `docs/QUALIFICATION.md` §37.
+
+### The ledger, and the suites
+
+- **Closed:** L210, L211. **Added:** L216 to L219. Open: one hundred and fifty-six; closed: sixty-three.
+- 5,431 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,331, Devices 63, Assistant 41, Audio 14, Audience 3. Run on the round's code when these papers were written, on Linux: Core whole, the round's 41, and 583 of the App's older tests (PLAN §127.5). Nothing was run on Windows.
+- Walk: unwalked — a picture taken under a title with another name typed, and a title taken alone, read on the output (`docs/QUALIFICATION.md` §37).

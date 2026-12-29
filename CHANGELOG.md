@@ -10,6 +10,15 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 109 — 2026-12-29 — a title on the air keeps its words until it is taken, and a title alone can be taken
+
+`round-109` · PLAN §127 · REVIEW round 109 · 5,431 tests · module 3.28.0 (unchanged) · evidence: the owner's ask of 2026-12-29 (two points Round 108 left open), tests on this bench, no rig report · Walk: `unwalked` (a picture taken under a title, and a title taken alone: QUALIFICATION §37)
+
+- **A title that is on the air keeps its words until that title is taken, or taken off (109.1).** With EDIT SAFE open, another name typed into it, or tried in the preview and taken off again, went on the screens with the next TAKE or CUT of a picture, or when EDIT SAFE was closed. The name, the lines, the photograph and the moment it leaves stay now. To put another person on, show them in the preview (*PVW*) and TAKE, or press *TAKE TO AIR*.
+- **What was typed and not taken is said, and goes from the page.** The reply of the take names it, and the page has the words of the air again. Boxes, colours and type of the design still go on with the take, and when EDIT SAFE is closed (L219).
+- **TAKE and CUT put a title on when only the title is different (109.2).** They said *Nothing to take*. The reply says which title went on. The same title with the same words is still nothing to take, and a take to one screen leaves the title in the preview and says so.
+- **Not done:** the journal and STATE say *nothing changed* of a take that only put another person into the design that was up (L217). A look or a cue that names a title still brings the words the page has (L216).
+
 ## Round 108 — 2026-12-29 — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
 
 `round-108` · PLAN §126 · REVIEW round 108 · 5,390 tests · module 3.28.0 · evidence: the maintainer's list of 2026-12-28 (three points Round 107 left open), tests on this bench, no rig report · Walk: `unwalked` (a title taken off under a clip, a swap from a deck: QUALIFICATION §36)
