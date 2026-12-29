@@ -18961,3 +18961,61 @@ new one went through all of them by hand; if release 2 was wrong, they went back
 
 This round has no verb an output can show. *On the show laptop, release 2 put in the place of release 1 between two GOs of one cue, read on the output it names: the same picture while it is pressed, and the new title at the second GO
 (`docs/QUALIFICATION.md` §35).* Unwalked.
+
+## 126. Round 108 — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
+
+### 126.1 What opened the round, and what the files said
+
+The maintainer's list of 2026-12-28, three of the points Round 107 had left open, in the maintainer's words: *"A title taken off while a clip plays comes back when the clip ends"* (L198); *"If the next person has no photo, the title keeps the last person's"* (L200); *"The swap can't be done from Companion or the remote control commands yet"* (L196).
+The first two are older than Round 107. The evidence is what the tests saw on this bench. No rig report, and no new files in `docs/field/`.
+
+| Unit | What | Where |
+|---|---|---|
+| 108.1 | The end of a clip leaves the title as it stands | `StingerService`, `LookService.Apply` |
+| 108.2 | Whoever has no photograph is shown with the design's own picture, or none | `LowerThirdElement.Covered`, `LowerThirdsConfig.Fill`, `LowerThirdDesigner.Exchange`, `ExportPlan`, `ExportFingerprint`, `PackageTexts`, `PackageTitles`, `SettingsStore` (schema 12) |
+| 108.3 | Another release in a title's place from the wire, a deck and a proposal, by the desk's own press | `ShowActionKind.LowerThirdSwap`, `ShowActions.LowerThirds`, `CommandRouter`, `EyeService`, `Assistant`, the module 3.28.0 |
+| 108.4 | These papers | — |
+
+### 126.2 The end of a clip (108.1)
+
+- **The way back put the whole look of the fire back,** and a look names the title that was up. So `LT OFF` in the middle of a clip was undone, and a title that was put up or changed meanwhile was thrown out for the one before it.
+- **A clip covers no title:** it plays under it. So the way back leaves the title as it stands, whoever took it off or put it up, with EDIT SAFE open or closed, at the clip's own end, at `STOP` and `STOP ALL`, and when `STOP` puts the last picture back over a clip that nothing owns. One that is up keeps the instant it came on at: nobody sees it arrive twice.
+- **Everything else that brings a look brings its title as before:** a recalled look, a take, and the look a crash comes back to.
+
+### 126.3 Whose picture is in the title (108.2)
+
+- **The photograph was written over the design's own picture,** which was then gone. The element keeps its own file beside the photograph now (`Covered`), and the field is there only while somebody's photograph is.
+- **Whoever has no photograph gets the design's own picture, or an empty place where it has none:** on the air, in the preview, by a cue that names nobody, after two releases have changed places, in the set of stills and in a package. A package is made as if nobody had been put into the title.
+- **A file chosen by hand over a photograph is the design's own from then on.**
+- **Older shows (schema 12).** They say what was shown and not what it covered. On opening, once, the photograph of somebody in the show's list, in the element photographs go into, is taken for one that covers nothing; any other file is the design's own.
+
+### 126.4 The swap's doors (108.3)
+
+- **One action.** *Put another release in its place ▸* in the title's menu and on the page, `LT SWAP <title> WITH <release>` on the wire, the module's action and a proposal of the assistant are all `LowerThirdSwap`, so each has the same refusals in the same words, and a row in the journal that names who pressed and what was done.
+- **The title** is said by its name, its place in the list or its id, as in `LT <name>`. **The release** is its number, as the package has it; where two titles in the show are one release, the number says neither, the desk names both, and the other title's name is the word. A line that lacks either half is unknown. A design that is called *Swap* is reached by its number.
+- **A press that would change nothing is refused:** the release that is in place already, a title that was drawn here, a release the show does not have.
+- **On a screen nothing moves, as on the desk before.** While either of the two is on the air, on its way out or in the preview: *'Clean' is on air: take it off first.* While a clip has the screens: *press again then*. With EDIT SAFE open the swap is done and counts from the next time a cue brings the title in, and the words say so. No door has a way round this.
+- **The way back is said as it is now:** *exchange the two again to put it back*. "The same press" is right in the menu, where the entry names the other title, and wrong for `WITH 2` pressed twice, which is refused the second time.
+- **What may be pressed is seen where it is pressed.** STATE's row of a title ends with `package`, `release` and `swaps`: the words `LT SWAP` would take for it now, none while it would be refused. The Eye says the release of the title that is up. The assistant's brief says of each title which release it is and what it can change places with.
+- **The module (3.28.0)** has the action with a choice of the title and of the release, built from STATE and again when the titles change; `lt_1_release` to `lt_8_release`; and two feedbacks, *a title is at a given release* and *another release can go in a title's place now*. The Navigator and a pad take the menu's own entries, which have a line now.
+- **Risk is high,** as for every line that decides what the audience sees next: in the list for the other show apps, and in the approval queue. A proposal of the assistant with a swap in it goes there as high, too. Refused at APPLY, it says *Not applied* with the desk's reason and can be pressed again.
+- **OSC has no address for it,** as it has none for the other lines that build a show (`LT NEW`, `LOOK SAVE`).
+
+### 126.5 The proof
+
+- **Suites:** 5,359 in the seven suites: Core 2,810, Rendering 1,165, App 1,265, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core suite and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
+- **Each fault was seen first:** *Clean* back after `LT OFF` in a clip, and *Neon* gone at the clip's end; the face of the person before, in the core and on the air of a desk (its preview and its cue come later in that test and were not seen failing alone); every new line, field and word of the swap missing.
+- **One press, every door:** the menu and the wire with EDIT SAFE closed and open, and a proposal with it closed. The replies are held word for word, STATE is read before the press, after it and while a title is up, a refused press leaves the show file byte for byte, and the journal's row names the door.
+- **Read in the code and not tested:** that a proposal with a swap in it goes to a linked approval desk as high.
+
+### 126.6 What the round did not do
+
+- **A crash in the middle of a clip (L201).** The restart brings back the look of the fire with the title that was up then, also when it was taken off since. That is why a swap still waits for the clip's end.
+- **An older show's own picture (L202).** Where a design's own picture is also the photograph of somebody in the list, it goes with the next person who has none, and is chosen again once. A design that was saved as a file of its own before this round is not asked the question.
+- **An older Patterns refuses a show and a package of this build,** by the schema, as at every step of it.
+- **An empty place for a picture (L203).** The export still refuses a set in which somebody has no photograph and the design has no picture, where the air shows the title without one; and an element for a picture that has no file draws a faint panel, about 13 per cent white, as before this round.
+- **Found on the way, older than the round (L204):** *Delete this look* in a look's right-click menu does nothing. The same line on the wire and from a deck does.
+
+### 126.7 The rig's reading
+
+*On the show laptop: `LT OFF` in the middle of a clip, and the output read at the clip's end: no title, and one journal row for the `LT OFF`. Then `LT SWAP Clean WITH 2` from a deck between two GOs of one cue: one journal row for it, the same picture while it is pressed, and release 2 at the second GO* (`docs/QUALIFICATION.md` §36). Unwalked.

@@ -5746,3 +5746,30 @@ form, and a third, whom it shows, in the one the readers had. Each would have pu
 - **Added:** L196 to L200. **Amended:** L191 (taking in has no undo; the titles have a way back now, the people have not). **Closed:** none. Open: one hundred and forty-two; closed: fifty-eight.
 - 5,321 tests in the seven suites: Core 2,799, Rendering 1,165, App 1,238, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 54 as well. The Core and Rendering suites, and the App's classes of lower thirds and packages, once more on .NET 10.0.16. Nothing was run on Windows.
 - Walk: unwalked — another release put in a title's place between two GOs of one cue, read on the output it names (`docs/QUALIFICATION.md` §35).
+
+## Round 108 review — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
+
+### What was found, and fixed
+
+- **The end of a clip undid an `LT OFF` (108.1, medium; older than Round 107).** The way back applied the whole look of the fire. It leaves the title alone now. The same fault threw out a title that was put up during the clip, which nobody had reported.
+- **The face of the person before (108.2, medium; older than Round 107).** The photograph was written over the design's own picture, so there was nothing to go back to. It is kept beside it. The set of stills and a package had the same fault and are mended by the same field.
+- **A new property of a title was in no test value (108.2, low, in the unit's first form).** The fence over every property of a title found it.
+- **The swap was the desk's alone (108.3, L196).** It is one show action with one set of refusals now, and the menu's entry runs it.
+- **"The same press puts it back" was not true of every door (108.3, low, in the first design).** `LT SWAP Clean WITH 2` said twice is refused the second time. The words are *exchange the two again to put it back* everywhere.
+- **Two titles of one release (108.3, low, in the first design).** A number would have taken whichever came first in the list. It is refused, with both names.
+
+### The round's lesson
+
+Two of the three were one mistake: something was put over something else, and nobody kept what was there, or everything was put back where only one thing had been covered. What covers says what it covers, and takes back that and nothing else.
+
+### The review's items, answered
+
+- **The maintainer's three points of 2026-12-28:** done, L198 by 108.1, L200 by 108.2, L196 by 108.3.
+- **No second reader has read this round** when these papers are written.
+- **Does it need the machine?** The two readings of `docs/QUALIFICATION.md` §36.
+
+### The ledger, and the suites
+
+- **Closed:** L196, L198, L200. **Added:** L201 to L204. Open: one hundred and forty-three; closed: sixty-one.
+- 5,359 tests in the seven suites: Core 2,810, Rendering 1,165, App 1,265, Devices 63, Assistant 39, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core suite and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
+- Walk: unwalked — `LT OFF` in the middle of a clip, and a swap from a deck between two GOs, read on the output (`docs/QUALIFICATION.md` §36).

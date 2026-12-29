@@ -10,6 +10,16 @@ back. From round 79 each entry names its evidence class: the maintainer's list, 
 a verbal report from the rig, the show laptop's files, web research. The count at each round is the test suite at its end; the module
 is the Bitfocus Companion module, where its version moved.
 
+## Round 108 — 2026-12-29 — a title taken off stays off, nobody keeps the last person's face, and the swap has its doors
+
+`round-108` · PLAN §126 · REVIEW round 108 · 5,359 tests · module 3.28.0 · evidence: the maintainer's list of 2026-12-28 (three points Round 107 left open), tests on this bench, no rig report · Walk: `unwalked` (a title taken off under a clip, a swap from a deck: QUALIFICATION §36)
+
+- **A title taken off while a clip plays stays off (108.1).** The clip's end brought it back. One that was put up or changed during the clip stays as well.
+- **Whoever has no photograph is not shown beside the last person's (108.2).** The title shows the design's own picture, or none: on the air, in the preview, in the files that are exported and in a package. In an older show, a design whose own picture is also somebody's photograph in the list may need it chosen once more.
+- **Another release in a title's place from Companion and the wire (108.3):** `LT SWAP <title> WITH <release>`, an action in the module with both to choose from, and a proposal of the assistant. It is the press of the desk: refused while either title is on the air or in the preview or a clip is on, in the same words. STATE, the module's variables and the Eye say which release a title is.
+- **A show or a package saved by this build is not opened by an older one** (schema 12).
+- **Not done:** after a crash in the middle of a clip the title that was up when it was fired is back.
+
 ## Round 107 — 2026-12-28 — a title taken in knows its release, and another release goes in its place
 
 `round-107` · PLAN §125 · REVIEW round 107 · 5,321 tests · module 3.27.0 (unchanged) · evidence: the ecosystem plan's E15 (its Patterns half) and the owner's yes to it, tests on this bench, no rig report · Walk: `unwalked` (another release between two GOs of one cue: QUALIFICATION §35)
