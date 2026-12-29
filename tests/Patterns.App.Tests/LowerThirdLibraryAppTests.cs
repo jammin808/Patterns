@@ -206,6 +206,52 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>Of two people with one name the role and the company say whose face it is, and they are typed after the name; words that leave the person who they were leave a file chosen by hand.</summary>
+    [AvaloniaFact]
+    public void OfTwoPeopleWithOneNameTheRoleThatIsTypedBringsTheFace()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var title = vm.NewLowerThird("Headshot");
+            var picture = LowerThirdsConfig.PhotoElement(title)!;
+            picture.Path = "/show/crest.png";
+            foreach (var (role, company, photo) in new[] { ("CEO", "Acme", "/show/ceo.jpg"), ("CFO", "Beta", "/show/cfo.jpg"), ("Host", "", "") })
+            {
+                vm.State.LowerThirds.Entries.Add(new LowerThirdEntry { Name = "Kim Lee", Role = role, Company = company, Photo = photo });
+            }
+            vm.SelectedLowerThird = title;
+            string Typed(string name, string role, string company)
+            {
+                title.PersonName = name;
+                title.PersonRole = role;
+                title.Company = company;
+                return picture.Path;
+            }
+
+            vm.UseEntry(vm.State.LowerThirds.Entries[0]);
+            Assert.Equal("/show/ceo.jpg", picture.Path);
+            Assert.Equal("/show/cfo.jpg", Typed("Kim Lee", "CFO", "Beta"));
+            Assert.Equal("/show/crest.png", Typed("Kim Lee", "Host", ""));                  // the third has no photograph
+            Assert.Equal("/show/crest.png", Typed("Bob Stone", "Guest", "Beta"));
+            Assert.Equal("/show/cfo.jpg", Typed("Kim Lee", "CFO", "Beta"));
+            Assert.Equal("/show/crest.png", Typed("Kim Lee", "Driver", "Beta"));            // nobody of the list
+
+            var bea = vm.NewEntry("Bea Fox");
+            bea.Photo = "/show/bea.jpg";
+            vm.SelectedLowerThird = title;
+            vm.UseEntry(bea);
+            picture.Path = "/show/bea-new.jpg";
+            Assert.Equal("/show/bea-new.jpg", Typed("bea fox ", "Chair", "Acme"));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void AListComesInAndACueNamesAPerson()
     {

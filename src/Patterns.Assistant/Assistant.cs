@@ -1270,12 +1270,13 @@ public static class AssistantApply
 
     private static void Fill(LowerThirdsConfig lowers, LowerThirdDesign design, LowerThirdPart part)
     {
+        var was = LowerThirdsConfig.PersonOf(design, lowers.Entries);
         var name = part.PersonName.Trim();
         var another = name.Length > 0 && name != design.PersonName;
         if (another) design.PersonName = name;
         if (part.PersonRole.Trim().Length > 0) design.PersonRole = part.PersonRole.Trim();
         if (part.Company.Trim().Length > 0) design.Company = part.Company.Trim();
-        if (another) lowers.FaceByWords(design);
+        if (another || LowerThirdsConfig.PersonOf(design, lowers.Entries) != was) lowers.FaceByWords(design);   // of two who have one name the role and the company say which
     }
 
     public static RunCueConfig AddCue(ShowState state, CuePart part, ApplyReport report)

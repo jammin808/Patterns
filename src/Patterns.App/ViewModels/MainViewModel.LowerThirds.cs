@@ -226,6 +226,7 @@ public sealed partial class MainViewModel
             if (!Set(ref _selectedLowerThird, value)) return;
             if (old is not null) old.PropertyChanged -= OnSelectedLowerThirdChanged;
             if (value is not null) value.PropertyChanged += OnSelectedLowerThirdChanged;
+            _personShown = value is null ? null : LowerThirdsConfig.PersonOf(value, State.LowerThirds.Entries);
             _services.Names.SelectedDesignId = value?.Id ?? "";
             _services.Layouts.SelectedDesignId = value?.Id ?? "";
             SelectedElement = value?.Elements.FirstOrDefault();
@@ -251,13 +252,27 @@ public sealed partial class MainViewModel
         else if (e.PropertyName is nameof(LowerThirdDesign.PersonName) or nameof(LowerThirdDesign.PersonRole) or nameof(LowerThirdDesign.Company)
             or nameof(LowerThirdDesign.DateText) or nameof(LowerThirdDesign.TimeText) or nameof(LowerThirdDesign.Name))
         {
-            if (e.PropertyName == nameof(LowerThirdDesign.PersonName) && _selectedLowerThird is { } named) State.LowerThirds.FaceByWords(named);
+            if (_selectedLowerThird is { } design) ShowWhoeverIsNamed(design, e.PropertyName == nameof(LowerThirdDesign.PersonName));
             RefreshElementName();
         }
         else if (e.PropertyName == nameof(LowerThirdDesign.Layouts))
         {
             RefreshLayout();
         }
+    }
+
+    /// <summary>Whom the selected design's words named when they were last read; null for nobody of the list.</summary>
+    private LowerThirdEntry? _personShown;
+
+    /// <summary>
+    /// The picture goes with the person: of two who have one name the role and the company say which. Words that leave it the same person leave the picture,
+    /// which may be a file that was chosen by hand; another name of nobody in the list is another stranger.
+    /// </summary>
+    private void ShowWhoeverIsNamed(LowerThirdDesign design, bool named)
+    {
+        var who = LowerThirdsConfig.PersonOf(design, State.LowerThirds.Entries);
+        if (who != _personShown || (named && who is null)) State.LowerThirds.FaceByWords(design);
+        _personShown = who;
     }
 
     public bool HasLowerThird => _selectedLowerThird is not null;
