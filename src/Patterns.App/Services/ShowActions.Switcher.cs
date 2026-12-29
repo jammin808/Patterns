@@ -219,13 +219,14 @@ public sealed partial class ShowActions
                 if (next is not null) _s.NextTake.Consume();
                 ArmNextTransition(next);
                 var already = _s.Sandbox.AlreadyOnAir(plan.Taken);                              // round 78: read before the send settles it
+                var title = _s.Sandbox.TitleOnTake();
                 _s.Sandbox.SendAll(cut, plan.Kept);
                 var rearmed = _s.Sandbox.Active ? " EDIT SAFE re-armed." : "";
                 var kept = plan.Kept.Count == 0 ? "" : $" ({plan.Kept.Count} kept their picture)";
                 var arrived = next is null ? "" : $" Arrived by {next.Words} (one shot).";
                 return ActionResult.Done((cut
                     ? $"CUT — sandbox is now the program {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}."
-                    : $"TAKE — sandbox faded up {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}.") + arrived + rearmed + UnseenNote());
+                    : $"TAKE — sandbox faded up {plan.Where}{kept}{AlreadyWords(already, plan.Taken.Count)}.") + TitleWords(title) + arrived + rearmed + UnseenNote());
             }
             case ShowActionKind.ScreenTake:
             case ShowActionKind.ScreenCut:
@@ -519,11 +520,21 @@ public sealed partial class ShowActions
             return ActionResult.Done($"TAKE — {(pending == 0 ? "the preview" : oneLanded ? "the picture on its PVW" : "the pictures on their PVWs")} fades up {ticket.Where}, as {(oneLanded ? "its own picture" : "their own pictures")}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}; the programme and every other screen stay.{UnseenNote()}");
         }
         var already = _s.Sandbox.AlreadyOnAir(landing.Landed);                                        // round 78
+        var title = _s.Sandbox.TitleOnTake();
         _s.Sandbox.SendAll(cut: false, landing.Kept);
         var rearmed = _s.Sandbox.Active ? " EDIT SAFE re-armed." : "";
         var kept = landing.Kept.Count == 0 ? "" : $" ({landing.Kept.Count} kept their picture)";
-        return ActionResult.Done($"TAKE — sandbox faded up {ticket.Where}{kept}{AlreadyWords(already, landing.Landed.Count)}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}.{rearmed}{UnseenNote()}");
+        return ActionResult.Done($"TAKE — sandbox faded up {ticket.Where}{kept}{AlreadyWords(already, landing.Landed.Count)}, as pressed under the sting '{ticket.Cover}'{landing.HeldWords}.{TitleWords(title)}{rearmed}{UnseenNote()}");
     }
+
+    /// <summary>What a wall take that has landed did to the title, as it was read before the take; "" when it left it alone and nothing on the page stayed behind.</summary>
+    private static string TitleWords(SandboxService.TitlePlan title)
+        => title is { Design: { } design, NotTaken: { } left }
+            ? $" Lower third '{design.Name}' keeps its words on air{Who(design.PersonName)}: {(left.Length > 0 && left != design.PersonName ? $"'{left}'" : "what the page has")} was not in the preview as a title and was not taken; the page has the air's words again."
+            : "";
+
+    /// <summary>" — Jane", or "" for a title that names nobody.</summary>
+    private static string Who(string person) => person.Length > 0 ? $" — {person}" : "";
 
     /// <summary>
     /// Round 78: attempts are not facts — the words a take carries when the room cannot see it land: the
