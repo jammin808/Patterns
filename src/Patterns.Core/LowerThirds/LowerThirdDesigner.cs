@@ -95,6 +95,10 @@ public sealed class LowerThirdDesigner
     /// </summary>
     public void Exchange(LowerThirdDesign one, LowerThirdDesign other, LowerThirdsConfig air)
     {
+        // read first, for the desk's page changes the picture with the name; a design with no place for a picture has no photograph to hand over: the library has it, if it knows who is shown
+        string Face(LowerThirdDesign d)
+            => (LowerThirdsConfig.PhotoElement(d) is not { } had ? LowerThirdsConfig.PersonOf(d, _lowers.Entries)?.Photo : had.Covered is { } over && over.Photo == had.Path ? had.Path : "") ?? "";
+        var (comes, goes) = (Face(other), Face(one));
         var designs = _lowers.Designs;
         var (first, last) = (designs.IndexOf(one), designs.IndexOf(other));
         if (first > last) (first, last) = (last, first);
@@ -105,10 +109,6 @@ public sealed class LowerThirdDesigner
         (one.PersonName, other.PersonName) = (other.PersonName, one.PersonName);
         (one.PersonRole, other.PersonRole) = (other.PersonRole, one.PersonRole);
         (one.Company, other.Company) = (other.Company, one.Company);
-        // a design with no place for a picture has no photograph to hand over: the library has it, if it knows who is shown
-        string Face(LowerThirdDesign shows, LowerThirdElement? had)
-            => (had is null ? LowerThirdsConfig.PersonOf(shows, _lowers.Entries)?.Photo : had.Covered is { } over && over.Photo == had.Path ? had.Path : "") ?? "";
-        var (comes, goes) = (Face(one, LowerThirdsConfig.PhotoElement(other)), Face(other, LowerThirdsConfig.PhotoElement(one)));
         LowerThirdsConfig.PutFace(one, comes);
         LowerThirdsConfig.PutFace(other, goes);
         foreach (var lowers in new[] { _lowers, air })

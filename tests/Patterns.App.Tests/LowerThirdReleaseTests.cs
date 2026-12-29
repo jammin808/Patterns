@@ -322,6 +322,28 @@ public class LowerThirdReleaseTests
         }
     }
 
+    /// <summary>A photograph of somebody who has left the list goes with them to the other release, with the page open on either of the two.</summary>
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void APhotographIsHandedOverWhicheverTitleThePageIsOn(int page)
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            foreach (var d in new[] { one, two }) d.Elements.Add(new LowerThirdElement { Name = "Photo", Kind = LowerThirdElementKind.Image, Path = $"/show/own-{d.Origin!.Release}.png" });
+            LowerThirdsConfig.Fill(one, new LowerThirdEntry { Name = "Gone Since", Photo = "/show/gone.jpg" });
+            b.Vm.SelectedLowerThird = b.Vm.State.LowerThirds.Designs[page];
+            Assert.StartsWith("'Clean' is release 2", Swap(b, one, two), StringComparison.Ordinal);
+            Assert.Equal(("Gone Since", "/show/gone.jpg", "/show/own-2.png"), (two.PersonName, two.Elements[^1].Path, two.Elements[^1].OwnPicture()));
+            Assert.Equal("/show/own-1.png", one.Elements[^1].Path);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     /// <summary>An entry of a menu from before a press names the title that is in its own place by now.</summary>
     [AvaloniaFact]
     public void ATitleIsNotPutInItsOwnPlace()

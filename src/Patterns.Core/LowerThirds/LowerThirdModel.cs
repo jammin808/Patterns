@@ -995,6 +995,9 @@ public sealed class LowerThirdsConfig : Observable
         return PutFace(design, entry.Photo);
     }
 
+    /// <summary>The picture of whoever a design's words name, as the list has them, else the design's own: for words that did not come from the list.</summary>
+    public void FaceByWords(LowerThirdDesign design) => PutFace(design, PersonOf(design, Entries)?.Photo ?? "");
+
     /// <summary>A photograph into the picture element and out of every other: where it goes is told by names, which change. "" takes it out of them all.</summary>
     internal static LowerThirdElement? PutFace(LowerThirdDesign design, string photo)
     {

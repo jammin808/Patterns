@@ -745,4 +745,31 @@ public class AssistantTests
         Assert.Equal("", AssistantApply.ResolveTarget(s, TargetKind.Clip, ""));
         Assert.Equal(CueSheet.ClipKey(s, "B roll"), AssistantApply.ResolveTarget(s, TargetKind.Clip, "B roll"));
     }
+
+    /// <summary>A person a proposal puts in a title has the photograph the list has of them, or the design's own picture: never the face of whoever was there.</summary>
+    [Fact]
+    public void AProposedPersonIsNotBesideTheLastOnesFace()
+    {
+        var state = new ShowState();
+        var design = new LowerThirdDesign { Name = "Title" };
+        design.Elements.Add(new LowerThirdElement { Name = "Photo", Kind = LowerThirdElementKind.Image, Path = "/show/crest.png" });
+        state.LowerThirds.Designs.Add(design);
+        foreach (var (name, photo) in new[] { ("Jane Doe", "/show/jane.jpg"), ("Kim Lee", "/show/kim.png"), ("Sam Patel", "") })
+        {
+            state.LowerThirds.Entries.Add(new LowerThirdEntry { Name = name, Photo = photo });
+        }
+        string PictureOf(string person, string role = "")
+        {
+            AssistantApply.AddLowerThird(state, new LowerThirdPart("Title", "", person, role, ""), new ApplyReport());
+            return design.Elements[0].Path;
+        }
+
+        LowerThirdsConfig.Fill(design, state.LowerThirds.Entries[0]);
+        Assert.Equal("/show/jane.jpg", PictureOf("", "Chair"));                          // nobody named: Jane is still who is shown
+        Assert.Equal("/show/crest.png", PictureOf("Sam Patel"));
+        Assert.Equal("/show/kim.png", PictureOf("Kim Lee"));
+        Assert.Equal("/show/crest.png", PictureOf("Bob Stone"));
+        design.Elements[0].Path = "/show/bob.png";
+        Assert.Equal("/show/bob.png", PictureOf("Bob Stone", "Host"));                   // a file chosen by hand for him stays
+    }
 }

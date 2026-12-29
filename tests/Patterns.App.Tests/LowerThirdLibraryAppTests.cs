@@ -161,6 +161,51 @@ public class LowerThirdLibraryAppTests
         }
     }
 
+    /// <summary>A name that is typed on the page brings the picture of whoever it is and never leaves the last person's: a stranger has the design's own, and a file chosen by hand for one stays.</summary>
+    [AvaloniaFact]
+    public void ANameThatIsTypedBringsNobodyElsesFace()
+    {
+        var b = TestApp.Boot();
+        try
+        {
+            var vm = b.Vm;
+            vm.IsSandboxActive = false;
+            var title = vm.NewLowerThird("Headshot");
+            var picture = LowerThirdsConfig.PhotoElement(title)!;
+            picture.Path = Path.Combine(b.Dir, "crest.png");
+            foreach (var name in new[] { "Jane Doe", "Kim Lee" }) vm.NewEntry(name).Photo = Path.Combine(b.Dir, name[..3] + ".jpg");
+            vm.NewEntry("Sam Patel");
+            var page = new Window { DataContext = vm, Width = 900, Height = 3200, Content = new ScrollViewer { Content = new LowerThirdsSection() } };
+            page.Show();
+            Dispatcher.UIThread.RunJobs();
+            var box = page.GetVisualDescendants().OfType<TextBox>().Single(t => ReferenceEquals(t.DataContext, title) && t.Text == title.PersonName);
+
+            string OnAirAs(string name)
+            {
+                box.Text = name;
+                Dispatcher.UIThread.RunJobs();
+                vm.ShowLowerThird(title);
+                Dispatcher.UIThread.RunJobs();
+                var air = b.Services.Bus.Current.State.LowerThirds.Active!;
+                Assert.Equal(name, air.PersonName);
+                return Path.GetFileName(LowerThirdsConfig.PhotoElement(air)!.Path);
+            }
+
+            vm.UseEntry(vm.State.LowerThirds.Entries[0]);
+            Assert.Equal("Jan.jpg", Path.GetFileName(picture.Path));
+            Assert.Equal("crest.png", OnAirAs("Bob Stone"));
+            Assert.Equal("Kim.jpg", OnAirAs("Kim Lee"));
+            Assert.Equal("crest.png", OnAirAs("Sam Patel"));
+            picture.Path = Path.Combine(b.Dir, "bob.png");
+            Assert.Equal("bob.png", OnAirAs("Bob Stone"));
+            page.Close();
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public void AListComesInAndACueNamesAPerson()
     {

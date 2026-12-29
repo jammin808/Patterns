@@ -251,6 +251,7 @@ public sealed partial class MainViewModel
         else if (e.PropertyName is nameof(LowerThirdDesign.PersonName) or nameof(LowerThirdDesign.PersonRole) or nameof(LowerThirdDesign.Company)
             or nameof(LowerThirdDesign.DateText) or nameof(LowerThirdDesign.TimeText) or nameof(LowerThirdDesign.Name))
         {
+            if (e.PropertyName == nameof(LowerThirdDesign.PersonName) && _selectedLowerThird is { } named) State.LowerThirds.FaceByWords(named);
             RefreshElementName();
         }
         else if (e.PropertyName == nameof(LowerThirdDesign.Layouts))

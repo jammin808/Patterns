@@ -1253,7 +1253,7 @@ public static class AssistantApply
         var existing = state.LowerThirds.Find(name);
         if (existing is not null)
         {
-            Fill(existing, part);
+            Fill(state.LowerThirds, existing, part);
             report.Applied.Add($"lower third '{existing.Name}' updated");
             return existing;
         }
@@ -1261,18 +1261,21 @@ public static class AssistantApply
         var design = LowerThirdPresets.Create(preset);
         design.Name = name;
         design.Preset = preset;
-        Fill(design, part);
+        Fill(state.LowerThirds, design, part);
         state.LowerThirds.Designs.Add(design);
         new Patterns.Core.LowerThirds.LowerThirdDesigner(state.LowerThirds).AdoptDefault(design);   // the first design of a show is its default (★)
         report.Applied.Add($"lower third '{name}' ({preset}) added");
         return design;
     }
 
-    private static void Fill(LowerThirdDesign design, LowerThirdPart part)
+    private static void Fill(LowerThirdsConfig lowers, LowerThirdDesign design, LowerThirdPart part)
     {
-        if (part.PersonName.Trim().Length > 0) design.PersonName = part.PersonName.Trim();
+        var name = part.PersonName.Trim();
+        var another = name.Length > 0 && name != design.PersonName;
+        if (another) design.PersonName = name;
         if (part.PersonRole.Trim().Length > 0) design.PersonRole = part.PersonRole.Trim();
         if (part.Company.Trim().Length > 0) design.Company = part.Company.Trim();
+        if (another) lowers.FaceByWords(design);
     }
 
     public static RunCueConfig AddCue(ShowState state, CuePart part, ApplyReport report)
