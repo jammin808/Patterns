@@ -5768,20 +5768,34 @@ Two readers read 108.1 to 108.4 and found these; each was seen failing first:
 - **The swap's words in the list for the other show apps were too long (108.9, low):** a reader keeps 200 letters of a row, and the last words were the refusal.
 - **Did not hold:** a window's address sent in a title's place does not reach the journal with its pass. `ShowLog` says every row in public as it is written and as it is read; tried with `LT SWAP http://…/w/<pass> WITH 2` and the file read.
 
+Two more readers read 108.1 to 108.10 and named sixteen points. Each was tried on this bench or read in the code before it was mended, and all held:
+
+- **A look recalled on the air lost its own fade, wipe or cut (108.11, medium; made by 108.5).** With EDIT SAFE open and a title up that the look does not have, the preview's step after it was a publish of its own and took the version the fade was asked for. One edit of the air is one publish again.
+- **A look in the preview lost its title when the air's changed (108.11, medium; made by 108.5).** The air had the same design up as the look was loaded, so it counted as the air's. It is the look's, and stays, unless the title is taken off the air.
+- **Of two people with one name the first one's face stayed (108.12, medium).** The page read the picture at the name alone, and a proposal when the name was another. The role and the company are read too.
+- **A recorded swap carried the other title's id, and pressed again it exchanged the two back (108.13, medium; made by 108.8).** The number of the release that came is recorded.
+- **A title called *With Jane* was offered by a word the line does not bring (108.13, medium; made by 108.8), and two of one release and one name by one word (low).** Such a title is offered by its id. The refusal of a name two titles have says each one's release, where it gave both the first one's.
+- **The upgrade of an older show, asked a second time, lost the design's own picture (108.14, low).** It asks only a design that does not know it yet.
+- **The papers said that an older Patterns refuses a show of this build (medium).** It does not (L214), and the sentence is mended here and in the CHANGELOG. So is the one that 108.5 leaves the audience the title it has: a name that was changed in the preview goes out with the take (L210).
+- **Four are rows and not mended:** L210, L211 and L213 are older than the round, and L212 is what is left where 108.12 does not reach. Two more are said in L202 and L206, and one is about the history of the repository (L215).
+
 ### The round's lesson
 
 Two of the three were one mistake: something was put over something else, and nobody kept what was there, or everything was put back where only one thing had been covered. What covers says what it covers, and takes back that and nothing else.
 
 And each fault had a second door. The first mend closed the one that was reported; a TAKE and a typed name led to the same picture.
 
+The mends made faults of their own: 108.5 wrote the preview in a step beside the air's, and 108.8 gave the press an id and did not ask what a deck writes down of it. What is changed for one reader is followed to every other one before the unit is closed.
+
 ### The review's items, answered
 
 - **The maintainer's three points of 2026-12-28:** done, L198 by 108.1, L200 by 108.2, L196 by 108.3.
-- **Two readers' lists of fourteen points:** two high and two medium ones done (108.5 to 108.8), five low ones done as a word or a line (108.8, 108.9, and L202 and PLAN §126.4), one did not hold, and four are L205 to L208. 108.5 to 108.10 have had no second reader when these papers are written.
+- **Two readers' lists of fourteen points:** two high and two medium ones done (108.5 to 108.8), five low ones done as a word or a line (108.8, 108.9, and L202 and PLAN §126.4), one did not hold, and four are L205 to L208.
+- **Two more readers' sixteen points:** eight mended in the code (108.11 to 108.14), three in the words of the papers (one with L214 for what is behind it), four are L210 to L213, and one is a question for the owner (L215). 108.11 to 108.15 have had no second reader when these papers are written.
 - **Does it need the machine?** The two readings of `docs/QUALIFICATION.md` §36.
 
 ### The ledger, and the suites
 
-- **Closed:** L196, L198, L200. **Added:** L201 to L209. Open: one hundred and forty-eight; closed: sixty-one.
-- 5,380 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,281, Devices 63, Assistant 40, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
+- **Closed:** L196, L198, L200. **Added:** L201 to L215. Open: one hundred and fifty-four; closed: sixty-one.
+- 5,390 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,290, Devices 63, Assistant 41, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
 - Walk: unwalked — `LT OFF` in the middle of a clip, and a swap from a deck between two GOs, read on the output (`docs/QUALIFICATION.md` §36).
