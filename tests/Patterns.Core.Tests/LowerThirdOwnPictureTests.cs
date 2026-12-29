@@ -115,6 +115,26 @@ public class LowerThirdOwnPictureTests
         Assert.Equal(before, JsonUtil.Serialize(state));
     }
 
+    /// <summary>The check before the show reads the picture this cue brings: its person's photograph, else the design's own, whoever is in the title now; a file that is not there draws a blank.</summary>
+    [Theory]
+    [InlineData("Jane Doe", "Jane Doe's photo 'jane.jpg' is missing; it draws a blank.")]
+    [InlineData("Kim Lee", "")]
+    [InlineData("Sam Patel", "'crest.png' on 'Photo' is missing; it draws a blank.")]
+    [InlineData("", "'jane.jpg' on 'Photo' is missing; it draws a blank.")]
+    public void TheCheckReadsThePictureTheCueBrings(string person, string trouble)
+    {
+        var state = new ShowState();
+        foreach (var p in new[] { Jane, Kim, Sam }) state.LowerThirds.Entries.Add(p.Clone());
+        var design = Design(Image("Photo", "/show/crest.png"));
+        state.LowerThirds.Designs.Add(design);
+        LowerThirdsConfig.Fill(design, Jane);
+        var cue = new RunCueConfig { Number = "1", Name = "Title", Actions = { new CueActionConfig { Kind = ShowActionKind.LowerThirdShow, Target = design.Id, Value = person } } };
+        CueStacks.Caller(state).Cues.Add(cue);
+        var issues = CueValidator.Validate(state, CueStacks.Caller(state), new CueValidationContext { FileExists = f => f == Kim.Photo }).Issues.Where(i => i.Text.Contains("missing", StringComparison.Ordinal)).ToList();
+        if (trouble.Length == 0) Assert.Empty(issues);
+        else Assert.EndsWith(trouble, Assert.Single(issues).Text, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// A show from before the own picture was kept: a photograph of somebody in its list, where photographs go, is taken for a photograph, and what it covered is
     /// not known, so the next person without one has none. Any other file is the design's own. It is asked once: a photograph that is chosen for the design's own since stays that.

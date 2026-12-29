@@ -502,6 +502,8 @@ public static class CueValidator
                     var design = a.Target.Length == 0 ? state.LowerThirds.DefaultDesign : state.LowerThirds.Find(a.Target);
                     if (design is null) Hard(a.Target.Length == 0 ? $"{where}: no lower third design in the show." : $"{where}: lower third '{a.Target}' not found.");
                     else if (design.Elements.Count == 0) Soft($"{where}: lower third '{design.Name}' has nothing in it.");
+                    var who = a.Value.Length > 0 ? state.LowerThirds.FindEntry(a.Value) : null;
+                    var picture = design is null ? null : LowerThirds.LowerThirdsConfig.PhotoElement(design);
                     if (design is not null)
                     {
                         // A picture or a clip whose file did not travel draws a blank in front of
@@ -511,18 +513,21 @@ public static class CueValidator
                         {
                             if (!el.Enabled) continue;
                             if (el.Kind is not (LowerThirds.LowerThirdElementKind.Image or LowerThirds.LowerThirdElementKind.Media)) continue;
-                            if (el.Path.Length == 0 || ctx.FileExists(ShowFiles.ResolveExact(el.Path))) continue;
-                            Soft($"{where}: lower third '{design.Name}' — '{Path.GetFileName(el.Path)}' on '{el.Name}' is missing; it draws a blank.");
+                            // The cue's person covers the picture with their photograph (below), or leaves the design's own there, whoever is in the title now.
+                            if (who is { Photo.Length: > 0 } && el == picture) continue;
+                            var path = who is null ? el.Path : el.OwnPicture();
+                            if (path.Length == 0 || ctx.FileExists(ShowFiles.ResolveExact(path))) continue;
+                            Soft($"{where}: lower third '{design.Name}' — '{Path.GetFileName(path)}' on '{el.Name}' is missing; it draws a blank.");
                         }
                         SoftLayout(where, design.Id);
                     }
                     if (a.Value.Length > 0)
                     {
-                        var who = state.LowerThirds.FindEntry(a.Value);
                         if (who is null) Hard($"{where}: {state.LowerThirds.WhyNobody(a.Value)} — a wrong name must never reach the screen.");
                         else
                         {
-                            if (who.Photo.Length > 0 && !ctx.FileExists(who.Photo)) Soft($"{where}: {who.Name}'s photo '{who.Photo}' is missing — the design's picture stays.");
+                            if (who.Photo.Length > 0 && !ctx.FileExists(ShowFiles.ResolveExact(who.Photo)))
+                                Soft($"{where}: {who.Name}'s photo '{Path.GetFileName(who.Photo)}' is missing{(picture is { Enabled: true } ? "; it draws a blank" : "")}.");
                             if (design is not null) SoftName(where, design.Id, who.Id);
                             if (string.Equals(who.Name.Trim(), a.Value.Trim(), StringComparison.OrdinalIgnoreCase) && state.LowerThirds.PeopleCalled(who.Name) is > 1 and var called)
                             {
