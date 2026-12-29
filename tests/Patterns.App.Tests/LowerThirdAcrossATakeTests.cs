@@ -38,6 +38,18 @@ public class LowerThirdAcrossATakeTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>The show as it stands, with another picture, kept as a look; the picture on the desk is as before.</summary>
+    private static LookConfig Look(TestApp.Booted b, string name, PatternKind picture)
+    {
+        var was = b.Vm.State.Pattern.Kind;
+        b.Vm.State.Pattern.Kind = picture;
+        b.Vm.Show.NewLookName = name;
+        b.Vm.Show.SaveLookCommand.Execute(null);
+        b.Vm.State.Pattern.Kind = was;
+        Dispatcher.UIThread.RunJobs();
+        return b.Vm.State.LooksAndCues.Looks.Single(l => l.Name == name);
+    }
+
     private static void EditSafe(TestApp.Booted b)
     {
         b.Vm.IsSandboxActive = true;
@@ -116,6 +128,68 @@ public class LowerThirdAcrossATakeTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(PatternKind.ColorBars, b.Services.AirState.Pattern.Kind);
             Assert.Equal(after, Shown(b.Services.AirState.LowerThirds));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>One publish carries an edit of the air and what the preview follows of it: the outputs read a look's own fade, wipe or cut by the version it was asked for.</summary>
+    [AvaloniaTheory]
+    [InlineData("2500")]
+    [InlineData("wipe 800")]
+    [InlineData("cut")]
+    public void ALookKeepsItsOwnMoveWhileThePreviewFollowsTheAir(string move)
+    {
+        var (b, _, _) = Boot();
+        try
+        {
+            var bars = Look(b, "Bars", PatternKind.ColorBars);
+            b.Vm.State.Transition.Enabled = true;
+            Do(b, "LT Headshot WITH Jane");
+            EditSafe(b);
+            var before = b.Services.Bus.Current.Version;
+            Assert.True(b.Services.Actions.Execute(ShowActionKind.ApplyLook, ActionOrigin.Desk, bars.Id, move).Ok);
+            var air = b.Services.Bus.Current;
+            Assert.True(air.Version > before);
+            Assert.Equal(("", ""), (Shown(air.State.LowerThirds), Shown(b.Vm.State.LowerThirds)));
+            if (move == "cut") Assert.Equal(air.Version, air.CutAtVersion);
+            else Assert.Equal(move == "2500" ? 2.5 : 0.8, air.FadeSecondsFor(air.Version));
+            if (move == "wipe 800") Assert.Equal(TransitionKind.Wipe, air.TransitionKindFor(air.Version));
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>A look that is loaded into the preview brings the title it names, also when the air had that one up at the time and has another since. Taken off the air, it stays off.</summary>
+    [AvaloniaTheory]
+    [InlineData("LT Neon WITH Sam", "Headshot, Jane")]
+    [InlineData("LT Neon WITH Sam|LT OFF", "Headshot, Jane")]
+    [InlineData("LT OFF", "")]
+    [InlineData("LT Neon WITH Sam|LT Headshot WITH Ann", "Headshot, Jane")]
+    [InlineData("LT Headshot WITH Sam", "Headshot, Sam")]
+    public void ALookInThePreviewKeepsItsTitle(string lines, string after)
+    {
+        var (b, _, _) = Boot();
+        try
+        {
+            Do(b, "LT Headshot WITH Jane");
+            var panel = Look(b, "Panel", PatternKind.ColorBars);
+            EditSafe(b);
+            Assert.True(b.Services.Actions.Execute(ShowActionKind.ApplyLookToPreview, ActionOrigin.Desk, panel.Id).Ok);
+            foreach (var line in lines.Split('|')) Do(b, line);
+            Assert.Equal(after, Shown(b.Vm.State.LowerThirds));
+            var same = Shown(b.Services.AirState.LowerThirds) == after;                 // the design the look names is the one that is up: nothing arrives again
+            Assert.Equal(!same, b.Services.LowerThirdInPreview());
+            var since = b.Services.AirState.LowerThirds.ShownAtUtc;
+            Assert.True(b.Services.Actions.Execute(ShowActionKind.Take, ActionOrigin.Desk).Ok);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(PatternKind.ColorBars, b.Services.AirState.Pattern.Kind);
+            Assert.Equal(after, Shown(b.Services.AirState.LowerThirds));
+            if (same) Assert.Equal(since, b.Services.AirState.LowerThirds.ShownAtUtc);
         }
         finally
         {

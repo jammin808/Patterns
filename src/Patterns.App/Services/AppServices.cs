@@ -955,12 +955,14 @@ public sealed class AppServices : IAirReport, ITwinHost, IWireHost, IStageHost, 
 
     /// <summary>Runs the full change pipeline now (sandbox enter/exit republish without a model edit).</summary>
     /// <summary>A publish asked for outright — a rig change, the sandbox opening or closing, a capture format picked: everything is published and every side effect runs, as before there was a mask.</summary>
-    public void RepublishNow()
+    /// <param name="edit">Model writes that go out with it, in the one publish.</param>
+    public void RepublishNow(Action? edit = null)
     {
         _forceAllEffects = true;
         try
         {
-            OnStateChanged();
+            if (edit is null) OnStateChanged();
+            else BulkEdit(edit);
         }
         finally
         {
