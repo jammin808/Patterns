@@ -685,11 +685,11 @@ public static class ControlProtocol
                     return newName.Length == 0 ? Unknown(s) : Act(ShowActionKind.LowerThirdNew, preset, newName);
                 }
                 if (arg.Equals("NEW", StringComparison.OrdinalIgnoreCase)) return Unknown(s);
-                // "LT SWAP <title> WITH <release>": another release of the title's package in its place, by its number or that title's name. A design called Swap is reached by number.
+                // "LT SWAP <title> WITH <release>": another release of the title's package in its place, by its number or that title's name. The last WITH parts the two: a title's name may hold the word. A design called Swap is reached by number.
                 if (arg.StartsWith("SWAP ", StringComparison.OrdinalIgnoreCase) || arg.Equals("SWAP", StringComparison.OrdinalIgnoreCase))
                 {
                     var said = arg[4..];
-                    var at = said.IndexOf(" WITH ", StringComparison.OrdinalIgnoreCase);
+                    var at = said.LastIndexOf(" WITH ", StringComparison.OrdinalIgnoreCase);
                     var title = at < 0 ? "" : said[..at].Trim();
                     var release = at < 0 ? "" : said[(at + 6)..].Trim();
                     return title.Length == 0 || release.Length == 0 ? Unknown(s) : Act(ShowActionKind.LowerThirdSwap, title, release);

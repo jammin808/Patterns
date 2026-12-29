@@ -322,10 +322,10 @@ public sealed record TitleOrigin
 
     /// <summary>
     /// What a swap calls a title by: its release, while it alone of <paramref name="releases"/>, which the package's titles in the show are, is that
-    /// one; else its name, or its id where the name would read as a release.
+    /// one; else its name, or its id where the name would read as a release or part the line in the wrong place.
     /// </summary>
     public static string SwapWord(string id, string name, int release, IEnumerable<int> releases)
-        => releases.Count(r => r == release) == 1 ? release.ToString(CultureInfo.InvariantCulture) : IsRelease(name, out _) ? id : name;
+        => releases.Count(r => r == release) == 1 ? release.ToString(CultureInfo.InvariantCulture) : IsRelease(name, out _) || name.Contains(" WITH ", StringComparison.OrdinalIgnoreCase) ? id : name;
 
     /// <summary>A swap's word that is a release's number, and no title's name.</summary>
     public static bool IsRelease(string word, out int release) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out release);

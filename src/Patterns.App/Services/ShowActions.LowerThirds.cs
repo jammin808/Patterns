@@ -175,7 +175,7 @@ public sealed partial class ShowActions
         if (found.Count == 0) return gone;
         var other = found[0];
         var now = other.Origin!;
-        if (byNumber && found.Count > 1) return ActionResult.Refused($"{string.Join(" and ", found.Select(d => $"'{d.Name}'"))} are {now.Words()}: say which by its name.");
+        if (found.Count > 1) return ActionResult.Refused($"{string.Join(" and ", found.Select(d => $"'{d.Name}'"))} are {now.Words()}: {(byNumber ? "say which by its name" : "give one a name of its own first")}.");
         foreach (var d in new[] { design, other })
         {
             if (_s.LowerThirdShown(d) is { Length: > 0 } where) return ActionResult.Refused($"'{d.Name}' is {where}: take it off first.");

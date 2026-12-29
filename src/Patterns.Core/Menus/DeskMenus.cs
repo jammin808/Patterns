@@ -749,7 +749,7 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
             {
                 Detail = "The two exchange their names and their places",
                 Wire = $"LT SWAP {design.Name} WITH {word}",
-                Action = new ShowAction(ShowActionKind.LowerThirdSwap, design.Id, word),
+                Action = new ShowAction(ShowActionKind.LowerThirdSwap, design.Id, x.Id),
                 Because = x.Shown,
             };
         }).ToList();

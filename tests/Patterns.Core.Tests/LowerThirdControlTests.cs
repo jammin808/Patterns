@@ -76,6 +76,8 @@ public class LowerThirdControlTests
     public void ASwapNamesATitleAndARelease()
     {
         Assert.Equal(new ShowAction(ShowActionKind.LowerThirdSwap, "Opening", "2"), ControlProtocol.Parse("lowerthird swap Opening with 2").Action);
+        // a title's name may hold the word that parts the two
+        Assert.Equal(new ShowAction(ShowActionKind.LowerThirdSwap, "In talk with Jane", "2"), ControlProtocol.Parse("LT SWAP In talk with Jane WITH 2").Action);
         foreach (var line in new[] { "LT SWAP", "LT SWAP Opening", "LT SWAP Opening WITH", "LT SWAP WITH 2", "LT SWAP WITH" })
         {
             Assert.Equal(RemoteCommandKind.Unknown, ControlProtocol.Parse(line).Kind);

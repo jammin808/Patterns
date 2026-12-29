@@ -313,8 +313,56 @@ public class LowerThirdReleaseTests
             Assert.StartsWith("OK 'Clean' is release 2", Say(b, "LT SWAP Clean WITH Clean 3"), StringComparison.Ordinal);
             Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
 
-            other.Name = "7";                                                          // a name that would read as a release
+            foreach (var name in new[] { "In talk with Alex", "7" })                    // a name the line would be parted in, and one that would read as a release
+            {
+                other.Name = name;
+                Assert.EndsWith($"\"swaps\":[\"{other.Id}\",\"1\"]}}", Rows(b)[2], StringComparison.Ordinal);
+            }
             Assert.EndsWith($"\"swaps\":[\"{other.Id}\",\"1\"]}}", Rows(b)[2], StringComparison.Ordinal);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>Of two that are one release and have one name, the menu takes the one that is pressed, and a line that names both is refused.</summary>
+    [AvaloniaFact]
+    public void OfTwoThatHaveOneNameThePressedOneIsTaken()
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            var other = b.Vm.NewLowerThird("Clean");
+            other.Origin = two.Origin;
+            two.Name = other.Name = "Speaker";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("ERR 'Speaker' and 'Speaker' are release 2 of 'Clean': give one a name of its own first.", Say(b, "LT SWAP Clean WITH Speaker"));
+            Assert.Same(one, b.Vm.State.LowerThirds.Designs[0]);
+            Assert.StartsWith("'Clean' is release 2", Press(b, one, other), StringComparison.Ordinal);
+            Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
+        }
+        finally
+        {
+            b.Dispose();
+        }
+    }
+
+    /// <summary>The line a menu shows for a press is that press on a deck, whatever the title is called.</summary>
+    [AvaloniaTheory]
+    [InlineData("In talk with Jane")]
+    [InlineData("With or with out")]
+    public void TheLineOfTheMenuIsThePressOnADeck(string name)
+    {
+        var (b, one, two) = Boot();
+        try
+        {
+            one.Name = name;
+            Dispatcher.UIThread.RunJobs();
+            var wire = b.Vm.MenuFor("lowerthird", one)!.Find($"{DeskMenus.ReleaseEdit}:{two.Id}")!.Wire;
+            Assert.Equal($"LT SWAP {name} WITH 2", wire);
+            Assert.StartsWith($"OK '{name}' is release 2", Say(b, wire), StringComparison.Ordinal);
+            Assert.Equal((two, name), (b.Vm.State.LowerThirds.Designs[0], b.Services.Journal.Tail(1).Single().Target));
         }
         finally
         {
