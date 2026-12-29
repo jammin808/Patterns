@@ -741,10 +741,10 @@ return WithMidi(d, new DeskMenu("cue", c.Id, who, subtitle, c.IsBroken ? MenuTon
     {
         if (design.Origin is not { } mine) yield break;
         var titles = d.Designs.Where(x => x.Origin?.IsOfOnePackageWith(mine) == true).ToList();
-        var releases = titles.ConvertAll(x => x.Origin!.Release);
+        var called = titles.ConvertAll(x => (x.Origin!.Release, x.Name));
         var others = titles.Where(x => x.Id != design.Id).Select(x =>
         {
-            var word = TitleOrigin.SwapWord(x.Id, x.Name, x.Origin!.Release, releases);
+            var word = TitleOrigin.SwapWord(x.Id, x.Name, x.Origin!.Release, called);
             return new MenuEntry($"{ReleaseEdit}:{x.Id}", $"'{x.Name}', {x.Origin.Words()}", MenuScope.Stack, MenuTone.Stack)
             {
                 Detail = "The two exchange their names and their places",

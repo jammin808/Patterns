@@ -313,12 +313,15 @@ public class LowerThirdReleaseTests
             Assert.StartsWith("OK 'Clean' is release 2", Say(b, "LT SWAP Clean WITH Clean 3"), StringComparison.Ordinal);
             Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
 
-            foreach (var name in new[] { "In talk with Alex", "7" })                    // a name the line would be parted in, and one that would read as a release
+            foreach (var name in new[] { "In talk with Alex", "With Alex", "7" })       // names the line would be parted in, and one that would read as a release
             {
                 other.Name = name;
                 Assert.EndsWith($"\"swaps\":[\"{other.Id}\",\"1\"]}}", Rows(b)[2], StringComparison.Ordinal);
             }
-            Assert.EndsWith($"\"swaps\":[\"{other.Id}\",\"1\"]}}", Rows(b)[2], StringComparison.Ordinal);
+            other.Name = "With Alex";
+            var said = b.Vm.MenuFor("lowerthird", two)!.Find($"{DeskMenus.ReleaseEdit}:{other.Id}")!.Wire;
+            Assert.StartsWith("OK 'Clean 2' is release 2", Say(b, said), StringComparison.Ordinal);
+            Assert.Same(other, b.Vm.State.LowerThirds.Designs[2]);
         }
         finally
         {
@@ -337,8 +340,15 @@ public class LowerThirdReleaseTests
             other.Origin = two.Origin;
             two.Name = other.Name = "Speaker";
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("ERR 'Speaker' and 'Speaker' are release 2 of 'Clean': give one a name of its own first.", Say(b, "LT SWAP Clean WITH Speaker"));
+            Assert.Equal("ERR 2 titles are called 'Speaker', release 2 and release 2 of 'Clean': say which by its id, or give one a name of its own first.", Say(b, "LT SWAP Clean WITH Speaker"));
             Assert.Same(one, b.Vm.State.LowerThirds.Designs[0]);
+            Assert.EndsWith($"\"swaps\":[\"{two.Id}\",\"{other.Id}\"]}}", Rows(b)[0], StringComparison.Ordinal);      // every word STATE and the menu offer is one title's
+            Assert.StartsWith("OK 'Clean' is release 2", Say(b, b.Vm.MenuFor("lowerthird", one)!.Find($"{DeskMenus.ReleaseEdit}:{other.Id}")!.Wire), StringComparison.Ordinal);
+            Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
+            Assert.StartsWith("'Clean' is release 1", Press(b, other, one), StringComparison.Ordinal);
+            other.Origin = two.Origin! with { Release = 3 };
+            Assert.Equal("ERR 2 titles are called 'Speaker', release 2 and release 3 of 'Clean': say which by its number.", Say(b, "LT SWAP Clean WITH Speaker"));
+            other.Origin = two.Origin;
             Assert.StartsWith("'Clean' is release 2", Press(b, one, other), StringComparison.Ordinal);
             Assert.Same(other, b.Vm.State.LowerThirds.Designs[0]);
         }

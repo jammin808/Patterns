@@ -321,11 +321,13 @@ public sealed record TitleOrigin
     public string Words() => string.Create(CultureInfo.InvariantCulture, $"release {Release} of '{Package}'");
 
     /// <summary>
-    /// What a swap calls a title by: its release, while it alone of <paramref name="releases"/>, which the package's titles in the show are, is that
-    /// one; else its name, or its id where the name would read as a release or part the line in the wrong place.
+    /// What a swap calls a title by: its release, while it alone of <paramref name="titles"/>, which are the package's in the show, is that one; else its
+    /// name, or its id where the name is not one title's alone, would read as a release, or would not come out of the line as it is.
     /// </summary>
-    public static string SwapWord(string id, string name, int release, IEnumerable<int> releases)
-        => releases.Count(r => r == release) == 1 ? release.ToString(CultureInfo.InvariantCulture) : IsRelease(name, out _) || name.Contains(" WITH ", StringComparison.OrdinalIgnoreCase) ? id : name;
+    public static string SwapWord(string id, string name, int release, IReadOnlyCollection<(int Release, string Name)> titles)
+        => titles.Count(t => t.Release == release) == 1 ? release.ToString(CultureInfo.InvariantCulture)
+            : IsRelease(name, out _) || $" {name}".Contains(" WITH ", StringComparison.OrdinalIgnoreCase) || name.Length == 0 || name != name.Trim()
+              || titles.Count(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) != 1 ? id : name;
 
     /// <summary>A swap's word that is a release's number, and no title's name.</summary>
     public static bool IsRelease(string word, out int release) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out release);
@@ -801,10 +803,19 @@ public sealed class LowerThirdsConfig : Observable
     public IReadOnlyList<(LowerThirdDesign Design, string Word)> OtherReleasesOf(LowerThirdDesign design)
     {
         if (design.Origin is not { } mine) return Array.Empty<(LowerThirdDesign, string)>();
-        var titles = Designs.Where(d => d.Origin?.IsOfOnePackageWith(mine) == true).ToList();
-        var releases = titles.ConvertAll(d => d.Origin!.Release);
-        return titles.Where(d => d != design).Select(d => (d, TitleOrigin.SwapWord(d.Id, d.Name, d.Origin!.Release, releases))).ToList();
+        var titles = TitlesOf(mine);
+        return Designs.Where(d => d != design && d.Origin?.IsOfOnePackageWith(mine) == true).Select(d => (d, TitleOrigin.SwapWord(d.Id, d.Name, d.Origin!.Release, titles))).ToList();
     }
+
+    /// <summary>
+    /// The word that brings the release that stands at <paramref name="title"/> now, for a swap that was done with the title whose id is <paramref name="other"/>: that place has
+    /// the release that left. A word that is no such id, or names a title that is gone, stays as it is.
+    /// </summary>
+    public string SwapWordAfter(string title, string other)
+        => Find(title)?.Origin is { } came && Designs.FirstOrDefault(d => d.Id == other) is { } place ? TitleOrigin.SwapWord(place.Id, place.Name, came.Release, TitlesOf(came)) : other;
+
+    private List<(int Release, string Name)> TitlesOf(TitleOrigin package)
+        => Designs.Where(d => d.Origin?.IsOfOnePackageWith(package) == true).Select(d => (d.Origin!.Release, d.Name)).ToList();
 
     /// <summary>A design by id, then by name (case-insensitive), then by 1-based number.</summary>
     public LowerThirdDesign? Find(string idOrName)
