@@ -118,6 +118,7 @@ rounds='
  105 3931ba8650a5fe03a637ed572b96ae7b940af96c
  106 d376118268f130584ce2c636d44b9672bbbf35cb
  107 4ce006d44cee077900346aa2323f4f590978c09c
+ 108 b462098f329eeefa4f6f5e336d4e14f11d1b7cfb
 '
 
 [ -f CHANGELOG.md ] || { echo "run this from the repository root (no CHANGELOG.md here)" >&2; exit 1; }

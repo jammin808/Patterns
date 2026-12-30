@@ -19044,3 +19044,86 @@ The first two are older than Round 107. The evidence is what the tests saw on th
 ### 126.7 The rig's reading
 
 *On the show laptop: `LT OFF` in the middle of a clip, and the output read at the clip's end: no title, and one journal row for the `LT OFF`. Then `LT SWAP Clean WITH 2` from a deck between two GOs of one cue: one journal row for it, the same picture while it is pressed, and release 2 at the second GO* (`docs/QUALIFICATION.md` §36). Unwalked.
+
+## 127. Round 109 — a title on the air keeps its words until it is taken, and a title alone can be taken
+
+### 127.1 What opened the round, and what the files said
+
+Two rows Round 108 had left open for the owner's word, L210 and L211, put to the owner on 2026-12-29 as what is wrong and what would be right, and answered *"Yes please"*: a title that is on the air keeps its words until that title is taken or taken off, and TAKE puts a title on when only the title is different.
+Both are older than Round 108. The evidence is the owner's ask and what the tests saw on this bench. No rig report, and no new files in `docs/field/`.
+
+| Unit | What | Where |
+|---|---|---|
+| 109.1 | The title on the air keeps its words, its photograph and the moment it leaves, through a take of the picture and the closing of EDIT SAFE | `SandboxService.LeaveTheAirsTitle`, `ShowActions.Switcher` |
+| 109.2 | A title counts among what a take would change, and the reply says what became of it | `SandboxService.TitleOnTake`, `SandboxService.WouldChange`, `ShowActions.Switcher` |
+| 109.3 | These papers | — |
+| 109.4 | What two readers of the round found: the title of a press under a sting, the times of a title that stays, a photograph that was not taken, the look on the air, a title that had left the preview by itself, and the message to the speaker | `SandboxService.TitlePromise`, `KeepWords`, `SendAll`, `KeepStageMessages`, `ShowActions.Switcher` |
+| 109.5 | These papers again | — |
+
+### 127.2 When a title is taken
+
+- **A title is taken when the preview has it as one of its own and the preview is taken:** *PVW* on the page, `LT PREVIEW <title> WITH <person>` on the wire, and it is still up in the preview at the press. It goes on with the words and the photograph the preview shows, and arrives.
+- **Everything else on the page is not a title in the preview.** Words that were typed there, a person who was tried in the preview and taken off again, one whose time in the preview has run out, and the copy of the air's own title that EDIT SAFE opens with: a take leaves the title on the air as it is.
+- **Why it was not so.** There is one design of each name in the show. EDIT SAFE holds the audience's copy apart, and a take makes the edited one the audience's. So whatever had been written into it went along. The edited one takes the audience's words back in the moment of the take.
+
+| The preview's title, with *Jane* on the air | TAKE, CUT, a take with a screen kept, a cue's TAKE, a sting's end | One screen's TAKE or SEND | EDIT SAFE closed |
+|---|---|---|---|
+| Not touched, or none at all | *Jane*, as she was | *Jane* | *Jane* |
+| *Ann* typed on the page, her line or her photograph changed there | *Jane* | *Jane* | *Jane* |
+| *Ann* tried in the preview and taken off, or her time there run out | *Jane* | *Jane* | *Jane* |
+| *Jane* renamed in the list | *Jane* | *Jane* | *Jane* |
+| *Ann* up in the preview, in the same design | *Ann* arrives | *Jane*; *Ann* waits in the preview | *Jane* |
+| *Jane* herself up in the preview | *Jane* arrives anew, where something else is taken with her | *Jane* | *Jane* |
+| Another design up in the preview | It arrives, and *Jane* goes | *Jane*; the other waits | *Jane* |
+| The design's boxes, colours or type changed | *Jane* in the new look | *Jane* | *Jane* in the new look (L219) |
+| The design deleted | No title | *Jane* | No title (L219) |
+
+*Jane, as she was* is: the name, the role, the company, the date, the time, the words of each text box, the photograph, the way in, the hold and the way out, and the instant she came on at, so she does not arrive a second time. A design whose company line is empty shows the brand kit's company: changed there, it goes on with a take as the brand's colours do (L220).
+
+- **A look or a cue that names a title** brings it as before: that is a title that is fired, and no take. It brings the words the page has at that moment (L216).
+- **The moment she leaves is hers too, and the design's times with it.** The show has one design and it holds the times, so times that wait apart from the title that is up have no place to wait in. A hold, a way in or a way out that was changed on the page waits like a name: it is not taken with a picture, the reply says so, and the page has the air's again. *UPDATE* or `LT <title> HOLD <seconds>` puts it on the title that is up. A title that has left by itself does not come back because the page's copy would stay longer.
+- **A press under a sting is of the title that was in the preview at the press.** Where that title's time in the preview runs out while the clip plays, it goes on all the same. One that was taken off under the clip, or typed over after it had left, does not; words typed into one that is still up go on with it, as a change of the picture does. A sting of the library whose own ending is a TAKE has no press before it and takes what the preview has when the clip ends.
+- **What goes with a take of the picture is the design's look:** boxes, colours, type and pictures that are no photograph. A box that is new on the page goes on with the words it has there. The closing of EDIT SAFE puts the look on as well, as it did: the show has the one design, and the other way would throw away what was drawn (L219).
+- **The photograph is what is in the place photographs go into,** the design's first picture element, whatever it holds: where that is a flag or a logo, a change of it waits like a name. A file chosen there by hand counts as one, and once it was not taken it is not kept under the photograph either, to come up with the next person who has none.
+
+### 127.3 What the page shows afterwards, and what is said
+
+- **The page has the air's words again,** after a take and after EDIT SAFE is closed. What was typed and not taken is gone from the page then. It cannot stay in the one design the show has beside the words the audience sees: the next press of any kind would put it on.
+- **It is said.** The reply of the take: *Lower third 'Headshot' keeps its words on air — Jane: 'Ann' was not in the preview as a title and was not taken; the page has the air's words and times again.* It is on the desk's line, on the wire, on a deck and in the journal. Closing EDIT SAFE has a line of its own on the desk, so there it is one line in the log (L218).
+- **Words that are only on the page are nothing to take,** and are not lost by trying: the refusal says whose they are and that *PVW* takes them, or *UPDATE* puts them on the air. *UPDATE* is not offered while the title is leaving, when it would do nothing.
+- **A title that was shown in the preview and has left it by itself is said,** in the refusal and in the reply of a take: *Lower third 'Headshot' had left the preview by itself, so there was none to take: show it there again (PVW), then TAKE.*
+
+### 127.4 A title alone (109.2)
+
+- **TAKE and CUT compared the pictures, the overlays and the countdown.** The title is compared too: another title or other words in the preview, another look of the one that is up, and a design that is not in the show any more.
+- **The same title with the same words and nothing else different is refused as before:** *Nothing to take on every armed screen — the air is already the preview.* The one-shot transition stays for the next take.
+- **The reply says it:** *Lower third 'Headshot' on — Ann.*, with how far it runs past a screen's side where it does; *has the preview's look*; *is off: the show has no such design any more*.
+- **A take of the title alone leaves the look on the air the one that is on.** The tally, its name and *LOOK BACK* stay: only the title moved. A cue that takes the same title with nothing else different does not have it arrive a second time.
+- **A take to a part of the rig is of pictures.** A title is on every screen, so it stays in the preview, and the reply of a tile's TAKE and of a scoped one says that the wall's TAKE or `LT TAKE` puts it on.
+- **Read for the same question and agreeing:** the plan of a take says where it goes and not whether anything is different; the lights of the tiles, STATE's `take.pending` and the menus are about a tile's picture; `lowerThirdPreview` in STATE, the page and the Show panel say that a title is in the preview by the rule the take uses.
+
+### 127.5 The speaker's message (109.4)
+
+`STAGE MESSAGE` and `STAGE FLASH` go to the air alone. A take and the closing of EDIT SAFE made the edited state the audience's, which had never heard of them, so the speaker's screen went blank with the message unanswered. It is as old as the messages are; a title that can be taken alone made it a thing that happens in the middle of a talk. The state that becomes the programme takes them from the air.
+
+### 127.6 The proof
+
+- **The table is a test.** Thirteen ways the preview can stand beside a title that is up, each with seven presses (TAKE, CUT, TAKE with a screen kept, a cue's TAKE, one tile's TAKE, a tile's SEND, closing EDIT SAFE) and another picture in the preview, read from the published snapshot: the title, the person, the role, the company, a text box's words, the photograph and the instant it came on at.
+- **Each fault was seen first.** On the source before the round nine of the thirteen rows ended with the wrong words, at the TAKE, or at the closing of EDIT SAFE where *Ann* was up in the preview, and the thirteen tests beside the table failed as well, each at the fault it is about. The other four rows are what was right already. On 109.1 alone, twelve of 109.2's fifteen tests failed: `WouldChange` said no, or the reply was silent; the other three are what is still refused.
+- **What the readers found was seen as well.** Fifteen of the eighteen cases 109.4 added failed on 109.3's source, each at the fault it is about. The other three are what was right already: a title that is still in the preview when the clip ends, one that was taken off under it, and one that left and was typed over.
+- **Counted, 5,449 in the seven suites:** Core 2,814, Rendering 1,165, App 1,349, Devices 63, Assistant 41, Audio 14, Audience 3. All green on the round's last code, on Linux with .NET 10.0.15, and the two classes of the round on 10.0.16 as well. The Companion module was not touched and its tests were not run; nothing was run on Windows.
+- **Read in the code and not tested:** the line in the log when EDIT SAFE is closed.
+
+### 127.7 What the round did not do
+
+- **The measured effect of a take (L217).** The journal, STATE and the Eye say *nothing changed* of a take that put another person into the design that was already up, or gave it another look. The measure reads which design is up, and not its words. The reply's words are right, and so is the effect where a title comes on over none or another design does. It is *nothing changed* also where the same design is shown again after it had left by itself, since the measure reads the design that was shown last. The measure is outside the two files this round was agreed for.
+- **A look or a cue that names a title (L216)** brings the words the page has, also ones that were only typed. That is as before, and is the owner's word: a cue is meant to bring a title, and which words it should bring is a question of its own.
+- **Closing EDIT SAFE and the look of the title (L219).** Boxes and colours changed on the page are on the screens when EDIT SAFE is closed, and a design that was deleted takes its title off. As before the round, and the owner's word: the words were the ask.
+- **A take whose difference nobody can see (L221).** A delay, a box that is switched off or another shape's layout counts as a different title, so the TAKE is accepted and takes nothing the audience could see. And a one-shot transition is spent, and named in the reply, on a take in which only the title or an overlay moves, where no transition runs.
+- **A held-back screen and a title alone (L222).** A TAKE of the title with a screen kept back pins that screen's picture as its own, as each wall TAKE does, although no picture was taken.
+- **After a restart with EDIT SAFE open (L213)** the preview may still have the title of before as one of its own, and a TAKE puts it on.
+- **Nothing was asked of Windows or of a real output.**
+
+### 127.8 The rig's reading
+
+*On the show laptop, EDIT SAFE open and somebody's title up: another person typed into it and TAKE of a picture, the output read beside the journal's one row for the TAKE; then the same person by PVW and TAKE with no other change, and the row again* (`docs/QUALIFICATION.md` §37). Unwalked.

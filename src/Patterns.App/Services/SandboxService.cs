@@ -1,3 +1,4 @@
+using Patterns.Core.LowerThirds;
 using Patterns.Core.Model;
 using Patterns.Core.Services;
 
@@ -30,6 +31,7 @@ public sealed class SandboxService
         if (Active) return;
         _contentBefore = LookService.Capture(_services.State);
         _program = JsonUtil.Clone(_services.State);
+        _program.Stage.FlashUntilUtc = _services.State.Stage.FlashUntilUtc;       // of the moment, so no part of the show that was cloned
         Active = true;
         // From here the audience's picture is this clone, not the show file: the desk watches it
         // so the recovery record follows every move of it — a cue, a send, a stinger, a lower
@@ -115,11 +117,15 @@ public sealed class SandboxService
     /// read through the edited state's mirror map (a take carries the rig too: a screen made a repeater shows its
     /// source's picture the moment the take lands), and the picture the take puts there — a taken target's landing
     /// picture, a kept target's pin of the air's (<see cref="MergeScope"/>) — is compared with the air's; then the
-    /// rig-wide layers a take carries (the overlays, the countdown). The look tally and the pins themselves are not
+    /// rig-wide layers a take carries (the overlays, the countdown) and the title, with its words and its photograph
+    /// (<see cref="TitleOnTake"/>). The look tally and the pins themselves are not
     /// what the audience sees, and do not count: the field pressed TAKE eleven times over an air that already was
     /// the preview and read "fades up" each time.
     /// </summary>
-    public bool WouldChange(IReadOnlyList<string> taken, IReadOnlyList<string> kept)
+    public bool WouldChange(IReadOnlyList<string> taken, IReadOnlyList<string> kept) => PicturesWouldChange(taken, kept) || TitleOnTake().Changes;
+
+    /// <summary><see cref="WouldChange"/> without the title: the pictures, and the layers that lie over them.</summary>
+    public bool PicturesWouldChange(IReadOnlyList<string> taken, IReadOnlyList<string> kept)
     {
         if (!Active || _program is null) return false;
         var state = _services.State;
@@ -221,7 +227,9 @@ public sealed class SandboxService
     /// The sandbox becomes the program on every screen. TAKE uses the configured crossfade;
     /// CUT switches instantly whatever the transition setting says.
     /// </summary>
-    public void SendAll(bool cut = false, IReadOnlyCollection<string>? unarmedTargets = null)
+    /// <param name="picturesStay">No picture changes with it (<see cref="PicturesWouldChange"/>): the look that is on the air stays the one that is on.</param>
+    /// <param name="promised">The preview's title a press under a sting was made on.</param>
+    public void SendAll(bool cut = false, IReadOnlyCollection<string>? unarmedTargets = null, bool picturesStay = false, TitlePromise? promised = null)
     {
         if (!Active) return;
         using var take = _services.Bus.Take();
@@ -232,12 +240,13 @@ public sealed class SandboxService
         // setting around the publish stopped working inside a bulk edit (the intermediate
         // publish is suppressed, so the only snapshot the outputs saw carried "fade").
         if (cut) _services.Bus.CutOnNextPublish();
-        CarryLowerThirdOnSend();
+        CarryLowerThirdOnSend(picturesStay, promised);
         // The preview's look is now the program's (edited or not — the tally says which).
-        _services.AirLookId = _services.PreviewLookId;
+        var sameLook = picturesStay && _services.PreviewLookId.Length == 0;
+        if (!sameLook) _services.AirLookId = _services.PreviewLookId;
         Exit(reenterIfDefault: false);
         ReArmIfDefault();
-        _services.AirLabel = Modified(_services.AirLabel);
+        if (!sameLook) _services.AirLabel = Modified(_services.AirLabel);
         Log.Info($"Sandbox {(cut ? "cut" : "taken")} to program ({(kept == 0 ? "all screens" : $"{kept} target(s) kept their picture")}).");
     }
 
@@ -352,24 +361,162 @@ public sealed class SandboxService
 
     /// <summary>
     /// The lower third across a TAKE. A design showing in the preview (a PVW for a sign-off) goes
-    /// to air afresh — it arrives the way it was designed to. With nothing in the preview the one
-    /// on air stays exactly where it is in its life: the edited state was never told about a
-    /// design shown to air through the frozen program, and without this the TAKE would drop it.
+    /// to air afresh, with the words the preview shows — it arrives the way it was designed to.
+    /// With none of its own in the preview the one on air stays as the audience has it
+    /// (<see cref="LeaveTheAirsTitle"/>): the edited state was never told about a design shown to
+    /// air through the frozen program, and its copy of the design may hold other words.
     /// </summary>
-    private void CarryLowerThirdOnSend()
+    private void CarryLowerThirdOnSend(bool picturesStay, TitlePromise? promised)
     {
         var program = _program;
         if (program is null) return;
         var state = _services.State;
         var now = ShowClock.UtcNow;
         var preview = state.LowerThirds;
-        if (preview.IsShowing && !preview.IsSameRunAs(program.LowerThirds) && preview.Active is { } next
-            && Patterns.Core.LowerThirds.LowerThirdClock.IsLive(preview, now))
+        // the same title over again, with nothing else to take, is the one the audience has: it does not arrive a second time
+        var next = picturesStay && !TitleOnTake(promised).Changes ? null : OwnTitle(preview, program.LowerThirds, now, promised);
+        _services.BulkEdit(() =>
         {
-            _services.BulkEdit(() => preview.Show(next, now));
+            KeepStageMessages(program, state);
+            if (next is not null) preview.Show(next, now);
+            else LeaveTheAirsTitle(program, state, now);
+        });
+    }
+
+    /// <summary>What was sent to the stage goes to the air alone, so the state that is about to become the program has it from there: a message waits for its answer through a take.</summary>
+    private static void KeepStageMessages(ShowState program, ShowState state)
+    {
+        var (air, mine) = (program.Stage, state.Stage);
+        mine.FlashUntilUtc = air.FlashUntilUtc;
+        mine.Messages.Clear();
+        foreach (var message in air.Messages) mine.Messages.Add(message);
+    }
+
+    /// <summary>The preview's title a press was made on, for a take that lands later: which run it was, and what it showed.</summary>
+    public readonly record struct TitlePromise(string DesignId, DateTime? ShownAtUtc, string Drawn);
+
+    /// <summary>The promise a press under a sting makes of the preview's own title; null when the preview has none.</summary>
+    public TitlePromise? PromiseTitle()
+        => Active && _program is { } program && OwnTitle(_services.State.LowerThirds, program.LowerThirds, ShowClock.UtcNow) is { } design
+            ? new TitlePromise(design.Id, _services.State.LowerThirds.ShownAtUtc, Drawn(design)) : null;
+
+    /// <summary>
+    /// The title the preview has as a run of its own and still shows: what a take of the preview takes as a title. Null when it only mirrors the air's, or
+    /// has none. One that was promised and has left by itself since is still that title, while nobody took it off or changed it.
+    /// </summary>
+    private static LowerThirdDesign? OwnTitle(LowerThirdsConfig preview, LowerThirdsConfig air, DateTime now, TitlePromise? promised = null)
+        => preview.IsShowing && !preview.IsSameRunAs(air) && preview.Active is { } own
+            && (LowerThirdClock.IsLive(preview, now) || (promised is { } was && was == new TitlePromise(own.Id, preview.ShownAtUtc, Drawn(own)))) ? own : null;
+
+    /// <summary>
+    /// The air's title into the state that is about to become the program, as the audience has it: its run, its words, its
+    /// photograph and its times. The design's own look is the edited state's. One that is gone stays gone, whatever the edited
+    /// design's times are.
+    /// </summary>
+    private static void LeaveTheAirsTitle(ShowState program, ShowState state, DateTime now)
+    {
+        CarryAirLowerThird(program, state);
+        var (air, mine) = (program.LowerThirds, state.LowerThirds);
+        var (onAir, phase) = LowerThirdDesigner.Phase(air, now);
+        if (onAir is null || mine.ShownAtUtc is null || mine.Active is not { } design) return;
+        if (phase == LowerThirdPhase.Gone)
+        {
+            if (LowerThirdDesigner.Phase(mine, now).Phase != LowerThirdPhase.Gone) mine.ShownAtUtc = null;
             return;
         }
-        _services.BulkEdit(() => CarryAirLowerThird(program, state));
+        KeepWords(onAir, design);
+    }
+
+    /// <summary>
+    /// What a title says, whose face it shows and when it comes and goes, from the design the audience has into the edited one: the person's three lines and
+    /// the photograph as a recall of them would write them (<see cref="LowerThirdsConfig.Fill"/>), the date, the time, the words of each text element, the way
+    /// in, the hold and the way out. The times are the design's and not of this run alone, so that a hold given to the title later still counts for it. Boxes, colours and type stay the edited design's.
+    /// </summary>
+    private static void KeepWords(LowerThirdDesign onAir, LowerThirdDesign edited)
+    {
+        (edited.InMs, edited.Timed, edited.HoldMs, edited.OutMs) = (onAir.InMs, onAir.Timed, onAir.HoldMs, onAir.OutMs);
+        (edited.DateText, edited.TimeText) = (onAir.DateText, onAir.TimeText);
+        foreach (var e in edited.Elements)
+        {
+            if (e.Kind != LowerThirdElementKind.Text) continue;
+            if (onAir.Elements.FirstOrDefault(x => x.Id == e.Id && x.Kind == e.Kind) is { } said) (e.TextKind, e.Text) = (said.TextKind, said.Text);
+        }
+        var (from, place) = (LowerThirdsConfig.PhotoElement(onAir), LowerThirdsConfig.PhotoElement(edited));
+        var face = from?.Path;
+        LowerThirdsConfig.Fill(edited, new LowerThirdEntry
+        {
+            Name = onAir.PersonName,
+            Role = onAir.PersonRole,
+            Company = onAir.Company,
+            Photo = face is null || face == place?.OwnPicture() ? "" : face,      // the design's own picture is no photograph over it
+        });
+        if (from is null || place is null) return;
+        // the same place has what the photograph covers from there too: a file that was not taken is not left under it, to come up with the next person who has none
+        if (from.Id == place.Id) (place.Covered, place.Path) = (from.Covered, from.Path);
+        else if (from.Path.Length == 0 && place.Path.Length > 0) (place.Covered, place.Path) = (null, "");
+    }
+
+    /// <summary>The two draw the same.</summary>
+    private static bool DrawsTheSame(LowerThirdDesign a, LowerThirdDesign b) => ReferenceEquals(a, b) || Drawn(a) == Drawn(b);
+
+    /// <summary>Every saved field but what is only the desk's (what things are called, the package it came from, what a photograph covers) and the hold, which says when it goes and not what is seen.</summary>
+    private static string Drawn(LowerThirdDesign design)
+    {
+        var d = design.Clone(newId: false);
+        (d.Name, d.Preset, d.Origin, d.Timed, d.HoldMs) = ("", "", null, false, 0);
+        foreach (var e in d.Elements) (e.Name, e.Covered) = ("", null);
+        return JsonUtil.SerializeCompact(d);
+    }
+
+    /// <summary>The page has words, a photograph or times of its own for the title that is up, which a take leaves behind.</summary>
+    private static bool HasItsOwn(LowerThirdDesign edited, LowerThirdDesign kept)
+        => (edited.Timed, edited.HoldMs) != (kept.Timed, kept.HoldMs) || !DrawsTheSame(kept, edited);
+
+    /// <summary>What a wall take would do to the title the audience sees.</summary>
+    public enum TitleEffect
+    {
+        /// <summary>It stays as it is, or there is none.</summary>
+        Stays,
+        /// <summary>The preview's own title goes on, with the words the preview shows.</summary>
+        GoesOn,
+        /// <summary>The one that is up stays, with its words, and gets the look the edited design has.</summary>
+        Redrawn,
+        /// <summary>The one that is up goes: the show has no such design any more.</summary>
+        Leaves,
+    }
+
+    /// <summary>What a wall take would do to the title, read before it.</summary>
+    /// <param name="Design">The title it is about: the preview's own, else the one that is up. Null for neither.</param>
+    /// <param name="Changes">The audience would see a difference: not when the preview's own title is word for word the one that is up.</param>
+    /// <param name="NotTaken">Whom the page's copy of the title that is up names, where its words, its photograph or its times are other ones and stay behind; null when they are the same.</param>
+    /// <param name="HadLeft">The preview's own title that has left it by itself, so that there is none to take; null when there is no such.</param>
+    public readonly record struct TitlePlan(TitleEffect Effect, LowerThirdDesign? Design, bool Changes, string? NotTaken, LowerThirdDesign? HadLeft = null);
+
+    /// <summary>The one answer to what a take of the preview does to the title: the refusal of a take, its words and the send itself agree on it.</summary>
+    /// <param name="promised">The preview's title the press was made on, where the take lands later.</param>
+    public TitlePlan TitleOnTake(TitlePromise? promised = null)
+    {
+        if (!Active || _program is not { } program) return default;
+        var (air, preview, now) = (program.LowerThirds, _services.State.LowerThirds, ShowClock.UtcNow);
+        var (onAir, phase) = LowerThirdDesigner.Phase(air, now);
+        var up = phase is LowerThirdPhase.In or LowerThirdPhase.Hold;             // not on its way out
+        if (OwnTitle(preview, air, now, promised) is { } next)
+        {
+            return new TitlePlan(TitleEffect.GoesOn, next, !(up && onAir?.Id == next.Id && DrawsTheSame(next, onAir)), null);
+        }
+        var hadLeft = preview.IsShowing && !preview.IsSameRunAs(air) ? preview.Active : null;
+        if (onAir is null || phase == LowerThirdPhase.Gone) return new TitlePlan(TitleEffect.Stays, null, false, null, hadLeft);
+        if (preview.Find(onAir.Id) is not { } edited) return new TitlePlan(TitleEffect.Leaves, onAir, up, null, hadLeft);
+        var kept = WithWordsOf(onAir, edited);
+        var redrawn = up && !DrawsTheSame(kept, onAir);
+        return new TitlePlan(redrawn ? TitleEffect.Redrawn : TitleEffect.Stays, onAir, redrawn, HasItsOwn(edited, kept) ? edited.PersonName : null, hadLeft);
+    }
+
+    private static LowerThirdDesign WithWordsOf(LowerThirdDesign onAir, LowerThirdDesign edited)
+    {
+        var kept = edited.Clone(newId: false);
+        KeepWords(onAir, kept);
+        return kept;
     }
 
     /// <summary>
@@ -476,12 +623,19 @@ public sealed class SandboxService
         var state = _services.State;
         var program = _program;
         var blackout = state.Blackout; // keep whatever the operator set during the sandbox
+        if (program is not null && LowerThirdDesigner.Phase(program.LowerThirds, ShowClock.UtcNow) is ({ } onAir, not LowerThirdPhase.Gone)
+            && state.LowerThirds.Find(onAir.Id) is { } edited && HasItsOwn(edited, WithWordsOf(onAir, edited)))
+        {
+            Log.Info($"The title on the air keeps its words and its times: '{edited.PersonName}' was in the edited show and was not taken.");
+        }
         _services.BulkEdit(() =>
         {
             LookService.Apply(json, state);
             state.Blackout = blackout;
-            // The look's recall would show the air's lower third afresh; the audience must not see it arrive twice.
-            if (program is not null) CarryAirLowerThird(program, state);
+            // The look's recall would show the air's lower third afresh; the audience must not see it arrive twice, nor under another name.
+            if (program is null) return;
+            KeepStageMessages(program, state);
+            LeaveTheAirsTitle(program, state, ShowClock.UtcNow);
         });
     }
 

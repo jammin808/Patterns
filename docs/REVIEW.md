@@ -5799,3 +5799,32 @@ The mends made faults of their own: 108.5 wrote the preview in a step beside the
 - **Closed:** L196, L198, L200. **Added:** L201 to L215. Open: one hundred and fifty-four; closed: sixty-one.
 - 5,390 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,290, Devices 63, Assistant 41, Audio 14, Audience 3, all green on the round's last code, on Linux with .NET 10.0.15; the Companion module's 55 as well. The Core and Rendering suites and the App's classes of lower thirds, menus and the assistant once more on .NET 10.0.16. Nothing was run on Windows.
 - Walk: unwalked — `LT OFF` in the middle of a clip, and a swap from a deck between two GOs, read on the output (`docs/QUALIFICATION.md` §36).
+
+## Round 109 review — a title on the air keeps its words until it is taken, and a title alone can be taken
+
+### What was found, and fixed
+
+- **Another name went on with a take of a picture (109.1, L210, medium; older than Round 108).** The audience's copy of a design is apart from the edited one while EDIT SAFE is open, and a take or its closing made the edited one the audience's, words and all. The edited one takes the audience's words back in that moment, unless the preview has the title as one of its own.
+- **The photograph, the date, the time and the words of a text box went the same way (109.1).** The row named the name and the photograph.
+- **The moment a title leaves went too (109.1, low; found while the unit was built).** A hold changed on the page took the title off at the take, or kept it; a longer way in had it arrive a second time; and a title that had left by itself came back for a moment where the page's copy left more slowly.
+- **A title alone was refused as nothing to take (109.2, L211, medium; older than Round 108).** It is counted now, with its words and its look.
+- **A take of one screen said nothing of a title in the preview (109.2, low).** It says that the title stays there, and what puts it on.
+
+- **What two readers of the round found (109.4).** Introduced by the round: a TAKE under a sting left the title behind when its time in the preview ran out while the clip played (medium); a hold given to the title that is up, after a take had left other times on the page, did nothing (medium); a way in changed on the page was put back without a word (low). Older, and in the way of the two asks: a photograph chosen by hand and not taken stayed under the design and came up with the next person who has none (medium); a take of the title alone lost the look's tally and moved *LOOK BACK*, and a cue had the same title arrive a second time (low); a title that had left the preview by itself was passed over in silence, and *UPDATE* was offered for one that is leaving (low).
+- **The message to the speaker went with a take and with the closing of EDIT SAFE (109.4, medium; older than the round).** It was only on the air's copy, and a title alone that can be taken made it likelier.
+
+### The round's lesson
+
+A thing that has one place in the show and two readers needs a rule for which of the two may write it. The title had a rule for when it goes on and none for its words, so every door that moved the picture moved them as well.
+
+### The review's items, answered
+
+- **The owner's two points of 2026-12-29:** done, L210 by 109.1 and L211 by 109.2.
+- **Not reached, and why:** the measured effect (L217), the line a closed EDIT SAFE leaves (L218) and the words a look brings (L216) are in files outside the two this round was agreed for; L216 is a question for the owner as well, and so is what the closing of EDIT SAFE does with a changed look (L219). The brand kit's company (L220), a take whose difference nobody can see (L221) and a kept screen at a title alone (L222) are low and were left as rows.
+- **Does it need the machine?** The reading of `docs/QUALIFICATION.md` §37.
+
+### The ledger, and the suites
+
+- **Closed:** L210, L211. **Added:** L216 to L222. Open: one hundred and fifty-nine; closed: sixty-three.
+- 5,449 tests in the seven suites: Core 2,814, Rendering 1,165, App 1,349, Devices 63, Assistant 41, Audio 14, Audience 3. All green on the round's last code, on Linux with .NET 10.0.15, and the two classes of the round on 10.0.16 as well. The Companion module was not touched and its tests were not run; nothing was run on Windows.
+- Walk: unwalked — a picture taken under a title with another name typed, and a title taken alone, read on the output (`docs/QUALIFICATION.md` §37).
